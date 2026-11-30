@@ -218,7 +218,7 @@ function oauth2TestDetailsText(details) {
     return lines.join('\n');
 }
 
-function showOAuth2VerifyModal(payload, provider, basicAuthAfter) {
+function showOAuth2VerifyModal(payload, provider) {
     return new Promise((resolve) => {
         document.getElementById('oauth2-verify-modal')?.remove();
         let timer = null;
@@ -269,11 +269,7 @@ function showOAuth2VerifyModal(payload, provider, basicAuthAfter) {
         function showResult(result) {
             confirmBtn.disabled = true;
             const details = result.details;
-            if (result.ok && !basicAuthAfter && result.access !== 'admin') {
-                stateEl.innerHTML = `<p class="ui-banner ui-banner-fail">${escapeHtml(`${result.message} You would get: ${result.access_label}. Basic Auth is off, so this account must be an admin. Keep Basic Auth on, or make it an admin under Users.`)}</p>
-                    ${showDetails(details, true)}
-                    <button type="button" class="ui-btn" data-oauth2-retry>Test again</button>`;
-            } else if (result.ok) {
+            if (result.ok) {
                 const unverified = result.unverified ? ' The provider did not verify this address.' : '';
                 stateEl.innerHTML = `<p class="ui-banner ui-banner-ok">${escapeHtml(`${result.message}${unverified} You would get: ${result.access_label}.`)}</p>`;
                 confirmBtn.disabled = false;
@@ -308,21 +304,21 @@ function showOAuth2VerifyModal(payload, provider, basicAuthAfter) {
             timer = null;
             testId = null;
             confirmBtn.disabled = true;
-            let redirectHost = '';
+            let redirectOrigin = '';
             try {
-                redirectHost = new URL(payload.oauth2_redirect_uri || '').host;
+                redirectOrigin = new URL(payload.oauth2_redirect_uri || '').origin;
             } catch (e) {
-                redirectHost = '';
+                redirectOrigin = '';
             }
-            if (redirectHost && redirectHost !== window.location.host) {
-                showResult({ ok: false, message: `The redirect URI points to ${redirectHost}, but this page is open at ${window.location.host}. Open the app at the redirect URI's address, or fix the redirect URI.` });
+            if (redirectOrigin && redirectOrigin !== window.location.origin) {
+                showResult({ ok: false, message: `The redirect URI points to ${redirectOrigin}, but this page is open at ${window.location.origin}. Open the app at the redirect URI's address, or fix the redirect URI.` });
                 return;
             }
             stateEl.innerHTML = '<div class="ui-loading"><div class="loading"></div><p>Preparing the sign-in...</p></div>';
             try {
                 const res = await authenticatedFetch('/api/settings/test/oauth2', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(Object.fromEntries(Object.entries(payload).filter(([key]) => key.startsWith('oauth2_')))),
+                    body: JSON.stringify(Object.fromEntries(Object.entries(payload).filter(([key]) => key.startsWith('oauth2_') || key === 'basic_auth_enabled'))),
                 });
                 if (!res.ok) throw await responseError(res);
                 const started = await res.json();
@@ -2590,8 +2586,7 @@ function renderSettings(content, data) {
                 if (payload.oauth2_enabled === true && !wasOAuth2Enabled && !oauth2Locked) {
                     const providerEl = form.querySelector('[name="oauth2_provider_name"]');
                     const provider = (providerEl && providerEl.value.trim()) || 'your provider';
-                    const testId = await showOAuth2VerifyModal(payload, provider,
-                        payload.basic_auth_enabled === true || data.legacy_auth_enabled === true);
+                    const testId = await showOAuth2VerifyModal(payload, provider);
                     if (!testId) return;
                     payload.verify_oauth2_test = testId;
                 }

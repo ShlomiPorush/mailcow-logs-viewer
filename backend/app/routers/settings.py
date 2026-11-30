@@ -1163,7 +1163,8 @@ OAUTH2_LOCKED_OFF = "OAUTH2_ENABLED is set to false in the environment, so OAuth
 
 
 def _oauth2_candidate(before: Settings, body: Dict[str, Any]) -> Settings:
-    allowed = {k: v for k, v in body.items() if k in EDITABLE_SETTING_KEYS and k.startswith("oauth2_")}
+    allowed = {k: v for k, v in body.items()
+               if k in EDITABLE_SETTING_KEYS and (k.startswith("oauth2_") or k == "basic_auth_enabled")}
     _normalize_booleans(allowed)
     _reject_moved_secrets(allowed, before)
     if allowed.get("oauth2_client_secret") == MASK_PLACEHOLDER:
@@ -1175,8 +1176,9 @@ def _oauth2_candidate(before: Settings, body: Dict[str, Any]) -> Settings:
 @router.post("/settings/test/oauth2", responses=documented(m.SignInTestStart, description="A started sign-in test; a test that fails before the provider sign-in is still 200, with ok false", errors={400: None, 403: None}))
 async def start_oauth2_test(body: Dict[str, Any], db: Session = Depends(get_db)):
     """
-    Start a sign-in test with the OAuth2 values in the body (the Settings form's values; ******** keeps the
-    stored client secret). Open start_url in a new tab, then read GET /api/settings/test/oauth2/{test_id}.
+    Start a sign-in test with the OAuth2 values and basic_auth_enabled in the body (the Settings form's values;
+    ******** keeps the stored client secret). With Basic Auth off, the tested account must get Admin.
+    Open start_url in a new tab, then read GET /api/settings/test/oauth2/{test_id}.
     """
     if not settings.edit_settings_via_ui_enabled:
         raise HTTPException(status_code=403, detail=EDITING_OFF)
@@ -1201,8 +1203,7 @@ async def start_oauth2_test(body: Dict[str, Any], db: Session = Depends(get_db))
         await client.initialize()
     except OAuth2ClientError as e:
         return {"ok": False, "message": "Could not read the provider's endpoints.",
-                "details": sign_in_tests.scrub(sign_in_tests.details(
-                    client, "discovery", status=e.status, reason=str(e)[:500]), [client.client_secret])}
+                "details": sign_in_tests.details(client, "discovery", status=e.status, reason=str(e))}
     if not (client.authorization_url and client.token_url and client.userinfo_url):
         return {"ok": False, "message": "The provider's discovery document does not list all three endpoints. "
                 "Fill them in by hand.", "details": sign_in_tests.details(client, "discovery")}

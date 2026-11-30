@@ -1,3 +1,4 @@
+import json
 import secrets
 import threading
 import time
@@ -33,26 +34,29 @@ _lock = threading.Lock()
 
 
 HIDDEN = "[hidden]"
+MAX_CLAIMS = 50
 
 
-def scrub(value: Any, hidden: Iterable[Optional[str]]) -> Any:
-    hidden = [h for h in hidden if isinstance(h, str) and h]
-    if isinstance(value, str):
-        for secret in hidden:
-            value = value.replace(secret, HIDDEN)
+def shown(value: Any, hidden: Iterable[Optional[str]], limit: int = 500) -> Any:
+    if value is None or isinstance(value, (bool, int, float)):
         return value
-    if isinstance(value, dict):
-        return {k: scrub(v, hidden) for k, v in value.items()}
-    if isinstance(value, list):
-        return [scrub(v, hidden) for v in value]
-    return value
+    text = value if isinstance(value, str) else json.dumps(value, default=str)
+    for secret in sorted((h for h in hidden if isinstance(h, str) and h), key=len, reverse=True):
+        text = text.replace(secret, HIDDEN)
+    return text[:limit]
 
 
-def details(client: OAuth2Client, step: str, **extra) -> Dict[str, Any]:
+def details(client: OAuth2Client, step: str, hidden: Iterable[Optional[str]] = (), *,
+            claims: Optional[Dict[str, Any]] = None, **extra) -> Dict[str, Any]:
+    hidden = [client.client_secret, *hidden]
     out = {"step": step, "issuer_url": client.issuer_url, "authorization_url": client.authorization_url,
            "token_url": client.token_url, "userinfo_url": client.userinfo_url, "redirect_uri": client.redirect_uri,
            "scopes": " ".join(client.scopes), "client_id": client.client_id}
     out.update({k: v for k, v in extra.items() if v is not None})
+    out = {k: shown(v, hidden) for k, v in out.items()}
+    if claims is not None:
+        out["claims"] = {shown(str(k), hidden, 100): shown(v, hidden, 300)
+                         for k, v in list(claims.items())[:MAX_CLAIMS]}
     return out
 
 

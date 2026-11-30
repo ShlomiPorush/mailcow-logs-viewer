@@ -2,7 +2,6 @@ import base64
 import binascii
 import hashlib
 import hmac
-import json
 import logging
 import secrets
 import re
@@ -130,7 +129,7 @@ _TEST_STATE_RE = re.compile(r"test\.([A-Za-z0-9_-]{43})\.(\d{1,12})\.([A-Za-z0-9
 TEST_ENDED = "This sign-in test has ended. Start it again from Settings."
 TEST_DONE_PAGE = ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Sign-in test</title></head>"
                   "<body><p>The sign-in test is done. Close this tab and go back to Settings.</p></body></html>")
-_MAX_CLAIMS = 50
+TOKEN_FIELDS = ("access_token", "refresh_token", "id_token")
 
 
 def _test_state_signature(nonce: str, test_id: str, expires: str) -> str:
@@ -143,36 +142,34 @@ def _test_state(nonce: str, test_id: str) -> str:
     return f"{TEST_STATE_PREFIX}{test_id}.{expires}.{_test_state_signature(nonce, test_id, expires)}"
 
 
-def _claim(value):
-    if isinstance(value, (bool, int, float)) or value is None:
-        return value
-    text = value if isinstance(value, str) else json.dumps(value, default=str)
-    return text[:300]
+def _test_failure(test: sign_in_tests.SignInTest, step: str, message: str, hidden=(), **extra) -> dict:
+    return {"ok": False, "message": sign_in_tests.shown(message, [test.client.client_secret, *hidden]),
+            "details": sign_in_tests.details(test.client, step, hidden, **extra)}
 
 
-def _test_failure(test: sign_in_tests.SignInTest, step: str, message: str, **extra) -> dict:
-    return {"ok": False, "message": message, "details": sign_in_tests.details(test.client, step, **extra)}
-
-
-def _tested_access(test: sign_in_tests.SignInTest, user_info: dict) -> dict:
+def _tested_access(test: sign_in_tests.SignInTest, user_info: dict, hidden: list) -> dict:
     ref = user_access.oauth2_ref(user_info)
     email = ref["email"]
+    who = email or "This person"
     from ..database import SessionLocal
     db = SessionLocal()
     try:
         access, _ = user_access.oauth2_access(
             db, email, ref["unverified"] and not test.candidate.oauth2_trust_unverified_email)
     except user_access.AccessEnded:
-        claims = {str(k)[:100]: _claim(v) for k, v in list(user_info.items())[:_MAX_CLAIMS]}
-        return _test_failure(test, "access", f"{email or 'This person'} signed in, but would not get in: their "
-                             "user entry is disabled, or people who are not on the list have no access.",
-                             claims=claims)
+        return _test_failure(test, "access", f"{who} signed in, but would not get in: their user entry is "
+                             "disabled, or people who are not on the list have no access.", hidden, claims=user_info)
     finally:
         db.close()
-    return {"ok": True, "message": f"Signed in as {email}." if email else f"Signed in, but {test.provider} "
-            "sent no email address, so the access for everyone else applies.",
-            "email": email, "unverified": ref["unverified"], "access": access,
-            "access_label": user_access.ACCESS_LABELS.get(access, access)}
+    label = user_access.ACCESS_LABELS.get(access, access)
+    if access != user_access.ADMIN and not test.candidate.is_basic_auth_enabled:
+        return _test_failure(test, "access", f"{who} signed in, but would get {label}. Basic Auth is off, so this "
+                             "account must be an admin. Keep Basic Auth on, or make it an admin under Users.",
+                             hidden, claims=user_info)
+    message = f"Signed in as {email}." if email else (f"Signed in, but {test.provider} sent no email address, "
+                                                       "so the access for everyone else applies.")
+    return {"ok": True, "message": sign_in_tests.shown(message, [test.client.client_secret, *hidden]),
+            "email": email, "unverified": ref["unverified"], "access": access, "access_label": label}
 
 
 def _test_page(state: str, request: Request) -> HTMLResponse:
@@ -194,15 +191,15 @@ async def _finish_sign_in_test(request: Request, state: str, code: Optional[str]
             or not hmac.compare_digest(signature, _test_state_signature(nonce, test_id, expires))
             or not _consume_oauth_state(state, expires)):
         return _test_page(state, request)
-    hidden = [test.client.client_secret, code]
+    hidden = [code]
 
     def report(result: dict) -> HTMLResponse:
-        sign_in_tests.finish(test, sign_in_tests.scrub(result, hidden))
+        sign_in_tests.finish(test, result)
         return _test_page(state, request)
 
     if error:
-        return report(_test_failure(test, "provider", f"{test.provider} refused the sign-in.", error=str(error)[:500],
-                                    error_description=str(error_description or "")[:500] or None))
+        return report(_test_failure(test, "provider", f"{test.provider} refused the sign-in.", hidden,
+                                    error=error, error_description=error_description))
     if not code:
         return report(_test_failure(test, "provider", f"{test.provider} sent no sign-in code back."))
     try:
@@ -210,22 +207,23 @@ async def _finish_sign_in_test(request: Request, state: str, code: Optional[str]
     except OAuth2ClientError as e:
         return report(_test_failure(
             test, "token", f"{test.provider} did not accept the sign-in code. Check the client ID, the client "
-            "secret and the redirect URI.", status=e.status, error=e.error, error_description=e.error_description,
-            reason=None if e.status else str(e)[:500]))
+            "secret and the redirect URI.", hidden, status=e.status, error=e.error,
+            error_description=e.error_description, reason=None if e.status else str(e)))
     if isinstance(token_data, dict):
-        hidden.extend(v for v in token_data.values() if isinstance(v, str) and len(v) >= 16)
+        hidden.extend(v for k, v in token_data.items() if isinstance(v, str)
+                      and (k in TOKEN_FIELDS or len(v) >= 16))
     access_token = token_data.get("access_token") if isinstance(token_data, dict) else None
     if not access_token:
-        return report(_test_failure(test, "token", f"{test.provider} sent no access token."))
+        return report(_test_failure(test, "token", f"{test.provider} sent no access token.", hidden))
     try:
         user_info = await test.client.get_user_info(access_token)
         if not isinstance(user_info, dict):
             raise OAuth2ClientError("UserInfo answer is not a JSON object")
     except OAuth2ClientError as e:
         return report(_test_failure(
-            test, "userinfo", f"{test.provider} did not send the user's details.", status=e.status, error=e.error,
-            error_description=e.error_description, reason=None if e.status else str(e)[:500]))
-    return report(await run_in_threadpool(_tested_access, test, user_info))
+            test, "userinfo", f"{test.provider} did not send the user's details.", hidden, status=e.status,
+            error=e.error, error_description=e.error_description, reason=None if e.status else str(e)))
+    return report(await run_in_threadpool(_tested_access, test, user_info, hidden))
 
 
 def _oauth_redirect(url: str, state: str, request: Request) -> RedirectResponse:

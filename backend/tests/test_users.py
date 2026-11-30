@@ -834,6 +834,31 @@ def test_the_claims_of_a_refused_person_hide_the_tokens(tester):
     assert result["details"]["claims"] == {"email": "dave@example.com", "echo": "Bearer [hidden]"}
 
 
+def test_hiding_secrets_covers_claim_names_and_keeps_the_tested_identity(tester):
+    admin = _admin()
+    _set_default(admin, "none")
+    tester.who.update({TEST_SECRET: "x"})
+    test_id, state = _start_test(admin)
+    admin.get("/api/auth/callback", params={"state": state, "code": "dave"}, follow_redirects=False)
+    result = admin.get(f"/api/settings/test/oauth2/{test_id}").json()
+    assert result["ok"] is False and "[hidden]@example.com" in result["message"]
+    assert result["details"]["claims"] == {"email": "[hidden]@example.com", "[hidden]": "x"}
+    _set_default(admin, "admin")
+    test_id, state = _start_test(admin)
+    admin.get("/api/auth/callback", params={"state": state, "code": "dave"}, follow_redirects=False)
+    result = admin.get(f"/api/settings/test/oauth2/{test_id}").json()
+    assert result["ok"] is True and result["email"] == "dave@example.com"
+
+
+def test_with_basic_auth_off_a_test_that_is_not_admin_fails_with_its_details(tester):
+    admin = _admin()
+    _set_default(admin, "viewer")
+    _, result = _run_test(admin, _test_form(basic_auth_enabled=False))
+    assert result["ok"] is False and result["details"]["step"] == "access"
+    assert "would get Viewer. Basic Auth is off" in result["message"]
+    assert result["details"]["claims"] == {"email": "dave@example.com"}
+
+
 def test_a_failed_discovery_shows_the_providers_status(tester):
     r = _admin().post("/api/settings/test/oauth2", json=_test_form(
         oauth2_use_oidc_discovery=True, oauth2_issuer_url="https://id.example.com", oauth2_authorization_url="",
