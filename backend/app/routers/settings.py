@@ -966,11 +966,15 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
             update={k: v for k, v in allowed.items() if k not in locked}))
         if problem:
             raise HTTPException(status_code=400, detail=problem)
-        if _changes_admin_sign_in(allowed, before):
-            try:
+        try:
+            if _changes_admin_sign_in(allowed, before):
                 users_store.check_sign_in_settings(db, before, allowed)
-            except users_store.UserError as e:
-                raise HTTPException(status_code=e.status, detail=e.detail)
+            trust_key = "oauth2_trust_unverified_email"
+            users_store.check_own_admin_kept(
+                db, getattr(getattr(request, "state", None), "principal", None),
+                allowed[trust_key] if trust_key in allowed and trust_key not in locked else getattr(before, trust_key))
+        except users_store.UserError as e:
+            raise HTTPException(status_code=e.status, detail=e.detail)
         prev_sign_in = _session_bound_values(before)
         sync_was_on, switches_before = rspamd_sync_on(), _spam_list_switches()
         save_config_overrides_to_db(db, allowed)

@@ -762,6 +762,63 @@ def test_an_oauth2_login_stores_the_normalized_email(provider):
     assert record["principal"] == {"kind": "oauth2", "email": "dave@example.com", "unverified": True}
 
 
+def test_an_unverified_address_matches_its_entry_only_while_trusted(oauth2, monkeypatch):
+    admin = _admin()
+    _set_default(admin, "viewer")
+    row = _add(admin, "carol@example.com", "admin", kind="oauth2")
+    _add(admin, "erin@example.com", "admin", kind="oauth2")
+    carol = _oauth2_client("carol@example.com", False)
+    erin = _oauth2_client("erin@example.com", True)
+    assert carol.get("/api/auth/status").json()["is_admin"] is False
+    assert carol.get("/api/users").status_code == 403
+
+    monkeypatch.setattr(settings._inner, "oauth2_trust_unverified_email", True)
+    assert carol.get("/api/auth/status").json()["is_admin"] is True
+    you = carol.get("/api/users").json()["you"]
+    assert you == {"kind": "oauth2", "user_id": row["id"], "via_default": False, "email": "carol@example.com"}
+
+    monkeypatch.setattr(settings._inner, "oauth2_trust_unverified_email", False)
+    assert carol.get("/api/auth/status").json()["is_admin"] is False
+    assert erin.get("/api/auth/status").json()["is_admin"] is True
+
+
+def test_turning_trust_off_is_refused_when_it_removes_your_own_admin(oauth2, refused_saves_only, monkeypatch):
+    monkeypatch.setenv("OAUTH2_CLIENT_SECRET", secrets.token_hex(16))
+    admin = _admin()
+    _set_default(admin, "viewer")
+    _add(admin, "carol@example.com", "admin", kind="oauth2")
+    monkeypatch.setattr(settings._inner, "oauth2_trust_unverified_email", True)
+    carol = _oauth2_client("carol@example.com", False)
+    r = carol.put("/api/settings", json={"oauth2_trust_unverified_email": False})
+    assert r.status_code == 409 and r.json()["detail"] == users_store.OWN_ADMIN_LOST
+    assert carol.get("/api/auth/status").json()["is_admin"] is True
+
+
+def test_switching_trust_is_allowed_only_for_someone_who_stays_admin(oauth2):
+    from app.database import get_db_context
+    admin = _admin()
+    _set_default(admin, "viewer")
+    _add(admin, "carol@example.com", "admin", kind="oauth2")
+    _add(admin, "frank@example.com", "viewer", kind="oauth2")
+
+    def principal(email, unverified):
+        return user_access.Principal("oauth2", True, frozenset(), email=email, email_unverified=unverified)
+
+    with get_db_context() as db:
+        users_store.check_own_admin_kept(db, user_access.builtin_admin(), False)
+        users_store.check_own_admin_kept(db, principal("carol@example.com", False), False)
+        users_store.check_own_admin_kept(db, principal("carol@example.com", True), True)
+        with pytest.raises(users_store.UserError):
+            users_store.check_own_admin_kept(db, principal("carol@example.com", True), False)
+    _set_default(admin, "admin")
+    with get_db_context() as db:
+        users_store.check_own_admin_kept(db, principal("dave@example.com", True), False)
+        users_store.check_own_admin_kept(db, principal("dave@example.com", True), True)
+        users_store.check_own_admin_kept(db, principal("frank@example.com", True), False)
+        with pytest.raises(users_store.UserError):
+            users_store.check_own_admin_kept(db, principal("frank@example.com", True), True)
+
+
 def test_an_edit_on_an_older_copy_is_refused(people):
     admin = _admin()
     row = _add(admin)

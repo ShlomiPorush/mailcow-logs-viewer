@@ -332,6 +332,10 @@ class Settings(BaseSettings):
         default=True,
         description="Enable OIDC discovery (uses .well-known/openid-configuration)"
     )
+    oauth2_trust_unverified_email: bool = Field(
+        default=False,
+        description="Match users on the list even when the provider reports email_verified=false"
+    )
     cors_allowed_origins: str = Field(
         default="",
         description="Comma-separated exact origins (scheme://host[:port]) that may call the API "

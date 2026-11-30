@@ -29,6 +29,7 @@ STALE_DEFAULT = "Someone else changed the OAuth2 default access. Reload and try 
 NO_VIEW = "Select View for at least one area."
 NOT_FOUND = "This user no longer exists. Reload the user list."
 BUSY = "Too many sign-in attempts at once. Try again in a moment."
+OWN_ADMIN_LOST = "This change takes away your own admin access. Ask another admin to make it."
 
 
 class UserError(Exception):
@@ -163,7 +164,7 @@ def you(db: Session, principal) -> Dict[str, Any]:
         return {"kind": "local", "user_id": principal.user_id, "via_default": False, "email": None}
     entry = None
     email = None
-    if principal.email and not principal.email_unverified:
+    if principal.email and access.entries_match(principal.email_unverified):
         email = principal.email
         entry = db.query(User.id).filter(User.kind == "oauth2", User.email_norm == email).scalar()
     return {"kind": "oauth2", "user_id": entry, "via_default": entry is None, "email": email}
@@ -330,6 +331,19 @@ def check_sign_in_settings(db: Session, before, allowed: Dict[str, Any]) -> None
             for reading in (sign_in_before, sign_in_now())):
         db.rollback()
         raise UserError(409, NO_ADMIN_LEFT)
+
+
+def check_own_admin_kept(db: Session, principal, trust_after: bool) -> None:
+    if principal is None or principal.kind != "oauth2":
+        return
+    unverified_after = principal.email_unverified and not trust_after
+    try:
+        stays_admin = access.oauth2_access(db, principal.email or "", unverified_after)[0] == access.ADMIN
+    except access.AccessEnded:
+        stays_admin = False
+    if not stays_admin:
+        db.rollback()
+        raise UserError(409, OWN_ADMIN_LOST)
 
 
 def verify_sign_in(username: str, password: str) -> Optional[Dict[str, Any]]:
