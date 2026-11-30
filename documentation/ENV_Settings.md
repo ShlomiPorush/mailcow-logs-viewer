@@ -132,6 +132,7 @@ The names are `netfilter` (Security), `queue`, `quarantine`, `suppressions`, `rs
 | `OAUTH2_CLIENT_SECRET` | Unset | Required while OAuth2 is on: without it, the app does not start and the Settings page does not save. |
 | `OAUTH2_REDIRECT_URI` | Unset | Callback address, exactly as registered with the provider, such as `https://logs.example.com/api/auth/callback`. |
 | `OAUTH2_SCOPES` | `openid profile email` | Scopes, separated by spaces. |
+| `OAUTH2_TRUST_UNVERIFIED_EMAIL` | `false` | Users on the list match even when the provider reports `email_verified: false`. Turn on only if people cannot set their own address at the provider. |
 | `SESSION_SECRET_KEY` | Empty | Signs the session cookie. Empty uses a temporary key for each run. Set a long random value, for example from `openssl rand -hex 32`. Sessions live in memory, so a restart signs everyone out either way. |
 | `SESSION_EXPIRY_HOURS` | `24` | Longest session in hours, counted from sign-in whatever the activity. A shorter value applies to open sessions at once; a longer one applies in full from the next sign-in. |
 | `SESSION_IDLE_ENABLED` | `false` | Sign out a browser session after a period without activity. Only typing, clicking, scrolling with the wheel and touching count; pages that refresh by themselves do not. |

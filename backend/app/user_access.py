@@ -154,6 +154,10 @@ def session_ref(record: Dict[str, Any]) -> Dict[str, Any]:
     return record["principal"]
 
 
+def entries_match(unverified: bool) -> bool:
+    return not unverified or settings.oauth2_trust_unverified_email
+
+
 def _stored_default(value: Optional[str]) -> str:
     if value is None:
         return ADMIN
@@ -192,7 +196,7 @@ def resolve(db, ref: Optional[Dict[str, Any]], name: Optional[str] = None) -> Pr
                          row.id, row.auth_version)
     if kind == "oauth2":
         email = ref.get("email") or ""
-        access, stored = oauth2_access(db, email, bool(ref.get("unverified")))
+        access, stored = oauth2_access(db, email, not entries_match(bool(ref.get("unverified"))))
         return Principal("oauth2", access == ADMIN, scopes_for(access, stored), name or email or None,
                          email=email, email_unverified=bool(ref.get("unverified")))
     raise AccessEnded()

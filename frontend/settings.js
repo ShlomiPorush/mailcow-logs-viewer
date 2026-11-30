@@ -51,6 +51,7 @@ const SETTINGS_LABEL_OVERRIDES = {
     oauth2_redirect_uri: 'Redirect URI',
     oauth2_scopes: 'Scopes',
     oauth2_use_oidc_discovery: 'Discover endpoints automatically',
+    oauth2_trust_unverified_email: 'Trust unverified email addresses',
     session_secret_key: 'Session signing key',
     session_max_entries: 'Maximum active sessions',
     smtp_enabled: 'Enable email delivery',
@@ -279,6 +280,7 @@ var SETTINGS_FIELD_DESCRIPTIONS = {
     auth_max_failure_clients: 'Tracks failed Basic Auth sign-ins by IP address. Lower values make it easier to evade limits by switching addresses.',
     oauth2_enabled: 'Uses an external sign-in provider.',
     oauth2_provider_name: 'Shown on the sign-in button.',
+    oauth2_trust_unverified_email: 'Users on the list match even when the provider has not verified their address. Turn on only if people cannot set their own address at the provider.',
     oauth2_issuer_url: 'Use the issuer URL from your provider.',
     oauth2_redirect_uri: 'Must match the redirect URI registered with your provider.',
     session_secret_key: 'Changing this key signs out other users, cancels OAuth2 sign-ins in progress and disconnects all agents. Each agent must be connected again.',
@@ -536,7 +538,8 @@ const SETTINGS_LOG_CHOICES = { hard: ['suppress', 'delete'], soft: ['count', 'su
 const SETTINGS_SYNC_TWINS = { hard: { suppress: 'delete' }, soft: { queue: 'queue_delete', count: 'ignore', suppress: 'ignore' } };
 const SETTINGS_FIELD_NEEDS = {
     session_idle_timeout_minutes: 'session_idle_enabled',
-    oauth2_provider_name: 'oauth2_enabled'
+    oauth2_provider_name: 'oauth2_enabled',
+    oauth2_trust_unverified_email: 'oauth2_enabled'
 };
 
 function settingsShowNeeds(root) {
@@ -1400,7 +1403,7 @@ var SETTINGS_EDIT_TABS = [
     {
         id: 'auth', label: 'Authentication', description: 'Choose how users sign in and how long they stay signed in.', groups: [
             { label: 'Basic Auth', intro: 'Changing sign-in methods, credentials or provider endpoints signs out other users and disconnects agents.', keys: ['basic_auth_enabled', 'auth_username', 'auth_password', 'auth_max_failure_clients'] },
-            { label: 'OAuth2 / OIDC', keys: ['oauth2_enabled', 'oauth2_provider_name'] },
+            { label: 'OAuth2 / OIDC', keys: ['oauth2_enabled', 'oauth2_provider_name', 'oauth2_trust_unverified_email'] },
             { label: 'Endpoint discovery', needs: 'oauth2_enabled', keys: ['oauth2_issuer_url', 'oauth2_use_oidc_discovery'] },
             { label: 'Manual endpoints', needs: 'oauth2_enabled', keys: ['oauth2_authorization_url', 'oauth2_token_url', 'oauth2_userinfo_url'] },
             { label: 'Provider credentials', needs: 'oauth2_enabled', keys: ['oauth2_client_id', 'oauth2_client_secret', 'oauth2_redirect_uri', 'oauth2_scopes'] },
