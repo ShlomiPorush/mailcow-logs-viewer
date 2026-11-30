@@ -217,7 +217,7 @@ networks:
 
 Keep the `mailcow-logs-network` definition for the database. Set `FORWARDED_ALLOW_IPS` to the Traefik container's address on the `traefik` network.
 
-Traefik sends requests only to a healthy container. Docker runs the first health check about 30 seconds after the container starts, so until then Traefik answers with its own error, often a 404. After that it shows the page that follows a database update.
+Traefik sends requests only to a healthy container. Until Docker's first health check passes, a few seconds after the container starts, Traefik answers with its own error, often a 404. Then it shows the page that follows a database update.
 
 ## Behind a sign-in proxy
 

@@ -219,8 +219,8 @@ Until the start is done, `/api/health` answers `"status": "starting"`. When the
 container runs alone, as in an update with downtime or a plain
 `docker compose up -d`, it answers 200, so a proxy that sends requests only to
 healthy containers, such as the Traefik recipe in [Reverse Proxy](Reverse_Proxy.md),
-shows the page too, from Docker's first health check about 30 seconds after the
-start. While another container of the app still runs, as in an update without
+shows the page too, once Docker's first health check passes a few seconds after
+the start. While another container of the app still runs, as in an update without
 downtime, it answers 503, so `docker rollout` keeps sending requests to the
 running container until the new one is ready.
 
