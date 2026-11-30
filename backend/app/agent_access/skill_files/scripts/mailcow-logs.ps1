@@ -136,8 +136,6 @@ function Get-Issuer([string]$raw) {
 }
 
 function Read-Address([string]$dir) {
-  if (-not [IO.Directory]::Exists($dir)) { return '' }
-  Protect-Dir $dir
   $file = Join-Path $dir $AddressFile
   if (-not (Test-Path -LiteralPath $file)) { return '' }
   Test-PlainFile $file

@@ -69,9 +69,9 @@ def update_notice(sent: Optional[str], base: str) -> Optional[str]:
                 "The connection is kept.")
     return (f"A newer mailcow-logs skill is available at {base}/agents/skill/. Go on with your task, and tell the "
             "person in one line. Install it again from there only if an agent installed this copy from there (you "
-            "know it, or the person confirms it). Otherwise do not change its folder. A copy whose folder "
-            "holds an .install-id file tied its connection to that folder: after installing over it, connect again, "
-            "and the person approves once more.")
+            "know it, or the person confirms it). Otherwise do not change its folder. If the new copy then answers "
+            "not_connected, connect again: older copies tied their connection to their folder, so the person "
+            "approves once more.")
 
 
 def sentence(base: str) -> str:
@@ -97,8 +97,8 @@ the person confirms it), and then replace only these files. Any other copy, from
 is: leave its folder alone and connect it with `{SKILL_NAME} connect --url "{base}"`.
 
 The connection lives in the user's profile, not in the skill's folder, so installing again needs no new approval.
-Only a copy whose folder holds an `.install-id` file tied its connection to that folder: after installing over it,
-run `{SKILL_NAME} connect --url "{base}"` and the person approves once more.
+Older copies tied their connection to their folder: if the new copy answers `not_connected`, run
+`{SKILL_NAME} connect --url "{base}"` and the person approves once more.
 
 Then read `{SKILL_NAME}/SKILL.md` now, without waiting for skills to reload, and follow its Connecting steps.
 Show the person the link and the code that `{SKILL_NAME} connect` prints in the reply that ends your turn.

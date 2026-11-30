@@ -174,7 +174,7 @@ issuer_of() {
     "" | *[!a-z0-9.:-]* | :* | *:*:*) return 1 ;;
     *) name=${hostpart%%:*} port=${hostpart#"$name"} ;;
   esac
-  case "$port" in "") ;; :*[!0-9]* | : | :??????*) return 1 ;; esac
+  case "$port" in "") ;; :*[!0-9]* | : | :0* | :??????*) return 1 ;; esac
   if [ "$PROTO" = http ]; then
     case "$name" in 127.0.0.1 | localhost | "[::1]") ;; *) BAD="The address must start with https:// (http only for this computer)." && return 1 ;; esac
   fi
@@ -184,8 +184,6 @@ issuer_of() {
 
 read_kept() {
   KEPT=""
-  [ -d "$DIR" ] || [ -L "$DIR" ] || return 0
-  secure_dir
   f="$DIR/address"
   [ -e "$f" ] || [ -L "$f" ] || return 0
   { [ -f "$f" ] && [ ! -L "$f" ]; } || fail insecure_credentials "$f must be a plain file."

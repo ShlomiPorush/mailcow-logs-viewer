@@ -184,13 +184,6 @@ function issuerOf(raw) {
 function keptAddress(dir) {
   const file = path.join(dir, ADDRESS)
   try {
-    fs.lstatSync(dir)
-  } catch (e) {
-    if (e.code === "ENOENT") return ""
-    throw e
-  }
-  secureDir(dir)
-  try {
     checkFile(file)
     return fs.readFileSync(file, "utf8").replace(/[\r\n]+$/, "")
   } catch (e) {

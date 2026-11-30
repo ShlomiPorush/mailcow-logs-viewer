@@ -31,11 +31,12 @@ function fakeServer() {
       if (url.pathname === "/.well-known/oauth-authorization-server") return send(200, { issuer: state.base })
       if (url.pathname === "/oauth/device") {
         const device = token()
+        const code = randomBytes(4).toString("hex").toUpperCase().replace(/^(.{4})/, "$1-")
         state.devices.set(device, form.get("client_label"))
         return send(200, {
           device_code: device,
-          user_code: "BCDF-GHJK",
-          verification_uri_complete: `${state.base}/device?code=BCDF-GHJK`,
+          user_code: code,
+          verification_uri_complete: `${state.base}/device?code=${code}`,
           expires_in: 600,
           interval: 1,
         })
@@ -227,7 +228,11 @@ for (const impl of IMPLS) {
     test("an address that is not a plain origin is refused", async () => {
       const skill = copySkill(`${impl}-unsafe`)
       const user = home(`${impl}-unsafe`)
-      for (const address of ["https://a$(id).example.com", "https://logs.example.com:8a", "https://logs.example.com/x"]) {
+      for (const address of [
+        "https://a$(id).example.com",
+        "https://logs.example.com:8a",
+        "https://logs.example.com/x",
+      ]) {
         const r = await run(impl, skill, user, ["status", "--url", address])
         assert.equal(r.json?.error, "insecure_url", `${address}: ${r.stdout}${r.stderr}`)
       }
