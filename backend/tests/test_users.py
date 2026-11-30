@@ -790,15 +790,16 @@ def test_turning_trust_off_is_refused_when_it_removes_your_own_admin(oauth2, ref
     monkeypatch.setattr(settings._inner, "oauth2_trust_unverified_email", True)
     carol = _oauth2_client("carol@example.com", False)
     r = carol.put("/api/settings", json={"oauth2_trust_unverified_email": False})
-    assert r.status_code == 409 and r.json()["detail"] == users_store.OWN_ADMIN_NEEDS_TRUST
+    assert r.status_code == 409 and r.json()["detail"] == users_store.OWN_ADMIN_LOST
     assert carol.get("/api/auth/status").json()["is_admin"] is True
 
 
-def test_turning_trust_off_is_allowed_for_anyone_who_stays_admin(oauth2):
+def test_switching_trust_is_allowed_only_for_someone_who_stays_admin(oauth2):
     from app.database import get_db_context
     admin = _admin()
     _set_default(admin, "viewer")
     _add(admin, "carol@example.com", "admin", kind="oauth2")
+    _add(admin, "frank@example.com", "viewer", kind="oauth2")
 
     def principal(email, unverified):
         return user_access.Principal("oauth2", True, frozenset(), email=email, email_unverified=unverified)
@@ -812,6 +813,10 @@ def test_turning_trust_off_is_allowed_for_anyone_who_stays_admin(oauth2):
     _set_default(admin, "admin")
     with get_db_context() as db:
         users_store.check_own_admin_kept(db, principal("dave@example.com", True), False)
+        users_store.check_own_admin_kept(db, principal("dave@example.com", True), True)
+        users_store.check_own_admin_kept(db, principal("frank@example.com", True), False)
+        with pytest.raises(users_store.UserError):
+            users_store.check_own_admin_kept(db, principal("frank@example.com", True), True)
 
 
 def test_an_edit_on_an_older_copy_is_refused(people):

@@ -29,8 +29,7 @@ STALE_DEFAULT = "Someone else changed the OAuth2 default access. Reload and try 
 NO_VIEW = "Select View for at least one area."
 NOT_FOUND = "This user no longer exists. Reload the user list."
 BUSY = "Too many sign-in attempts at once. Try again in a moment."
-OWN_ADMIN_NEEDS_TRUST = ("Turning this off removes your own admin access, because your sign-in provider has not "
-                         "verified your email address. Ask another admin to change it, or verify your address first.")
+OWN_ADMIN_LOST = "This change takes away your own admin access. Ask another admin to make it."
 
 
 class UserError(Exception):
@@ -335,15 +334,16 @@ def check_sign_in_settings(db: Session, before, allowed: Dict[str, Any]) -> None
 
 
 def check_own_admin_kept(db: Session, principal, trust_after: bool) -> None:
-    if trust_after or principal is None or principal.kind != "oauth2" or not principal.email_unverified:
+    if principal is None or principal.kind != "oauth2":
         return
+    unverified_after = principal.email_unverified and not trust_after
     try:
-        stays_admin = access.oauth2_access(db, principal.email or "", True)[0] == access.ADMIN
+        stays_admin = access.oauth2_access(db, principal.email or "", unverified_after)[0] == access.ADMIN
     except access.AccessEnded:
         stays_admin = False
     if not stays_admin:
         db.rollback()
-        raise UserError(409, OWN_ADMIN_NEEDS_TRUST)
+        raise UserError(409, OWN_ADMIN_LOST)
 
 
 def verify_sign_in(username: str, password: str) -> Optional[Dict[str, Any]]:
