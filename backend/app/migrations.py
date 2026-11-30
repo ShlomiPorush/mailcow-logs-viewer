@@ -884,8 +884,7 @@ def _revisions_unknown_to_this_release(cfg) -> list:
     return [revision for revision in current if revision not in known]
 
 
-def run_alembic_upgrade():
-    from alembic import command
+def alembic_config(database_url: str):
     from alembic.config import Config as AlembicConfig
 
     ini_path = Path(__file__).resolve().parent.parent / "alembic.ini"
@@ -894,9 +893,17 @@ def run_alembic_upgrade():
 
     cfg = AlembicConfig(str(ini_path))
     cfg.set_main_option("script_location", str(ini_path.parent / "alembic"))
-    from .config import settings
     # without %% a database password containing % breaks ConfigParser interpolation
-    cfg.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
+    cfg.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+    return cfg
+
+
+def run_alembic_upgrade():
+    from alembic import command
+    from .config import settings
+    from .startup import MigrationProgress
+
+    cfg = alembic_config(settings.database_url)
 
     unknown = _revisions_unknown_to_this_release(cfg)
     if unknown:
@@ -906,5 +913,6 @@ def run_alembic_upgrade():
         )
         return
 
+    cfg.attributes["progress"] = MigrationProgress()
     command.upgrade(cfg, "head")
     logger.info("Alembic schema is up to date")
