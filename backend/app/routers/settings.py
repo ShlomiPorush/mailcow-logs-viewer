@@ -1185,9 +1185,6 @@ async def start_oauth2_test(body: Dict[str, Any], db: Session = Depends(get_db))
     if "oauth2_enabled" in get_env_locked_keys() and not settings.oauth2_enabled:
         raise HTTPException(status_code=400, detail=OAUTH2_LOCKED_OFF)
     candidate = _oauth2_candidate(await run_in_threadpool(build_settings, db), body)
-    problem = sign_in_problem(candidate)
-    if problem:
-        raise HTTPException(status_code=400, detail=problem)
     client = OAuth2Client(candidate)
     if not client.is_configured():
         return {"ok": False, "message": "Fill in the client ID, the client secret, the redirect URI, and the issuer "
@@ -1219,7 +1216,7 @@ def oauth2_test_result(test_id: str):
         raise HTTPException(status_code=404, detail="This sign-in test has ended. Start it again.")
     if test.result is None:
         return {"done": False}
-    return {"done": True, **test.result}
+    return {"done": True, **{k: v for k, v in test.result.items() if k != "email"}}
 
 
 @router.post("/settings/test/imap", responses=documented(m.ConnectionTest, description="The test's outcome and its steps; a failed test is still 200"))

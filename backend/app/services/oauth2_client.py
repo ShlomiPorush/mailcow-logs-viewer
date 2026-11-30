@@ -25,8 +25,7 @@ def _provider_error(response: httpx.Response) -> Dict[str, Optional[str]]:
         return {"error": None, "error_description": None}
     if not isinstance(body, dict):
         return {"error": None, "error_description": None}
-    return {key: str(body[key])[:500] if body.get(key) is not None else None
-            for key in ("error", "error_description")}
+    return {key: str(body[key]) if body.get(key) is not None else None for key in ("error", "error_description")}
 
 
 class OAuth2Client:

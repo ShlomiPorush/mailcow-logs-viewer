@@ -805,7 +805,7 @@ def test_a_sign_in_test_shows_who_signed_in_and_creates_no_session(tester):
     tester.who["email_verified"] = False
     sessions = len(session_module._session_store)
     _, result = _run_test(admin)
-    assert result["done"] and result["ok"] and result["email"] == "dave@example.com"
+    assert result["done"] and result["ok"] and result["message"] == "Signed in as dave@example.com." and "email" not in result
     assert result["unverified"] is True and result["access"] == "viewer" and result["access_label"] == "Viewer"
     assert "details" not in result
     assert len(session_module._session_store) == sessions
@@ -847,7 +847,23 @@ def test_hiding_secrets_covers_claim_names_and_keeps_the_tested_identity(tester)
     test_id, state = _start_test(admin)
     admin.get("/api/auth/callback", params={"state": state, "code": "dave"}, follow_redirects=False)
     result = admin.get(f"/api/settings/test/oauth2/{test_id}").json()
-    assert result["ok"] is True and result["email"] == "dave@example.com"
+    from app.services import oauth2_sign_in_test
+    assert result["ok"] is True and oauth2_sign_in_test.find(test_id).result["email"] == "dave@example.com"
+
+
+def test_hiding_happens_before_json_and_before_shortening():
+    from app.services.oauth2_sign_in_test import shown
+    secret = 'a"b\\c' + secrets.token_hex(8)
+    nested = shown({"inner": [secret, {secret: 1}]}, [secret])
+    assert secret not in nested and 'a\\"b' not in nested and nested.count("[hidden]") == 2
+    assert secret[:5] not in shown("x" * 495 + secret, [secret])
+
+
+def test_a_sign_in_test_with_basic_auth_turning_on_needs_no_stored_password(tester, monkeypatch):
+    admin = _admin()
+    monkeypatch.setattr(settings._inner, "auth_password", "")
+    r = admin.post("/api/settings/test/oauth2", json=_test_form(basic_auth_enabled=True))
+    assert r.status_code == 200 and r.json()["ok"] is True
 
 
 def test_with_basic_auth_off_a_test_that_is_not_admin_fails_with_its_details(tester):

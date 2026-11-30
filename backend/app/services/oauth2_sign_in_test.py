@@ -37,12 +37,23 @@ HIDDEN = "[hidden]"
 MAX_CLAIMS = 50
 
 
+def _hide(value: Any, secrets_first: list) -> Any:
+    if isinstance(value, str):
+        for secret in secrets_first:
+            value = value.replace(secret, HIDDEN)
+        return value
+    if isinstance(value, dict):
+        return {_hide(str(k), secrets_first): _hide(v, secrets_first) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_hide(v, secrets_first) for v in value]
+    return value
+
+
 def shown(value: Any, hidden: Iterable[Optional[str]], limit: int = 500) -> Any:
     if value is None or isinstance(value, (bool, int, float)):
         return value
+    value = _hide(value, sorted((h for h in hidden if isinstance(h, str) and h), key=len, reverse=True))
     text = value if isinstance(value, str) else json.dumps(value, default=str)
-    for secret in sorted((h for h in hidden if isinstance(h, str) and h), key=len, reverse=True):
-        text = text.replace(secret, HIDDEN)
     return text[:limit]
 
 
