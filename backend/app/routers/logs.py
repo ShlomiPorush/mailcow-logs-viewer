@@ -250,7 +250,7 @@ def get_rspamd_logs(
     limit: int = Query(50, ge=1, le=500),
     search: Optional[str] = Query(None),
     sender: Optional[str] = Query(None),
-    direction: Optional[str] = Query(None, regex="^(inbound|outbound|internal|unknown)$"),
+    direction: Optional[str] = Query(None, pattern="^(inbound|outbound|internal|unknown)$"),
     min_score: Optional[float] = Query(None),
     max_score: Optional[float] = Query(None),
     action: Optional[str] = Query(None),
