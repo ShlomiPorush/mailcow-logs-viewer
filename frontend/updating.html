@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Updating the database | mailcow Logs Viewer</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' width='58' height='58' rx='14' fill='%230f172a'/%3E%3Crect x='12' y='15' width='31' height='5' rx='2.5' fill='%23e2e8f0'/%3E%3Crect x='12' y='26' width='26' height='5' rx='2.5' fill='%2394a3b8'/%3E%3Crect x='12' y='37' width='20' height='5' rx='2.5' fill='%2364748b'/%3E%3Ccircle cx='39' cy='38' r='12' fill='%230f172a' stroke='%2322c55e' stroke-width='5'/%3E%3Cpath d='M48 47l8 8' fill='none' stroke='%2322c55e' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='39' cy='38' r='3' fill='%23f8fafc'/%3E%3C/svg%3E">
+    <meta name="theme-color" content="#0f172a">
+    <script>
+        function initDarkMode() {
+            const theme = localStorage.getItem('theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.classList.toggle('dark', theme === 'dark' || (!theme && prefersDark));
+        }
+
+        initDarkMode();
+    </script>
+    <style>
+        :root {
+            --ui-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Hebrew', sans-serif;
+            --ui-fs: 14px;
+            --ui-fs-sm: 12.5px;
+            --ui-h1: 28px;
+            --ui-bg: #FFFFFF;
+            --ui-ink: #111814;
+            --ui-muted: #5E6863;
+            --ui-accent: #111814;
+            color-scheme: light;
+        }
+
+        .dark {
+            --ui-bg: #0E1110;
+            --ui-ink: #F2F5F3;
+            --ui-muted: #97A29C;
+            --ui-accent: #F2F5F3;
+            color-scheme: dark;
+        }
+
+        body {
+            box-sizing: border-box;
+            min-height: 100vh;
+            min-height: 100dvh;
+            margin: 0;
+            padding: 16px;
+            display: flex;
+            background: var(--ui-bg);
+            color: var(--ui-ink);
+            font-family: var(--ui-font);
+            font-size: var(--ui-fs);
+            line-height: 1.5;
+        }
+
+        .ui-updating {
+            width: 100%;
+            max-width: 400px;
+            margin: auto;
+            padding: 0 8px;
+            text-align: center;
+        }
+
+        .ui-updating-logo {
+            display: block;
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 14px;
+        }
+
+        .ui-updating h1 {
+            margin: 0;
+            font-size: var(--ui-h1);
+            line-height: 1.1;
+            font-weight: 800;
+            letter-spacing: -.035em;
+        }
+
+        .ui-updating-step {
+            margin: 22px 0 0;
+            font-size: 15px;
+            font-weight: 650;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .ui-updating-detail {
+            margin: 6px 0 0;
+            color: var(--ui-muted);
+            overflow-wrap: anywhere;
+        }
+
+        .ui-updating-bar {
+            height: 6px;
+            margin: 18px 0 0;
+            border-radius: 6px;
+            background: color-mix(in srgb, var(--ui-ink) 10%, transparent);
+            overflow: hidden;
+        }
+
+        .ui-updating-bar > i {
+            display: block;
+            width: 0;
+            height: 100%;
+            border-radius: inherit;
+            background: var(--ui-accent);
+            transition: width .2s ease;
+        }
+
+        .ui-updating-bar.ui-busy > i {
+            width: 30%;
+            animation: ui-updating-busy 1.4s ease infinite;
+        }
+
+        @keyframes ui-updating-busy {
+            from { transform: translateX(-100%); }
+            to { transform: translateX(340%); }
+        }
+
+        .ui-updating-note {
+            margin: 14px 0 0;
+            color: var(--ui-muted);
+            font-size: var(--ui-fs-sm);
+        }
+    </style>
+</head>
+<body>
+    <main class="ui-updating">
+        <svg class="ui-updating-logo" viewBox="0 0 64 64" aria-hidden="true">
+            <rect x="3" y="3" width="58" height="58" rx="14" fill="#0f172a"/>
+            <rect x="12" y="15" width="31" height="5" rx="2.5" fill="#e2e8f0"/>
+            <rect x="12" y="26" width="26" height="5" rx="2.5" fill="#94a3b8"/>
+            <rect x="12" y="37" width="20" height="5" rx="2.5" fill="#64748b"/>
+            <circle cx="39" cy="38" r="12" fill="#0f172a" stroke="#22c55e" stroke-width="5"/>
+            <path d="M48 47l8 8" fill="none" stroke="#22c55e" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="39" cy="38" r="3" fill="#f8fafc"/>
+        </svg>
+        <h1>Updating the database</h1>
+        <p id="updating-step" class="ui-updating-step" role="status" aria-live="polite">Preparing the database</p>
+        <p id="updating-detail" class="ui-updating-detail" hidden></p>
+        <div id="updating-bar" class="ui-updating-bar ui-busy" role="progressbar" aria-label="Database update" aria-valuemin="0"><i></i></div>
+        <p class="ui-updating-note">This page opens the app by itself when the update is done.</p>
+    </main>
+
+    <script>
+        const POLL_MILLISECONDS = 2000;
+        const WAITING_TEXT = 'Waiting for the app. It may be restarting; its log says why.';
+        const stepLine = document.getElementById('updating-step');
+        const detailLine = document.getElementById('updating-detail');
+        const bar = document.getElementById('updating-bar');
+
+        function setText(element, text) {
+            if (element.textContent !== text) element.textContent = text;
+        }
+
+        function showBusy(text) {
+            setText(stepLine, text);
+            detailLine.hidden = true;
+            bar.classList.add('ui-busy');
+            bar.removeAttribute('aria-valuenow');
+            bar.removeAttribute('aria-valuemax');
+            bar.setAttribute('aria-valuetext', text);
+            bar.firstElementChild.style.width = '';
+        }
+
+        function showStep(snapshot) {
+            const stepText = `Step ${snapshot.step} of ${snapshot.total}`;
+            const done = snapshot.step - 1;
+            setText(stepLine, stepText);
+            setText(detailLine, snapshot.title);
+            detailLine.hidden = false;
+            bar.classList.remove('ui-busy');
+            bar.setAttribute('aria-valuemax', String(snapshot.total));
+            bar.setAttribute('aria-valuenow', String(done));
+            bar.setAttribute('aria-valuetext', stepText);
+            bar.firstElementChild.style.width = `${(done / snapshot.total) * 100}%`;
+        }
+
+        function show(snapshot) {
+            if (Number.isInteger(snapshot.step) && Number.isInteger(snapshot.total) && snapshot.total > 0) {
+                showStep(snapshot);
+            } else {
+                showBusy(snapshot.title);
+            }
+        }
+
+        async function readStartup() {
+            try {
+                const answer = await fetch('/api/startup', { cache: 'no-store', headers: { Accept: 'application/json' } });
+                return answer.ok ? await answer.json() : null;
+            } catch (error) {
+                return null;
+            }
+        }
+
+        async function pollStartup() {
+            const snapshot = await readStartup();
+            if (snapshot && snapshot.state === 'ready') {
+                location.reload();
+                return;
+            }
+            if (snapshot && snapshot.state === 'starting') {
+                show(snapshot);
+            } else {
+                showBusy(WAITING_TEXT);
+            }
+            setTimeout(pollStartup, POLL_MILLISECONDS);
+        }
+
+        pollStartup();
+    </script>
+</body>
+</html>
