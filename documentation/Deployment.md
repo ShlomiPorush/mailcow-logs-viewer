@@ -15,6 +15,7 @@ The image is `ghcr.io/shlomiporush/mailcow-logs-viewer`, also published as
 | `X.Y.Z` | One release. Pushed only when the git tag `vX.Y.Z` is pushed and every CI check passed on that commit. It never moves to another image. |
 | `latest` | The newest release. It moves with every release. |
 | `X.Y.Z-demo`, `demo` | The public demo of a release. Not for a real mail server. |
+| `ghcr.io/shlomiporush/mailcow-logs-viewer-demo:X.Y.Z` | The same demo image under a plain version tag, in a package of its own. |
 | `dev`, `dev-<sha>` | Preview builds of unreleased work. Never use them in production. |
 
 Pin a host to `X.Y.Z`, not to `latest`.
