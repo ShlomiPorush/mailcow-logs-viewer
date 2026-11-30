@@ -504,7 +504,11 @@ def test_the_skill_is_served_with_this_apps_address(live_agents):
     assert note.status_code == 200 and note.headers["content-type"].startswith("text/markdown")
     assert f"{APP_URL}/agents/skill/SKILL.md" in note.text and "read `mailcow-logs/SKILL.md` now" in note.text
     skill = client.get("/agents/skill/SKILL.md")
-    assert skill.status_code == 200 and "__MAILCOW_LOGS_URL__" not in skill.text and APP_URL in skill.text
+    assert skill.status_code == 200 and "__MAILCOW_LOGS_URL__" not in skill.text
+    assert f"mailcow Logs Viewer at {APP_URL}, the monitoring app" in skill.text
+    assert f"mailcow Logs Viewer at {APP_URL} watches a mailcow mail server" in skill.text
+    assert f'--url "{APP_URL}"' in note.text and "Any other copy, from Git, a tool or a link" in note.text
+    assert "connection lives in the user's profile" in note.text
     for name in ("scripts/mailcow-logs", "scripts/mailcow-logs.mjs", "scripts/mailcow-logs.ps1", "scripts/mailcow-logs.sh"):
         r = client.get(f"/agents/skill/{name}")
         assert r.status_code == 200 and "__MAILCOW_LOGS_URL__" not in r.text, name
@@ -514,18 +518,51 @@ def test_the_skill_is_served_with_this_apps_address(live_agents):
     assert client.get("/agents/skill", follow_redirects=False).headers["location"] == "/agents/skill/"
 
 
-def test_an_older_skill_is_told_to_install_again(live_agents):
-    from app.agent_access.skill import skill_version
+def test_an_older_skill_is_told_how_to_update(live_agents, monkeypatch):
+    from app.agent_access import skill
     agent, _, tokens = _connect_with_code()
     script = agent.get("/agents/skill/scripts/mailcow-logs.mjs").text
-    assert "__MAILCOW_LOGS_SKILL_VERSION__" not in script and f'"{skill_version()}"' in script
-    token = tokens["access_token"]
-    current = _api(agent, token, "GET", "/api/agent/access", headers={"X-Mailcow-Logs-Skill": skill_version()}).json()
-    assert "update_skill" not in current
-    for headers in ({"X-Mailcow-Logs-Skill": "000000000000"}, {}):
-        older = _api(agent, token, "GET", "/api/agent/access", headers=headers).json()
-        assert f"{APP_URL}/agents/skill/" in older["update_skill"]
-    assert "keep the folder's `.install-id`" in agent.get("/agents/skill/").text
+    assert "__MAILCOW_LOGS_SKILL_VERSION__" not in script and f'"{skill.skill_version()}"' in script
+
+    def notice(value):
+        headers = {} if value is None else {"X-Mailcow-Logs-Skill": value}
+        return _api(agent, tokens["access_token"], "GET", "/api/agent/access", headers=headers).json().get("update_skill")
+
+    monkeypatch.setattr(skill, "SKILL_REVISION", 2)
+    for current in (skill.skill_version(), "r2", "r3"):
+        assert notice(current) is None, current
+    git_copy = notice("r1")
+    assert "older than this mailcow Logs Viewer" in git_copy and "Do not change its folder" in git_copy
+    assert "/agents/skill/" not in git_copy
+    for served in ("000000000000", None, "__MAILCOW_LOGS_SKILL_VERSION__", "r", "r1x"):
+        older = notice(served)
+        assert f"{APP_URL}/agents/skill/" in older and "only if an agent installed this copy from there" in older, served
+
+
+def test_the_shipped_skill_works_from_git(live_agents):
+    import json
+    import re
+    from pathlib import Path
+    from app.agent_access import skill
+    folder = Path(skill.SKILL_DIR)
+    text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    assert "__MAILCOW_LOGS_URL__" not in text and "https://" not in text
+    frontmatter = re.compile(r'---\nname: mailcow-logs\ndescription: ("[^\n]*")\n---\n')
+    front = frontmatter.match(text)
+    assert front and json.loads(front.group(1)).startswith("Read and act on mailcow Logs Viewer")
+    for anchor in skill.ADDRESS_ANCHORS:
+        assert text.count(anchor) == 1, anchor
+    served = _client().get("/agents/skill/SKILL.md").text
+    assert APP_URL in json.loads(frontmatter.match(served).group(1))
+    revisions = {
+        "scripts/mailcow-logs.mjs": r"^const SKILL_REVISION = (\d+)$",
+        "scripts/mailcow-logs.ps1": r"^\$SkillRevision = (\d+)$",
+        "scripts/mailcow-logs.sh": r"^SKILL_REVISION=(\d+)$",
+    }
+    for name, pattern in revisions.items():
+        found = re.findall(pattern, (folder / name).read_text(encoding="utf-8"), re.M)
+        assert found == [str(skill.SKILL_REVISION)], name
+    assert sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()) == sorted(skill.FILES)
 
 
 def test_the_mcp_instructions_carry_this_apps_address(live_agents):

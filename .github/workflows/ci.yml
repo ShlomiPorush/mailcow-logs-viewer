@@ -3,7 +3,7 @@
 # on pushes to main: main only changes through merged PRs and releases,
 # and both of those are already covered.
 #
-# Four jobs, each catching a different class of failure:
+# Five jobs, each catching a different class of failure:
 #   backend-tests   unit + database tests against a real PostgreSQL. A test
 #                   that skips for lack of a database is treated as a failure,
 #                   so the suite cannot quietly go green by skipping.
@@ -16,6 +16,9 @@
 #                   (.github/scripts/smoke.sh).
 #   demo-smoke      builds the public demo image and boots it with nothing but
 #                   database settings (.github/scripts/demo_smoke.sh).
+#   skill-client    runs the agent skill's command from an unrendered copy, on
+#                   Linux (node, sh) and Windows (node, Windows PowerShell, pwsh),
+#                   against a stand-in server.
 name: CI
 
 on:
@@ -127,6 +130,23 @@ jobs:
         run: |
           npm install --silent --no-save --prefix /tmp/a11y jsdom@30.1.2 axe-core@4.14.0
           A11Y_MODULES=/tmp/a11y/node_modules node --test .github/tests/*.a11y.cjs
+
+  skill-client:
+    name: Agent skill client (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: Run the skill client tests
+        run: node --test .github/tests/skill-client.test.mjs
 
   image-smoke:
     name: Image build and smoke test

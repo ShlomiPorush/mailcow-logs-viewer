@@ -217,6 +217,24 @@ networks:
 
 Keep the `mailcow-logs-network` definition for the database. Set `FORWARDED_ALLOW_IPS` to the Traefik container's address on the `traefik` network.
 
+## Behind a sign-in proxy
+
+A proxy that signs people in before they reach the app (forward auth, such as authentik's proxy provider or oauth2-proxy) also stops AI agents: they have no browser session there. If you use [AI agents](AI_Agents.md), let these requests through the proxy's sign-in, and keep the app's own sign-in on. The app checks every one of them itself.
+
+| Requests | Used by |
+| --- | --- |
+| `/agents/skill/`, `/agents/mcp/` | Agents reading how to install the skill or add the MCP server. |
+| `/.well-known/oauth-*` | MCP apps and the skill discovering how to connect. |
+| `POST /oauth/device`, `/oauth/token`, `/oauth/register`, `/oauth/revoke` | Connecting, renewing and ending a connection. |
+| `/mcp` | MCP apps, with a bearer token. |
+| `/api/` with an `Authorization: Bearer` header | The skill. |
+
+If the proxy can match on the method and the header, let only those through. Then people's browsers still pass the proxy's sign-in on `/api/` and on the code page (`GET /oauth/device`). If it can match only on the path, the app's own sign-in is the only check on `/api/` and `/oauth/device`, and the app's public routes `/api/health` and `/api/info` become reachable without the proxy's sign-in.
+
+`/oauth/authorize` and `/oauth/consent` stay behind the proxy: a person opens them in a browser to approve an agent.
+
+The proxy must also pass the `Authorization` header to the app unchanged. In authentik, turn off **Intercept header authentication** in the proxy provider. Otherwise authentik treats the agent's bearer token as a sign-in attempt, and the app never sees it.
+
 ## Check the result
 
 1. Open `https://logs.example.com`, sign in, and reload a page with a nested address such as `/status/jobs`.

@@ -11,7 +11,7 @@ from . import scopes as policy
 from .limits import read_body
 from .mcp import access_info, endpoints_info, failed_tokens
 from .oauth import db_call
-from .skill import skill_version
+from .skill import update_notice
 
 logger = logging.getLogger(__name__)
 
@@ -70,9 +70,9 @@ async def handle(request: Request) -> Response:
             return _error(405, "not_found", "Use GET.", {"Allow": "GET"})
         if path == ACCESS_PATH:
             info = access_info(grant)
-            if request.headers.get("x-mailcow-logs-skill") != skill_version():
-                info["update_skill"] = (f"A newer mailcow-logs skill is available. Install it again as described at "
-                                        f"{live.issuer()}/agents/skill/ and then go on; the connection is kept.")
+            notice = update_notice(request.headers.get("x-mailcow-logs-skill"), live.issuer())
+            if notice:
+                info["update_skill"] = notice
             return JSONResponse(info, headers=_NO_STORE)
         area = request.query_params.get("area") or None
         if area is not None and area not in policy.AREA_IDS:
