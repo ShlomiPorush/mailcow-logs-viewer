@@ -37,7 +37,8 @@ Thanks to everyone who reported issues and suggested ideas along the way.
 - **Sign out after inactivity** - Sign people out after a set time without activity. It is off by default. A shorter maximum session now also applies to sessions that are already open.
 - **mailcow 2026-11 support** - Failed sign-ins in mailcow's new log format count again on the Security page and in alerts. Mailbox Stats shows mailboxes with sign-in turned off, shared mailboxes and the last SOGo sign-in.
 - **API reference** - Open `/docs` for a working reference of the app's API, including what every call returns.
-- **Help on every page** - Every page has a help button, and the documentation is now a website.
+- **Documentation website** - All the documentation is now on one website, [shlomiporush.github.io/mailcow-logs-viewer](https://shlomiporush.github.io/mailcow-logs-viewer/), with search and a page for every part of the app.
+- **Help on every page** - Every page has a help button that explains the page and links to its part of the documentation website.
 - **Updates without downtime** - A new version can start next to the running one and take over when the old one stops, so the app stays online during an update. The Deployment guide explains what your server needs.
 
 ### Changed
