@@ -192,8 +192,9 @@ OAuth2 off returns 400; missing client settings or failed discovery return 500.
 | `code` | string | Unset | Authorization code from the provider |
 | `state` | string | Unset | Signed state from `GET /api/auth/login` |
 | `error` | string | Unset | Set by the provider when it declined the sign-in |
+| `error_description` | string | Unset | The provider's text for `error`; shown in a [sign-in test](#oauth2-sign-in-test) |
 
-Public. Exchanges the code for tokens, reads the user information, creates the session and redirects (302) to the `next` page chosen at login, or `/`.
+Public. Exchanges the code for tokens, reads the user information, creates the session and redirects (302) to the `next` page chosen at login, or `/`. For a [sign-in test](#oauth2-sign-in-test) it stores the outcome, answers a short page (200) and creates no session.
 
 OAuth2 off returns 400. Every other failure redirects to `/login?error=<code>`:
 
@@ -1584,6 +1585,20 @@ Connects, logs in, lists the folders (up to 5 shown), opens the configured folde
 ```json
 { "success": true, "logs": ["Starting IMAP connection test...", "Host: mail.example.com", "...", "Selecting folder: INBOX", "Folder selected: 42 messages", "Connection closed", "IMAP test completed successfully"] }
 ```
+
+---
+
+## OAuth2 Sign-in Test
+
+Turning on OAuth2 in `PUT /api/settings` needs `verify_oauth2_test`: the `test_id` of a passed test made with the same OAuth2 values. Admins only; not offered to agents. A test lasts 10 minutes and creates no session.
+
+### POST /api/settings/test/oauth2
+
+Takes the `oauth2_*` values to test (`********` keeps the stored client secret) and returns `{ "ok": true, "test_id": "...", "start_url": "/api/auth/oauth2-test/..." }`. Open `start_url` in a new tab: it leads to the provider, which returns to `GET /api/auth/callback`. A test that fails before that returns `ok: false` with `message` and `details`.
+
+### GET /api/settings/test/oauth2/{test_id}
+
+`{ "done": false }` while the person is at the provider. Then `ok`, `message`, `email`, `unverified`, `access` and `details`: the step it reached, the endpoints, the provider's HTTP status and OAuth2 error, and the UserInfo claims. It never holds the client secret or tokens.
 
 ---
 

@@ -424,3 +424,39 @@ class JobStarted(Fixed):
     status: str = Field(description="started")
     job: str
     message: str
+
+
+class SignInTestDetails(Fixed):
+    step: str = Field(description="Where the test stopped: discovery, return, provider, token, userinfo, access or done")
+    issuer_url: Optional[str]
+    authorization_url: Optional[str]
+    token_url: Optional[str]
+    userinfo_url: Optional[str]
+    redirect_uri: Optional[str]
+    scopes: Optional[str]
+    client_id: Optional[str]
+    status: Optional[int] = Field(default=None, description="The provider's HTTP status, when it answered with an error")
+    error: Optional[str] = Field(default=None, description="The provider's OAuth2 error code")
+    error_description: Optional[str] = Field(default=None, description="The provider's OAuth2 error description")
+    reason: Optional[str] = Field(default=None, description="Why the request failed when the provider gave no answer")
+    claims: Optional[Dict[str, Any]] = Field(default=None, description="What the provider's UserInfo endpoint said about the person")
+
+
+class SignInTestStart(Fixed):
+    """A started test (test_id and start_url), or a test that failed before the provider sign-in (ok false)."""
+    ok: bool
+    test_id: Optional[str] = Field(default=None, description="Pass it to the result call and, once the test passed, as verify_oauth2_test when saving")
+    start_url: Optional[str] = Field(default=None, description="Open it in a new tab: it leads to the provider's sign-in page")
+    message: Optional[str] = None
+    details: Optional[SignInTestDetails] = None
+
+
+class SignInTestResult(Fixed):
+    """The outcome of a sign-in test; done is false until the provider sends the person back."""
+    done: bool
+    ok: Optional[bool] = None
+    message: Optional[str] = None
+    unverified: Optional[bool] = Field(default=None, description="true when the provider said email_verified=false")
+    access: Optional[str] = Field(default=None, description="admin, operator, viewer or custom: the access this person would get")
+    access_label: Optional[str] = None
+    details: Optional[SignInTestDetails] = None

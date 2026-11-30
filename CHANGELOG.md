@@ -18,6 +18,7 @@ Thanks to everyone who reported issues and suggested ideas along the way.
 ### Added
 
 - **Users with their own access** - Add people under Settings > Users. Each person signs in with a password or through OAuth2 and gets a role: Admin, Operator, Viewer or Custom. People who already sign in through OAuth2 stay Admin until you change them. [#544](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/544), [#573](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/573). Thanks to [@mumsa5054-source](https://github.com/mumsa5054-source) and [@rglauco](https://github.com/rglauco).
+- **OAuth2 sign-in test** - Turning on OAuth2 in Settings first asks you to sign in with your provider, and shows who signed in and the access they would get.
 - **AI agents** - Let AI agents such as Claude Code or Codex work with the app. A signed-in person approves each agent and decides whether it can only look or also take action. Off by default.
 - **Protection rules** - The Security page can ban attackers for you. Rules catch addresses that try trap accounts or unknown accounts, fail from a country you watch, fail many times from one network, or keep coming back, and each rule has its own ban length.
 - **Cards for addresses, domains and IPs** - Click an IP address, an email address or a domain to see what the app knows about it, with quick actions such as Ban, Allow or Open messages.

@@ -44,6 +44,8 @@ SESSION_SECRET_KEY=replace-with-the-generated-secret
 SESSION_EXPIRY_HOURS=24
 ```
 
+To set it up in the app instead, fill in the values in **Settings** > **Authentication**, turn on **Enable OAuth2 / OIDC** and save. The app first asks you to sign in with your provider in a new tab, and shows who signed in and the access they would get. **Turn on** works only after a sign-in that works. When Basic authentication is off, the account must also get Admin, so you cannot lock yourself out. When the test fails, **Details** shows the provider's answer, the endpoints and what the provider said about the person. It never shows the client secret or tokens.
+
 The app uses PKCE (`S256`) on every login and sends the client secret when it exchanges the code. After sign-in it reads the user's details from the provider's UserInfo endpoint, so the access token must be allowed to call it.
 
 ### Discovery or manual endpoints
