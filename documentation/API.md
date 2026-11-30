@@ -265,7 +265,7 @@ Every `/api` route an agent may call takes `Authorization: Bearer <access token>
 
 | Method | Path | |
 | --- | --- | --- |
-| GET | `/api/agent/access` | The areas this connection may view or take action in, when it ends, the app version and the time zone. |
+| GET | `/api/agent/access` | The areas this connection may view or take action in, when it ends, the app version and the time zone. With `update_skill` when the skill version in `X-Mailcow-Logs-Skill` is older than the app's. |
 | GET | `/api/agent/endpoints` | The API calls this connection may make: `method`, `path`, `kind` (`read` or `act`), `area`, and when known `summary`, `parameters` and `body`. `?area=` limits it to one area. |
 
 Tokens work only where they were issued: tokens from the code flow on `/api`, tokens from MCP apps on `/mcp`.

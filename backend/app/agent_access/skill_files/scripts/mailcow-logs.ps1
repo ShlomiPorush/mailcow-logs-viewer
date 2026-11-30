@@ -12,10 +12,13 @@ if (-not $env:MAILCOW_LOGS_NO_NODE) {
   }
 }
 
-# Filled in with the mailcow Logs Viewer address when the file is downloaded from it.
 $DefaultUrl = '__MAILCOW_LOGS_URL__'
-# Filled in with the skill's version when downloaded: the app says when a newer one is out (access)
 $SkillVersion = '__MAILCOW_LOGS_SKILL_VERSION__'
+$SkillRevision = 1
+$SkillHeader = $SkillVersion
+if ($SkillVersion.StartsWith('__')) { $SkillHeader = "r$SkillRevision" }
+$SafeOrigin = '^https?://([[0-9a-f:.]+]|[a-z0-9.-]+)(:[0-9]{1,5})?$'
+$AddressFile = 'address'
 $ClientId = 'mailcow-logs-cli'
 $Scope = 'status:read status:write messages:read outbound:read outbound:write quarantine:read quarantine:write ' +
   'security:read security:write rspamd:read rspamd:write dmarc:read dmarc:write domains:read domains:write ' +
@@ -86,18 +89,38 @@ mailcow-logs: use mailcow Logs Viewer after a person approves it.
   endpoints [area]      The API calls this connection may make, with their kind (read or act).
   get <path>            GET /api/<path>, for example: get 'messages?limit=20'
   post|put|patch|delete <path> [--json <body> | --json-file <file>]
-  status                Whether this agent is connected (no secrets).
-  disconnect            End this agent's connection.
+  status                Whether this computer user is connected (no secrets).
+  disconnect            End the connection, for every agent of this user.
 
   --url <address>       The mailcow Logs Viewer address (or MAILCOW_LOGS_URL).
 "@
 
 
 function Get-Context([string]$urlOption) {
+  $dir = Get-CredentialsDir
   $raw = $urlOption
   if (-not $raw) { $raw = $env:MAILCOW_LOGS_URL }
   if (-not $raw -and -not $DefaultUrl.StartsWith('__')) { $raw = $DefaultUrl }
-  if (-not $raw) { Fail 'no_url' 'No mailcow Logs Viewer address. Pass --url https://<its address> or set MAILCOW_LOGS_URL.' }
+  $kept = ''
+  if (-not $raw) { $kept = Read-Address $dir; $raw = $kept }
+  if (-not $raw) { Fail 'no_url' 'No mailcow Logs Viewer address. Ask the person for it, then run: mailcow-logs connect --url "<address>"' }
+  try {
+    if ($kept -and $kept -match '\s') { Fail 'insecure_url' '' }
+    $issuer = Get-Issuer $raw
+  } catch [OpsFail] {
+    if (-not $kept) { throw }
+    Fail 'no_url' "The address kept in $(Join-Path $dir $AddressFile) is not valid. Pass --url `"<address>`"."
+  }
+  $sha = [Security.Cryptography.SHA256]::Create().ComputeHash($Utf8.GetBytes($issuer))
+  $key = (-join ($sha | ForEach-Object { $_.ToString('x2') })).Substring(0, 32)
+  @{
+    issuer = $issuer; dir = $dir
+    file = Join-Path $dir "$key.json"; lock = Join-Path $dir "$key.lock"; kinds = Join-Path $dir "$key.kinds"
+    label = Get-Label
+  }
+}
+
+function Get-Issuer([string]$raw) {
   $u = $null
   if (-not [Uri]::TryCreate($raw, [UriKind]::Absolute, [ref]$u)) { Fail 'insecure_url' "`"$raw`" is not an address." }
   $loopback = @('127.0.0.1', '[::1]', 'localhost') -contains $u.Host
@@ -108,33 +131,31 @@ function Get-Context([string]$urlOption) {
     Fail 'insecure_url' 'Use the address alone, for example https://logs.example.com.'
   }
   $issuer = "$($u.Scheme)://$($u.Authority)"
-  $install = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot)).TrimEnd('\', '/').ToLowerInvariant()
-  $dir = Get-CredentialsDir
-  $sha = [Security.Cryptography.SHA256]::Create().ComputeHash($Utf8.GetBytes("$issuer`n$(Get-InstallId $install)"))
-  $key = (-join ($sha | ForEach-Object { $_.ToString('x2') })).Substring(0, 32)
-  @{
-    issuer = $issuer; install = $install; dir = $dir
-    file = Join-Path $dir "$key.json"; lock = Join-Path $dir "$key.lock"; kinds = Join-Path $dir "$key.kinds"
-    label = Get-Label $install
-  }
+  if ($issuer -cnotmatch $SafeOrigin) { Fail 'insecure_url' 'Use the address alone, for example https://logs.example.com.' }
+  $issuer
 }
 
-function Get-InstallId([string]$install) {
-  $file = Join-Path $install '.install-id'
-  $read = {
-    try { $id = ([IO.File]::ReadAllText($file)).Trim(); if ($id -match '^[0-9a-f]{32}$') { return $id } } catch {}
-    return $null
-  }
-  $id = & $read
-  if ($id) { return $id }
-  $tmp = "$file.$(Hex 6)"
-  try { [IO.File]::WriteAllText($tmp, "$(Hex 16)`n"); [IO.File]::Move($tmp, $file) } catch {} finally {
-    try { if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) } } catch {}
-  }
-  $id = & $read
-  if ($id) { return $id }
-  Fail 'cannot_save' "Cannot write in $install. The agent's id is kept there; allow writing it."
+function Read-Address([string]$dir) {
+  if (-not [IO.Directory]::Exists($dir)) { return '' }
+  Protect-Dir $dir
+  $file = Join-Path $dir $AddressFile
+  if (-not (Test-Path -LiteralPath $file)) { return '' }
+  Test-PlainFile $file
+  try {
+    $fs = [IO.File]::Open($file, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+  } catch [IO.FileNotFoundException] { return '' }
+  try { $text = (New-Object IO.StreamReader($fs, $Utf8)).ReadToEnd() } finally { $fs.Dispose() }
+  $text -replace '[\r\n]+$', ''
 }
+
+function Save-Address($ctx) {
+  try {
+    if ((Read-Address $ctx.dir) -ceq $ctx.issuer) { return }
+    Write-Private $ctx (Join-Path $ctx.dir $AddressFile) "$($ctx.issuer)`n"
+  } catch {}
+}
+
+function Get-Again($ctx, [string]$flags) { "mailcow-logs connect$flags --url `"$($ctx.issuer)`"" }
 
 function Invoke-Icacls([string[]]$arguments) {
   for ($i = 0; ; $i++) {
@@ -173,16 +194,9 @@ function Find-OtherAllowed([string]$saved, [string]$userSid) {
   $null
 }
 
-function Get-Label([string]$install) {
-  if ($env:MAILCOW_LOGS_AGENT_NAME) { $l = $env:MAILCOW_LOGS_AGENT_NAME; if ($l.Length -gt 60) { $l = $l.Substring(0, 60) }; return $l }
-  $agent = 'Agent'
-  foreach ($part in ($install -split '[\\/]')) {
-    $p = $part.ToLowerInvariant()
-    if ($p.StartsWith('.claude')) { if ($p -eq '.claude') { $agent = 'Claude Code' } else { $agent = "Claude Code ($p)" }; break }
-    if ($p.StartsWith('.codex')) { if ($p -eq '.codex') { $agent = 'Codex' } else { $agent = "Codex ($p)" }; break }
-    if ($p.StartsWith('.cursor')) { $agent = 'Cursor'; break }
-  }
-  $l = "$agent on $(HostName)"
+function Get-Label {
+  $l = $env:MAILCOW_LOGS_AGENT_NAME
+  if (-not $l) { $l = "Agents on $(HostName)" }
   if ($l.Length -gt 60) { $l = $l.Substring(0, 60) }
   $l
 }
@@ -436,7 +450,7 @@ function Invoke-Ops($ctx, [string]$method, [string]$url, $form, [string]$bearer,
     $bodyBytes = $Utf8.GetBytes([string]$json); $contentType = 'application/json'
   }
   $head = "$method $($u.PathAndQuery) HTTP/1.1`r`nHost: $($u.Authority)`r`nAccept: application/json`r`nConnection: close`r`nUser-Agent: mailcow-logs`r`n"
-  if ($bearer) { $head += "Authorization: Bearer $bearer`r`nX-Mailcow-Logs-Skill: $SkillVersion`r`n" }
+  if ($bearer) { $head += "Authorization: Bearer $bearer`r`nX-Mailcow-Logs-Skill: $SkillHeader`r`n" }
   if ($null -ne $bodyBytes) { $head += "Content-Type: $contentType`r`nContent-Length: $($bodyBytes.Length)`r`n" }
   elseif (@('POST', 'PUT', 'PATCH') -contains $method) { $head += "Content-Length: 0`r`n" }
   $head += "`r`n"
@@ -581,10 +595,10 @@ function Show-Status($ctx) {
   Write-Json $out
 }
 
-function Get-Pending($rec) {
+function Get-Pending($ctx, $rec) {
   [ordered]@{
     status = 'pending'; link = $rec.link; code = $rec.userCode; expiresIn = [Math]::Max([long]0, $rec.deviceExpiresAt - (Now))
-    next = 'End your turn with a reply that shows the person the link and the code and asks them to reply once they approve. When they reply, run: mailcow-logs connect --wait'
+    next = 'End your turn with a reply that shows the person the link and the code and asks them to reply once they approve. When they reply, run: ' + (Get-Again $ctx ' --wait')
   }
 }
 
@@ -605,8 +619,8 @@ function Invoke-Connect($ctx, [bool]$replace) {
     $rec = Read-Record $ctx
     if (-not $rec) { $rec = New-Record $ctx }
     $rec = Invoke-RevokePending $ctx $rec
-    if ($rec.refreshToken -and -not $replace) { return Write-Json ([ordered]@{ status = 'already_connected'; label = $rec.label; scope = $rec.scope }) }
-    if ($rec.deviceCode -and ($rec.deviceExpiresAt - (Now)) -gt 30 -and -not $replace) { return Write-Json (Get-Pending $rec) }
+    if ($rec.refreshToken -and -not $replace) { Save-Address $ctx; return Write-Json ([ordered]@{ status = 'already_connected'; label = $rec.label; scope = $rec.scope }) }
+    if ($rec.deviceCode -and ($rec.deviceExpiresAt - (Now)) -gt 30 -and -not $replace) { return Write-Json (Get-Pending $ctx $rec) }
     Assert-Mine $ctx $lock
     $r = Invoke-OAuth $ctx '/oauth/device' ([ordered]@{ scope = $Scope; resource = "$($ctx.issuer)/api"; client_label = $ctx.label })
     if ($r.status -ne 200) { throw (New-HttpFail $r 'Asking to connect') }
@@ -622,7 +636,7 @@ function Invoke-Connect($ctx, [bool]$replace) {
       deviceExpiresAt = (Now) + [Math]::Max([long]60, $expires); interval = $interval; nextPollAt = (Now) + $interval
     }
     Write-Record $ctx $rec
-    Write-Json (Get-Pending $rec)
+    Write-Json (Get-Pending $ctx $rec)
   } finally { Exit-Lock $ctx $lock }
 }
 
@@ -635,12 +649,12 @@ function Invoke-Wait($ctx) {
       $rec = Read-Record $ctx
       if (-not $rec -or -not $rec.deviceCode) {
         if ($rec -and $rec.refreshToken) { $done = [ordered]@{ status = 'connected'; label = $rec.label; scope = $rec.scope } }
-        else { Fail 'not_connected' 'No connection is being made. Run: mailcow-logs connect' }
+        else { Fail 'not_connected' "No connection is being made. Run: $(Get-Again $ctx '')" }
       } else {
         $t = Now
         if ($rec.deviceExpiresAt + $StaleCodeSeconds -le $t) {
           Write-Record $ctx (Clear-Pending $rec)
-          Fail 'expired' 'The code expired before it was approved. Run: mailcow-logs connect'
+          Fail 'expired' "The code expired before it was approved. Run: $(Get-Again $ctx '')"
         }
         if ($rec.nextPollAt -gt $t) { $wait = $rec.nextPollAt - $t }
         else {
@@ -672,14 +686,14 @@ function Invoke-Wait($ctx) {
             Fail 'denied' 'The person did not approve the connection.'
           } elseif ($oauthError -eq 'expired_token' -or $oauthError -eq 'invalid_grant') {
             Write-Record $ctx (Clear-Pending $rec)
-            Fail 'expired' 'The code is no longer valid. Run: mailcow-logs connect'
+            Fail 'expired' "The code is no longer valid. Run: $(Get-Again $ctx '')"
           } else { throw (New-HttpFail $r 'Waiting for the approval') }
         }
       }
     } finally { Exit-Lock $ctx $lock }
-    if ($done) { return Write-Json $done }
+    if ($done) { Save-Address $ctx; return Write-Json $done }
     if ([DateTime]::UtcNow.AddSeconds($wait) -gt $until) {
-      return Write-Json ([ordered]@{ status = 'still_waiting'; next = 'Not approved yet. Run again: mailcow-logs connect --wait' })
+      return Write-Json ([ordered]@{ status = 'still_waiting'; next = "Not approved yet. Run again: $(Get-Again $ctx ' --wait')" })
     }
     Start-Sleep -Seconds $wait
   }
@@ -689,12 +703,12 @@ function Test-Usable($rec) { $rec.accessToken -and ($rec.accessExpiresAt - (Now)
 
 function Get-AccessToken($ctx, [string]$stale) {
   $first = Read-Record $ctx
-  if (-not $first -or -not $first.refreshToken) { Fail 'not_connected' 'Not connected. Run: mailcow-logs connect' }
+  if (-not $first -or -not $first.refreshToken) { Fail 'not_connected' "Not connected. Run: $(Get-Again $ctx '')" }
   if (-not $stale -and (Test-Usable $first)) { return $first.accessToken }
   $lock = Enter-Lock $ctx
   try {
     $rec = Read-Record $ctx
-    if (-not $rec -or -not $rec.refreshToken) { Fail 'not_connected' 'Not connected. Run: mailcow-logs connect' }
+    if (-not $rec -or -not $rec.refreshToken) { Fail 'not_connected' "Not connected. Run: $(Get-Again $ctx '')" }
     $rec = Invoke-RevokePending $ctx $rec
     if ((Test-Usable $rec) -and $rec.accessToken -ne $stale) { return $rec.accessToken }
     $before = @{ refreshStartedAt = $rec.refreshStartedAt; refreshRetried = $rec.refreshRetried }
@@ -702,7 +716,7 @@ function Get-AccessToken($ctx, [string]$stale) {
       Fail 'busy' 'Another mailcow-logs command is refreshing this connection. Nothing was sent; run it again.'
     }
     if ($rec.refreshStartedAt) {
-      if ($rec.refreshRetried) { Fail 'connection_ended' 'Two refreshes got no answer, so this connection cannot be trusted. Run: mailcow-logs connect --replace' }
+      if ($rec.refreshRetried) { Fail 'connection_ended' "Two refreshes got no answer, so this connection cannot be trusted. Run: $(Get-Again $ctx ' --replace')" }
       $rec.refreshRetried = [long]1
     }
     $rec.refreshStartedAt = Now
@@ -727,7 +741,7 @@ function Get-AccessToken($ctx, [string]$stale) {
     if ((Get-Field $r 'error') -eq 'invalid_grant') {
       if ($rec.toRevoke) { Write-Record $ctx (Merge (New-Record $ctx) @{ label = $rec.label; toRevoke = $rec.toRevoke }) }
       else { Remove-Record $ctx }
-      Fail 'connection_ended' 'This connection has ended (disconnected in Settings, its time ran out, sign-in settings changed, or its token was used twice). Run: mailcow-logs connect'
+      Fail 'connection_ended' "This connection has ended (disconnected in Settings, its time ran out, sign-in settings changed, or its token was used twice). Run: $(Get-Again $ctx '')"
     }
     if ($r.status -lt 500) { Write-Record $ctx (Merge $rec $before) }
     throw (New-HttpFail $r 'Refreshing the connection')

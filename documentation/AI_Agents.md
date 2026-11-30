@@ -28,7 +28,9 @@ This is the way for Claude Code, Codex, T3 Code and other agents that run comman
 5. Choose **View** or **Take action** for each area. **Take action** includes **View**, and it always starts off.
 6. Choose how long, up to **Maximum access duration (days)** (`AGENT_ACCESS_MAX_DAYS`, 90 by default), and click **Allow**.
 
-The agent finishes on its own. The skill keeps the connection on that computer, shared by every conversation of that agent, and renews it until the time you chose ends.
+The agent finishes on its own. The skill keeps the connection on that computer, shared by every agent of the same computer user, and renews it until the time you chose ends.
+
+A tool that installs skills from Git can install the skill from this repository instead: the folder `backend/app/agent_access/skill_files`, at a release tag. That copy does not know the app address, so the agent connects it once with `mailcow-logs connect --url https://logs.example.com`.
 
 ## Connect over MCP
 

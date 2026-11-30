@@ -21,6 +21,8 @@ FILES: Dict[str, str] = {
 }
 PLACEHOLDER = "__MAILCOW_LOGS_URL__"
 VERSION_PLACEHOLDER = "__MAILCOW_LOGS_SKILL_VERSION__"
+SKILL_REVISION = 1
+ADDRESS_ANCHORS = ("mailcow Logs Viewer, the monitoring app", "mailcow Logs Viewer watches a mailcow mail server")
 _SAFE_URL = re.compile(r"^https?://(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(:[0-9]{1,5})?$")
 _HEADERS = {"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"}
 _cache: Dict[str, str] = {}
@@ -55,6 +57,23 @@ def skill_version() -> str:
     return version
 
 
+def update_notice(sent: Optional[str], base: str) -> Optional[str]:
+    if sent == skill_version():
+        return None
+    revision = re.fullmatch(r"r([0-9]{1,6})", sent or "")
+    if revision:
+        if int(revision.group(1)) >= SKILL_REVISION:
+            return None
+        return ("This skill is older than this mailcow Logs Viewer. Go on with your task, and tell the person in one "
+                "line that the skill needs an update where it was installed from. Do not change its folder. "
+                "The connection is kept.")
+    return (f"A newer mailcow-logs skill is available at {base}/agents/skill/. Go on with your task, and tell the "
+            "person in one line. Install it again from there only if an agent installed this copy from there (you "
+            "know it, or the person confirms it). Otherwise do not change its folder. A copy whose folder "
+            "holds an .install-id file tied its connection to that folder: after installing over it, connect again, "
+            "and the person approves once more.")
+
+
 def sentence(base: str) -> str:
     return (f"Install the {SKILL_NAME} skill into your personal skills folder as described at "
             f"{base}/agents/skill/, then connect to mailcow Logs Viewer.")
@@ -66,15 +85,20 @@ def install_note(base: str) -> str:
 
 Download these files into a folder named `{SKILL_NAME}` in your personal skills folder (Claude Code:
 `~/.claude/skills/`, or `$CLAUDE_CONFIG_DIR/skills/` when it is set; Codex: `~/.codex/skills/`). If a
-`{SKILL_NAME}` skill for another address is already there, use the folder `{SKILL_NAME}-{_host(base)}` instead
-and never change the address of the existing one.
+`{SKILL_NAME}` skill installed from another address is already there, use the folder `{SKILL_NAME}-{_host(base)}`
+instead, under the rule below.
 
 {files}
 
 On Linux and macOS, make `scripts/{SKILL_NAME}` and `scripts/{SKILL_NAME}.sh` executable (`chmod +x`).
 
-When you install again over an older copy, replace only these files and keep the folder's `.install-id` file. It ties
-this install to its connection, so nothing has to be approved again.
+Change an existing `{SKILL_NAME}` folder only when an agent installed it from {base}/agents/skill/ (you know it, or
+the person confirms it), and then replace only these files. Any other copy, from Git, a tool or a link, works as it
+is: leave its folder alone and connect it with `{SKILL_NAME} connect --url "{base}"`.
+
+The connection lives in the user's profile, not in the skill's folder, so installing again needs no new approval.
+Only a copy whose folder holds an `.install-id` file tied its connection to that folder: after installing over it,
+run `{SKILL_NAME} connect --url "{base}"` and the person approves once more.
 
 Then read `{SKILL_NAME}/SKILL.md` now, without waiting for skills to reload, and follow its Connecting steps.
 Show the person the link and the code that `{SKILL_NAME} connect` prints in the reply that ends your turn.
@@ -150,4 +174,7 @@ def skill_file(name: str):
     if text is None:
         return JSONResponse({"error": "not_found"}, status_code=404, headers=_HEADERS)
     text = text.replace(PLACEHOLDER, base).replace(VERSION_PLACEHOLDER, skill_version())
+    if known == "SKILL.md":
+        for anchor in ADDRESS_ANCHORS:
+            text = text.replace(anchor, anchor.replace("mailcow Logs Viewer", f"mailcow Logs Viewer at {base}", 1), 1)
     return PlainTextResponse(text, media_type=FILES[known], headers=_HEADERS)

@@ -4,12 +4,13 @@ import { createHash, randomBytes } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 
-// Filled in with the mailcow Logs Viewer address when the file is downloaded from it.
 const DEFAULT_URL = "__MAILCOW_LOGS_URL__"
-// Filled in with the skill's version when downloaded: the app says when a newer one is out (access)
 const SKILL_VERSION = "__MAILCOW_LOGS_SKILL_VERSION__"
+const SKILL_REVISION = 1
+const SKILL_HEADER = SKILL_VERSION.startsWith("__") ? `r${SKILL_REVISION}` : SKILL_VERSION
+const SAFE_ORIGIN = /^https?:\/\/(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(:[0-9]{1,5})?$/
+const ADDRESS = "address"
 const CLIENT_ID = "mailcow-logs-cli"
 const SCOPE =
   "status:read status:write messages:read outbound:read outbound:write quarantine:read quarantine:write " +
@@ -83,8 +84,8 @@ const HELP = `mailcow-logs: use mailcow Logs Viewer after a person approves it.
   endpoints [area]      The API calls this connection may make, with their kind (read or act).
   get <path>            GET /api/<path>, for example: get 'messages?limit=20'
   post|put|patch|delete <path> [--json <body> | --json-file <file>]
-  status                Whether this agent is connected (no secrets).
-  disconnect            End this agent's connection.
+  status                Whether this computer user is connected (no secrets).
+  disconnect            End the connection, for every agent of this user.
 
   --url <address>       The mailcow Logs Viewer address (or MAILCOW_LOGS_URL).`
 
@@ -135,9 +136,35 @@ function body(opts, fallback) {
 }
 
 function context(urlOption) {
-  const raw = urlOption || process.env.MAILCOW_LOGS_URL || (DEFAULT_URL.startsWith("__") ? "" : DEFAULT_URL)
+  const dir = credentialsDir()
+  let raw = urlOption || process.env.MAILCOW_LOGS_URL || (DEFAULT_URL.startsWith("__") ? "" : DEFAULT_URL)
+  const kept = raw ? "" : keptAddress(dir)
+  raw ||= kept
   if (!raw)
-    throw new Fail("no_url", "No mailcow Logs Viewer address. Pass --url https://<its address> or set MAILCOW_LOGS_URL.")
+    throw new Fail(
+      "no_url",
+      'No mailcow Logs Viewer address. Ask the person for it, then run: mailcow-logs connect --url "<address>"',
+    )
+  let issuer
+  try {
+    if (kept && /\s/.test(kept)) throw new Fail("insecure_url", "")
+    issuer = issuerOf(raw)
+  } catch (e) {
+    if (!kept) throw e
+    throw new Fail("no_url", `The address kept in ${path.join(dir, ADDRESS)} is not valid. Pass --url "<address>".`)
+  }
+  const key = createHash("sha256").update(issuer).digest("hex").slice(0, 32)
+  return {
+    issuer,
+    dir,
+    file: path.join(dir, `${key}.json`),
+    lock: path.join(dir, `${key}.lock`),
+    kinds: path.join(dir, `${key}.kinds`),
+    label: label(),
+  }
+}
+
+function issuerOf(raw) {
   let url
   try {
     url = new URL(raw)
@@ -149,73 +176,43 @@ function context(urlOption) {
     throw new Fail("insecure_url", "The address must start with https:// (http only for this computer).")
   if (url.username || url.password || url.search || url.hash || (url.pathname !== "/" && url.pathname !== ""))
     throw new Fail("insecure_url", "Use the address alone, for example https://logs.example.com.")
-  const issuer = url.origin
-  const install = installDir()
-  const dir = credentialsDir()
-  const key = createHash("sha256")
-    .update(`${issuer}\n${installId(install)}`)
-    .digest("hex")
-    .slice(0, 32)
-  return {
-    issuer,
-    install,
-    dir,
-    file: path.join(dir, `${key}.json`),
-    lock: path.join(dir, `${key}.lock`),
-    kinds: path.join(dir, `${key}.kinds`),
-    label: label(install),
-  }
+  if (!SAFE_ORIGIN.test(url.origin))
+    throw new Fail("insecure_url", "Use the address alone, for example https://logs.example.com.")
+  return url.origin
 }
 
-function installDir() {
-  return path.resolve(path.dirname(path.dirname(fileURLToPath(import.meta.url))))
-}
-
-function installId(install) {
-  const file = path.join(install, ".install-id")
-  const read = () => {
-    try {
-      const id = fs.readFileSync(file, "utf8").trim()
-      return /^[0-9a-f]{32}$/.test(id) ? id : null
-    } catch {
-      return null
-    }
-  }
-  const existing = read()
-  if (existing) return existing
-  const tmp = `${file}.${hex(6)}`
+function keptAddress(dir) {
+  const file = path.join(dir, ADDRESS)
   try {
-    fs.writeFileSync(tmp, `${hex(16)}\n`, { flag: "wx" })
-    fs.linkSync(tmp, file)
-  } catch {
-    // Throwing here fails a command whenever another process published its id first.
-  } finally {
-    fs.rmSync(tmp, { force: true })
+    fs.lstatSync(dir)
+  } catch (e) {
+    if (e.code === "ENOENT") return ""
+    throw e
   }
-  const id = read()
-  if (!id) throw new Fail("cannot_save", `Cannot write in ${install}. The agent's id is kept there; allow writing it.`)
-  return id
+  secureDir(dir)
+  try {
+    checkFile(file)
+    return fs.readFileSync(file, "utf8").replace(/[\r\n]+$/, "")
+  } catch (e) {
+    if (e.code === "ENOENT") return ""
+    throw e
+  }
 }
 
-function label(install) {
-  if (process.env.MAILCOW_LOGS_AGENT_NAME) return process.env.MAILCOW_LOGS_AGENT_NAME.slice(0, 60)
-  let agent = "Agent"
-  for (const part of install.split(/[\\/]/)) {
-    const p = part.toLowerCase()
-    if (p.startsWith(".claude")) {
-      agent = p === ".claude" ? "Claude Code" : `Claude Code (${p})`
-      break
-    }
-    if (p.startsWith(".codex")) {
-      agent = p === ".codex" ? "Codex" : `Codex (${p})`
-      break
-    }
-    if (p.startsWith(".cursor")) {
-      agent = "Cursor"
-      break
-    }
+function keepAddress(ctx) {
+  try {
+    if (keptAddress(ctx.dir) === ctx.issuer) return
+    writePrivate(ctx, path.join(ctx.dir, ADDRESS), `${ctx.issuer}\n`)
+  } catch {
+    return
   }
-  return `${agent} on ${host()}`.slice(0, 60)
+}
+
+const again = (ctx, flags = "") => `mailcow-logs connect${flags} --url "${ctx.issuer}"`
+
+function label() {
+  if (process.env.MAILCOW_LOGS_AGENT_NAME) return process.env.MAILCOW_LOGS_AGENT_NAME.slice(0, 60)
+  return `Agents on ${host()}`.slice(0, 60)
 }
 
 function credentialsDir() {
@@ -559,7 +556,7 @@ async function request(ctx, method, url, { form, bearer, json, timeout = OAUTH_T
   }
   if (bearer) {
     headers.authorization = `Bearer ${bearer}`
-    headers["x-mailcow-logs-skill"] = SKILL_VERSION
+    headers["x-mailcow-logs-skill"] = SKILL_HEADER
   }
   let res
   try {
@@ -656,7 +653,7 @@ async function connect(ctx, replace) {
     let rec = readRecord(ctx) ?? emptyRecord(ctx)
     rec = await revokePending(ctx, rec)
     if (rec.refreshToken && !replace) return { status: "already_connected", label: rec.label, scope: rec.scope }
-    if (rec.deviceCode && rec.deviceExpiresAt - now() > 30 && !replace) return pending(rec)
+    if (rec.deviceCode && rec.deviceExpiresAt - now() > 30 && !replace) return pending(ctx, rec)
     assertMine(ctx, lock)
     const r = await oauth(ctx, "/oauth/device", {
       scope: SCOPE,
@@ -682,18 +679,19 @@ async function connect(ctx, replace) {
       nextPollAt: now() + interval,
     }
     writeRecord(ctx, rec)
-    return pending(rec)
+    return pending(ctx, rec)
   })
+  if (result.status === "already_connected") keepAddress(ctx)
   print(result)
 }
 
-function pending(rec) {
+function pending(ctx, rec) {
   return {
     status: "pending",
     link: rec.link,
     code: rec.userCode,
     expiresIn: Math.max(0, rec.deviceExpiresAt - now()),
-    next: "End your turn with a reply that shows the person the link and the code and asks them to reply once they approve. When they reply, run: mailcow-logs connect --wait",
+    next: `End your turn with a reply that shows the person the link and the code and asks them to reply once they approve. When they reply, run: ${again(ctx, " --wait")}`,
   }
 }
 
@@ -708,12 +706,12 @@ async function waitForApproval(ctx) {
       let rec = readRecord(ctx)
       if (!rec?.deviceCode) {
         if (rec?.refreshToken) return { done: { status: "connected", label: rec.label, scope: rec.scope } }
-        throw new Fail("not_connected", "No connection is being made. Run: mailcow-logs connect")
+        throw new Fail("not_connected", `No connection is being made. Run: ${again(ctx)}`)
       }
       const t = now()
       if (rec.deviceExpiresAt + STALE_CODE_SECONDS <= t) {
         writeRecord(ctx, clearPending(rec))
-        throw new Fail("expired", "The code expired before it was approved. Run: mailcow-logs connect")
+        throw new Fail("expired", `The code expired before it was approved. Run: ${again(ctx)}`)
       }
       if (rec.nextPollAt > t) return { wait: rec.nextPollAt - t }
       assertMine(ctx, lock)
@@ -759,13 +757,16 @@ async function waitForApproval(ctx) {
       }
       if (error === "expired_token" || error === "invalid_grant") {
         writeRecord(ctx, clearPending(rec))
-        throw new Fail("expired", "The code is no longer valid. Run: mailcow-logs connect")
+        throw new Fail("expired", `The code is no longer valid. Run: ${again(ctx)}`)
       }
       throw httpFail(r, "Waiting for the approval")
     })
-    if (step.done) return print(step.done)
+    if (step.done) {
+      keepAddress(ctx)
+      return print(step.done)
+    }
     if (Date.now() + step.wait * 1000 > until)
-      return print({ status: "still_waiting", next: "Not approved yet. Run again: mailcow-logs connect --wait" })
+      return print({ status: "still_waiting", next: `Not approved yet. Run again: ${again(ctx, " --wait")}` })
     await sleep(step.wait * 1000)
   }
 }
@@ -774,11 +775,11 @@ const usable = (rec) => rec.accessToken && rec.accessExpiresAt - now() > 60 && !
 
 async function accessToken(ctx, stale) {
   const first = readRecord(ctx)
-  if (!first?.refreshToken) throw new Fail("not_connected", "Not connected. Run: mailcow-logs connect")
+  if (!first?.refreshToken) throw new Fail("not_connected", `Not connected. Run: ${again(ctx)}`)
   if (!stale && usable(first)) return first.accessToken
   return withLock(ctx, async (lock) => {
     let rec = readRecord(ctx)
-    if (!rec?.refreshToken) throw new Fail("not_connected", "Not connected. Run: mailcow-logs connect")
+    if (!rec?.refreshToken) throw new Fail("not_connected", `Not connected. Run: ${again(ctx)}`)
     rec = await revokePending(ctx, rec)
     if (usable(rec) && rec.accessToken !== stale) return rec.accessToken
     const before = { refreshStartedAt: rec.refreshStartedAt, refreshRetried: rec.refreshRetried }
@@ -791,7 +792,7 @@ async function accessToken(ctx, stale) {
       if (rec.refreshRetried)
         throw new Fail(
           "connection_ended",
-          "Two refreshes got no answer, so this connection cannot be trusted. Run: mailcow-logs connect --replace",
+          `Two refreshes got no answer, so this connection cannot be trusted. Run: ${again(ctx, " --replace")}`,
         )
       rec.refreshRetried = 1
     }
@@ -823,7 +824,7 @@ async function accessToken(ctx, stale) {
       else removeRecord(ctx)
       throw new Fail(
         "connection_ended",
-        "This connection has ended (disconnected in Settings, its time ran out, sign-in settings changed, or its token was used twice). Run: mailcow-logs connect",
+        `This connection has ended (disconnected in Settings, its time ran out, sign-in settings changed, or its token was used twice). Run: ${again(ctx)}`,
       )
     }
     if (r.status < 500) writeRecord(ctx, { ...rec, ...before })
