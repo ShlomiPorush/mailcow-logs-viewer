@@ -15,7 +15,7 @@ connection by itself. Tokens stay inside the command, so never open, print or co
 - PowerShell or cmd on Windows:
   `powershell -NoProfile -ExecutionPolicy Bypass -File "<this skill's folder>\scripts\mailcow-logs.ps1" <command>`
   (the policy is bypassed for that one process; nothing on the computer changes)
-- If `scripts/mailcow-logs` is not executable: `sh <this skill's folder>/scripts/mailcow-logs <command>`
+- If `scripts/mailcow-logs` is not executable: `sh "<this skill's folder>/scripts/mailcow-logs" <command>`
 
 It uses Node 20+ when installed, otherwise PowerShell on Windows or sh, curl and awk elsewhere. Every answer is one
 line of JSON on stdout: `{"status": <http>, "data": ...}`. On failure the exit code is 1 and the answer is

@@ -4,8 +4,11 @@ set -u
 set -f
 umask 077
 
+# Filled in with the mailcow Logs Viewer address when the file is downloaded from it.
 DEFAULT_URL="__MAILCOW_LOGS_URL__"
+# Filled in with the skill's version when downloaded: the app says when a newer one is out (access)
 SKILL_VERSION="__MAILCOW_LOGS_SKILL_VERSION__"
+# Sent as r<revision> by a copy that was not downloaded from the app (installed from Git); raise it with skill.py.
 SKILL_REVISION=1
 case "$SKILL_VERSION" in __*) SKILL_HEADER="r$SKILL_REVISION" ;; *) SKILL_HEADER=$SKILL_VERSION ;; esac
 CLIENT_ID="mailcow-logs-cli"

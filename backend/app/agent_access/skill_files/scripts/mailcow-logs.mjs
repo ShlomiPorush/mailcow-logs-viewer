@@ -5,8 +5,11 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
+// Filled in with the mailcow Logs Viewer address when the file is downloaded from it.
 const DEFAULT_URL = "__MAILCOW_LOGS_URL__"
+// Filled in with the skill's version when downloaded: the app says when a newer one is out (access)
 const SKILL_VERSION = "__MAILCOW_LOGS_SKILL_VERSION__"
+// Sent as r<revision> by a copy that was not downloaded from the app (installed from Git); raise it with skill.py.
 const SKILL_REVISION = 1
 const SKILL_HEADER = SKILL_VERSION.startsWith("__") ? `r${SKILL_REVISION}` : SKILL_VERSION
 const SAFE_ORIGIN = /^https?:\/\/(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(:[0-9]{1,5})?$/

@@ -42,18 +42,11 @@ function fakeServer() {
         })
       }
       if (url.pathname === "/oauth/token") {
-        const grant = form.get("grant_type")
-        if (grant.endsWith("device_code") && !state.devices.has(form.get("device_code")))
-          return send(400, { error: "invalid_grant" })
-        if (grant === "refresh_token" && !state.tokens.has(form.get("refresh_token")))
-          return send(400, { error: "invalid_grant" })
+        if (!state.devices.has(form.get("device_code"))) return send(400, { error: "invalid_grant" })
         const access = token()
-        const refresh = token()
         state.tokens.add(access)
-        state.tokens.add(refresh)
-        return send(200, { access_token: access, refresh_token: refresh, expires_in: 900, scope: "messages:read" })
+        return send(200, { access_token: access, refresh_token: token(), expires_in: 900, scope: "messages:read" })
       }
-      if (url.pathname === "/oauth/revoke") return send(200, {})
       const bearer = (req.headers.authorization || "").replace(/^Bearer /, "")
       if (!state.tokens.has(bearer)) {
         res.writeHead(401, { "www-authenticate": 'Bearer error="invalid_token"' })

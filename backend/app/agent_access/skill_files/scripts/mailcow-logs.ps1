@@ -12,8 +12,11 @@ if (-not $env:MAILCOW_LOGS_NO_NODE) {
   }
 }
 
+# Filled in with the mailcow Logs Viewer address when the file is downloaded from it.
 $DefaultUrl = '__MAILCOW_LOGS_URL__'
+# Filled in with the skill's version when downloaded: the app says when a newer one is out (access)
 $SkillVersion = '__MAILCOW_LOGS_SKILL_VERSION__'
+# Sent as r<revision> by a copy that was not downloaded from the app (installed from Git); raise it with skill.py.
 $SkillRevision = 1
 $SkillHeader = $SkillVersion
 if ($SkillVersion.StartsWith('__')) { $SkillHeader = "r$SkillRevision" }

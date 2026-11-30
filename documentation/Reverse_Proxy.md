@@ -229,7 +229,7 @@ A proxy that signs people in before they reach the app (forward auth, such as au
 | `/mcp` | MCP apps, with a bearer token. |
 | `/api/` with an `Authorization: Bearer` header | The skill. |
 
-If the proxy can match on the method and the header, let only those through. Then people's browsers still pass the proxy's sign-in on `/api/` and on the code page (`GET /oauth/device`). If it can match only on the path, the app's own sign-in is the only check on `/api/` and `/oauth/device`.
+If the proxy can match on the method and the header, let only those through. Then people's browsers still pass the proxy's sign-in on `/api/` and on the code page (`GET /oauth/device`). If it can match only on the path, the app's own sign-in is the only check on `/api/` and `/oauth/device`, and the app's public routes `/api/health` and `/api/info` become reachable without the proxy's sign-in.
 
 `/oauth/authorize` and `/oauth/consent` stay behind the proxy: a person opens them in a browser to approve an agent.
 

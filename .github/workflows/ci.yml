@@ -16,7 +16,7 @@
 #                   (.github/scripts/smoke.sh).
 #   demo-smoke      builds the public demo image and boots it with nothing but
 #                   database settings (.github/scripts/demo_smoke.sh).
-#   skill-client    runs the agent skill's command as installed from Git, on
+#   skill-client    runs the agent skill's command from an unrendered copy, on
 #                   Linux (node, sh) and Windows (node, Windows PowerShell, pwsh),
 #                   against a stand-in server.
 name: CI
