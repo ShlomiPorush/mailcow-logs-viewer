@@ -2,13 +2,14 @@ import base64
 import binascii
 import hashlib
 import hmac
+import json
 import logging
 import secrets
 import re
 import time
 from collections import OrderedDict
 from fastapi import APIRouter, Request, Response, HTTPException, status
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from typing import Optional
 
@@ -31,6 +32,7 @@ from ..session import (
     get_session_secret_key,
 )
 from ..services.oauth2_client import oauth2_client, OAuth2ClientError
+from ..services import oauth2_sign_in_test as sign_in_tests
 from ..services import users_store
 from .. import user_access
 from ..agent_access.scopes import all_scopes
@@ -110,7 +112,7 @@ def _cleanup_oauth_states() -> None:
             del _consumed_states[state]
 
 
-def _consume_oauth_state(state: str) -> bool:
+def _consume_oauth_state(state: str, expires_at: Optional[str] = None) -> bool:
     now = time.time()
     while _consumed_states:
         oldest, expires = next(iter(_consumed_states.items()))
@@ -119,8 +121,114 @@ def _consume_oauth_state(state: str) -> bool:
         _consumed_states.pop(oldest)
     if state in _consumed_states:
         return False
-    _consumed_states[state] = int(state.split(".", 1)[0])
+    _consumed_states[state] = int(expires_at if expires_at is not None else state.split(".", 1)[0])
     return True
+
+
+TEST_STATE_PREFIX = "test."
+_TEST_STATE_RE = re.compile(r"test\.([A-Za-z0-9_-]{43})\.(\d{1,12})\.([A-Za-z0-9_-]{43})")
+TEST_ENDED = "This sign-in test has ended. Start it again from Settings."
+TEST_DONE_PAGE = ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Sign-in test</title></head>"
+                  "<body><p>The sign-in test is done. Close this tab and go back to Settings.</p></body></html>")
+_MAX_CLAIMS = 50
+
+
+def _test_state_signature(nonce: str, test_id: str, expires: str) -> str:
+    message = "\n".join(("oauth-test-state", nonce, test_id, expires)).encode("utf-8")
+    return _b64(hmac.new(get_session_secret_key().encode("utf-8"), message, hashlib.sha256).digest())
+
+
+def _test_state(nonce: str, test_id: str) -> str:
+    expires = str(int(time.time()) + OAUTH_STATE_TTL)
+    return f"{TEST_STATE_PREFIX}{test_id}.{expires}.{_test_state_signature(nonce, test_id, expires)}"
+
+
+def _claim(value):
+    if isinstance(value, (bool, int, float)) or value is None:
+        return value
+    text = value if isinstance(value, str) else json.dumps(value, default=str)
+    return text[:300]
+
+
+def _test_failure(test: sign_in_tests.SignInTest, step: str, message: str, **extra) -> dict:
+    return {"ok": False, "message": message, "details": sign_in_tests.details(test.client, step, **extra)}
+
+
+def _tested_access(test: sign_in_tests.SignInTest, user_info: dict) -> dict:
+    claims = {str(k)[:100]: _claim(v) for k, v in list(user_info.items())[:_MAX_CLAIMS]}
+    ref = user_access.oauth2_ref(user_info)
+    email = ref["email"]
+    who = email or "This person"
+    from ..database import SessionLocal
+    db = SessionLocal()
+    try:
+        access, _ = user_access.oauth2_access(
+            db, email, ref["unverified"] and not test.candidate.oauth2_trust_unverified_email)
+    except user_access.AccessEnded:
+        return _test_failure(test, "access", f"{who} signed in, but would not get in: their user entry is "
+                             "disabled, or people who are not on the list have no access.", claims=claims)
+    finally:
+        db.close()
+    return {"ok": True, "message": f"Signed in as {email}." if email else f"Signed in, but {test.provider} "
+            "sent no email address, so the access for everyone else applies.",
+            "email": email, "unverified": ref["unverified"], "access": access,
+            "access_label": user_access.ACCESS_LABELS.get(access, access),
+            "details": sign_in_tests.details(test.client, "done", claims=claims)}
+
+
+def _test_page(state: str, request: Request) -> HTMLResponse:
+    response = HTMLResponse(TEST_DONE_PAGE)
+    response.delete_cookie(key=OAUTH_COOKIE_PREFIX + state, path="/", httponly=True,
+                           secure=is_secure_request(request), samesite="lax")
+    return response
+
+
+async def _finish_sign_in_test(request: Request, state: str, code: Optional[str], error: Optional[str],
+                               error_description: Optional[str]) -> HTMLResponse:
+    match = _TEST_STATE_RE.fullmatch(state)
+    test = sign_in_tests.find(match.group(1)) if match else None
+    if test is None or test.result is not None:
+        return _test_page(state, request)
+    test_id, expires, signature = match.groups()
+    nonce = request.cookies.get(OAUTH_COOKIE_PREFIX + state, "")
+    if (not _NONCE_RE.fullmatch(nonce) or int(expires) <= time.time()
+            or not hmac.compare_digest(signature, _test_state_signature(nonce, test_id, expires))
+            or not _consume_oauth_state(state, expires)):
+        sign_in_tests.finish(test, _test_failure(
+            test, "return", "The sign-in came back without this browser's test cookie. Open the app at the "
+            "address in the redirect URI, then test again."))
+        return _test_page(state, request)
+    if error:
+        sign_in_tests.finish(test, _test_failure(test, "provider", f"{test.provider} refused the sign-in.",
+                                                 error=str(error)[:500],
+                                                 error_description=str(error_description or "")[:500] or None))
+        return _test_page(state, request)
+    if not code:
+        sign_in_tests.finish(test, _test_failure(test, "provider", f"{test.provider} sent no sign-in code back."))
+        return _test_page(state, request)
+    try:
+        token_data = await test.client.exchange_code_for_token(code, code_verifier=_pkce_verifier(nonce))
+        access_token = token_data.get("access_token") if isinstance(token_data, dict) else None
+        if not access_token:
+            sign_in_tests.finish(test, _test_failure(test, "token", f"{test.provider} sent no access token."))
+            return _test_page(state, request)
+    except OAuth2ClientError as e:
+        sign_in_tests.finish(test, _test_failure(
+            test, "token", f"{test.provider} did not accept the sign-in code. Check the client ID, the client "
+            "secret and the redirect URI.", status=e.status, error=e.error, error_description=e.error_description,
+            reason=None if e.status else str(e)[:500]))
+        return _test_page(state, request)
+    try:
+        user_info = await test.client.get_user_info(access_token)
+        if not isinstance(user_info, dict):
+            raise OAuth2ClientError("UserInfo answer is not a JSON object")
+    except OAuth2ClientError as e:
+        sign_in_tests.finish(test, _test_failure(
+            test, "userinfo", f"{test.provider} did not send the user's details.", status=e.status, error=e.error,
+            error_description=e.error_description, reason=None if e.status else str(e)[:500]))
+        return _test_page(state, request)
+    sign_in_tests.finish(test, await run_in_threadpool(_tested_access, test, user_info))
+    return _test_page(state, request)
 
 
 def _oauth_redirect(url: str, state: str, request: Request) -> RedirectResponse:
@@ -284,16 +392,38 @@ async def oauth2_login(request: Request, next: Optional[str] = None):
         )
 
 
-@router.get("/auth/callback", status_code=302, response_class=RedirectResponse, responses=documented(None, status=302, description="Signed in: to the page the login started from, with the session cookie. Otherwise to /login?error=..., such as invalid_state, oauth2_error, session_capacity or no_access (an OAuth2 entry that is disabled, or a default of no access)", errors={400: None}))
+@router.get("/auth/oauth2-test/{test_id}", status_code=307, response_class=RedirectResponse, responses=documented(None, status=307, description="To the OAuth2 provider's sign-in page for a sign-in test started under Settings, with a short-lived cookie for this test", errors={404: None}))
+async def oauth2_test_sign_in(test_id: str, request: Request):
+    """
+    Start the provider sign-in of a test made with POST /api/settings/test/oauth2. It creates no session.
+    """
+    test = sign_in_tests.find(test_id)
+    if test is None or test.result is not None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=TEST_ENDED)
+    nonce = secrets.token_urlsafe(32)
+    state = _test_state(nonce, test.id)
+    response = RedirectResponse(url=test.client.get_authorization_url(
+        state, code_challenge=_pkce_challenge(_pkce_verifier(nonce))))
+    response.set_cookie(
+        key=OAUTH_COOKIE_PREFIX + state, value=nonce, max_age=OAUTH_STATE_TTL, httponly=True,
+        secure=is_secure_request(request), samesite="lax", path="/",
+    )
+    return response
+
+
+@router.get("/auth/callback", status_code=302, response_class=RedirectResponse, responses={**documented(None, status=302, description="Signed in: to the page the login started from, with the session cookie. Otherwise to /login?error=..., such as invalid_state, oauth2_error, session_capacity or no_access (an OAuth2 entry that is disabled, or a default of no access)", errors={400: None}), **documented(None, media_type="text/html", description="The end of a sign-in test started under Settings: a short page, and no session")})
 async def oauth2_callback(
     request: Request,
     code: str = None,
     state: str = None,
-    error: str = None
+    error: str = None,
+    error_description: str = None,
 ):
     """
     Handle OAuth2 callback from provider
     """
+    if state and state.startswith(TEST_STATE_PREFIX):
+        return await _finish_sign_in_test(request, state, code, error, error_description)
     if not settings.is_oauth2_enabled:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

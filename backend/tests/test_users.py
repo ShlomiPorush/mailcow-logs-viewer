@@ -746,6 +746,148 @@ def test_a_refused_oauth2_login_gets_no_session_and_takes_no_slot(provider, monk
     assert allowed.get("/api/messages").status_code == 200
 
 
+TEST_SECRET = secrets.token_hex(16)
+
+
+def _test_form(**change):
+    return {"oauth2_enabled": True, "oauth2_provider_name": "Moses Auth", "oauth2_use_oidc_discovery": False,
+            "oauth2_issuer_url": "", "oauth2_authorization_url": AUTHORIZE, "oauth2_token_url": TOKEN,
+            "oauth2_userinfo_url": USERINFO, "oauth2_client_id": "viewer-test", "oauth2_client_secret": TEST_SECRET,
+            "oauth2_redirect_uri": "https://viewer.example.com/api/auth/callback", "oauth2_scopes": "openid email",
+            **change}
+
+
+@pytest.fixture
+def tester(people, monkeypatch):
+    from types import SimpleNamespace
+    from app.routers import settings as settings_router
+    from app.services import oauth2_sign_in_test
+    monkeypatch.setattr(settings._inner, "edit_settings_via_ui_enabled", True)
+    monkeypatch.setattr(settings_router, "build_settings", lambda db: settings._inner)
+    oauth2_sign_in_test.clear()
+    state = SimpleNamespace(who={"email": "dave@example.com"}, token=None, saved=[])
+
+    def handler(request):
+        if str(request.url) == TOKEN:
+            return state.token or httpx.Response(200, json={"access_token": secrets.token_hex(16), "token_type": "Bearer"})
+        if str(request.url) == USERINFO:
+            return httpx.Response(200, json=state.who)
+        return httpx.Response(404)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(oauth2_module.httpx, "AsyncClient",
+                        lambda *a, **kw: real(*a, **{**kw, "transport": httpx.MockTransport(handler)}))
+    yield state
+    oauth2_sign_in_test.clear()
+
+
+def _start_test(client, form=None):
+    r = client.post("/api/settings/test/oauth2", json=form or _test_form())
+    assert r.status_code == 200 and r.json()["ok"], r.text
+    started = r.json()
+    location = client.get(started["start_url"], follow_redirects=False).headers["location"]
+    assert location.startswith(AUTHORIZE)
+    return started["test_id"], parse_qs(urlsplit(location).query)["state"][0]
+
+
+def _run_test(client, form=None, finisher=None):
+    test_id, state = _start_test(client, form)
+    page = (finisher or client).get("/api/auth/callback", params={"state": state, "code": secrets.token_hex(8)},
+                                    follow_redirects=False)
+    assert page.status_code == 200 and "sign-in test is done" in page.text
+    return test_id, client.get(f"/api/settings/test/oauth2/{test_id}").json()
+
+
+def test_a_sign_in_test_shows_who_signed_in_and_creates_no_session(tester):
+    admin = _admin()
+    _set_default(admin, "viewer")
+    _add(admin, "dave@example.com", "admin", kind="oauth2")
+    tester.who["email_verified"] = False
+    sessions = len(session_module._session_store)
+    _, result = _run_test(admin)
+    assert result["done"] and result["ok"] and result["email"] == "dave@example.com"
+    assert result["unverified"] is True and result["access"] == "viewer" and result["access_label"] == "Viewer"
+    assert result["details"]["claims"] == {"email": "dave@example.com", "email_verified": False}
+    assert len(session_module._session_store) == sessions
+    assert TEST_SECRET not in str(result)
+
+
+def test_a_failed_sign_in_test_shows_the_provider_error_without_secrets(tester):
+    tester.token = httpx.Response(401, json={"error": "invalid_client", "error_description": "Client authentication "
+                                             "failed", "client_secret": TEST_SECRET})
+    _, result = _run_test(_admin())
+    assert result["done"] and result["ok"] is False and "did not accept the sign-in code" in result["message"]
+    details = result["details"]
+    assert (details["step"], details["status"], details["error"]) == ("token", 401, "invalid_client")
+    assert details["error_description"] == "Client authentication failed"
+    assert details["token_url"] == TOKEN and details["client_id"] == "viewer-test"
+    assert TEST_SECRET not in str(result)
+
+
+def test_a_sign_in_test_finishes_only_in_the_browser_that_started_it(tester):
+    admin = _admin()
+    sessions = len(session_module._session_store)
+    _, result = _run_test(admin, finisher=_client())
+    assert result["ok"] is False and result["details"]["step"] == "return"
+    assert len(session_module._session_store) == sessions
+
+
+def test_a_provider_refusal_is_reported_with_its_reason(tester):
+    admin = _admin()
+    test_id, state = _start_test(admin)
+    admin.get("/api/auth/callback", params={"state": state, "error": "access_denied",
+                                            "error_description": "User cancelled"}, follow_redirects=False)
+    result = admin.get(f"/api/settings/test/oauth2/{test_id}").json()
+    assert result["ok"] is False and result["message"] == "Moses Auth refused the sign-in."
+    assert (result["details"]["error"], result["details"]["error_description"]) == ("access_denied", "User cancelled")
+
+
+def test_a_sign_in_test_needs_settings_editing_and_an_oauth2_switch_it_can_turn_on(tester, monkeypatch):
+    from app.routers import settings as settings_router
+    admin = _admin()
+    monkeypatch.setattr(settings_router, "get_env_locked_keys", lambda: {"oauth2_enabled"})
+    assert admin.post("/api/settings/test/oauth2", json=_test_form()).status_code == 400
+    monkeypatch.setattr(settings._inner, "edit_settings_via_ui_enabled", False)
+    assert admin.post("/api/settings/test/oauth2", json=_test_form()).status_code == 403
+    assert _sign_in_as_viewer().post("/api/settings/test/oauth2", json=_test_form()).status_code == 403
+
+
+def test_turning_on_oauth2_needs_a_passing_sign_in_test(tester, monkeypatch):
+    from app.routers import settings as settings_router
+    monkeypatch.setattr(settings_router, "save_config_overrides_to_db", lambda db, allowed: tester.saved.append(allowed))
+    monkeypatch.setattr(settings_router, "reload_settings", lambda db: settings._inner)
+    admin = _admin()
+    _set_default(admin, "viewer")
+    r = admin.put("/api/settings", json=_test_form())
+    assert r.status_code == 400 and r.json()["detail"] == users_store.SIGN_IN_TEST_NEEDED
+
+    test_id, _ = _run_test(admin)
+    r = admin.put("/api/settings", json={**_test_form(oauth2_scopes="openid"), "verify_oauth2_test": test_id})
+    assert r.status_code == 400 and r.json()["detail"] == users_store.SIGN_IN_TEST_CHANGED
+    r = admin.put("/api/settings", json={**_test_form(basic_auth_enabled=False), "verify_oauth2_test": test_id})
+    assert r.status_code == 409 and "must be an admin, but it would get Viewer" in r.json()["detail"]
+    assert tester.saved == []
+
+    r = admin.put("/api/settings", json={**_test_form(), "verify_oauth2_test": test_id})
+    assert r.status_code == 200, r.text
+    assert tester.saved and tester.saved[0]["oauth2_enabled"] is True
+    assert admin.get(f"/api/settings/test/oauth2/{test_id}").status_code == 404
+
+
+def test_the_tested_account_is_checked_again_when_saving(tester, monkeypatch):
+    from app.routers import settings as settings_router
+    monkeypatch.setattr(settings_router, "save_config_overrides_to_db", lambda db, allowed: tester.saved.append(allowed))
+    admin = _admin()
+    _set_default(admin, "viewer")
+    row = _add(admin, "dave@example.com", "admin", kind="oauth2")
+    test_id, result = _run_test(admin)
+    assert result["access"] == "admin"
+    assert _change(admin, row, disabled=True).status_code == 200
+    r = admin.put("/api/settings", json={**_test_form(basic_auth_enabled=False), "verify_oauth2_test": test_id})
+    assert r.status_code == 409 and r.json()["detail"] == users_store.SIGN_IN_TEST_REFUSED
+    assert tester.saved == []
+
+
 def test_a_disabled_oauth2_entry_cannot_sign_in(provider):
     from app.database import get_db_context
     with get_db_context() as db:
@@ -925,6 +1067,7 @@ def test_the_settings_save_runs_the_sign_in_check_under_the_lock(people, refused
         raise users_store.UserError(409, users_store.NO_ADMIN_LEFT)
 
     monkeypatch.setattr(settings_router.users_store, "check_sign_in_settings", refuse)
+    monkeypatch.setattr(settings_router.users_store, "check_tested_sign_in", lambda db, result, after: None)
     monkeypatch.setenv("OAUTH2_CLIENT_SECRET", secrets.token_hex(16))
     admin = _admin()
     r = admin.put("/api/settings", json={"oauth2_enabled": True, "app_title": "Mail"})

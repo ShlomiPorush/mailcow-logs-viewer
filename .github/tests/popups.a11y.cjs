@@ -98,6 +98,8 @@ const DIALOGS = [
       open: w => w.showFeatureDisableConfirmModal(['dmarc']), cancelled: false },
     { name: 'Verify credentials', id: 'basic-auth-verify-modal', kind: 'typed', guarded: false,
       open: w => w.showBasicAuthVerifyModal(), cancelled: null },
+    { name: 'Test sign-in', id: 'oauth2-verify-modal', kind: 'typed', guarded: false,
+      open: w => w.showOAuth2VerifyModal({ oauth2_enabled: true }, 'Moses Auth', true), cancelled: null },
     { name: 'GeoIP setup', id: 'geoip-setup-overlay', kind: 'busy', open: w => { w.showGeoIPSetupModal(); } },
     { name: 'Connection test', id: 'connection-test-modal', kind: 'read', open: w => { w.showConnectionTestModal('Test SMTP', 'Testing SMTP connection...'); } },
     { name: 'Notification destination', id: 'notification-channel-modal', kind: 'typed', guarded: true,

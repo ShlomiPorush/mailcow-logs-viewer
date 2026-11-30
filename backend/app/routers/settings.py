@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, desc, text, or_
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, Optional
+from urllib.parse import urlsplit
 
 from ..database import get_db, get_db_context
 from ..models import PostfixLog, RspamdLog, NetfilterLog, MessageCorrelation
@@ -33,7 +34,8 @@ from ..services.imap_folders import describe_setting
 from ..services.geoip_downloader import is_license_configured, get_geoip_status
 from .domains import get_cached_server_ip
 from ..mailcow_api import mailcow_api, MailcowAPIError
-from ..services.oauth2_client import oauth2_client
+from ..services.oauth2_client import OAuth2Client, OAuth2ClientError, oauth2_client
+from ..services import oauth2_sign_in_test as sign_in_tests
 from ..session import get_session, get_session_from_request, set_session_cookie, revoke_all_sessions_keeping
 
 from ..utils import format_datetime_for_api as format_datetime_utc
@@ -847,7 +849,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     """
     import secrets as _secrets
     if not settings.edit_settings_via_ui_enabled:
-        raise HTTPException(status_code=403, detail="Settings editing is off. Set SETTINGS_EDIT_VIA_UI_ENABLED=true in the environment to enable it.")
+        raise HTTPException(status_code=403, detail=EDITING_OFF)
     if any(key in body for key in ("oauth2_default_access", DEFAULT_ACCESS_KEY, DEFAULT_VERSION_KEY)):
         raise HTTPException(status_code=400, detail="The OAuth2 default access is changed under Users, not in Settings.")
     allowed = {k: v for k, v in body.items() if k in EDITABLE_SETTING_KEYS}
@@ -966,7 +968,14 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
             update={k: v for k, v in allowed.items() if k not in locked}))
         if problem:
             raise HTTPException(status_code=400, detail=problem)
+        after = before.model_copy(update={k: v for k, v in allowed.items() if k not in locked})
+        tested = None
         try:
+            if after.oauth2_enabled and not before.oauth2_enabled:
+                tested = sign_in_tests.find(body.get("verify_oauth2_test"))
+                if tested is not None and sign_in_tests.tested_values(tested.candidate) != sign_in_tests.tested_values(after):
+                    raise users_store.UserError(400, users_store.SIGN_IN_TEST_CHANGED)
+                users_store.check_tested_sign_in(db, tested.result if tested else None, after)
             if _changes_admin_sign_in(allowed, before):
                 users_store.check_sign_in_settings(db, before, allowed)
             trust_key = "oauth2_trust_unverified_email"
@@ -978,6 +987,8 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
         prev_sign_in = _session_bound_values(before)
         sync_was_on, switches_before = rspamd_sync_on(), _spam_list_switches()
         save_config_overrides_to_db(db, allowed)
+        if tested is not None:
+            sign_in_tests.consume(tested.id)
         saved = reload_settings(db)
         rspamd_off_transition = _record_list_transition(
             db, sync_was_on, rspamd_sync_on(), switched=_spam_list_switches() != switches_before)
@@ -1146,6 +1157,64 @@ def test_smtp():
     """Test SMTP connection with detailed logging"""
     result = test_smtp_connection()
     return result
+
+EDITING_OFF = "Settings editing is off. Set SETTINGS_EDIT_VIA_UI_ENABLED=true in the environment to enable it."
+OAUTH2_LOCKED_OFF = "OAUTH2_ENABLED is set to false in the environment, so OAuth2 cannot be turned on here."
+
+
+def _oauth2_candidate(before: Settings, body: Dict[str, Any]) -> Settings:
+    allowed = {k: v for k, v in body.items() if k in EDITABLE_SETTING_KEYS and k.startswith("oauth2_")}
+    _normalize_booleans(allowed)
+    _reject_moved_secrets(allowed)
+    if allowed.get("oauth2_client_secret") == MASK_PLACEHOLDER:
+        del allowed["oauth2_client_secret"]
+    locked = get_env_locked_keys()
+    return before.model_copy(update={**{k: v for k, v in allowed.items() if k not in locked}, "oauth2_enabled": True})
+
+
+@router.post("/settings/test/oauth2", responses=documented(m.SignInTestStart, description="A started sign-in test; a test that fails before the provider sign-in is still 200, with ok false", errors={400: None, 403: None}))
+async def start_oauth2_test(body: Dict[str, Any], db: Session = Depends(get_db)):
+    """
+    Start a sign-in test with the OAuth2 values in the body (the Settings form's values; ******** keeps the
+    stored client secret). Open start_url in a new tab, then read GET /api/settings/test/oauth2/{test_id}.
+    """
+    if not settings.edit_settings_via_ui_enabled:
+        raise HTTPException(status_code=403, detail=EDITING_OFF)
+    if "oauth2_enabled" in get_env_locked_keys() and not settings.oauth2_enabled:
+        raise HTTPException(status_code=400, detail=OAUTH2_LOCKED_OFF)
+    candidate = _oauth2_candidate(await run_in_threadpool(build_settings, db), body)
+    problem = sign_in_problem(candidate)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
+    client = OAuth2Client(candidate)
+    if not client.is_configured():
+        return {"ok": False, "message": "Fill in the client ID, the client secret, the redirect URI, and the issuer "
+                "URL or the three endpoints.", "details": sign_in_tests.details(client, "discovery")}
+    if urlsplit(client.redirect_uri).path != "/api/auth/callback":
+        return {"ok": False, "message": "The redirect URI must end with /api/auth/callback.",
+                "details": sign_in_tests.details(client, "discovery")}
+    try:
+        await client.initialize()
+    except OAuth2ClientError as e:
+        return {"ok": False, "message": "Could not read the provider's endpoints.",
+                "details": sign_in_tests.details(client, "discovery", reason=str(e)[:500])}
+    if not (client.authorization_url and client.token_url and client.userinfo_url):
+        return {"ok": False, "message": "The provider's discovery document does not list all three endpoints. "
+                "Fill them in by hand.", "details": sign_in_tests.details(client, "discovery")}
+    test = sign_in_tests.start(candidate, client)
+    return {"ok": True, "test_id": test.id, "start_url": f"/api/auth/oauth2-test/{test.id}"}
+
+
+@router.get("/settings/test/oauth2/{test_id}", responses=documented(m.SignInTestResult, description="The test's outcome; done is false while the person is still at the provider", errors={404: None}))
+def oauth2_test_result(test_id: str):
+    """The outcome of a sign-in test started with POST /api/settings/test/oauth2."""
+    test = sign_in_tests.find(test_id)
+    if test is None:
+        raise HTTPException(status_code=404, detail="This sign-in test has ended. Start it again.")
+    if test.result is None:
+        return {"done": False}
+    return {"done": True, **test.result}
+
 
 @router.post("/settings/test/imap", responses=documented(m.ConnectionTest, description="The test's outcome and its steps; a failed test is still 200"))
 def test_imap():

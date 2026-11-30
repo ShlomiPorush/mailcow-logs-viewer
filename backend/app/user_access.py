@@ -351,6 +351,7 @@ HUMAN_ENTRIES: List[Tuple[str, Need]] = [
     ("POST /api/auth/session", _PUBLIC), ("POST /api/auth/activity", _PUBLIC),
     ("GET /api/auth/verify", _SIGNED_IN), ("GET /api/auth/status", _SIGNED_IN),
     ("POST /api/auth/logout", _PUBLIC), ("GET /api/auth/logout", _PUBLIC),
+    ("GET /api/auth/oauth2-test/{test_id}", _ADMIN),
     ("GET /api/rw-status", _SIGNED_IN),
     ("GET /api/status/container-logs", _ADMIN),
     ("GET /api/system/summary", Need(AREAS, _SUMMARY)),

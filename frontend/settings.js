@@ -211,6 +211,132 @@ function showBasicAuthVerifyModal() {
     });
 }
 
+function oauth2TestDetailsText(details) {
+    if (!details) return '';
+    const lines = Object.entries(details).filter(([key]) => key !== 'claims').map(([key, value]) => `${key}: ${value ?? ''}`);
+    if (details.claims) lines.push(`claims: ${JSON.stringify(details.claims, null, 2)}`);
+    return lines.join('\n');
+}
+
+function showOAuth2VerifyModal(payload, provider, basicAuthAfter) {
+    return new Promise((resolve) => {
+        document.getElementById('oauth2-verify-modal')?.remove();
+        let timer = null;
+        let closed = false;
+        let testId = null;
+
+        const { backdrop: overlay } = uiDialog({
+            id: 'oauth2-verify-modal', title: 'Test sign-in', size: 'md', backdropClass: 'ui-confirm',
+            close: doCancel, bodyClass: 'ui-form-stack',
+            body: `
+                    <div class="ui-banner ui-banner-warn"><div><b>Turn on OAuth2 / OIDC</b>
+                        <p>Sign in with ${escapeHtml(provider)} to confirm it works before you turn it on.</p></div></div>
+                    <div id="oauth2-verify-state" class="ui-form-stack" role="status" aria-live="polite"></div>`,
+            foot: `<button type="button" id="oauth2-verify-cancel" class="ui-btn">Cancel</button>
+                <button type="button" id="oauth2-verify-confirm" class="ui-btn ui-btn-primary" disabled>Turn on</button>`,
+        });
+
+        const stateEl = document.getElementById('oauth2-verify-state');
+        const confirmBtn = document.getElementById('oauth2-verify-confirm');
+
+        function stop() {
+            closed = true;
+            if (timer) clearTimeout(timer);
+            timer = null;
+        }
+
+        function doCancel() {
+            stop();
+            overlay.remove();
+            resolve(null);
+        }
+
+        function doConfirm() {
+            if (confirmBtn.disabled || !testId) return;
+            stop();
+            overlay.remove();
+            resolve(testId);
+        }
+
+        function showDetails(details, open) {
+            const text = oauth2TestDetailsText(details);
+            if (!text) return '';
+            return `<details${open ? ' open' : ''}><summary>Details</summary>
+                    <div class="ui-set-log">${text.split('\n').map(line => `<div>${escapeHtml(line)}</div>`).join('')}</div>
+                    <button type="button" class="ui-btn" data-oauth2-copy>Copy details</button></details>`;
+        }
+
+        function showResult(result) {
+            confirmBtn.disabled = true;
+            const details = result.details;
+            if (result.ok && !basicAuthAfter && result.access !== 'admin') {
+                stateEl.innerHTML = `<p class="ui-banner ui-banner-fail">${escapeHtml(`${result.message} You would get: ${result.access_label}. Basic Auth is off, so this account must be an admin. Keep Basic Auth on, or make it an admin under Users.`)}</p>
+                    ${showDetails(details, true)}
+                    <button type="button" class="ui-btn" data-oauth2-retry>Test again</button>`;
+            } else if (result.ok) {
+                const unverified = result.unverified ? ' The provider did not verify this address.' : '';
+                stateEl.innerHTML = `<p class="ui-banner ui-banner-ok">${escapeHtml(`${result.message}${unverified} You would get: ${result.access_label}.`)}</p>
+                    ${showDetails(details, false)}`;
+                confirmBtn.disabled = false;
+            } else {
+                stateEl.innerHTML = `<p class="ui-banner ui-banner-fail">${escapeHtml(result.message || 'The sign-in test failed.')}</p>
+                    ${showDetails(details, true)}
+                    <button type="button" class="ui-btn" data-oauth2-retry>Test again</button>`;
+            }
+            stateEl.querySelector('[data-oauth2-copy]')?.addEventListener('click', (e) => copyToClipboard(oauth2TestDetailsText(details), e, 'Details'));
+            stateEl.querySelector('[data-oauth2-retry]')?.addEventListener('click', begin);
+        }
+
+        async function poll() {
+            if (closed) return;
+            try {
+                const res = await authenticatedFetch(`/api/settings/test/oauth2/${encodeURIComponent(testId)}`);
+                if (!res.ok) throw await responseError(res);
+                const result = await res.json();
+                if (closed) return;
+                if (!result.done) {
+                    timer = setTimeout(poll, 1500);
+                    return;
+                }
+                showResult(result);
+            } catch (e) {
+                if (!closed) showResult({ ok: false, message: uiErrorText(e) });
+            }
+        }
+
+        async function begin() {
+            if (timer) clearTimeout(timer);
+            timer = null;
+            testId = null;
+            confirmBtn.disabled = true;
+            stateEl.innerHTML = '<div class="ui-loading"><div class="loading"></div><p>Preparing the sign-in...</p></div>';
+            try {
+                const res = await authenticatedFetch('/api/settings/test/oauth2', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(Object.fromEntries(Object.entries(payload).filter(([key]) => key.startsWith('oauth2_')))),
+                });
+                if (!res.ok) throw await responseError(res);
+                const started = await res.json();
+                if (closed) return;
+                if (!started.ok) {
+                    showResult(started);
+                    return;
+                }
+                testId = started.test_id;
+                stateEl.innerHTML = `<a class="ui-btn ui-btn-primary" href="${escapeHtml(started.start_url)}" target="_blank" rel="noopener noreferrer">Sign in with ${escapeHtml(provider)}</a>
+                    <p>The sign-in opens in a new tab. Come back here when it is done.</p>`;
+                timer = setTimeout(poll, 1500);
+            } catch (e) {
+                if (!closed) showResult({ ok: false, message: uiErrorText(e) });
+            }
+        }
+
+        document.getElementById('oauth2-verify-cancel').addEventListener('click', doCancel);
+        confirmBtn.addEventListener('click', doConfirm);
+        begin();
+    });
+}
+
 function showFeatureDisableConfirmModal(featureIds) {
     return new Promise((resolve) => {
         const existing = document.getElementById('feature-disable-confirm-modal');
@@ -2447,6 +2573,18 @@ function renderSettings(content, data) {
 
                     payload.verify_username = verified.username;
                     payload.verify_password = verified.password;
+                }
+
+                const wasOAuth2Enabled = data.editable_config.oauth2_enabled === true ||
+                    (data.configuration && data.configuration.oauth2_enabled === true);
+                const oauth2Locked = (data.env_locked_keys || []).includes('oauth2_enabled');
+                if (payload.oauth2_enabled === true && !wasOAuth2Enabled && !oauth2Locked) {
+                    const providerEl = form.querySelector('[name="oauth2_provider_name"]');
+                    const provider = (providerEl && providerEl.value.trim()) || 'your provider';
+                    const testId = await showOAuth2VerifyModal(payload, provider,
+                        payload.basic_auth_enabled === true || data.legacy_auth_enabled === true);
+                    if (!testId) return;
+                    payload.verify_oauth2_test = testId;
                 }
 
                 const PURGEABLE_FEATURES = ['netfilter', 'domains', 'dmarc', 'mailbox-stats', 'logs', 'blacklist', 'quarantine', 'devices'];

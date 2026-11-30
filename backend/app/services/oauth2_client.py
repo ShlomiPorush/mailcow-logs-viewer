@@ -10,28 +10,50 @@ logger = logging.getLogger(__name__)
 
 
 class OAuth2ClientError(Exception):
-    pass
+    def __init__(self, message: str, *, status: Optional[int] = None, error: Optional[str] = None,
+                 error_description: Optional[str] = None):
+        super().__init__(message)
+        self.status = status
+        self.error = error
+        self.error_description = error_description
+
+
+def _provider_error(response: httpx.Response) -> Dict[str, Optional[str]]:
+    try:
+        body = response.json()
+    except ValueError:
+        return {"error": None, "error_description": None}
+    if not isinstance(body, dict):
+        return {"error": None, "error_description": None}
+    return {key: str(body[key])[:500] if body.get(key) is not None else None
+            for key in ("error", "error_description")}
 
 
 class OAuth2Client:
 
-    def __init__(self):
+    def __init__(self, source=None):
+        self._source = source
         self._config_lock = threading.Lock()
         self._config_version = 0
         self._update_config()
 
+    @property
+    def source(self):
+        return self._source or settings
+
     def _update_config(self):
+        source = self.source
         with self._config_lock:
             self._config_version += 1
-            self.issuer_url = settings.oauth2_issuer_url
-            self.client_id = settings.oauth2_client_id
-            self.client_secret = settings.oauth2_client_secret
-            self.redirect_uri = settings.oauth2_redirect_uri
-            self.scopes = settings.oauth2_scopes.split()
+            self.issuer_url = source.oauth2_issuer_url
+            self.client_id = source.oauth2_client_id
+            self.client_secret = source.oauth2_client_secret
+            self.redirect_uri = source.oauth2_redirect_uri
+            self.scopes = source.oauth2_scopes.split()
 
-            self.authorization_url: Optional[str] = settings.oauth2_authorization_url
-            self.token_url: Optional[str] = settings.oauth2_token_url
-            self.userinfo_url: Optional[str] = settings.oauth2_userinfo_url
+            self.authorization_url: Optional[str] = source.oauth2_authorization_url
+            self.token_url: Optional[str] = source.oauth2_token_url
+            self.userinfo_url: Optional[str] = source.oauth2_userinfo_url
 
             self._discovery_cache: Optional[Dict[str, Any]] = None
 
@@ -141,8 +163,10 @@ class OAuth2Client:
                 return token_data
                 
         except httpx.HTTPStatusError as e:
-            logger.error(f"Token exchange failed: {e.response.status_code} - {e.response.text}")
-            raise OAuth2ClientError(f"Token exchange failed: {e.response.status_code}")
+            details = _provider_error(e.response)
+            logger.error(f"Token exchange failed: {e.response.status_code} {details['error'] or ''}".rstrip())
+            raise OAuth2ClientError(f"Token exchange failed: {e.response.status_code}",
+                                    status=e.response.status_code, **details)
         except Exception as e:
             logger.error(f"Token exchange error: {e}")
             raise OAuth2ClientError(f"Token exchange error: {e}")
@@ -164,8 +188,10 @@ class OAuth2Client:
                 return user_info
                 
         except httpx.HTTPStatusError as e:
-            logger.error(f"UserInfo request failed: {e.response.status_code} - {e.response.text}")
-            raise OAuth2ClientError(f"UserInfo request failed: {e.response.status_code}")
+            details = _provider_error(e.response)
+            logger.error(f"UserInfo request failed: {e.response.status_code} {details['error'] or ''}".rstrip())
+            raise OAuth2ClientError(f"UserInfo request failed: {e.response.status_code}",
+                                    status=e.response.status_code, **details)
         except Exception as e:
             logger.error(f"UserInfo request error: {e}")
             raise OAuth2ClientError(f"UserInfo request error: {e}")
@@ -190,14 +216,14 @@ class OAuth2Client:
             logger.warning("OAuth2 client not fully configured")
             return
         
-        if self.issuer_url and settings.oauth2_use_oidc_discovery:
+        if self.issuer_url and self.source.oauth2_use_oidc_discovery:
             try:
                 await self.discover_endpoints()
             except Exception as e:
                 logger.warning(f"OIDC discovery failed, using manual endpoints if configured: {e}")
                 if not (self.authorization_url and self.token_url and self.userinfo_url):
                     raise OAuth2ClientError(
-                        "OIDC discovery failed and manual endpoints not configured. "
+                        f"OIDC discovery failed and manual endpoints not configured ({e}). "
                         "Set OAUTH2_AUTHORIZATION_URL, OAUTH2_TOKEN_URL, and OAUTH2_USERINFO_URL"
                     )
 

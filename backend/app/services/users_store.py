@@ -30,6 +30,9 @@ NO_VIEW = "Select View for at least one area."
 NOT_FOUND = "This user no longer exists. Reload the user list."
 BUSY = "Too many sign-in attempts at once. Try again in a moment."
 OWN_ADMIN_LOST = "This change takes away your own admin access. Ask another admin to make it."
+SIGN_IN_TEST_NEEDED = "Sign in with your provider to test it before you turn on OAuth2."
+SIGN_IN_TEST_CHANGED = "The OAuth2 settings changed after the test. Test the sign-in again."
+SIGN_IN_TEST_REFUSED = "The account you tested can no longer sign in. Check it under Users, then test again."
 
 
 class UserError(Exception):
@@ -344,6 +347,23 @@ def check_own_admin_kept(db: Session, principal, trust_after: bool) -> None:
     if not stays_admin:
         db.rollback()
         raise UserError(409, OWN_ADMIN_LOST)
+
+
+def check_tested_sign_in(db: Session, result: Optional[Dict[str, Any]], after) -> None:
+    if not result or not result.get("ok"):
+        raise UserError(400, SIGN_IN_TEST_NEEDED)
+    lock(db)
+    try:
+        level = access.oauth2_access(
+            db, result["email"], result["unverified"] and not after.oauth2_trust_unverified_email)[0]
+    except access.AccessEnded:
+        db.rollback()
+        raise UserError(409, SIGN_IN_TEST_REFUSED)
+    if not after.is_basic_auth_enabled and level != access.ADMIN:
+        db.rollback()
+        raise UserError(409, f"Basic Auth is off, so the account you tested must be an admin, but it would get "
+                             f"{access.ACCESS_LABELS.get(level, level)}. Keep Basic Auth on, or make the account "
+                             "an admin under Users.")
 
 
 def verify_sign_in(username: str, password: str) -> Optional[Dict[str, Any]]:
