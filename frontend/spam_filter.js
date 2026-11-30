@@ -464,10 +464,9 @@ async function loadSuppressionSyncNote() {
         return;
     }
     if (seq !== suppressionStateSeq) return;
-    const wasOn = suppressionSyncOn;
+    const wasOn = suppressionRspamdState ? suppressionRspamdState.sync_on : null;
     suppressionRspamdState = state;
     updateSuppressionSyncLock();
-    suppressionShowOff(!state.sync_on);
     if (wasOn !== null && wasOn !== state.sync_on) loadSuppressions();
     const settingsButton = `<button data-acts="admin" type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings', { sub: 'outbound' })">Settings</button>`;
     if (!state.sync_on) {

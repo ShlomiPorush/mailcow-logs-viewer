@@ -137,7 +137,7 @@ test('an action that does not apply, or whose source is off, is not offered', as
     const w = page();
     await openCard(w, 'address', 'ann@example.org', addressCard('ann@example.org', {
         mailbox: ok({ local: false, mailbox: null, alias: null }),
-        suppression: turnedOff('Sync with Rspamd is off, so the app keeps no suppression list.'),
+        suppression: turnedOff('Sync with Rspamd is off, so the suppression list is not shown here.'),
         messages: off('This address is excluded, so Messages does not keep or show its mail.'),
     }));
     assert.deepEqual(acts(w), ['Show security events']);

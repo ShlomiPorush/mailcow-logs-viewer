@@ -58,18 +58,19 @@ function answering(page, on) {
 
 const readOnly = page => page.elements['outbound-tab-suppressions'].classList.contains('ui-no-act-outbound');
 
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
 test('with the sync off the page shows the kept list read-only', async () => {
     const page = loadPage();
     const asked = answering(page, () => false);
-    await page.context.loadSuppressionSyncNote();
+    await page.context.loadSuppressions(1);
+    await settle();
+    assert.ok(asked.some(url => url.startsWith('/api/suppressions?')), 'the kept list is shown');
     assert.equal(page.hidden('suppression-off-note'), false);
     assert.match(page.elements['suppression-off-note'].innerHTML, /this list cannot be changed and does not reach Rspamd\. Blocks already in Rspamd stay\./);
     assert.notEqual(page.hidden('suppression-list-card'), true);
     assert.equal(page.hidden('suppression-stats'), true);
     assert.equal(readOnly(page), true, 'Add, Import and the row buttons are hidden');
-    asked.length = 0;
-    await page.context.loadSuppressions(1);
-    assert.ok(asked.some(url => url.startsWith('/api/suppressions?')), 'the kept list is shown');
     const list = page.elements['suppression-list'].innerHTML;
     assert.match(list, /title="Sync with Rspamd is off">Off</);
     assert.doesNotMatch(list, /Synced|Pending/);
@@ -87,31 +88,34 @@ test('the list answer alone draws the rows read-only, also when the sync state c
     assert.doesNotMatch(page.elements['suppression-list'].innerHTML, /Synced/);
 });
 
-test('an older answer about the sync never undoes a newer one', async () => {
+test('a sync state answer that disagrees with the shown list leaves the buttons as the list says', async () => {
     const page = loadPage();
-    const answers = [];
-    page.context.authenticatedFetch = url => url.startsWith('/api/suppressions/rspamd/state')
-        ? new Promise(resolve => answers.push(on => resolve({ ok: true, json: async () => STATE(on) })))
-        : Promise.resolve({ ok: true, json: async () => ({ items: [], total: 0, total_pages: 1 }) });
-    const older = page.context.loadSuppressionSyncNote();
-    const newer = page.context.loadSuppressionSyncNote();
-    answers[1](false);
-    await newer;
-    answers[0](true);
-    await older;
+    let asks = 0;
+    page.context.authenticatedFetch = async url => {
+        asks += 1;
+        return url.startsWith('/api/suppressions/rspamd/state')
+            ? { ok: true, json: async () => STATE(true) }
+            : { ok: true, json: async () => ({ items: [ROW], total: 1, total_pages: 1, sync_on: false }) };
+    };
+    await page.context.loadSuppressions(1);
+    await settle();
+    await page.context.loadSuppressionSyncNote();
+    await settle();
     assert.equal(readOnly(page), true);
-    assert.equal(page.hidden('suppression-off-note'), false);
+    assert.ok(asks <= 3, 'no reload loop');
 });
 
 test('turned on again, the list can be changed and shows its sync state', async () => {
     const page = loadPage();
     let on = false;
     const asked = answering(page, () => on);
-    await page.context.loadSuppressionSyncNote();
+    await page.context.loadSuppressions(1);
+    await settle();
+    assert.equal(readOnly(page), true);
     on = true;
     asked.length = 0;
     await page.context.loadSuppressionSyncNote();
-    await new Promise(resolve => setImmediate(resolve));
+    await settle();
     assert.equal(readOnly(page), false);
     assert.equal(page.hidden('suppression-off-note'), true);
     assert.ok(asked.some(url => url.startsWith('/api/suppressions?')), 'the list loads again');

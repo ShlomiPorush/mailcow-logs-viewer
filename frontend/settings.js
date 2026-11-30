@@ -1091,7 +1091,7 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
     const nowOn = featureOn && value('suppression_rspamd_sync') === true;
     const featureOff = featureWasOn && !featureOn;
     const featureOnNow = !featureWasOn && featureOn;
-    if (featureOnNow && !nowOn) return { action: 'none', feature_on: true };
+    if (featureOnNow && !nowOn) return { action: 'none' };
     if (wasOn === nowOn && !featureOff) return { action: 'none' };
     const connectionChanged = SETTINGS_RSPAMD_CONNECTION_KEYS.some(key => key in payload && !locked.has(key)
         && payload[key] !== '********' && String(payload[key] ?? '') !== String(before[key] ?? ''));
@@ -1105,7 +1105,7 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
     const blocks = count => `${count} ${settingsPlural(count, 'block', 'blocks')}`;
 
     if (!nowOn || featureOff) {
-        if (n === 0) return { action: 'none', feature_off: featureOff };
+        if (n === 0) return { action: 'none' };
         const lead = "The app keeps its list, but changes to it no longer reach Rspamd.";
         if (n === null || !state.writable) {
             const why = state.reason_text || 'Rspamd cannot be reached.';
@@ -1133,20 +1133,16 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
             message: `The app cannot check its blocks in Rspamd now.\n${why}\nWith sync on, the app sends saved changes when it can connect.`,
             choices: [{ value: 'apply', label: 'Turn on', kind: 'primary' }]
         });
-        return ok ? { action: 'apply', count: pending, feature_on: featureOnNow } : null;
+        return ok ? { action: 'apply', feature_on: featureOnNow } : null;
     }
+    if (!state.writable) return { action: 'apply', feature_on: featureOnNow };
     const changes = `${pending} waiting ${settingsPlural(pending, 'change', 'changes')}`;
-    const apply = { value: 'apply', label: 'Apply changes', kind: 'primary' };
-    const picked = await showChoiceModal(state.writable ? {
+    const picked = await showChoiceModal({
         title,
         message: `Apply the ${changes}, or delete the list and this app's blocks in Rspamd?\nDeleting the list removes everything saved with it for good. Other blocks in Rspamd stay.`,
-        choices: [{ value: 'fresh', label: 'Delete list and Rspamd blocks', kind: 'danger' }, apply]
-    } : {
-        title,
-        message: `The list has ${changes} for Rspamd. They are sent once the app can change Rspamd.\n${state.reason_text || ''}`.trim(),
-        choices: [apply]
+        choices: [{ value: 'fresh', label: 'Delete list and Rspamd blocks', kind: 'danger' }, { value: 'apply', label: 'Apply changes', kind: 'primary' }]
     });
-    return picked ? { action: picked, count: pending, feature_on: featureOnNow } : null;
+    return picked ? { action: picked, feature_on: featureOnNow } : null;
 }
 
 async function settingsRspamdAfterSave(plan, saved) {

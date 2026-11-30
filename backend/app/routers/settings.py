@@ -515,7 +515,7 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                 },
                 "feature_data_sweep": {
                     "interval": "10 minutes",
-                    "description": "Deletes the data of turned-off features (and the suppression list while Sync with Rspamd is off), and loads this app's Rspamd blocks back when they are turned on again",
+                    "description": "Deletes the data of turned-off features, except the suppression list, and loads this app's Rspamd blocks into an empty suppression list",
                     "status": jobs_status.get('feature_data_sweep', {}).get('status', 'unknown'),
                     "last_run": format_datetime_utc(jobs_status.get('feature_data_sweep', {}).get('last_run')),
                     "error": jobs_status.get('feature_data_sweep', {}).get('error')

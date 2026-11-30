@@ -1214,20 +1214,18 @@ def _check_state(purpose: str, automatic: bool = False, transition: Optional[str
             raise MapUnavailable("transition_changed")
 
 
-def _still_allowed(snapshot: dict, purpose: str, automatic: bool = False,
-                   transition: Optional[str] = None, db: Optional[Session] = None) -> None:
-    if _connection_target() != snapshot["target"]:
-        raise MapUnavailable("connection_changed")
-    _check_state(purpose, automatic, transition, db)
-
-
 async def _check_before_save(snapshot: dict, purpose: str, automatic: bool = False,
                              transition: Optional[str] = None, db: Optional[Session] = None) -> None:
-    _still_allowed(snapshot, purpose, automatic, transition, db)
+    def still_allowed():
+        if _connection_target() != snapshot["target"]:
+            raise MapUnavailable("connection_changed")
+        _check_state(purpose, automatic, transition, db)
+
+    still_allowed()
     _, now = await _read_denylist_map()
     if now != snapshot["content"]:
         raise MapUnavailable("map_changed")
-    _still_allowed(snapshot, purpose, automatic, transition, db)
+    still_allowed()
 
 
 def _mark_written(db: Session, active_ids, inactive_ids, used_tombs: set, written: set) -> None:
@@ -1273,19 +1271,15 @@ async def _clear_managed_section(db: Session, purpose: str = 'remove', transitio
     snapshot = await _read_snapshot()
     entries = snapshot["entries"]
     lock_suppression_rows(db)
-    try:
-        db.query(SpamSuppression).filter(SpamSuppression.active == True).update(  # noqa: E712
-            {SpamSuppression.synced_to_rspamd: False}, synchronize_session=False)
-        await _check_before_save(snapshot, purpose, transition=transition, db=db)
-        db.commit()
-    except BaseException:
-        db.rollback()
-        raise
+    db.query(SpamSuppression).filter(SpamSuppression.active == True).update(  # noqa: E712
+        {SpamSuppression.synced_to_rspamd: False}, synchronize_session=False)
+    await _check_before_save(snapshot, purpose, transition=transition, db=db)
+    db.commit()
     if entries:
         now_str = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
         new_content = '\n'.join(snapshot["before"] + [MANAGED_MARKER_START, f"# Cleared: {now_str}", MANAGED_MARKER_END]
                                 + snapshot["after"])
-        _still_allowed(snapshot, purpose, transition=transition)
+        await _check_before_save(snapshot, purpose, transition=transition)
         await mailcow_api.edit_rspamd_map(DENYLIST_MAP, new_content)
     lock_suppression_rows(db)
     db.query(SpamSuppression).filter(SpamSuppression.active == False).update(  # noqa: E712

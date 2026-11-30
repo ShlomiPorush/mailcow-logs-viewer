@@ -280,6 +280,19 @@ def test_a_remove_never_writes_to_a_mailcow_switched_to_after_its_last_check(db,
     assert error.value.code == 'connection_changed' and rspamd['writes'] == 0
 
 
+def test_a_remove_never_writes_over_a_map_changed_after_its_commit(db, rspamd, monkeypatch):
+    from app.routers.suppressions import MapUnavailable, clear_managed_worker
+    block, typed = f'block-{MARK}@example.test', f'typed-{MARK}@example.test'
+    content = _section(_line(block))
+    rspamd['content'] = content
+    _rw(monkeypatch)
+    _sync_setting(monkeypatch, False)
+    rspamd['read_hook'] = lambda n: content if n <= 2 else _section(_line(block), _line(typed))
+    with pytest.raises(MapUnavailable) as error:
+        clear_managed_worker(None)
+    assert error.value.code == 'map_changed' and rspamd['writes'] == 0
+
+
 def test_a_late_start_fresh_never_empties_a_list_kept_again(db, rspamd, monkeypatch):
     from app.routers.suppressions import MapUnavailable, start_fresh_worker
     kept = f'kept-{MARK}@example.test'

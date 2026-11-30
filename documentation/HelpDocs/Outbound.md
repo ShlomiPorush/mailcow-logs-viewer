@@ -98,7 +98,7 @@ With **Sync with Rspamd** on, adding, enabling, disabling, deleting or importing
 
 With **Sync with Rspamd** on (**Settings** > **Outbound**), the list and the app's part of `global_rcpt_blacklist.map` are kept in step both ways, by themselves. Every 10 minutes, and before every write, the app reads its part of the map: a block deleted there in mailcow is deleted from the list, and a block added there joins the list as **From Rspamd**. Then the list's changes are written. A change that could not be written waits, shown as **Pending**, and is written on the next try. Reading needs the Rspamd password; writing also needs the read-write key. It does not need **Handle failed mail automatically**: a list kept by hand syncs too.
 
-With it off, the app keeps no suppression list, like a feature that is off: **Suppressions** shows only a note, entries cannot be added, imported or changed, and the Queue tab has no **Suppress**. Choices that delete queued mail without blocking keep working.
+With it off, the list is kept but cannot be changed: **Suppressions** shows it under a note, entries cannot be added, imported or changed, and the Queue tab has no **Suppress**. Choices that delete queued mail without blocking keep working.
 
 The app's part is the section between these markers; your own entries go above or below it:
 

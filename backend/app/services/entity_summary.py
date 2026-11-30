@@ -446,7 +446,7 @@ def _suppressions(db: Session, read: Callable[[], dict]) -> dict:
     from ..routers.suppressions import import_pending
     from .bounce_policy import rspamd_sync_on
     if not rspamd_sync_on():
-        raise TurnedOff("Sync with Rspamd is off, so the app keeps no suppression list.")
+        raise TurnedOff("Sync with Rspamd is off, so the suppression list is not shown here.")
     if import_pending(db):
         raise Off("The suppression list is being loaded back from Rspamd. Try again in a few minutes.")
     return read()
