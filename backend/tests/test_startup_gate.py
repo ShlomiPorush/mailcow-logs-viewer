@@ -1,5 +1,4 @@
 import secrets
-from pathlib import Path
 
 import pytest
 import starlette.staticfiles as sf
@@ -12,13 +11,14 @@ from starlette.websockets import WebSocketDisconnect  # noqa: E402
 from app import main, startup, startup_gate  # noqa: E402
 from app.config import settings  # noqa: E402
 
-PAGE = Path(__file__).resolve().parents[2] / "frontend" / "updating.html"
 STEP = startup.Snapshot(startup.STARTING, "Keep the last SOGo login of a mailbox.", 17, 22)
 
 
 @pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setattr(startup_gate, "UPDATING_PAGE", str(PAGE))
+def client(monkeypatch, tmp_path):
+    page = tmp_path / "updating.html"
+    page.write_text("<!doctype html><title>Updating the database</title>", encoding="utf-8")
+    monkeypatch.setattr(startup_gate, "UPDATING_PAGE", str(page))
     startup_gate.updating_page.cache_clear()
     monkeypatch.setattr(settings._inner, "auth_enabled", True)
     monkeypatch.setattr(settings._inner, "basic_auth_enabled", True)

@@ -49,6 +49,7 @@ def document_starting_answers(document: dict) -> None:
         for method, operation in operations.items():
             responses = operation.setdefault("responses", {})
             if "503" in responses:
+                responses["503"].setdefault("headers", {}).setdefault("Retry-After", retry["Retry-After"])
                 continue
             if method == "get" and path in BROWSER_PAGES:
                 content = {"text/html": {"schema": {"type": "string"}}}

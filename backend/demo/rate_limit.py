@@ -2,6 +2,8 @@ import json
 import threading
 import time
 
+from app import startup
+
 WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 PER_CLIENT_PER_MINUTE = 30
 GLOBAL_PER_MINUTE = 300
@@ -69,7 +71,7 @@ class WriteRateLimitMiddleware:
         self.limiter = limiter or WriteRateLimiter()
 
     async def __call__(self, scope, receive, send):
-        if (scope["type"] == "http" and scope.get("method") in WRITE_METHODS
+        if (scope["type"] == "http" and startup.is_ready() and scope.get("method") in WRITE_METHODS
                 and scope.get("path", "").startswith("/api/")
                 and not self.limiter.allow(client_address(scope))):
             body = json.dumps({"detail": MESSAGE}).encode()

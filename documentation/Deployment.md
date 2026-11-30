@@ -211,7 +211,7 @@ A start can take minutes when the release updates the database. The app
 answers at once: a page that a browser opens or refreshes shows "Updating the
 database" with the step that runs, and opens the app by itself when the start
 is done. A tab left open from the release before shows that page the next time
-it is refreshed or opens a page. API calls answer 503 with `Retry-After`, and
+it is refreshed. API calls answer 503 with `Retry-After`, and
 `GET /api/startup` returns the step.
 
 `/api/health` answers 503 with `"status": "starting"` until the start is done,

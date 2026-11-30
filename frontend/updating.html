@@ -140,6 +140,7 @@
 
     <script>
         const POLL_MILLISECONDS = 2000;
+        const POLL_TIMEOUT_MILLISECONDS = 5000;
         const WAITING_TEXT = 'Waiting for the app. It may be restarting; its log says why.';
         const stepLine = document.getElementById('updating-step');
         const detailLine = document.getElementById('updating-detail');
@@ -182,7 +183,11 @@
 
         async function readStartup() {
             try {
-                const answer = await fetch('/api/startup', { cache: 'no-store', headers: { Accept: 'application/json' } });
+                const answer = await fetch('/api/startup', {
+                    cache: 'no-store',
+                    headers: { Accept: 'application/json' },
+                    signal: AbortSignal.timeout(POLL_TIMEOUT_MILLISECONDS),
+                });
                 return answer.ok ? await answer.json() : null;
             } catch (error) {
                 return null;

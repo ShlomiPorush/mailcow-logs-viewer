@@ -79,3 +79,20 @@ def test_the_middleware_refuses_writes_over_budget_with_a_readable_message():
     _call(middleware, "POST", "/login")
     _call(middleware, "GET", "/ws/raw-logs", scope_type="websocket")
     assert reached == ["/api/quarantine/release", "/api/quarantine", "/login", "/ws/raw-logs"]
+
+
+def test_writes_refused_while_the_app_starts_cost_nothing(monkeypatch):
+    from app import startup
+
+    reached = []
+
+    async def app(scope, receive, send):
+        reached.append(scope["path"])
+
+    middleware = WriteRateLimitMiddleware(app, WriteRateLimiter(per_client=1, global_limit=10, clock=Clock()))
+    monkeypatch.setattr(startup, "current", startup.PREPARING)
+    for _ in range(3):
+        assert _call(middleware, "POST", "/api/quarantine/release") == []
+    monkeypatch.setattr(startup, "current", startup.STARTED)
+    assert _call(middleware, "POST", "/api/quarantine/release") == []
+    assert len(reached) == 4

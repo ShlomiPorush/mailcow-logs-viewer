@@ -45,6 +45,7 @@ function openPage(answers) {
             return next;
         },
         setTimeout: (callback, delay) => timers.push({ callback, delay }),
+        AbortSignal: { timeout: milliseconds => ({ timeoutMilliseconds: milliseconds }) },
         location: { reload: () => reloads.push(true) },
     });
     vm.runInContext(pollScript, context);
@@ -68,6 +69,7 @@ test('a numbered step shows the step, its description and the bar', async () => 
     await view.settle();
     assert.equal(view.requests[0].url, '/api/startup');
     assert.equal(view.requests[0].options.cache, 'no-store');
+    assert.equal(view.requests[0].options.signal.timeoutMilliseconds, 5000, 'a request a proxy holds open ends, so the waiting text shows');
     assert.equal(view.step().textContent, 'Step 17 of 22');
     assert.equal(view.detail().textContent, 'Keep the last SOGo login of a mailbox.');
     assert.equal(view.detail().hidden, false);
