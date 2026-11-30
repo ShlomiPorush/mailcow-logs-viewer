@@ -99,7 +99,7 @@ function dmarcShow(html, quiet = false) {
 
 function dmarcBusy() {
     const open = id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); };
-    if (['dmarc-record-modal', 'dmarc-reports-management-modal', 'dmarc-sync-history-modal'].some(open)) return true;
+    if (['dmarc-record-modal', 'dmarc-reports-management-modal', 'dmarc-sync-history-modal', 'dmarc-flow-report-modal'].some(open)) return true;
     const view = dmarcView();
     if (!view) return true;
     const active = document.activeElement;
@@ -400,10 +400,12 @@ function dmarcFlow(x) {
     const groups = x.groups.slice(0, 8);
     const receivers = Object.create(null);
     groups.forEach(g => g.reporters.forEach(r => {
-        const e = receivers[r.org_name] || (receivers[r.org_name] = { name: r.org_name, count: 0, pass: 0, from: Object.create(null) });
+        const e = receivers[r.org_name] || (receivers[r.org_name] = { name: r.org_name, count: 0, pass: 0, from: Object.create(null), passFrom: Object.create(null) });
         e.count += r.count; e.pass += r.dmarc_pass; e.from[g.key] = (e.from[g.key] || 0) + r.count;
+        e.passFrom[g.key] = (e.passFrom[g.key] || 0) + r.dmarc_pass;
     }));
     const recv = Object.values(receivers).sort((a, b) => b.count - a.count).slice(0, 8);
+    dmarcState.flow = { domain: x.name, groups, recv };
     if (!groups.length) return '<p class="ui-dm-empty">No senders in the last 30 days.</p>';
     const total = groups.reduce((s, g) => s + g.total, 0) || 1, rtotal = recv.reduce((s, r) => s + r.count, 0) || 1;
     const links = [];
@@ -414,7 +416,7 @@ function dmarcFlow(x) {
     const node = (col, i, title, sub, pct, action) => `<${action ? 'button type="button"' : 'div'} class="ui-dm-node ui-dm-${dmarcTone(pct)}" data-col="${col}" data-i="${i}" ${action ? `onclick="${action}"` : ''}><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small></${action ? 'button' : 'div'}>`;
     const domain = escapeJsArg(x.name);
     return `<div class="ui-dm-flow" id="dmarc-flow" data-g='${escapeHtml(JSON.stringify(groups.map(g => [Math.max(3, g.total / total * 24), dmarcTone(g.passPct)])))}' data-l='${escapeHtml(JSON.stringify(links))}'>
-        <svg aria-hidden="true"></svg><span class="ui-dm-colh" data-col="0">Your domain</span><span class="ui-dm-colh" data-col="1">Sent by</span><span class="ui-dm-colh" data-col="2">Reported by</span>
+        <svg role="group" aria-label="Lines of the mail flow"></svg><span class="ui-dm-colh" data-col="0">Your domain</span><span class="ui-dm-colh" data-col="1">Sent by</span><span class="ui-dm-colh" data-col="2">Reported by</span>
         ${node(0, 0, x.name, `${dmarcNum(x.totals.total_messages)} messages · ${dmarcPct(x.totals.dmarc_pass_pct)} pass`, x.totals.dmarc_pass_pct)}
         ${groups.map((g, i) => node(1, i, g.name, `${dmarcNum(g.total)} · ${dmarcPct(g.passPct)} pass`, g.passPct, `loadSourceDetails('${domain}', '${escapeJsArg(g.ips[0].source_ip)}')`)).join('')}
         ${recv.map((r, i) => node(2, i, r.name, `${dmarcNum(r.count)} · ${dmarcPct(r.count ? r.pass / r.count * 100 : 0)} pass`, r.count ? r.pass / r.count * 100 : 0)).join('')}
@@ -462,13 +464,63 @@ function drawDmarcFlow() {
         });
         el.style.height = `${H}px`;
     }
-    const curve = (a, b, width, tone) => {
+    const flow = dmarcState.flow || { groups: [], recv: [] };
+    const curve = (a, b, width, tone, label, open) => {
         const d = narrow ? `M${a.x},${a.bottom} C${a.x},${(a.bottom + b.top) / 2} ${b.x},${(a.bottom + b.top) / 2} ${b.x},${b.top}`
             : `M${a.right},${a.mid} C${(a.right + b.left) / 2},${a.mid} ${(a.right + b.left) / 2},${b.mid} ${b.left},${b.mid}`;
-        return `<path d="${d}" stroke="${color(tone)}" stroke-width="${width}" fill="none" stroke-opacity=".45" stroke-linecap="round"/>`;
+        return `<g class="ui-dm-link" role="button" tabindex="0" aria-label="${escapeHtml(label)}" onclick="${open}" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); ${open} }">`
+            + `<title>${escapeHtml(label)}</title><path d="${d}" stroke="${color(tone)}" stroke-width="${width}" fill="none" stroke-opacity=".45" stroke-linecap="round"/>`
+            + `<path class="ui-dm-link-hit" d="${d}" stroke="transparent" stroke-width="${Math.max(14, width + 8)}" fill="none"/></g>`;
     };
-    svg.innerHTML = G.map(([width, tone], i) => pos[1][i] ? curve(pos[0][0], pos[1][i], width, tone) : '').join('')
-        + L.map(([gi, ri, width, tone]) => pos[1][gi] && pos[2][ri] ? curve(pos[1][gi], pos[2][ri], width, tone) : '').join('');
+    const senderLine = i => {
+        const g = flow.groups[i];
+        return g ? `${g.name}: ${dmarcNum(g.total)} messages, ${dmarcPct(g.passPct)} passed DMARC. Opens the sender` : '';
+    };
+    const reportLine = (gi, ri) => {
+        const g = flow.groups[gi], r = flow.recv[ri];
+        if (!g || !r) return '';
+        const count = r.from[g.key] || 0;
+        return `${g.name}, reported by ${r.name}: ${dmarcNum(count)} messages, ${dmarcPct(count ? (r.passFrom[g.key] || 0) / count * 100 : 0)} passed DMARC`;
+    };
+    svg.innerHTML = G.map(([width, tone], i) => pos[1][i] ? curve(pos[0][0], pos[1][i], width, tone, senderLine(i), `dmarcFlowSender(${i})`) : '').join('')
+        + L.map(([gi, ri, width, tone]) => pos[1][gi] && pos[2][ri] ? curve(pos[1][gi], pos[2][ri], width, tone, reportLine(gi, ri), `dmarcFlowReport(${gi}, ${ri})`) : '').join('');
+}
+
+function dmarcFlowSender(i) {
+    const flow = dmarcState.flow, g = flow && flow.groups[i];
+    if (g) loadSourceDetails(flow.domain, g.ips[0].source_ip);
+}
+
+function closeDmarcFlowReport() {
+    document.getElementById('dmarc-flow-report-modal')?.remove();
+}
+
+function dmarcFlowOpenSender(ip) {
+    const flow = dmarcState.flow;
+    closeDmarcFlowReport();
+    if (flow) loadSourceDetails(flow.domain, ip);
+}
+
+function dmarcFlowReport(gi, ri) {
+    const flow = dmarcState.flow, g = flow && flow.groups[gi], r = flow && flow.recv[ri];
+    if (!g || !r) return;
+    closeDmarcFlowReport();
+    const ips = g.ips.map(s => {
+        const seen = (s.reporters || []).find(e => e.org_name === r.name);
+        return seen ? { ip: s.source_ip, count: seen.count, pass: seen.dmarc_pass } : null;
+    }).filter(Boolean).sort((a, b) => b.count - a.count);
+    const count = r.from[g.key] || 0, pass = r.passFrom[g.key] || 0;
+    const pct = n => (n.count ? n.pass / n.count * 100 : 0);
+    uiDialog({
+        id: 'dmarc-flow-report-modal', title: `${g.name}, reported by ${r.name}`, size: 'md',
+        close: closeDmarcFlowReport, backdropClose: closeDmarcFlowReport,
+        body: `<p class="ui-dm-flow-sum"><b>${dmarcNum(count)} messages</b> · <span class="ui-text-${dmarcTone(count ? pass / count * 100 : 0)}">${dmarcPct(count ? pass / count * 100 : 0)} passed DMARC</span></p>
+            <table class="ui-dm-tbl"><thead><tr><th>Address</th><th class="r">Messages</th><th class="r">Passed DMARC</th></tr></thead><tbody>
+            ${ips.map(n => `<tr><td><button type="button" class="ui-link-row ui-link ui-mono" onclick="dmarcFlowOpenSender('${escapeJsArg(n.ip)}')">${escapeHtml(n.ip)}</button></td>
+                <td class="r ui-num">${dmarcNum(n.count)}</td><td class="r ui-num ui-text-${dmarcTone(pct(n))}">${dmarcPct(pct(n))}</td></tr>`).join('')}
+            </tbody></table>`,
+        foot: `<button type="button" class="ui-btn ui-btn-primary" onclick="dmarcFlowOpenSender('${escapeJsArg(g.ips[0].source_ip)}')">Open sender</button>`,
+    });
 }
 
 let dmarcFlowResize = null;
@@ -622,13 +674,12 @@ async function loadDomainOverview(domain, updateUrl = true, quiet = false) {
         const shown = dmarcShow(`
             <div class="ui-dm-ttl"><div><small>Last 30 days</small><h2>${escapeHtml(domain)}${dmarcNotOnServer(x.overview)}</h2></div></div>
             <div class="ui-dm-lay"><div>
-                ${dmarcCalendarCard(x)}
                 <div class="ui-dm-card"><header>Messages per day</header><div class="ui-dm-body">${dmarcChart(x.overview.daily_stats || [])}</div></div>
                 ${x.groups.length ? `<div class="ui-dm-card ui-dm-flow-card"><header>Mail flow</header><div class="ui-dm-body">${dmarcFlow(x)}</div></div>` : ''}
                 ${dmarcSendersCard(x)}
                 ${dmarcDaysCard(x)}
                 ${dmarcTlsCard(x)}
-            </div><aside>${dmarcTodoCard(dmarcDomainTasks(x))}${dmarcRecordsCard(x)}</aside></div>`, quiet);
+            </div><aside>${dmarcTodoCard(dmarcDomainTasks(x))}${dmarcCalendarCard(x)}${dmarcRecordsCard(x)}</aside></div>`, quiet);
         if (!shown) return;
         drawDmarcFlow();
         if (!quiet) dmarcCalendarToEnd();
