@@ -105,3 +105,18 @@ def test_a_sign_in_problem_ends_the_process_with_an_error(app_schema, tmp_path):
     assert finished.returncode == 1, finished.stderr[-3000:]
     assert "@@" not in finished.stdout
     assert "AUTH_PASSWORD is not set" in finished.stderr
+
+
+def test_a_container_running_alone_holds_the_background_jobs_before_the_database_update(services, monkeypatch):
+    from app import leader
+
+    events, _ = services
+    leader._lock_file.close()
+    leader._lock_file = None
+    monkeypatch.setattr(main, "prepare_app", lambda: events.append(f"prepared, leader: {leader.is_leader()}"))
+
+    async def scenario():
+        async with AsyncExitStack() as started:
+            await main.start_app(asyncio.Event(), started)
+    asyncio.run(scenario())
+    assert events[0] == "prepared, leader: True"

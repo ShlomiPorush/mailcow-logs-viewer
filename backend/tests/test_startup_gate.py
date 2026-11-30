@@ -83,7 +83,19 @@ def test_the_startup_call_shows_the_step_while_the_app_starts(starting):
                              "title": "Keep the last SOGo login of a mailbox."}
 
 
-def test_health_says_starting_without_asking_the_database(starting):
+def test_health_lets_a_proxy_show_the_page_while_this_container_runs_alone(starting):
+    from app import leader
+
+    assert leader.is_leader()
+    answer = starting.get("/api/health")
+    assert answer.status_code == 200
+    assert answer.json() == {"status": "starting", "database": "not checked"}
+
+
+def test_health_keeps_requests_on_the_running_container_during_an_update_without_downtime(starting, monkeypatch):
+    from app import leader
+
+    monkeypatch.setattr(leader, "is_leader", lambda: False)
     answer = starting.get("/api/health")
     assert answer.status_code == 503
     assert answer.json() == {"status": "starting", "database": "not checked"}

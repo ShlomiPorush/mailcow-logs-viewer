@@ -92,7 +92,7 @@ docker compose up -d
 curl http://localhost:8080/api/health
 ```
 
-A working app answers `{"status":"healthy","database":"connected"}`. HTTP 503 with `"starting"` means the app has not finished starting, for example while it updates its database; a browser shows the step. HTTP 503 with `"unhealthy"` means the app cannot reach its database. The health check does not test the connection to mailcow.
+A working app answers `{"status":"healthy","database":"connected"}`. `"starting"` means the app has not finished starting, for example while it updates its database; a browser shows the step. HTTP 503 with `"unhealthy"` means the app cannot reach its database. The health check does not test the connection to mailcow.
 
 ## 6. Sign in and check the import
 

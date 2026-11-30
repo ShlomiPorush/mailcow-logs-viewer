@@ -199,7 +199,8 @@ already runs under another project name, switch it once:
 4. Start the stack:
 
    ```bash
-   docker compose up -d --wait --wait-timeout 300
+   docker compose up -d &&
+     timeout 900 sh -c 'until docker compose exec -T app curl -fs http://localhost:8080/api/startup | grep -q ready; do sleep 5; done'
    ```
 
 With `external: true`, Compose refuses to start when a name is wrong instead of
@@ -214,12 +215,14 @@ is done. A tab left open from the release before shows that page the next time
 it is refreshed. API calls answer 503 with `Retry-After`, and
 `GET /api/startup` returns the step.
 
-`/api/health` answers 503 with `"status": "starting"` until the start is done,
-so the health check, `docker compose up --wait` and `docker rollout` still wait
-for a started app. A proxy that routes only to healthy containers, such as the
-Traefik recipe in [Reverse Proxy](Reverse_Proxy.md), shows its own error until
-then; for Traefik that can be a 404. nginx, Caddy, mailcow's nginx and the
-published port show the page.
+Until the start is done, `/api/health` answers `"status": "starting"`. When the
+container runs alone, as in an update with downtime or a plain
+`docker compose up -d`, it answers 200, so a proxy that sends requests only to
+healthy containers, such as the Traefik recipe in [Reverse Proxy](Reverse_Proxy.md),
+shows the page too, from Docker's first health check about 30 seconds after the
+start. While another container of the app still runs, as in an update without
+downtime, it answers 503, so `docker rollout` keeps sending requests to the
+running container until the new one is ready.
 
 A start that fails ends the process with an error, and the restart policy
 starts it again. Meanwhile the page says that it waits for the app; the app's
@@ -259,10 +262,11 @@ NEW=X.Y.Z
 docker pull "ghcr.io/shlomiporush/mailcow-logs-viewer:$NEW" &&
   sed -i "s/^VERSION=.*/VERSION=$NEW/" .env &&
   docker compose stop app &&
-  docker compose up -d --wait --wait-timeout 300 app
+  docker compose up -d app &&
+  timeout 900 sh -c 'until docker compose exec -T app curl -fs http://localhost:8080/api/startup | grep -q ready; do sleep 5; done'
 ```
 
-The command ends when the new container is healthy. To go back, run it again
+The command ends when the new release has started, after its database update. To go back, run it again
 with the version that ran before. An older release starts on a database that a
 newer one migrated, but going back past a revision with `downtime = True` needs
 the database backup from before the update.

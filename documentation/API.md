@@ -147,7 +147,7 @@ A failed mailcow API call, usually `{ "detail": "mailcow did not answer. Try aga
 
 ### GET /health
 
-Public. Returns 200 with `{ "status": "healthy", "database": "connected" }`, or 503 with `"unhealthy"` and `"disconnected"` when the database check fails. Until the app has started, it returns 503 with `{ "status": "starting", "database": "not checked" }`.
+Public. Returns 200 with `{ "status": "healthy", "database": "connected" }`, or 503 with `"unhealthy"` and `"disconnected"` when the database check fails. Until the app has started, it returns `{ "status": "starting", "database": "not checked" }`: with 200 while this container runs alone, so a proxy that follows the health check shows the update page, and with 503 while another container of the app still runs, so an update without downtime keeps sending requests to that one.
 
 ---
 

@@ -4,7 +4,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.websockets import WebSocketClose
 
-from . import startup
+from . import leader, startup
 from .agent_access.oauth import CONSENT_PAGE
 from .auth import _has_bearer, _is_agent_path
 
@@ -29,7 +29,8 @@ def starting_answer(request: Request) -> Response:
     if method == "GET" and path == "/api/startup":
         return JSONResponse(startup.current.as_json(), headers=_NOT_STORED)
     if method == "GET" and path == "/api/health":
-        return JSONResponse(STARTING_HEALTH, status_code=503, headers=_NOT_STORED)
+        serves_alone = leader.is_leader()
+        return JSONResponse(STARTING_HEALTH, status_code=200 if serves_alone else 503, headers=_NOT_STORED)
     browser_page = method == "GET" and path in BROWSER_PAGES
     if not browser_page and (_is_agent_path(path) or _has_bearer(request) or path.startswith("/api/")):
         return JSONResponse({"detail": UPDATING_DETAIL}, status_code=503, headers=_RETRY_LATER)

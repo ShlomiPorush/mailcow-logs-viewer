@@ -258,6 +258,7 @@ async def _cancel(task: asyncio.Task) -> None:
 
 
 async def start_app(stopping: asyncio.Event, started: AsyncExitStack) -> None:
+    leader.try_lead()
     await asyncio.to_thread(prepare_app)
     if stopping.is_set():
         return

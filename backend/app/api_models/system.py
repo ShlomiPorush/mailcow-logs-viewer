@@ -7,7 +7,7 @@ from . import Fixed
 
 class HealthResponse(Fixed):
     """Whether the app can reach its database. Public, for Docker's health check."""
-    status: str = Field(description="healthy; unhealthy (HTTP 503); or starting (HTTP 503) until the app has started")
+    status: str = Field(description="healthy; unhealthy (HTTP 503); or starting until the app has started: HTTP 200 while this container runs alone and shows the update page, HTTP 503 while another container of the app still runs")
     database: str = Field(description="connected or disconnected; not checked while the app is starting")
 
 
