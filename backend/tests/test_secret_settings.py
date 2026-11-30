@@ -130,9 +130,7 @@ _SIGN_IN_ENV = ("SETTINGS_EDIT_VIA_UI_ENABLED", "AUTH_ENABLED", "BASIC_AUTH_ENAB
 
 
 def _start(monkeypatch):
-    import asyncio
     from contextlib import contextmanager
-    from unittest.mock import AsyncMock
     from app import database, migrations
 
     monkeypatch.setattr(main, "init_db", lambda: None)
@@ -145,19 +143,10 @@ def _start(monkeypatch):
         yield object()
     monkeypatch.setattr(database, "get_db_context", fake_db)
     monkeypatch.setattr(main, "is_license_configured", lambda: False)
-    monkeypatch.setattr(main.mailcow_api, "test_connection", AsyncMock(return_value=False))
-    monkeypatch.setattr(main, "start_scheduler", lambda: None)
-    monkeypatch.setattr(main, "stop_scheduler", lambda: None)
-    monkeypatch.setattr(main, "start_raw_logs_scheduler", lambda: None)
-    monkeypatch.setattr(main, "stop_raw_logs_scheduler", lambda: None)
-    monkeypatch.setattr(main.mailcow_api, "aclose", AsyncMock())
 
-    async def start():
-        async with main.lifespan(main.app):
-            pass
     previous = config._settings_wrapper._inner
     try:
-        asyncio.run(start())
+        main.prepare_app()
     finally:
         config._settings_wrapper._inner = previous
 

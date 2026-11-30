@@ -9,7 +9,7 @@ import starlette.staticfiles as sf
 _orig_init = sf.StaticFiles.__init__
 sf.StaticFiles.__init__ = lambda s, *a, **k: _orig_init(s, *a, **{**k, 'check_dir': False})
 
-from app import leader, main, raw_logs_worker, scheduler  # noqa: E402
+from app import leader, main, raw_logs_worker, scheduler, startup  # noqa: E402
 from app.config import settings  # noqa: E402
 
 collected_services = []
@@ -40,6 +40,8 @@ def _answer(payload) -> None:
 
 async def _serve() -> None:
     async with main.lifespan(main.app):
+        while not startup.is_ready():
+            await asyncio.sleep(0.05)
         _answer("up")
         while True:
             command = (await asyncio.to_thread(sys.stdin.readline)).strip()

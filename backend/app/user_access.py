@@ -346,8 +346,8 @@ _ADMIN = Need(ADMIN_ONLY)
 _SUMMARY = _views("status", "mailboxes", "domains", "outbound", "quarantine")
 
 HUMAN_ENTRIES: List[Tuple[str, Need]] = [
-    ("GET /api/health", _PUBLIC), ("GET /api/info", _PUBLIC), ("GET /api/auth/login", _PUBLIC),
-    ("GET /api/auth/callback", _PUBLIC), ("GET /api/auth/provider-info", _PUBLIC),
+    ("GET /api/health", _PUBLIC), ("GET /api/startup", _PUBLIC), ("GET /api/info", _PUBLIC),
+    ("GET /api/auth/login", _PUBLIC), ("GET /api/auth/callback", _PUBLIC), ("GET /api/auth/provider-info", _PUBLIC),
     ("POST /api/auth/session", _PUBLIC), ("POST /api/auth/activity", _PUBLIC),
     ("GET /api/auth/verify", _SIGNED_IN), ("GET /api/auth/status", _SIGNED_IN),
     ("POST /api/auth/logout", _PUBLIC), ("GET /api/auth/logout", _PUBLIC),

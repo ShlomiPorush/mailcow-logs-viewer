@@ -37,6 +37,28 @@ def starting_answer(request: Request) -> Response:
     return HTMLResponse(updating_page(), status_code=503, headers=_RETRY_LATER)
 
 
+def document_starting_answers(document: dict) -> None:
+    from .api_models import ErrorDetail
+
+    document.setdefault("components", {}).setdefault("schemas", {}).setdefault(
+        "ErrorDetail", ErrorDetail.model_json_schema())
+    retry = {"Retry-After": {"description": "Seconds to wait before asking again", "schema": {"type": "integer"}}}
+    for path, operations in document.get("paths", {}).items():
+        if not path.startswith("/api/") or path == "/api/startup":
+            continue
+        for method, operation in operations.items():
+            responses = operation.setdefault("responses", {})
+            if "503" in responses:
+                continue
+            if method == "get" and path in BROWSER_PAGES:
+                content = {"text/html": {"schema": {"type": "string"}}}
+                description = "The app is starting: a page that shows the database update and opens this one when done"
+            else:
+                content = {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorDetail"}}}
+                description = "The app is starting and may be updating its database; GET /api/startup shows the step"
+            responses["503"] = {"description": description, "headers": retry, "content": content}
+
+
 class StartupGateMiddleware:
     def __init__(self, app):
         self.app = app

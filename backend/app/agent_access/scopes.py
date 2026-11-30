@@ -81,7 +81,7 @@ def _r(*paths, area, kind, guard=None, body=None) -> Dict[Tuple[str, str], Rule]
 _ITEMS = '{"items": ["<id>", ...]}'
 
 POLICY: Dict[Tuple[str, str], Rule] = {
-    **_r("GET /api/docs/{doc_name}", "GET /api/info", "GET /api/health", area=ANY, kind=READ),
+    **_r("GET /api/docs/{doc_name}", "GET /api/info", "GET /api/health", "GET /api/startup", area=ANY, kind=READ),
 
     **_r("GET /api/security-alerts", area=ANY, kind=READ),
     **_r("POST /api/security-alerts/{alert_id}/acknowledge", "POST /api/security-alerts/acknowledge-all",

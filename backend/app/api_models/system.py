@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Literal, Optional, Union
 
 from pydantic import Field
 
@@ -7,8 +7,8 @@ from . import Fixed
 
 class HealthResponse(Fixed):
     """Whether the app can reach its database. Public, for Docker's health check."""
-    status: str = Field(description="healthy, or unhealthy (HTTP 503)")
-    database: str = Field(description="connected or disconnected")
+    status: str = Field(description="healthy; unhealthy (HTTP 503); or starting (HTTP 503) until the app has started")
+    database: str = Field(description="connected or disconnected; not checked while the app is starting")
 
 
 class InfoResponse(Fixed):
@@ -36,3 +36,20 @@ class InfoResponse(Fixed):
     blacklist_count: int = Field(None, description="Signed in only: addresses hidden by Blacklist Emails")
     disabled_features: List[str] = Field(None, description="Signed in only")
     settings_edit_via_ui_enabled: bool = Field(None, description="Signed in only: whether Settings can be edited")
+
+
+class StartupProgress(Fixed):
+    """The app is starting: the database update step it is on. Pages answer 503 until it is ready."""
+    state: Literal["starting"]
+    title: str = Field(description="What runs now: a database update step, \"Preparing the database\", "
+                                   "\"Updating the database\" or \"Starting the app\"")
+    step: Optional[int] = Field(description="The update step that runs now, from 1; null when no numbered step runs")
+    total: Optional[int] = Field(description="How many update steps this start runs; null when no numbered step runs")
+
+
+class StartupReady(Fixed):
+    """The app has started."""
+    state: Literal["ready"]
+
+
+StartupState = Union[StartupProgress, StartupReady]

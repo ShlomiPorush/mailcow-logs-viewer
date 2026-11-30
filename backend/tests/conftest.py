@@ -62,6 +62,12 @@ def app_schema():
 
 
 @pytest.fixture(autouse=True)
+def app_started(monkeypatch):
+    from app import startup
+    monkeypatch.setattr(startup, "current", startup.STARTED)
+
+
+@pytest.fixture(autouse=True)
 def leader_lock_in_a_temporary_directory(monkeypatch, tmp_path):
     from app import leader
     monkeypatch.setattr(leader, "LOCK_PATH", str(tmp_path / "leader.lock"))
