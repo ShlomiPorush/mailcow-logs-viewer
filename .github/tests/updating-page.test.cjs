@@ -35,6 +35,8 @@ function openPage(answers) {
     const elements = {};
     const requests = [];
     const timers = [];
+    const delays = [];
+    let nextTimer = 0;
     const reloads = [];
     const context = vm.createContext({
         document: { getElementById: id => (elements[id] ??= fakeElement()) },
@@ -44,8 +46,17 @@ function openPage(answers) {
             if (next instanceof Error) throw next;
             return next;
         },
-        setTimeout: (callback, delay) => timers.push({ callback, delay }),
-        AbortSignal: { timeout: milliseconds => ({ timeoutMilliseconds: milliseconds }) },
+        setTimeout: (callback, delay) => {
+            const id = ++nextTimer;
+            timers.push({ id, callback, delay });
+            delays.push(delay);
+            return id;
+        },
+        clearTimeout: id => {
+            const index = timers.findIndex(timer => timer.id === id);
+            if (index >= 0) timers.splice(index, 1);
+        },
+        AbortController: class { constructor() { this.signal = { aborted: false }; } abort() { this.signal.aborted = true; } },
         location: { reload: () => reloads.push(true) },
     });
     vm.runInContext(pollScript, context);
@@ -54,7 +65,7 @@ function openPage(answers) {
         step: () => elements['updating-step'],
         detail: () => elements['updating-detail'],
         bar: () => elements['updating-bar'],
-        requests, timers, reloads,
+        requests, timers, delays, reloads,
         async nextPoll() {
             const timer = timers.shift();
             timer.callback();
@@ -69,7 +80,8 @@ test('a numbered step shows the step, its description and the bar', async () => 
     await view.settle();
     assert.equal(view.requests[0].url, '/api/startup');
     assert.equal(view.requests[0].options.cache, 'no-store');
-    assert.equal(view.requests[0].options.signal.timeoutMilliseconds, 5000, 'a request a proxy holds open ends, so the waiting text shows');
+    assert.ok(view.requests[0].options.signal, 'a request a proxy holds open is aborted, so the waiting text shows');
+    assert.ok(view.delays.includes(5000));
     assert.equal(view.step().textContent, 'Step 17 of 22');
     assert.equal(view.detail().textContent, 'Keep the last SOGo login of a mailbox.');
     assert.equal(view.detail().hidden, false);

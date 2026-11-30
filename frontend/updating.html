@@ -182,15 +182,15 @@
         }
 
         async function readStartup() {
+            const control = new AbortController();
+            const timer = setTimeout(() => control.abort(), POLL_TIMEOUT_MILLISECONDS);
             try {
-                const answer = await fetch('/api/startup', {
-                    cache: 'no-store',
-                    headers: { Accept: 'application/json' },
-                    signal: AbortSignal.timeout(POLL_TIMEOUT_MILLISECONDS),
-                });
+                const answer = await fetch('/api/startup', { cache: 'no-store', signal: control.signal });
                 return answer.ok ? await answer.json() : null;
             } catch (error) {
                 return null;
+            } finally {
+                clearTimeout(timer);
             }
         }
 

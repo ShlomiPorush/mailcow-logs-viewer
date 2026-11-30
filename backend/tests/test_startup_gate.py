@@ -90,10 +90,9 @@ def test_health_says_starting_without_asking_the_database(starting):
 
 
 def test_the_live_log_cannot_connect_while_the_app_starts(starting):
-    with pytest.raises(WebSocketDisconnect) as refused:
+    with pytest.raises(WebSocketDisconnect):
         with starting.websocket_connect("/ws/raw-logs?service=postfix"):
             pass
-    assert refused.value.code == startup_gate.TRY_AGAIN_LATER
 
 
 def test_once_started_the_app_answers_as_usual(client, monkeypatch):

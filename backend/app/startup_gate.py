@@ -13,7 +13,6 @@ RETRY_AFTER_SECONDS = 10
 UPDATING_DETAIL = "The app is updating its database. Try again in a minute."
 STARTING_HEALTH = {"status": "starting", "database": "not checked"}
 BROWSER_PAGES = frozenset({CONSENT_PAGE, "/oauth/device", "/oauth/authorize", "/api/auth/login", "/api/auth/callback"})
-TRY_AGAIN_LATER = 1013
 
 _NOT_STORED = {"Cache-Control": "no-store"}
 _RETRY_LATER = {**_NOT_STORED, "Retry-After": str(RETRY_AFTER_SECONDS)}
@@ -49,7 +48,8 @@ def document_starting_answers(document: dict) -> None:
         for method, operation in operations.items():
             responses = operation.setdefault("responses", {})
             if "503" in responses:
-                responses["503"].setdefault("headers", {}).setdefault("Retry-After", retry["Retry-After"])
+                if path != "/api/health":
+                    responses["503"].setdefault("headers", {}).setdefault("Retry-After", retry["Retry-After"])
                 continue
             if method == "get" and path in BROWSER_PAGES:
                 content = {"text/html": {"schema": {"type": "string"}}}
@@ -69,6 +69,6 @@ class StartupGateMiddleware:
             await self.app(scope, receive, send)
             return
         if scope["type"] == "websocket":
-            await WebSocketClose(code=TRY_AGAIN_LATER)(scope, receive, send)
+            await WebSocketClose()(scope, receive, send)
             return
         await starting_answer(Request(scope))(scope, receive, send)
