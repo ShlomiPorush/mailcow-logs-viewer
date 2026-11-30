@@ -2803,12 +2803,9 @@ html:has(#entity-card:not(.hidden)) :is(.ui-page, .ui-scroll, .ui-gs-body, .ui-s
 .ui-dm-flow svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .ui-dm-flow-line { cursor: pointer; outline: none; }
 .ui-dm-flow-line path { pointer-events: stroke; transition: stroke-opacity .15s; }
+.ui-dm-flow-near { pointer-events: stroke; cursor: pointer; }
 .ui-dm-flow-line:focus-visible path { stroke-opacity: .9; }
-.ui-dm-flow svg:has(.ui-dm-flow-line:focus-visible) .ui-dm-flow-line:not(:focus-visible) path { stroke-opacity: .15; }
-@media (hover: hover) {
-    .ui-dm-flow-line:hover path { stroke-opacity: .9; }
-    .ui-dm-flow svg:has(.ui-dm-flow-line:hover) .ui-dm-flow-line:not(:hover) path { stroke-opacity: .15; }
-}
+@media (hover: hover) { .ui-dm-flow-line:hover path { stroke-opacity: .9; } }
 .ui-dm-flow-sum { margin: 0 0 12px; }
 .ui-dm-colh { position: absolute; top: 0; font-size: 11px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--ui-muted); }
 .ui-dm-node { position: absolute; box-sizing: border-box; display: block; padding: 8px 12px; border: 1px solid var(--dm-line); border-radius: 10px; background: var(--ui-bg); color: inherit; font: inherit; text-align: start;
@@ -2857,6 +2854,9 @@ button.ui-dm-node { cursor: pointer; }
     .ui-dm-lay > aside { max-height: 100cqh; overflow-y: auto; overscroll-behavior: contain; }
 }
 @media (max-width: 1100px) {
+    .ui-dm-lay > div:has(> .ui-dm-ttl) { display: contents; }
+    .ui-dm-lay > div:has(> .ui-dm-ttl) > * { min-width: 0; }
+    .ui-dm-lay > div > .ui-dm-ttl { order: -2; }
     .ui-dm-lay { grid-template-columns: minmax(0, 1fr); }
     .ui-dm-lay > aside { position: static; order: -1; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
 }

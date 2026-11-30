@@ -55,8 +55,8 @@ test('a line from a sender to a reporter opens what that reporter said about tha
     assert.equal(typeof dialog.backdropClose, 'function');
     assert.match(dialog.body, /<b>17 messages<\/b>/);
     assert.match(dialog.body, /0% passed DMARC/);
-    const rows = dialog.body.match(/dmarcFlowOpenSender\('([^']+)'\)/g);
-    assert.deepEqual(rows, ["dmarcFlowOpenSender('192.0.2.2')", "dmarcFlowOpenSender('192.0.2.1')"], 'only its addresses, busiest first');
+    const rows = dialog.body.match(/<td class="ui-mono">[^<]+<\/td>/g);
+    assert.deepEqual(rows, ['<td class="ui-mono">192.0.2.2</td>', '<td class="ui-mono">192.0.2.1</td>'], 'only its addresses, busiest first');
     assert.doesNotMatch(dialog.body, /198\.51\.100\.7/);
     assert.match(dialog.foot, /Open sender/);
 });
@@ -67,10 +67,10 @@ test('a reporter that saw only some addresses lists only those', () => {
     const recv = context.dmarcState.flow.recv.map(r => r.name);
     context.dmarcFlowReport(0, recv.indexOf('Yahoo'));
     assert.match(dialogs[0].body, /<b>10 messages<\/b>/);
-    assert.equal((dialogs[0].body.match(/dmarcFlowOpenSender\('/g) || []).length, 1);
+    assert.equal((dialogs[0].body.match(/<td class="ui-mono">/g) || []).length, 1);
 });
 
-test('a line from the domain to a sender, and an address in the window, open the sender page', () => {
+test('a line from the domain to a sender, and Open sender in the window, open the sender page', () => {
     const { context, opened, routed } = load();
     context.dmarcFlow(domain);
     context.dmarcFlowSender(1);
@@ -79,14 +79,14 @@ test('a line from the domain to a sender, and an address in the window, open the
     assert.deepEqual(routed, [['example.com', 'source', '192.0.2.1']], 'the router replaces the window in the history');
 });
 
-test('each line carries its words in the drawn HTML, so a refresh that changes them redraws', () => {
+test('a reporter name with quotes keeps the drawn data readable', () => {
     const { context } = load();
-    const html = context.dmarcFlow(domain);
-    assert.match(html, /Spoof Net, reported by google.com: 17 messages, 0% passed DMARC/);
-    assert.match(html, /Own Server: 3 messages, 100% passed DMARC. Opens the sender/);
-    const changed = JSON.parse(JSON.stringify(domain));
-    changed.groups[1].reporters[0].dmarc_pass = 0;
-    assert.notEqual(context.dmarcFlow(changed), html);
+    const quoted = JSON.parse(JSON.stringify(domain));
+    quoted.groups[0].reporters[0].org_name = 'Example "Mail"';
+    quoted.groups[0].ips[1].reporters[0].org_name = 'Example "Mail"';
+    const html = context.dmarcFlow(quoted);
+    const raw = html.match(/data-l='([^']*)'/)[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+    assert.ok(Array.isArray(JSON.parse(raw)));
 });
 
 test('the window pauses the page refresh, and the pass rate per day sits in the side column', () => {
