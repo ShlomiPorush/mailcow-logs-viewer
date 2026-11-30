@@ -150,6 +150,9 @@ jobs:
       - name: The regular image does not contain the demo package
         run: docker run --rm --entrypoint sh mailcow-logs-viewer:ci -c 'test ! -e /app/demo'
 
+      - name: The image has its health check and drain hook
+        run: bash .github/scripts/image_rollout_check.sh mailcow-logs-viewer:ci
+
       - name: Boot the image against PostgreSQL and exercise it
         run: bash .github/scripts/smoke.sh mailcow-logs-viewer:ci
 
@@ -173,6 +176,9 @@ jobs:
             type=gha
             type=gha,scope=demo
           cache-to: type=gha,mode=max,scope=demo
+
+      - name: The demo image has its health check and drain hook
+        run: bash .github/scripts/image_rollout_check.sh mailcow-logs-viewer:ci-demo
 
       - name: Boot the demo image and check it is cut off from the network
         run: bash .github/scripts/demo_smoke.sh mailcow-logs-viewer:ci-demo
