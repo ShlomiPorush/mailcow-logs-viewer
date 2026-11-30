@@ -2851,7 +2851,7 @@ button.ui-dm-node { cursor: pointer; }
 .ui-dm-code span { flex: 1; min-width: 0; }
 @media (min-width: 1101px) and (min-height: 601px) {
     #dmarc-view { container-type: size; }
-    .ui-dm-lay > aside { max-height: 100cqh; overflow-y: auto; overscroll-behavior: contain; }
+    .ui-dm-lay > aside { max-height: 100cqh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 }
 @media (max-width: 1100px) {
     .ui-dm-lay > div:has(> .ui-dm-ttl) { display: contents; }
