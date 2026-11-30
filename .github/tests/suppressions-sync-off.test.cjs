@@ -163,3 +163,8 @@ test('Remove runs only with the token of the save that turned the sync off', asy
     assert.deepEqual(asked, [['/api/suppressions/rspamd/clear', JSON.stringify({ transition: 'T1' })]]);
     assert.match(done, /Removed 3 app blocks from Rspamd/);
 });
+
+test('the Suppressions buttons start hidden until a list answer says the sync is on', () => {
+    const html = fs.readFileSync(path.join(frontend, 'index.html'), 'utf8');
+    assert.match(html, /id="outbound-tab-suppressions" class="[^"]*\bui-no-act-outbound\b/);
+});
