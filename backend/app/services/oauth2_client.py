@@ -96,6 +96,10 @@ class OAuth2Client:
 
         except OAuth2ClientError:
             raise
+        except httpx.HTTPStatusError as e:
+            logger.error(f"OIDC discovery failed: {e.response.status_code}")
+            raise OAuth2ClientError(f"Failed to discover OIDC endpoints: {e.response.status_code} from {discovery_url}",
+                                    status=e.response.status_code)
         except httpx.HTTPError as e:
             logger.error(f"OIDC discovery failed: {e}")
             raise OAuth2ClientError(f"Failed to discover OIDC endpoints: {e}")
@@ -164,7 +168,7 @@ class OAuth2Client:
                 
         except httpx.HTTPStatusError as e:
             details = _provider_error(e.response)
-            logger.error(f"Token exchange failed: {e.response.status_code} {details['error'] or ''}".rstrip())
+            logger.error(f"Token exchange failed: {e.response.status_code}")
             raise OAuth2ClientError(f"Token exchange failed: {e.response.status_code}",
                                     status=e.response.status_code, **details)
         except Exception as e:
@@ -189,7 +193,7 @@ class OAuth2Client:
                 
         except httpx.HTTPStatusError as e:
             details = _provider_error(e.response)
-            logger.error(f"UserInfo request failed: {e.response.status_code} {details['error'] or ''}".rstrip())
+            logger.error(f"UserInfo request failed: {e.response.status_code}")
             raise OAuth2ClientError(f"UserInfo request failed: {e.response.status_code}",
                                     status=e.response.status_code, **details)
         except Exception as e:
@@ -224,7 +228,8 @@ class OAuth2Client:
                 if not (self.authorization_url and self.token_url and self.userinfo_url):
                     raise OAuth2ClientError(
                         f"OIDC discovery failed and manual endpoints not configured ({e}). "
-                        "Set OAUTH2_AUTHORIZATION_URL, OAUTH2_TOKEN_URL, and OAUTH2_USERINFO_URL"
+                        "Set OAUTH2_AUTHORIZATION_URL, OAUTH2_TOKEN_URL, and OAUTH2_USERINFO_URL",
+                        status=getattr(e, "status", None),
                     )
 
 

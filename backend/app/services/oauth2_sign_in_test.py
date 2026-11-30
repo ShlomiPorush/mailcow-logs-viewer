@@ -3,7 +3,7 @@ import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Iterable, Optional, Tuple
 
 from .oauth2_client import OAuth2Client
 
@@ -30,6 +30,22 @@ class SignInTest:
 
 _tests: "OrderedDict[str, SignInTest]" = OrderedDict()
 _lock = threading.Lock()
+
+
+HIDDEN = "[hidden]"
+
+
+def scrub(value: Any, hidden: Iterable[Optional[str]]) -> Any:
+    hidden = [h for h in hidden if isinstance(h, str) and h]
+    if isinstance(value, str):
+        for secret in hidden:
+            value = value.replace(secret, HIDDEN)
+        return value
+    if isinstance(value, dict):
+        return {k: scrub(v, hidden) for k, v in value.items()}
+    if isinstance(value, list):
+        return [scrub(v, hidden) for v in value]
+    return value
 
 
 def details(client: OAuth2Client, step: str, **extra) -> Dict[str, Any]:

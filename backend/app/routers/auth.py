@@ -155,25 +155,24 @@ def _test_failure(test: sign_in_tests.SignInTest, step: str, message: str, **ext
 
 
 def _tested_access(test: sign_in_tests.SignInTest, user_info: dict) -> dict:
-    claims = {str(k)[:100]: _claim(v) for k, v in list(user_info.items())[:_MAX_CLAIMS]}
     ref = user_access.oauth2_ref(user_info)
     email = ref["email"]
-    who = email or "This person"
     from ..database import SessionLocal
     db = SessionLocal()
     try:
         access, _ = user_access.oauth2_access(
             db, email, ref["unverified"] and not test.candidate.oauth2_trust_unverified_email)
     except user_access.AccessEnded:
-        return _test_failure(test, "access", f"{who} signed in, but would not get in: their user entry is "
-                             "disabled, or people who are not on the list have no access.", claims=claims)
+        claims = {str(k)[:100]: _claim(v) for k, v in list(user_info.items())[:_MAX_CLAIMS]}
+        return _test_failure(test, "access", f"{email or 'This person'} signed in, but would not get in: their "
+                             "user entry is disabled, or people who are not on the list have no access.",
+                             claims=claims)
     finally:
         db.close()
     return {"ok": True, "message": f"Signed in as {email}." if email else f"Signed in, but {test.provider} "
             "sent no email address, so the access for everyone else applies.",
             "email": email, "unverified": ref["unverified"], "access": access,
-            "access_label": user_access.ACCESS_LABELS.get(access, access),
-            "details": sign_in_tests.details(test.client, "done", claims=claims)}
+            "access_label": user_access.ACCESS_LABELS.get(access, access)}
 
 
 def _test_page(state: str, request: Request) -> HTMLResponse:
@@ -194,41 +193,39 @@ async def _finish_sign_in_test(request: Request, state: str, code: Optional[str]
     if (not _NONCE_RE.fullmatch(nonce) or int(expires) <= time.time()
             or not hmac.compare_digest(signature, _test_state_signature(nonce, test_id, expires))
             or not _consume_oauth_state(state, expires)):
-        sign_in_tests.finish(test, _test_failure(
-            test, "return", "The sign-in came back without this browser's test cookie. Open the app at the "
-            "address in the redirect URI, then test again."))
         return _test_page(state, request)
+    hidden = [test.client.client_secret, code]
+
+    def report(result: dict) -> HTMLResponse:
+        sign_in_tests.finish(test, sign_in_tests.scrub(result, hidden))
+        return _test_page(state, request)
+
     if error:
-        sign_in_tests.finish(test, _test_failure(test, "provider", f"{test.provider} refused the sign-in.",
-                                                 error=str(error)[:500],
-                                                 error_description=str(error_description or "")[:500] or None))
-        return _test_page(state, request)
+        return report(_test_failure(test, "provider", f"{test.provider} refused the sign-in.", error=str(error)[:500],
+                                    error_description=str(error_description or "")[:500] or None))
     if not code:
-        sign_in_tests.finish(test, _test_failure(test, "provider", f"{test.provider} sent no sign-in code back."))
-        return _test_page(state, request)
+        return report(_test_failure(test, "provider", f"{test.provider} sent no sign-in code back."))
     try:
         token_data = await test.client.exchange_code_for_token(code, code_verifier=_pkce_verifier(nonce))
-        access_token = token_data.get("access_token") if isinstance(token_data, dict) else None
-        if not access_token:
-            sign_in_tests.finish(test, _test_failure(test, "token", f"{test.provider} sent no access token."))
-            return _test_page(state, request)
     except OAuth2ClientError as e:
-        sign_in_tests.finish(test, _test_failure(
+        return report(_test_failure(
             test, "token", f"{test.provider} did not accept the sign-in code. Check the client ID, the client "
             "secret and the redirect URI.", status=e.status, error=e.error, error_description=e.error_description,
             reason=None if e.status else str(e)[:500]))
-        return _test_page(state, request)
+    if isinstance(token_data, dict):
+        hidden.extend(v for v in token_data.values() if isinstance(v, str) and len(v) >= 16)
+    access_token = token_data.get("access_token") if isinstance(token_data, dict) else None
+    if not access_token:
+        return report(_test_failure(test, "token", f"{test.provider} sent no access token."))
     try:
         user_info = await test.client.get_user_info(access_token)
         if not isinstance(user_info, dict):
             raise OAuth2ClientError("UserInfo answer is not a JSON object")
     except OAuth2ClientError as e:
-        sign_in_tests.finish(test, _test_failure(
+        return report(_test_failure(
             test, "userinfo", f"{test.provider} did not send the user's details.", status=e.status, error=e.error,
             error_description=e.error_description, reason=None if e.status else str(e)[:500]))
-        return _test_page(state, request)
-    sign_in_tests.finish(test, await run_in_threadpool(_tested_access, test, user_info))
-    return _test_page(state, request)
+    return report(await run_in_threadpool(_tested_access, test, user_info))
 
 
 def _oauth_redirect(url: str, state: str, request: Request) -> RedirectResponse:

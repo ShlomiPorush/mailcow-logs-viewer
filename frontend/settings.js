@@ -275,8 +275,7 @@ function showOAuth2VerifyModal(payload, provider, basicAuthAfter) {
                     <button type="button" class="ui-btn" data-oauth2-retry>Test again</button>`;
             } else if (result.ok) {
                 const unverified = result.unverified ? ' The provider did not verify this address.' : '';
-                stateEl.innerHTML = `<p class="ui-banner ui-banner-ok">${escapeHtml(`${result.message}${unverified} You would get: ${result.access_label}.`)}</p>
-                    ${showDetails(details, false)}`;
+                stateEl.innerHTML = `<p class="ui-banner ui-banner-ok">${escapeHtml(`${result.message}${unverified} You would get: ${result.access_label}.`)}</p>`;
                 confirmBtn.disabled = false;
             } else {
                 stateEl.innerHTML = `<p class="ui-banner ui-banner-fail">${escapeHtml(result.message || 'The sign-in test failed.')}</p>
@@ -309,6 +308,16 @@ function showOAuth2VerifyModal(payload, provider, basicAuthAfter) {
             timer = null;
             testId = null;
             confirmBtn.disabled = true;
+            let redirectHost = '';
+            try {
+                redirectHost = new URL(payload.oauth2_redirect_uri || '').host;
+            } catch (e) {
+                redirectHost = '';
+            }
+            if (redirectHost && redirectHost !== window.location.host) {
+                showResult({ ok: false, message: `The redirect URI points to ${redirectHost}, but this page is open at ${window.location.host}. Open the app at the redirect URI's address, or fix the redirect URI.` });
+                return;
+            }
             stateEl.innerHTML = '<div class="ui-loading"><div class="loading"></div><p>Preparing the sign-in...</p></div>';
             try {
                 const res = await authenticatedFetch('/api/settings/test/oauth2', {

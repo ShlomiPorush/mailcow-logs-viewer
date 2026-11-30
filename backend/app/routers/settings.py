@@ -164,18 +164,19 @@ def _normalize_booleans(allowed: Dict[str, Any]) -> None:
         allowed[key] = parsed
 
 
-def _reject_moved_secrets(allowed: Dict[str, Any]) -> None:
+def _reject_moved_secrets(allowed: Dict[str, Any], current: Optional[Settings] = None) -> None:
+    current = current or settings
     env_locked = get_env_locked_keys()
     reenter, from_env = [], []
     for secret, endpoints in _SECRET_BINDINGS.items():
-        if not str(getattr(settings, secret, None) or "").strip():
+        if not str(getattr(current, secret, None) or "").strip():
             continue
         posted = allowed.get(secret, MASK_PLACEHOLDER)
         if posted != MASK_PLACEHOLDER and secret not in env_locked:
             continue
         moved = [k for k in endpoints
                  if k in allowed and k not in env_locked
-                 and _comparable_setting(k, allowed[k]) != _comparable_setting(k, getattr(settings, k, None))]
+                 and _comparable_setting(k, allowed[k]) != _comparable_setting(k, getattr(current, k, None))]
         if moved:
             (from_env if secret in env_locked else reenter).append((secret, moved))
     if from_env:
@@ -964,11 +965,10 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
         before = build_settings(db)
         _validate_agent_access(allowed, before)
         locked = get_env_locked_keys()
-        problem = sign_in_problem(before.model_copy(
-            update={k: v for k, v in allowed.items() if k not in locked}))
+        after = before.model_copy(update={k: v for k, v in allowed.items() if k not in locked})
+        problem = sign_in_problem(after)
         if problem:
             raise HTTPException(status_code=400, detail=problem)
-        after = before.model_copy(update={k: v for k, v in allowed.items() if k not in locked})
         tested = None
         try:
             if after.oauth2_enabled and not before.oauth2_enabled:
@@ -1165,7 +1165,7 @@ OAUTH2_LOCKED_OFF = "OAUTH2_ENABLED is set to false in the environment, so OAuth
 def _oauth2_candidate(before: Settings, body: Dict[str, Any]) -> Settings:
     allowed = {k: v for k, v in body.items() if k in EDITABLE_SETTING_KEYS and k.startswith("oauth2_")}
     _normalize_booleans(allowed)
-    _reject_moved_secrets(allowed)
+    _reject_moved_secrets(allowed, before)
     if allowed.get("oauth2_client_secret") == MASK_PLACEHOLDER:
         del allowed["oauth2_client_secret"]
     locked = get_env_locked_keys()
@@ -1190,14 +1190,19 @@ async def start_oauth2_test(body: Dict[str, Any], db: Session = Depends(get_db))
     if not client.is_configured():
         return {"ok": False, "message": "Fill in the client ID, the client secret, the redirect URI, and the issuer "
                 "URL or the three endpoints.", "details": sign_in_tests.details(client, "discovery")}
-    if urlsplit(client.redirect_uri).path != "/api/auth/callback":
-        return {"ok": False, "message": "The redirect URI must end with /api/auth/callback.",
+    try:
+        callback_path = urlsplit(client.redirect_uri).path
+    except ValueError:
+        callback_path = None
+    if callback_path != "/api/auth/callback":
+        return {"ok": False, "message": "Enter a redirect URI that ends with /api/auth/callback.",
                 "details": sign_in_tests.details(client, "discovery")}
     try:
         await client.initialize()
     except OAuth2ClientError as e:
         return {"ok": False, "message": "Could not read the provider's endpoints.",
-                "details": sign_in_tests.details(client, "discovery", reason=str(e)[:500])}
+                "details": sign_in_tests.scrub(sign_in_tests.details(
+                    client, "discovery", status=e.status, reason=str(e)[:500]), [client.client_secret])}
     if not (client.authorization_url and client.token_url and client.userinfo_url):
         return {"ok": False, "message": "The provider's discovery document does not list all three endpoints. "
                 "Fill them in by hand.", "details": sign_in_tests.details(client, "discovery")}

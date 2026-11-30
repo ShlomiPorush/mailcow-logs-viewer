@@ -765,11 +765,11 @@ def tester(people, monkeypatch):
     monkeypatch.setattr(settings._inner, "edit_settings_via_ui_enabled", True)
     monkeypatch.setattr(settings_router, "build_settings", lambda db: settings._inner)
     oauth2_sign_in_test.clear()
-    state = SimpleNamespace(who={"email": "dave@example.com"}, token=None, saved=[])
+    state = SimpleNamespace(who={"email": "dave@example.com"}, token=None, saved=[], access_token=secrets.token_hex(16))
 
     def handler(request):
         if str(request.url) == TOKEN:
-            return state.token or httpx.Response(200, json={"access_token": secrets.token_hex(16), "token_type": "Bearer"})
+            return state.token or httpx.Response(200, json={"access_token": state.access_token, "token_type": "Bearer"})
         if str(request.url) == USERINFO:
             return httpx.Response(200, json=state.who)
         return httpx.Response(404)
@@ -807,28 +807,52 @@ def test_a_sign_in_test_shows_who_signed_in_and_creates_no_session(tester):
     _, result = _run_test(admin)
     assert result["done"] and result["ok"] and result["email"] == "dave@example.com"
     assert result["unverified"] is True and result["access"] == "viewer" and result["access_label"] == "Viewer"
-    assert result["details"]["claims"] == {"email": "dave@example.com", "email_verified": False}
+    assert "details" not in result
     assert len(session_module._session_store) == sessions
     assert TEST_SECRET not in str(result)
 
 
 def test_a_failed_sign_in_test_shows_the_provider_error_without_secrets(tester):
     tester.token = httpx.Response(401, json={"error": "invalid_client", "error_description": "Client authentication "
-                                             "failed", "client_secret": TEST_SECRET})
+                                             f"failed for secret {TEST_SECRET}", "client_secret": TEST_SECRET})
     _, result = _run_test(_admin())
     assert result["done"] and result["ok"] is False and "did not accept the sign-in code" in result["message"]
     details = result["details"]
     assert (details["step"], details["status"], details["error"]) == ("token", 401, "invalid_client")
-    assert details["error_description"] == "Client authentication failed"
+    assert details["error_description"] == "Client authentication failed for secret [hidden]"
     assert details["token_url"] == TOKEN and details["client_id"] == "viewer-test"
     assert TEST_SECRET not in str(result)
+
+
+def test_the_claims_of_a_refused_person_hide_the_tokens(tester):
+    admin = _admin()
+    _set_default(admin, "none")
+    _add(admin, "carol@example.com", "admin", kind="oauth2")
+    tester.who.update(echo=f"Bearer {tester.access_token}")
+    _, result = _run_test(admin)
+    assert result["ok"] is False and result["details"]["step"] == "access"
+    assert result["details"]["claims"] == {"email": "dave@example.com", "echo": "Bearer [hidden]"}
+
+
+def test_a_failed_discovery_shows_the_providers_status(tester):
+    r = _admin().post("/api/settings/test/oauth2", json=_test_form(
+        oauth2_use_oidc_discovery=True, oauth2_issuer_url="https://id.example.com", oauth2_authorization_url="",
+        oauth2_token_url="", oauth2_userinfo_url=""))
+    assert r.status_code == 200 and r.json()["ok"] is False
+    assert (r.json()["details"]["step"], r.json()["details"]["status"]) == ("discovery", 404)
+    bad = _admin().post("/api/settings/test/oauth2", json=_test_form(oauth2_redirect_uri="https://[::1/api/auth/callback"))
+    assert bad.status_code == 200 and bad.json()["message"] == "Enter a redirect URI that ends with /api/auth/callback."
 
 
 def test_a_sign_in_test_finishes_only_in_the_browser_that_started_it(tester):
     admin = _admin()
     sessions = len(session_module._session_store)
-    _, result = _run_test(admin, finisher=_client())
-    assert result["ok"] is False and result["details"]["step"] == "return"
+    test_id, state = _start_test(admin)
+    stranger = _client().get("/api/auth/callback", params={"state": state, "code": "x"}, follow_redirects=False)
+    assert stranger.status_code == 200
+    assert admin.get(f"/api/settings/test/oauth2/{test_id}").json() == {"done": False}
+    admin.get("/api/auth/callback", params={"state": state, "code": "x"}, follow_redirects=False)
+    assert admin.get(f"/api/settings/test/oauth2/{test_id}").json()["ok"] is True
     assert len(session_module._session_store) == sessions
 
 
