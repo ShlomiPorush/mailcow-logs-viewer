@@ -2801,14 +2801,13 @@ html:has(#entity-card:not(.hidden)) :is(.ui-page, .ui-scroll, .ui-gs-body, .ui-s
 .ui-dm-x { display: flex; justify-content: space-between; margin: 6px 0 0 40px; font-size: 11.5px; color: var(--ui-muted); }
 .ui-dm-flow { position: relative; min-height: 120px; }
 .ui-dm-flow svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.ui-dm-link { cursor: pointer; outline: none; }
-.ui-dm-link path { transition: stroke-opacity .15s; }
-.ui-dm-link-hit { pointer-events: stroke; }
-.ui-dm-link:focus-visible path:not(.ui-dm-link-hit) { stroke-opacity: .9; }
-.ui-dm-flow svg:has(.ui-dm-link:focus-visible) .ui-dm-link:not(:focus-visible) path:not(.ui-dm-link-hit) { stroke-opacity: .15; }
+.ui-dm-flow-line { cursor: pointer; outline: none; }
+.ui-dm-flow-line path { pointer-events: stroke; transition: stroke-opacity .15s; }
+.ui-dm-flow-line:focus-visible path { stroke-opacity: .9; }
+.ui-dm-flow svg:has(.ui-dm-flow-line:focus-visible) .ui-dm-flow-line:not(:focus-visible) path { stroke-opacity: .15; }
 @media (hover: hover) {
-    .ui-dm-link:hover path:not(.ui-dm-link-hit) { stroke-opacity: .9; }
-    .ui-dm-flow svg:has(.ui-dm-link:hover) .ui-dm-link:not(:hover) path:not(.ui-dm-link-hit) { stroke-opacity: .15; }
+    .ui-dm-flow-line:hover path { stroke-opacity: .9; }
+    .ui-dm-flow svg:has(.ui-dm-flow-line:hover) .ui-dm-flow-line:not(:hover) path { stroke-opacity: .15; }
 }
 .ui-dm-flow-sum { margin: 0 0 12px; }
 .ui-dm-colh { position: absolute; top: 0; font-size: 11px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--ui-muted); }
