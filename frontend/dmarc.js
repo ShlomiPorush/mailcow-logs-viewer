@@ -103,7 +103,7 @@ function dmarcShow(html, quiet = false) {
 
 function dmarcBusy() {
     const open = id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); };
-    if (['dmarc-record-modal', 'dmarc-reports-management-modal', 'dmarc-sync-history-modal', 'dmarc-flow-report-modal'].some(open)) return true;
+    if (['dmarc-record-modal', 'dmarc-reports-management-modal', 'dmarc-sync-history-modal'].some(open)) return true;
     const view = dmarcView();
     if (!view) return true;
     const active = document.activeElement;
@@ -409,7 +409,7 @@ function dmarcFlow(x) {
         e.passFrom[g.key] = (e.passFrom[g.key] || 0) + r.dmarc_pass;
     }));
     const recv = Object.values(receivers).sort((a, b) => b.count - a.count).slice(0, 8);
-    dmarcState.flow = { domain: x.name, groups, recv };
+    dmarcState.flow = { groups, recv };
     if (!groups.length) return '<p class="ui-dm-empty">No senders in the last 30 days.</p>';
     const total = groups.reduce((s, g) => s + g.total, 0) || 1, rtotal = recv.reduce((s, r) => s + r.count, 0) || 1;
     const links = [];
@@ -420,7 +420,7 @@ function dmarcFlow(x) {
     const node = (col, i, title, sub, pct, action) => `<${action ? 'button type="button"' : 'div'} class="ui-dm-node ui-dm-${dmarcTone(pct)}" data-col="${col}" data-i="${i}" ${action ? `onclick="${action}"` : ''}><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small></${action ? 'button' : 'div'}>`;
     const domain = escapeJsArg(x.name);
     return `<div class="ui-dm-flow" id="dmarc-flow" data-g='${escapeHtml(JSON.stringify(groups.map(g => [Math.max(3, g.total / total * 24), dmarcTone(g.passPct)])))}' data-l='${escapeHtml(JSON.stringify(links))}'>
-        <svg role="group" aria-label="Lines of the mail flow"></svg><span class="ui-dm-colh" data-col="0">Your domain</span><span class="ui-dm-colh" data-col="1">Sent by</span><span class="ui-dm-colh" data-col="2">Reported by</span>
+        <svg role="group" aria-label="Lines of the mail flow" onpointermove="dmarcFlowTip(event)" onpointerdown="dmarcFlowTip(event)" onpointerleave="dmarcFlowTipHide(event)"></svg><div class="ui-dm-flow-tip" role="tooltip" hidden></div><span class="ui-dm-colh" data-col="0">Your domain</span><span class="ui-dm-colh" data-col="1">Sent by</span><span class="ui-dm-colh" data-col="2">Reported by</span>
         ${node(0, 0, x.name, `${dmarcNum(x.totals.total_messages)} messages · ${dmarcPct(x.totals.dmarc_pass_pct)} pass`, x.totals.dmarc_pass_pct)}
         ${groups.map((g, i) => node(1, i, g.name, `${dmarcNum(g.total)} · ${dmarcPct(g.passPct)} pass`, g.passPct, `loadSourceDetails('${domain}', '${escapeJsArg(g.ips[0].source_ip)}')`)).join('')}
         ${recv.map((r, i) => node(2, i, r.name, `${dmarcNum(r.count)} · ${dmarcPct(r.count ? r.pass / r.count * 100 : 0)} pass`, r.count ? r.pass / r.count * 100 : 0)).join('')}
@@ -468,62 +468,59 @@ function drawDmarcFlow() {
         });
         el.style.height = `${H}px`;
     }
-    const flow = dmarcState.flow || { groups: [], recv: [] };
     const lines = [];
     G.forEach(([width, tone], i) => {
-        const g = flow.groups[i];
-        if (pos[1][i] && g) lines.push({ a: pos[0][0], b: pos[1][i], width, tone, open: `dmarcFlowSender(${i})`,
-            label: `${g.name}: ${dmarcNum(g.total)} messages, ${dmarcPct(g.passPct)} passed DMARC. Opens the sender` });
+        if (pos[1][i]) lines.push({ a: pos[0][0], b: pos[1][i], width, tone, label: dmarcFlowLabel(i) });
     });
     L.forEach(([gi, ri, width, tone]) => {
-        const g = flow.groups[gi], r = flow.recv[ri];
-        if (!pos[1][gi] || !pos[2][ri] || !g || !r) return;
-        const count = r.from[g.key] || 0;
-        lines.push({ a: pos[1][gi], b: pos[2][ri], width, tone, open: `dmarcFlowReport(${gi}, ${ri})`,
-            label: `${g.name}, reported by ${r.name}: ${dmarcNum(count)} messages, ${dmarcPct(count ? (r.passFrom[g.key] || 0) / count * 100 : 0)} passed DMARC` });
+        if (pos[1][gi] && pos[2][ri]) lines.push({ a: pos[1][gi], b: pos[2][ri], width, tone, label: dmarcFlowLabel(gi, ri) });
     });
+    dmarcState.flowLabels = lines.map(line => line.label);
     const path = ({ a, b }) => (narrow ? `M${a.x},${a.bottom} C${a.x},${(a.bottom + b.top) / 2} ${b.x},${(a.bottom + b.top) / 2} ${b.x},${b.top}`
         : `M${a.right},${a.mid} C${(a.right + b.left) / 2},${a.mid} ${(a.right + b.left) / 2},${b.mid} ${b.left},${b.mid}`);
-    svg.innerHTML = [...lines].sort((p, q) => q.width - p.width).map(line => `<path class="ui-dm-flow-near" d="${path(line)}" stroke="transparent" stroke-width="${Math.max(12, line.width + 8)}" fill="none" aria-hidden="true" onclick="${line.open}"/>`).join('')
-        + lines.map(line => `<g class="ui-dm-flow-line" role="button" tabindex="0" aria-label="${escapeHtml(line.label)}" onclick="${line.open}" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); ${line.open} }">`
-            + `<title>${escapeHtml(line.label)}</title><path d="${path(line)}" stroke="${color(line.tone)}" stroke-width="${line.width}" fill="none" stroke-opacity=".45" stroke-linecap="round"/></g>`).join('');
+    svg.innerHTML = lines.map((line, i) => ({ line, i })).sort((p, q) => q.line.width - p.line.width)
+        .map(({ line, i }) => `<path class="ui-dm-flow-near" data-line="${i}" d="${path(line)}" stroke="transparent" stroke-width="${Math.max(12, line.width + 8)}" fill="none" aria-hidden="true"/>`).join('')
+        + lines.map((line, i) => `<g class="ui-dm-flow-line" data-line="${i}" role="img" aria-label="${escapeHtml(line.label)}">`
+            + `<path d="${path(line)}" stroke="${color(line.tone)}" stroke-width="${line.width}" fill="none" stroke-opacity=".45" stroke-linecap="round"/></g>`).join('');
 }
 
-function dmarcFlowSender(i) {
-    const flow = dmarcState.flow, g = flow && flow.groups[i];
-    if (g) loadSourceDetails(flow.domain, g.ips[0].source_ip);
+function dmarcFlowLabel(gi, ri) {
+    const flow = dmarcState.flow, g = flow && flow.groups[gi];
+    if (!g) return '';
+    if (ri === undefined) return `${g.name}: ${dmarcNum(g.total)} messages, ${dmarcPct(g.passPct)} passed DMARC`;
+    const r = flow.recv[ri];
+    if (!r) return '';
+    const count = r.from[g.key] || 0;
+    return `${g.name}, reported by ${r.name}: ${dmarcNum(count)} messages, ${dmarcPct(count ? (r.passFrom[g.key] || 0) / count * 100 : 0)} passed DMARC`;
 }
 
-function closeDmarcFlowReport() {
-    document.getElementById('dmarc-flow-report-modal')?.remove();
+let dmarcFlowTipTimer = null;
+function dmarcFlowTip(event) {
+    const el = document.getElementById('dmarc-flow');
+    const tip = el && el.querySelector('.ui-dm-flow-tip');
+    if (!tip) return;
+    const hit = event.target.closest && event.target.closest('[data-line]');
+    const label = hit ? (dmarcState.flowLabels || [])[+hit.dataset.line] : '';
+    el.querySelectorAll('.ui-dm-flow-line.is-on').forEach(g => { if (!hit || g.dataset.line !== hit.dataset.line) g.classList.remove('is-on'); });
+    if (!label) { tip.hidden = true; return; }
+    el.querySelector(`.ui-dm-flow-line[data-line="${hit.dataset.line}"]`)?.classList.add('is-on');
+    tip.textContent = label;
+    tip.hidden = false;
+    const box = el.getBoundingClientRect();
+    const half = tip.offsetWidth / 2;
+    tip.style.left = `${Math.min(Math.max(event.clientX - box.left, half), el.clientWidth - half)}px`;
+    tip.style.top = `${event.clientY - box.top - 12}px`;
+    clearTimeout(dmarcFlowTipTimer);
+    if (event.pointerType !== 'mouse') dmarcFlowTipTimer = setTimeout(() => dmarcFlowTipHide(), 2500);
 }
 
-function dmarcFlowOpenSender(ip) {
-    const flow = dmarcState.flow;
-    if (flow) navigateToDmarc(flow.domain, 'source', ip);
-    closeDmarcFlowReport();
-}
-
-function dmarcFlowReport(gi, ri) {
-    const flow = dmarcState.flow, g = flow && flow.groups[gi], r = flow && flow.recv[ri];
-    if (!g || !r) return;
-    closeDmarcFlowReport();
-    const ips = g.ips.map(s => {
-        const seen = (s.reporters || []).find(e => e.org_name === r.name);
-        return seen ? { ip: s.source_ip, count: seen.count, pass: seen.dmarc_pass } : null;
-    }).filter(Boolean).sort((a, b) => b.count - a.count);
-    const count = r.from[g.key] || 0, pass = r.passFrom[g.key] || 0;
-    const pct = n => (n.count ? n.pass / n.count * 100 : 0);
-    uiDialog({
-        id: 'dmarc-flow-report-modal', title: `${g.name}, reported by ${r.name}`, size: 'md',
-        close: closeDmarcFlowReport, backdropClose: closeDmarcFlowReport,
-        body: `<p class="ui-dm-flow-sum"><b>${dmarcNum(count)} messages</b> · <span class="ui-text-${dmarcTone(count ? pass / count * 100 : 0)}">${dmarcPct(count ? pass / count * 100 : 0)} passed DMARC</span></p>
-            <table class="ui-dm-tbl"><thead><tr><th>Address</th><th class="r">Messages</th><th class="r">Passed DMARC</th></tr></thead><tbody>
-            ${ips.map(n => `<tr><td class="ui-mono">${escapeHtml(n.ip)}</td>
-                <td class="r ui-num">${dmarcNum(n.count)}</td><td class="r ui-num ui-text-${dmarcTone(pct(n))}">${dmarcPct(pct(n))}</td></tr>`).join('')}
-            </tbody></table>`,
-        foot: `<button type="button" class="ui-btn ui-btn-primary" onclick="dmarcFlowOpenSender('${escapeJsArg(g.ips[0].source_ip)}')">Open sender</button>`,
-    });
+function dmarcFlowTipHide(event) {
+    if (event && event.pointerType !== 'mouse') return;
+    const el = document.getElementById('dmarc-flow');
+    if (!el) return;
+    el.querySelectorAll('.ui-dm-flow-line.is-on').forEach(g => g.classList.remove('is-on'));
+    const tip = el.querySelector('.ui-dm-flow-tip');
+    if (tip) tip.hidden = true;
 }
 
 let dmarcFlowResize = null;

@@ -11,7 +11,6 @@ const end = source.indexOf('let dmarcFlowResize', start);
 assert.ok(start > 0 && end > start);
 
 function load() {
-    const opened = [], dialogs = [], routed = [];
     const context = vm.createContext({
         dmarcState: {},
         escapeHtml: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
@@ -19,13 +18,10 @@ function load() {
         dmarcNum: value => String(value),
         dmarcPct: value => `${Math.round(value)}%`,
         dmarcTone: pct => (pct >= 95 ? 'ok' : pct >= 80 ? 'warn' : 'fail'),
-        loadSourceDetails: (domain, ip) => opened.push([domain, ip]),
-        uiDialog: options => dialogs.push(options),
-        navigateToDmarc: (domain, type, id) => routed.push([domain, type, id]),
         document: { getElementById: () => null },
     });
     vm.runInContext(source.slice(start, end), context);
-    return { context, opened, dialogs, routed };
+    return context;
 }
 
 const ip = (source_ip, reporters) => ({ source_ip, reporters });
@@ -43,44 +39,30 @@ const domain = {
     ],
 };
 
-test('a line from a sender to a reporter opens what that reporter said about that sender', () => {
-    const { context, dialogs } = load();
+test('a line from a sender to a reporter tells what that reporter said about that sender', () => {
+    const context = load();
     context.dmarcFlow(domain);
     const recv = context.dmarcState.flow.recv.map(r => r.name);
-    context.dmarcFlowReport(0, recv.indexOf('google.com'));
-    assert.equal(dialogs.length, 1);
-    const [dialog] = dialogs;
-    assert.equal(dialog.title, 'Spoof Net, reported by google.com');
-    assert.equal(dialog.size, 'md');
-    assert.equal(typeof dialog.backdropClose, 'function');
-    assert.match(dialog.body, /<b>17 messages<\/b>/);
-    assert.match(dialog.body, /0% passed DMARC/);
-    const rows = dialog.body.match(/<td class="ui-mono">[^<]+<\/td>/g);
-    assert.deepEqual(rows, ['<td class="ui-mono">192.0.2.2</td>', '<td class="ui-mono">192.0.2.1</td>'], 'only its addresses, busiest first');
-    assert.doesNotMatch(dialog.body, /198\.51\.100\.7/);
-    assert.match(dialog.foot, /Open sender/);
+    assert.equal(context.dmarcFlowLabel(0, recv.indexOf('google.com')), 'Spoof Net, reported by google.com: 17 messages, 0% passed DMARC');
+    assert.equal(context.dmarcFlowLabel(1, recv.indexOf('google.com')), 'Own Server, reported by google.com: 3 messages, 100% passed DMARC');
+    assert.equal(context.dmarcFlowLabel(0, recv.indexOf('Yahoo')), 'Spoof Net, reported by Yahoo: 10 messages, 0% passed DMARC');
 });
 
-test('a reporter that saw only some addresses lists only those', () => {
-    const { context, dialogs } = load();
+test('a line from the domain to a sender tells that sender\'s messages', () => {
+    const context = load();
     context.dmarcFlow(domain);
-    const recv = context.dmarcState.flow.recv.map(r => r.name);
-    context.dmarcFlowReport(0, recv.indexOf('Yahoo'));
-    assert.match(dialogs[0].body, /<b>10 messages<\/b>/);
-    assert.equal((dialogs[0].body.match(/<td class="ui-mono">/g) || []).length, 1);
+    assert.equal(context.dmarcFlowLabel(1), 'Own Server: 3 messages, 100% passed DMARC');
 });
 
-test('a line from the domain to a sender, and Open sender in the window, open the sender page', () => {
-    const { context, opened, routed } = load();
-    context.dmarcFlow(domain);
-    context.dmarcFlowSender(1);
-    context.dmarcFlowOpenSender('192.0.2.1');
-    assert.deepEqual(opened, [['example.com', '198.51.100.7']]);
-    assert.deepEqual(routed, [['example.com', 'source', '192.0.2.1']], 'the router replaces the window in the history');
+test('the lines show a tooltip and open nothing', () => {
+    const html = load().dmarcFlow(domain);
+    assert.match(html, /onpointermove="dmarcFlowTip\(event\)"/);
+    assert.match(html, /<div class="ui-dm-flow-tip" role="tooltip" hidden><\/div>/);
+    assert.doesNotMatch(source, /dmarc-flow-report-modal|dmarcFlowReport|onclick="\$\{line/);
 });
 
 test('a reporter name with quotes keeps the drawn data readable', () => {
-    const { context } = load();
+    const context = load();
     const quoted = JSON.parse(JSON.stringify(domain));
     quoted.groups[0].reporters[0].org_name = 'Example "Mail"';
     quoted.groups[0].ips[1].reporters[0].org_name = 'Example "Mail"';
@@ -89,7 +71,6 @@ test('a reporter name with quotes keeps the drawn data readable', () => {
     assert.ok(Array.isArray(JSON.parse(raw)));
 });
 
-test('the window pauses the page refresh, and the pass rate per day sits in the side column', () => {
-    assert.match(source, /'dmarc-flow-report-modal'\]\.some\(open\)/);
+test('the pass rate per day sits in the side column', () => {
     assert.match(source, /<aside>\$\{dmarcTodoCard\(dmarcDomainTasks\(x\)\)\}\$\{dmarcCalendarCard\(x\)\}/);
 });
