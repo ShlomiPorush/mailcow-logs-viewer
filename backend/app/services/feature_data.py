@@ -28,6 +28,8 @@ FEATURE_KEYS: Dict[str, List[str]] = {
     'suppressions': ['spam_filter.rspamd_%'],
 }
 
+KEPT_WHILE_OFF = frozenset({'suppressions'})
+
 SPAM_IMPORT_PENDING_KEY = 'spam_filter.import_pending'
 SPAM_IMPORT_RESTORE = '1'
 SPAM_IMPORT_BOOTSTRAP = 'bootstrap'
@@ -49,11 +51,6 @@ def security_bans_to_release(db: Session) -> int:
         ProtectionHit.status == 'pending',
         and_(ProtectionHit.status == 'banned', ProtectionHit.owned == True,  # noqa: E712
              ProtectionHit.expires_at.isnot(None)))).count()
-
-
-def spam_list_kept() -> bool:
-    from .bounce_policy import rspamd_sync_on
-    return rspamd_sync_on()
 
 
 def _spam_may_be_in_rspamd(db: Session) -> bool:
@@ -130,9 +127,10 @@ SPAM_IMPORT_BOOTSTRAP_KEY = 'spam_filter.import_bootstrapped'
 
 def bootstrap_spam_import(db: Session) -> None:
     from ..models import SpamSuppression, SystemSetting
-    if db.query(SystemSetting.key).filter(SystemSetting.key == SPAM_IMPORT_BOOTSTRAP_KEY).first() is not None:
+    if not settings.is_feature_enabled('suppressions') or \
+            db.query(SystemSetting.key).filter(SystemSetting.key == SPAM_IMPORT_BOOTSTRAP_KEY).first() is not None:
         return
-    if settings.is_feature_enabled('suppressions') and db.query(SpamSuppression.id).first() is None \
+    if db.query(SpamSuppression.id).first() is None \
             and db.query(SystemSetting.key).filter(SystemSetting.key == SPAM_IMPORT_PENDING_KEY).first() is None:
         _set_key(db, SPAM_IMPORT_PENDING_KEY, SPAM_IMPORT_BOOTSTRAP)
     _set_key(db, SPAM_IMPORT_BOOTSTRAP_KEY, '1')
@@ -141,28 +139,19 @@ def bootstrap_spam_import(db: Session) -> None:
 
 def purge_disabled_features() -> Dict[str, Optional[str]]:
     from ..database import get_db_context
-    from .rspamd_map_lock import map_write_lock
     results: Dict[str, Optional[str]] = {}
     try:
         with get_db_context() as db:
             bootstrap_spam_import(db)
     except Exception as e:
         logger.warning(f"[FEATURES] Could not check whether the Suppressions feature's blocks need loading: {e}")
-    def spam_off():
-        return not spam_list_kept()
 
     for feature in FEATURE_TABLES:
-        if not spam_off() if feature == 'suppressions' else settings.is_feature_enabled(feature):
+        if feature in KEPT_WHILE_OFF or settings.is_feature_enabled(feature):
             continue
         try:
             with get_db_context() as db:
-                if feature == 'suppressions':
-                    with map_write_lock():
-                        if not spam_off():
-                            continue
-                        deleted = purge_feature(db, feature, still_off=spam_off)
-                else:
-                    deleted = purge_feature(db, feature)
+                deleted = purge_feature(db, feature)
             results[feature] = None
             if any(deleted.values()):
                 logger.info(f"[FEATURES] Deleted the data of {feature}, which is off: "

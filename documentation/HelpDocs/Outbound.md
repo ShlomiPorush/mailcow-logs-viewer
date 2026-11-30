@@ -98,7 +98,7 @@ With **Sync with Rspamd** on, adding, enabling, disabling, deleting or importing
 
 With **Sync with Rspamd** on (**Settings** > **Outbound**), the list and the app's part of `global_rcpt_blacklist.map` are kept in step both ways, by themselves. Every 10 minutes, and before every write, the app reads its part of the map: a block deleted there in mailcow is deleted from the list, and a block added there joins the list as **From Rspamd**. Then the list's changes are written. A change that could not be written waits, shown as **Pending**, and is written on the next try. Reading needs the Rspamd password; writing also needs the read-write key. It does not need **Handle failed mail automatically**: a list kept by hand syncs too.
 
-With it off, the app keeps no suppression list, like a feature that is off: **Suppressions** shows only a note, entries cannot be added, imported or changed, and the Queue tab has no **Suppress**. Choices that delete queued mail without blocking keep working.
+With it off, the list is kept but cannot be changed: **Suppressions** shows it under a note, entries cannot be added, imported or changed, and the Queue tab has no **Suppress**. Choices that delete queued mail without blocking keep working.
 
 The app's part is the section between these markers; your own entries go above or below it:
 
@@ -107,15 +107,15 @@ The app's part is the section between these markers; your own entries go above o
 # === END MANAGED SECTION ===
 ```
 
-A write starts from the map as it is then and changes only the list's waiting entries, so changes made in mailcow stay; one made at the very moment of a write can still be lost. Nothing is written when nothing changes. If the map cannot be read, or the markers are missing or repeated, nothing is read in or written until that is fixed. A write counts only when mailcow confirms it; one whose answer was lost is checked on the next read. Connecting to another mailcow or Rspamd makes every active entry wait to be written there; none is deleted. An entry deleted from the list before this version while its block stayed in Rspamd comes back as **From Rspamd**. Your own lines, above and below the app's section, stay. Bare addresses among them are anchored during sync so they cannot match longer addresses containing them; a line with regex characters, such as `.*@example\.com`, is left as written.
+A write starts from the map as it is then and changes only the list's waiting entries, so changes made in mailcow stay; one made at the very moment of a write can still be lost. Nothing is written when nothing changes. If the map cannot be read, or the markers are missing or repeated, nothing is read in or written until that is fixed. A write counts only when mailcow confirms it; one whose answer was lost is checked on the next read. Connecting to another mailcow or Rspamd, and the first sync after an upgrade, make every active entry wait to be written there; none is deleted. An entry deleted from the list before this version while its block stayed in Rspamd comes back as **From Rspamd**. Your own lines, above and below the app's section, stay. Bare addresses among them are anchored during sync so they cannot match longer addresses containing them; a line with regex characters, such as `.*@example\.com`, is left as written.
 
 The map itself can also be edited on [Rspamd](Rspamd.md): **Open in Rspamd**, in the **⋯** menu, opens it.
 
 ### When the sync stops or starts
 
-Turning **Sync with Rspamd** off, or turning Suppressions off, deletes the list from the app and asks whether to remove the app's blocks from Rspamd or keep them. Removing empties only the managed section; your lines above it stay. With nothing of the app in Rspamd, it asks only before deleting a list that has entries.
+Turning **Sync with Rspamd** off, or turning Suppressions off, keeps the list. While the sync is off, the list cannot be changed and nothing reaches Rspamd; while Suppressions is on and the list has entries, **Needs attention** says so. If the app has blocks in Rspamd, it asks whether to remove them or keep them; blocks you keep can still reject new mail. Removing empties only the managed section; your lines above it stay.
 
-Turning it on again loads the list from the managed section, without writing to Rspamd, and says how many blocks loaded. Loaded blocks are permanent **From Rspamd** entries: an automatic block loses its expiry and counts. Without the Rspamd password the blocks load once it is set; until then nothing is blocked automatically.
+Turning it on again reads the changes made in mailcow meanwhile, then writes the list's waiting entries. When entries wait, it asks whether to apply them or to delete the list and the app's blocks in Rspamd. An empty list, after a new install or after the list was deleted, loads the blocks from the managed section instead: they become permanent **From Rspamd** entries. Without the Rspamd password the blocks load once it is set; until then nothing is blocked automatically.
 
 ### Import and export
 
@@ -144,7 +144,7 @@ The jobs, including hourly expiry, require **Handle failed mail automatically**,
 
 Under **Settings** > **mailcow**, set **Rspamd password** to sync the list. Leave **Rspamd URL** empty to use mailcow's path; try a direct URL such as `http://rspamd-mailcow:11334` if that fails. See [Settings](Settings.md#outbound).
 
-Under **Settings** > **Features**, **Queue** turns off the Queue tab and the sidebar counter, and **Suppressions** turns off the Suppressions tab, its jobs and the Outbound settings, and deletes the list as described in [When the sync stops or starts](#when-the-sync-stops-or-starts). The old name `spam-filter` in `DISABLED_FEATURES` turns off both Suppressions and [Rspamd](Rspamd.md).
+Under **Settings** > **Features**, **Queue** turns off the Queue tab and the sidebar counter, and **Suppressions** turns off the Suppressions tab, its jobs and the Outbound settings, and keeps the list as described in [When the sync stops or starts](#when-the-sync-stops-or-starts). The old name `spam-filter` in `DISABLED_FEATURES` turns off both Suppressions and [Rspamd](Rspamd.md).
 
 ## When something is missing
 
