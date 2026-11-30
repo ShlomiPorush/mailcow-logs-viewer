@@ -426,6 +426,7 @@ function updateSuppressionSyncLock() {
 }
 
 let suppressionRspamdState = null;
+let suppressionSyncOn = null;
 
 async function suppressionFailure(response, what) {
     return new Error(`${what}: ${uiHttpErrorText(response.status, await uiReadJson(response))}`);
@@ -434,10 +435,11 @@ async function suppressionFailure(response, what) {
 let suppressionStateSeq = 0;
 
 function suppressionReadOnly() {
-    return !!(suppressionRspamdState && !suppressionRspamdState.sync_on);
+    return suppressionSyncOn === false;
 }
 
 function suppressionShowOff(off) {
+    suppressionSyncOn = !off;
     const offNote = document.getElementById('suppression-off-note');
     document.getElementById('suppression-stats')?.classList.toggle('hidden', off);
     document.getElementById('outbound-tab-suppressions')?.classList.toggle('ui-no-act-outbound', off);
@@ -462,11 +464,11 @@ async function loadSuppressionSyncNote() {
         return;
     }
     if (seq !== suppressionStateSeq) return;
-    const wasOn = suppressionRspamdState ? suppressionRspamdState.sync_on : null;
+    const wasOn = suppressionSyncOn;
     suppressionRspamdState = state;
     updateSuppressionSyncLock();
     suppressionShowOff(!state.sync_on);
-    if ((wasOn ?? true) !== state.sync_on) loadSuppressions();
+    if (wasOn !== null && wasOn !== state.sync_on) loadSuppressions();
     const settingsButton = `<button data-acts="admin" type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings', { sub: 'outbound' })">Settings</button>`;
     if (!state.sync_on) {
         note.innerHTML = '';
@@ -547,6 +549,7 @@ async function loadSuppressions(page) {
         if (seq !== suppressionSeq) return;
         suppressionListLoading = false;
         const data = results[0];
+        suppressionShowOff(!data.sync_on);
         const countEl = document.getElementById('suppression-count');
         if (countEl) countEl.textContent = uiCountLabel(data.total || 0, 'suppression', 'suppressions');
 

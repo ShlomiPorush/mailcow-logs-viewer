@@ -1133,15 +1133,20 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
             message: `The app cannot check its blocks in Rspamd now.\n${why}\nWith sync on, the app sends saved changes when it can connect.`,
             choices: [{ value: 'apply', label: 'Turn on', kind: 'primary' }]
         });
-        return ok ? { action: 'apply', count: pending } : null;
+        return ok ? { action: 'apply', count: pending, feature_on: featureOnNow } : null;
     }
     const changes = `${pending} waiting ${settingsPlural(pending, 'change', 'changes')}`;
-    const picked = await showChoiceModal({
+    const apply = { value: 'apply', label: 'Apply changes', kind: 'primary' };
+    const picked = await showChoiceModal(state.writable ? {
         title,
         message: `Apply the ${changes}, or delete the list and this app's blocks in Rspamd?\nDeleting the list removes everything saved with it for good. Other blocks in Rspamd stay.`,
-        choices: [{ value: 'fresh', label: 'Delete list and Rspamd blocks', kind: 'danger' }, { value: 'apply', label: 'Apply changes', kind: 'primary' }]
+        choices: [{ value: 'fresh', label: 'Delete list and Rspamd blocks', kind: 'danger' }, apply]
+    } : {
+        title,
+        message: `The list has ${changes} for Rspamd. They are sent once the app can change Rspamd.\n${state.reason_text || ''}`.trim(),
+        choices: [apply]
     });
-    return picked ? { action: picked, count: pending } : null;
+    return picked ? { action: picked, count: pending, feature_on: featureOnNow } : null;
 }
 
 async function settingsRspamdAfterSave(plan, saved) {
@@ -1163,14 +1168,15 @@ async function settingsRspamdAfterSave(plan, saved) {
     }
     if (plan.action === 'keep') return [`${off}. Existing Rspamd blocks were kept.`, 'success'];
     if (plan.action === 'apply') {
+        const on = plan.feature_on ? 'Suppressions are on' : 'Sync with Rspamd is on';
         const res = await authenticatedFetch('/api/suppressions/sync?after_change=true', { method: 'POST' });
         const body = await res.json().catch(() => ({}));
-        if (!res.ok) return [`Sync with Rspamd is on. Changes have not reached Rspamd yet.\n${settingsErrorText(res, body)}`, 'error'];
+        if (!res.ok) return [`${on}. Changes have not reached Rspamd yet.\n${settingsErrorText(res, body)}`, 'error'];
         const list = (body.list_added || body.list_removed)
             ? ` List updated from Rspamd: ${body.list_added || 0} added, ${body.list_removed || 0} deleted.` : '';
-        if (body.written) return [`Sync with Rspamd is on. Rspamd updated: ${body.added} added, ${body.removed} removed.${list}`, 'success'];
-        if (body.pending_count) return [`Sync with Rspamd is on, but ${body.pending_count} ${settingsPlural(body.pending_count, 'change waits', 'changes wait')}: a read-write API key is missing. Add it in Settings > mailcow > Connection.${list}`, 'error'];
-        return [`Sync with Rspamd is on. Rspamd is already up to date.${list}`, 'success'];
+        if (body.written) return [`${on}. Rspamd updated: ${body.added} added, ${body.removed} removed.${list}`, 'success'];
+        if (body.pending_count) return [`${on}, but ${body.pending_count} ${settingsPlural(body.pending_count, 'change waits', 'changes wait')}: a read-write API key is missing. Add it in Settings > mailcow > Connection.${list}`, 'error'];
+        return [`${on}. Rspamd is already up to date.${list}`, 'success'];
     }
     if (plan.action === 'import') {
         const what = plan.feature_on ? 'Suppressions are on' : 'Sync with Rspamd is on';
@@ -1380,7 +1386,7 @@ var SETTINGS_EDIT_TABS = [
         ]
     },
     {
-        id: 'features', label: 'Features', description: 'Choose which features to use. Turning a feature off deletes its stored data. You will be asked to confirm when you save.', groups: [
+        id: 'features', label: 'Features', description: 'Choose which features to use. Turning a feature off deletes its stored data, except the suppression list. You will be asked to confirm when you save.', groups: [
             { label: 'Features', keys: ['disabled_features'] }
         ]
     },

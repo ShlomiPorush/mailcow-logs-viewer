@@ -299,6 +299,7 @@ def list_suppressions(
         "page": page,
         "per_page": per_page,
         "total_pages": (total + per_page - 1) // per_page,
+        "sync_on": rspamd_sync_on(),
     }
 
 
@@ -1213,18 +1214,20 @@ def _check_state(purpose: str, automatic: bool = False, transition: Optional[str
             raise MapUnavailable("transition_changed")
 
 
+def _still_allowed(snapshot: dict, purpose: str, automatic: bool = False,
+                   transition: Optional[str] = None, db: Optional[Session] = None) -> None:
+    if _connection_target() != snapshot["target"]:
+        raise MapUnavailable("connection_changed")
+    _check_state(purpose, automatic, transition, db)
+
+
 async def _check_before_save(snapshot: dict, purpose: str, automatic: bool = False,
                              transition: Optional[str] = None, db: Optional[Session] = None) -> None:
-    def still_allowed():
-        if _connection_target() != snapshot["target"]:
-            raise MapUnavailable("connection_changed")
-        _check_state(purpose, automatic, transition, db)
-
-    still_allowed()
+    _still_allowed(snapshot, purpose, automatic, transition, db)
     _, now = await _read_denylist_map()
     if now != snapshot["content"]:
         raise MapUnavailable("map_changed")
-    still_allowed()
+    _still_allowed(snapshot, purpose, automatic, transition, db)
 
 
 def _mark_written(db: Session, active_ids, inactive_ids, used_tombs: set, written: set) -> None:
@@ -1282,6 +1285,7 @@ async def _clear_managed_section(db: Session, purpose: str = 'remove', transitio
         now_str = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
         new_content = '\n'.join(snapshot["before"] + [MANAGED_MARKER_START, f"# Cleared: {now_str}", MANAGED_MARKER_END]
                                 + snapshot["after"])
+        _still_allowed(snapshot, purpose, transition=transition)
         await mailcow_api.edit_rspamd_map(DENYLIST_MAP, new_content)
     lock_suppression_rows(db)
     db.query(SpamSuppression).filter(SpamSuppression.active == False).update(  # noqa: E712

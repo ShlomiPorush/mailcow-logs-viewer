@@ -2211,7 +2211,7 @@ Checks map entries, including regular expression syntax, without saving. Unlike 
 
 ### Suppressions
 
-The app keeps the list only while Suppressions and **Sync with Rspamd** (`suppression_rspamd_sync`) are on. Otherwise the reads return an empty list, and `POST /api/suppressions`, `PUT` and `DELETE /api/suppressions/{suppression_id}` and `POST /api/suppressions/import` return 409 with `{ "detail": { "code": "sync_off", "message": "Sync with Rspamd is off. Turn it on in Settings to manage suppressions." } }`.
+The list can be changed only while Suppressions and **Sync with Rspamd** (`suppression_rspamd_sync`) are on. Otherwise it is kept and the reads return it, and `POST /api/suppressions`, `PUT` and `DELETE /api/suppressions/{suppression_id}` and `POST /api/suppressions/import` return 409 with `{ "detail": { "code": "sync_off", "message": "Sync with Rspamd is off. Turn it on in Settings to manage suppressions." } }`.
 
 #### GET /api/suppressions
 
@@ -2226,7 +2226,7 @@ The app keeps the list only while Suppressions and **Sync with Rspamd** (`suppre
 | `sort_by` | string | `created_at` | `email`, `reason`, `bounce_count`, `created_at` or `expires_at` |
 | `sort_dir` | string | `desc` | `asc` or `desc` |
 
-`items`, `total`, `page`, `per_page` and `total_pages`. An item:
+`items`, `total`, `page`, `per_page`, `total_pages` and `sync_on` (`false` while the list cannot be changed). An item:
 
 ```json
 {

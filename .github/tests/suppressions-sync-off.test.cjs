@@ -51,7 +51,7 @@ function answering(page, on) {
     const asked = [];
     page.context.authenticatedFetch = async url => {
         asked.push(url);
-        return { ok: true, json: async () => (url.startsWith('/api/suppressions/rspamd/state') ? STATE(on()) : { items: [ROW], total: 1, total_pages: 1 }) };
+        return { ok: true, json: async () => (url.startsWith('/api/suppressions/rspamd/state') ? STATE(on()) : { items: [ROW], total: 1, total_pages: 1, sync_on: on() }) };
     };
     return asked;
 }
@@ -74,6 +74,17 @@ test('with the sync off the page shows the kept list read-only', async () => {
     assert.match(list, /title="Sync with Rspamd is off">Off</);
     assert.doesNotMatch(list, /Synced|Pending/);
     assert.match(list, /Block details/);
+});
+
+test('the list answer alone draws the rows read-only, also when the sync state cannot be read', async () => {
+    const page = loadPage();
+    page.context.authenticatedFetch = async url => (url.startsWith('/api/suppressions/rspamd/state')
+        ? { ok: false, json: async () => ({}) }
+        : { ok: true, json: async () => ({ items: [ROW], total: 1, total_pages: 1, sync_on: false }) });
+    await page.context.loadSuppressions(1);
+    assert.equal(readOnly(page), true);
+    assert.match(page.elements['suppression-list'].innerHTML, /title="Sync with Rspamd is off">Off</);
+    assert.doesNotMatch(page.elements['suppression-list'].innerHTML, /Synced/);
 });
 
 test('an older answer about the sync never undoes a newer one', async () => {

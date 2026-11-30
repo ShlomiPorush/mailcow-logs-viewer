@@ -113,7 +113,7 @@ The map itself can also be edited on [Rspamd](Rspamd.md): **Open in Rspamd**, in
 
 ### When the sync stops or starts
 
-Turning **Sync with Rspamd** off, or turning Suppressions off, keeps the list. While the sync is off, the list cannot be changed, nothing reaches Rspamd, and **Needs attention** says so. If the app has blocks in Rspamd, it asks whether to remove them or keep them; blocks you keep can still reject new mail. Removing empties only the managed section; your lines above it stay.
+Turning **Sync with Rspamd** off, or turning Suppressions off, keeps the list. While the sync is off, the list cannot be changed and nothing reaches Rspamd; while Suppressions is on and the list has entries, **Needs attention** says so. If the app has blocks in Rspamd, it asks whether to remove them or keep them; blocks you keep can still reject new mail. Removing empties only the managed section; your lines above it stay.
 
 Turning it on again reads the changes made in mailcow meanwhile, then writes the list's waiting entries. When entries wait, it asks whether to apply them or to delete the list and the app's blocks in Rspamd. An empty list, after a new install or after the list was deleted, loads the blocks from the managed section instead: they become permanent **From Rspamd** entries. Without the Rspamd password the blocks load once it is set; until then nothing is blocked automatically.
 

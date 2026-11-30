@@ -268,6 +268,18 @@ def test_a_refused_remove_leaves_the_list_as_written(db, rspamd, monkeypatch, re
     assert _rows(db)[block][:2] == (True, True), 'nothing waits to be written back on the next turn-on'
 
 
+def test_a_remove_never_writes_to_a_mailcow_switched_to_after_its_last_check(db, rspamd, monkeypatch):
+    from app.routers import suppressions as sup
+    rspamd['content'] = _section(_line(f'block-{MARK}@example.test'))
+    _rw(monkeypatch)
+    _sync_setting(monkeypatch, False)
+    calls = []
+    monkeypatch.setattr(sup, '_connection_target', lambda: calls.append(1) or ('old|' if len(calls) <= 4 else 'new|'))
+    with pytest.raises(sup.MapUnavailable) as error:
+        sup.clear_managed_worker(None)
+    assert error.value.code == 'connection_changed' and rspamd['writes'] == 0
+
+
 def test_a_late_start_fresh_never_empties_a_list_kept_again(db, rspamd, monkeypatch):
     from app.routers.suppressions import MapUnavailable, start_fresh_worker
     kept = f'kept-{MARK}@example.test'

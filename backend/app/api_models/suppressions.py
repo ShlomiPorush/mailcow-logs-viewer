@@ -47,6 +47,8 @@ class SuppressionList(Fixed):
     page: int
     per_page: int
     total_pages: int
+    sync_on: bool = Field(description="Suppressions and Sync with Rspamd are on. While false the list is kept "
+                                      "but cannot be changed")
 
 
 class SuppressionStats(Fixed):
