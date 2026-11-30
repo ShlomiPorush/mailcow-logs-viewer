@@ -217,6 +217,8 @@ networks:
 
 Keep the `mailcow-logs-network` definition for the database. Set `FORWARDED_ALLOW_IPS` to the Traefik container's address on the `traefik` network.
 
+Traefik sends requests only to a healthy container. Docker runs the first health check about 30 seconds after the container starts, so until then Traefik answers with its own error, often a 404. After that it shows the page that follows a database update.
+
 ## Behind a sign-in proxy
 
 A proxy that signs people in before they reach the app (forward auth, such as authentik's proxy provider or oauth2-proxy) also stops AI agents: they have no browser session there. If you use [AI agents](AI_Agents.md), let these requests through the proxy's sign-in, and keep the app's own sign-in on. The app checks every one of them itself.

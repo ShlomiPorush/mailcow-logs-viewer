@@ -205,6 +205,26 @@ already runs under another project name, switch it once:
 With `external: true`, Compose refuses to start when a name is wrong instead of
 creating an empty volume.
 
+## While the app starts
+
+A start can take minutes when the release updates the database. The app
+answers at once: a page that a browser opens or refreshes shows "Updating the
+database" with the step that runs, and opens the app by itself when the start
+is done. A tab left open from the release before shows that page the next time
+it is refreshed or opens a page. API calls answer 503 with `Retry-After`, and
+`GET /api/startup` returns the step.
+
+`/api/health` answers 503 with `"status": "starting"` until the start is done,
+so the health check, `docker compose up --wait` and `docker rollout` still wait
+for a started app. A proxy that routes only to healthy containers, such as the
+Traefik recipe in [Reverse Proxy](Reverse_Proxy.md), shows its own error until
+then; for Traefik that can be a 404. nginx, Caddy, mailcow's nginx and the
+published port show the page.
+
+A start that fails ends the process with an error, and the restart policy
+starts it again. Meanwhile the page says that it waits for the app; the app's
+log says why.
+
 ## Update without downtime
 
 Check first that the new release may run beside the running one: its
