@@ -44,7 +44,7 @@ AUTOMATIC_SOURCES = frozenset({'auto'})
 SYNC_OFF_TEXT = "Sync with Rspamd is off. Turn it on in Settings to manage suppressions."
 
 
-def refuse_unless_list_kept() -> None:
+def refuse_while_sync_off() -> None:
     if not rspamd_sync_on():
         raise HTTPException(status_code=409, detail={"code": "sync_off", "message": SYNC_OFF_TEXT})
 
@@ -348,6 +348,7 @@ def get_suppression_stats(db: Session = Depends(get_db)):
         "manual": manual,
         "pending_sync": pending_sync,
         "auto_detected": auto_detected,
+        "sync_on": rspamd_sync_on(),
     }
 
 
@@ -408,7 +409,7 @@ def get_bounce_codes(db: Session = Depends(get_db)):
 @router.post("/suppressions", responses=documented(m.Suppression, description="The new entry, or the inactive one made active again", errors={400: None, 409: Union[m.SuppressionListNotKept, ErrorDetail], 422: Invalid, 500: None}))
 async def create_suppression(body: SuppressionCreateRequest):
     """Save a manual suppression before cleaning up matching queue items."""
-    refuse_unless_list_kept()
+    refuse_while_sync_off()
     queued = await _queued_message(body.queue_id, body.email) if body.queue_id else None
     result = await asyncio.to_thread(_create_suppression_worker, body, queued)
     await _cleanup_queue_for_email(body.email)
@@ -451,7 +452,7 @@ def _manual_event(db, suppression, kind: str, outcome: str, body, queued: Option
 def _create_suppression_worker(body: SuppressionCreateRequest, queued: Optional[dict] = None) -> dict:
     with SessionLocal() as db:
         lock_suppression_rows(db)
-        refuse_unless_list_kept()
+        refuse_while_sync_off()
         existing = db.query(SpamSuppression).filter(
             SpamSuppression.email == body.email
         ).first()
@@ -510,7 +511,7 @@ def _create_suppression_worker(body: SuppressionCreateRequest, queued: Optional[
 def update_suppression(suppression_id: int, body: SuppressionUpdateRequest, db: Session = Depends(get_db)):
     """Update a suppression entry (toggle active, edit notes, change expiry)."""
     lock_suppression_rows(db)
-    refuse_unless_list_kept()
+    refuse_while_sync_off()
     suppression = db.query(SpamSuppression).filter(SpamSuppression.id == suppression_id).first()
     if not suppression:
         raise HTTPException(status_code=404, detail="Suppression not found")
@@ -601,7 +602,7 @@ def delete_suppression(suppression_id: int, db: Session = Depends(get_db)):
     """Permanently remove a suppression entry. While its block may still be in
     Rspamd, its lines wait there to be removed."""
     lock_suppression_rows(db)
-    refuse_unless_list_kept()
+    refuse_while_sync_off()
     suppression = db.query(SpamSuppression).filter(SpamSuppression.id == suppression_id).first()
     if not suppression:
         raise HTTPException(status_code=404, detail="Suppression not found")
@@ -641,7 +642,7 @@ def _import_suppressions_worker(content: bytes):
                             detail="The file is not UTF-8 text. Save it as CSV UTF-8 and import it again.")
     with SessionLocal() as db:
         lock_suppression_rows(db)
-        refuse_unless_list_kept()
+        refuse_while_sync_off()
         reader = csv.reader(io.StringIO(text))
 
         imported = 0
@@ -965,9 +966,11 @@ def _apply_target(db: Session, target: str) -> None:
     stored = _load_json(db, TARGET_KEY, None)
     if stored == target:
         return
-    if stored is not None:
-        db.query(SpamSuppression).filter(SpamSuppression.active == True).update(  # noqa: E712
-            {SpamSuppression.synced_to_rspamd: False}, synchronize_session=False)
+    db.query(SpamSuppression).filter(SpamSuppression.active == True).update(  # noqa: E712
+        {SpamSuppression.synced_to_rspamd: False}, synchronize_session=False)
+    if stored is None:
+        logger.info("[SUPPRESSION] First sync with this mailcow: every active block waits to be written there")
+    else:
         db.query(SpamSuppression).filter(SpamSuppression.active == False).update(  # noqa: E712
             {SpamSuppression.synced_to_rspamd: True}, synchronize_session=False)
         _save_json(db, TOMBSTONES_KEY, {})
@@ -1192,7 +1195,8 @@ def off_transition(db: Session) -> Optional[str]:
     return row[0] if row else None
 
 
-def _check_state(purpose: str, automatic: bool = False, transition: Optional[str] = None) -> None:
+def _check_state(purpose: str, automatic: bool = False, transition: Optional[str] = None,
+                 db: Optional[Session] = None) -> None:
     if purpose == 'sync':
         if not rspamd_sync_on() or (automatic and not mailcow_api.has_rw_key):
             raise MapUnavailable("sync_off")
@@ -1200,17 +1204,21 @@ def _check_state(purpose: str, automatic: bool = False, transition: Optional[str
     if rspamd_sync_on():
         raise MapUnavailable("sync_on")
     if purpose == 'remove' and transition is not None:
-        with get_db_context() as db:
-            if off_transition(db) != transition:
-                raise MapUnavailable("transition_changed")
+        if db is not None:
+            current = off_transition(db)
+        else:
+            with get_db_context() as own:
+                current = off_transition(own)
+        if current != transition:
+            raise MapUnavailable("transition_changed")
 
 
 async def _check_before_save(snapshot: dict, purpose: str, automatic: bool = False,
-                             transition: Optional[str] = None) -> None:
+                             transition: Optional[str] = None, db: Optional[Session] = None) -> None:
     def still_allowed():
         if _connection_target() != snapshot["target"]:
             raise MapUnavailable("connection_changed")
-        _check_state(purpose, automatic, transition)
+        _check_state(purpose, automatic, transition, db)
 
     still_allowed()
     _, now = await _read_denylist_map()
@@ -1260,16 +1268,20 @@ async def _clear_managed_section(db: Session, purpose: str = 'remove', transitio
     if missing:
         raise MapUnavailable(missing)
     snapshot = await _read_snapshot()
-    lock_suppression_rows(db)
-    db.query(SpamSuppression).filter(SpamSuppression.active == True).update(  # noqa: E712
-        {SpamSuppression.synced_to_rspamd: False}, synchronize_session=False)
-    db.commit()
     entries = snapshot["entries"]
+    lock_suppression_rows(db)
+    try:
+        db.query(SpamSuppression).filter(SpamSuppression.active == True).update(  # noqa: E712
+            {SpamSuppression.synced_to_rspamd: False}, synchronize_session=False)
+        await _check_before_save(snapshot, purpose, transition=transition, db=db)
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
     if entries:
         now_str = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
         new_content = '\n'.join(snapshot["before"] + [MANAGED_MARKER_START, f"# Cleared: {now_str}", MANAGED_MARKER_END]
                                 + snapshot["after"])
-        await _check_before_save(snapshot, purpose, transition=transition)
         await mailcow_api.edit_rspamd_map(DENYLIST_MAP, new_content)
     lock_suppression_rows(db)
     db.query(SpamSuppression).filter(SpamSuppression.active == False).update(  # noqa: E712
@@ -1399,8 +1411,8 @@ class ClearRequest(BaseModel):
 
 @router.post("/suppressions/rspamd/clear", responses=documented(m.SuppressionRspamdCleared, errors={409: m.RspamdMapError, 422: Invalid, 500: None, 502: m.RspamdMapError}))
 async def clear_rspamd_blocks(body: Optional[ClearRequest] = None):
-    """Remove the app's blocks from Rspamd after the list stopped being kept.
-    Lines outside its section stay. Refused while the list is kept, and, with
+    """Remove the app's blocks from Rspamd after Sync with Rspamd was turned off.
+    Lines outside its section stay. Refused while the sync is on, and, with
     a transition, once another save turned it on or off since."""
     try:
         removed = await asyncio.to_thread(clear_managed_worker, body.transition if body else None)

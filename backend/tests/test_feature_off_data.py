@@ -169,18 +169,22 @@ def test_a_feature_that_is_off_keeps_nothing(db_ready, monkeypatch):
         assert db.query(SpamSuppression).filter(SpamSuppression.email == f'kept-{MARK}@example.test').count() == 1
 
 
-def test_spam_filter_off_deletes_its_list_and_marks_it_to_come_back(db_ready, monkeypatch):
-    from app.models import SpamSuppression
+def test_suppressions_off_keeps_its_list_and_block_details(db_ready, monkeypatch):
+    from app.models import SpamSuppression, SuppressionEvent
     from app.routers.suppressions import import_pending
     from app.services.feature_data import purge_disabled_features
     with db_ready() as db:
-        db.add(SpamSuppression(email=f'gone-{MARK}@example.test', type='email', reason='manual', source='manual', active=True))
+        row = SpamSuppression(email=f'kept-{MARK}@example.test', type='email', reason='manual', source='manual', active=True)
+        db.add(row)
+        db.flush()
+        db.add(SuppressionEvent(suppression_id=row.id, kind='manual_add'))
         db.commit()
     _off(monkeypatch, 'suppressions')
-    purge_disabled_features()
+    assert 'suppressions' not in purge_disabled_features()
     with db_ready() as db:
-        assert db.query(SpamSuppression).count() == 0
-        assert import_pending(db)
+        assert db.query(SpamSuppression).filter(SpamSuppression.email == f'kept-{MARK}@example.test').count() == 1
+        assert db.query(SuppressionEvent).count() == 1
+        assert not import_pending(db)
 
 
 def test_one_feature_that_fails_does_not_keep_the_others(db_ready, monkeypatch):
@@ -299,6 +303,19 @@ def test_an_upgrade_with_an_empty_list_loads_the_blocks_once(db_ready):
         db.commit()
         bootstrap_spam_import(db)
         assert not import_pending(db), 'only on the first start'
+
+
+def test_a_first_start_with_suppressions_off_loads_the_blocks_once_they_are_on(db_ready, monkeypatch):
+    from app.routers.suppressions import import_pending
+    from app.services.feature_data import bootstrap_spam_import
+    _off(monkeypatch, 'suppressions')
+    with db_ready() as db:
+        bootstrap_spam_import(db)
+        assert not import_pending(db)
+    _off(monkeypatch)
+    with db_ready() as db:
+        bootstrap_spam_import(db)
+        assert import_pending(db)
 
 
 def test_a_job_that_adds_to_the_list_waits_for_the_blocks(db_ready, monkeypatch):

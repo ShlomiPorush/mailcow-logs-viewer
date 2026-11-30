@@ -433,13 +433,18 @@ async function suppressionFailure(response, what) {
 
 let suppressionStateSeq = 0;
 
+function suppressionReadOnly() {
+    return !!(suppressionRspamdState && !suppressionRspamdState.sync_on);
+}
+
 function suppressionShowOff(off) {
     const offNote = document.getElementById('suppression-off-note');
-    ['suppression-stats', 'suppression-list-card'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', off));
+    document.getElementById('suppression-stats')?.classList.toggle('hidden', off);
+    document.getElementById('outbound-tab-suppressions')?.classList.toggle('ui-no-act-outbound', off);
     if (!offNote) return;
     offNote.classList.toggle('hidden', !off);
-    offNote.innerHTML = off ? `<div class="ui-list-note ui-flush">${uiLocked('No suppression list',
-        "Sync with Rspamd is off. Turn it on in Settings to load and manage this app's blocks.",
+    offNote.innerHTML = off ? `<div class="ui-list-note ui-flush">${uiLocked('Not synced with Rspamd',
+        'Sync with Rspamd is off, so this list cannot be changed and does not reach Rspamd. Blocks already in Rspamd stay.',
         `<button data-acts="admin" type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings', { sub: 'outbound' })">Settings</button>`)}</div>` : '';
 }
 
@@ -461,7 +466,7 @@ async function loadSuppressionSyncNote() {
     suppressionRspamdState = state;
     updateSuppressionSyncLock();
     suppressionShowOff(!state.sync_on);
-    if (state.sync_on && wasOn === false) loadSuppressions();
+    if ((wasOn ?? true) !== state.sync_on) loadSuppressions();
     const settingsButton = `<button data-acts="admin" type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings', { sub: 'outbound' })">Settings</button>`;
     if (!state.sync_on) {
         note.innerHTML = '';
@@ -536,10 +541,6 @@ async function loadSuppressions(page) {
     if (typeof mailcowRwConfigured !== 'undefined' && !mailcowRwConfigured) await fetchRwStatus();
     updateSuppressionSyncLock();
     loadSuppressionSyncNote();
-    if (suppressionRspamdState && !suppressionRspamdState.sync_on) {
-        suppressionListLoading = false;
-        return;
-    }
 
     try {
         const results = await Promise.all(Array.from({ length: pages }, (_, i) => fetchSuppressionPage(i + 1, query)));
@@ -638,7 +639,9 @@ function renderSuppressionItem(s) {
     const SOURCE_TONE = { auto: 'info', manual: '', import: 'spam', rspamd: 'spam' };
 
     let syncBadge = '<span class="ui-muted">-</span>';
-    if (s.active) {
+    if (suppressionReadOnly()) {
+        syncBadge = '<span class="ui-muted" title="Sync with Rspamd is off">Off</span>';
+    } else if (s.active) {
         syncBadge = s.synced_to_rspamd
             ? '<span class="ui-text-ok" title="Synced to Rspamd">Synced</span>'
             : `<span class="ui-text-warn" title="${suppressionSyncLocked() ? 'Not synced: syncing to Rspamd needs the Read-Write API key' : 'Waiting to be written to Rspamd'}">⟳ Pending</span>`;
@@ -687,7 +690,8 @@ async function loadSuppressionStats() {
         const summary = document.getElementById('suppression-summary');
         if (summary) {
             const n = Number(stats.active) || 0;
-            summary.textContent = n ? `${n.toLocaleString()} ${n === 1 ? 'recipient' : 'recipients'} blocked.` : 'No recipients blocked.';
+            summary.textContent = stats.sync_on === false ? 'Suppressions are not synced with Rspamd.'
+                : n ? `${n.toLocaleString()} ${n === 1 ? 'recipient' : 'recipients'} blocked.` : 'No recipients blocked.';
         }
 
         container.innerHTML = `

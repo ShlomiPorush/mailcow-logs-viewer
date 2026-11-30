@@ -12,14 +12,20 @@ from sqlalchemy import text
 
 from app.config import settings
 from test_rspamd_two_way import (  # noqa: F401
-    MARK, _add, _key, _line, _managed, _rows, _rw, _section, _sync_setting, db, rspamd)
+    MARK, _add, _forget_target, _key, _line, _managed, _rows, _rw, _section, _sync_setting, db, rspamd)
 
 PENDING = 'spam_filter.import_pending'
 
 
-def _purge():
+def _sweep():
     from app.services.feature_data import purge_disabled_features
     return purge_disabled_features()
+
+
+def _delete_list(db):
+    from app.services.feature_data import purge_feature
+    with db() as s:
+        return purge_feature(s, 'suppressions')
 
 
 def _marker(db, value):
@@ -29,10 +35,10 @@ def _marker(db, value):
         s.commit()
 
 
-def _transition(db, was_kept, now_kept):
+def _transition(db, was_on, now_on):
     from app.routers.settings import _record_list_transition
     with db() as s:
-        return _record_list_transition(s, was_kept, now_kept)
+        return _record_list_transition(s, was_on, now_on)
 
 
 def _code(error):
@@ -40,27 +46,39 @@ def _code(error):
     return detail.get('code') if isinstance(detail, dict) else getattr(error.value, 'code', None)
 
 
-def test_the_list_goes_while_the_sync_is_off_and_stays_while_it_is_on(db, monkeypatch):
+def test_the_sweep_keeps_the_list_while_the_sync_is_off(db, monkeypatch):
+    blocked, waiting = f'blocked-{MARK}@example.test', f'waiting-{MARK}@example.test'
+    _add(db, blocked)
+    _add(db, waiting, synced=False)
+    before = _rows(db)
+    _sync_setting(monkeypatch, False)
+    assert 'suppressions' not in _sweep()
+    assert _rows(db) == before
+    assert _key(db, PENDING) is None
+
+
+def test_the_sweep_keeps_the_list_while_suppressions_are_off(db, monkeypatch):
     blocked = f'blocked-{MARK}@example.test'
     _add(db, blocked)
-    assert _purge().get('suppressions') is None and blocked in _rows(db), 'on: nothing is deleted'
+    before = _rows(db)
+    monkeypatch.setattr(type(settings._inner), 'is_feature_enabled', lambda self, name: name != 'suppressions')
+    assert 'suppressions' not in _sweep()
+    assert _rows(db) == before
     assert _key(db, PENDING) is None
-    _sync_setting(monkeypatch, False)
-    assert _purge()['suppressions'] is None
-    assert _rows(db) == {}
-    assert _key(db, PENDING) == '1', 'a block was in Rspamd: it loads back'
 
 
 def test_a_list_that_never_reached_rspamd_is_not_owed_a_load(db, monkeypatch):
+    _forget_target(db)
     _add(db, f'waiting-{MARK}@example.test', synced=False)
     _sync_setting(monkeypatch, False)
-    _purge()
+    _delete_list(db)
     assert _rows(db) == {} and _key(db, PENDING) == 'bootstrap'
 
 
 @pytest.mark.parametrize('evidence', ['target', 'removal', 'tombstone'])
 def test_any_sign_of_blocks_in_rspamd_makes_the_load_owed(db, monkeypatch, evidence):
     from app.services.feature_data import _set_key
+    _forget_target(db)
     if evidence == 'removal':
         _add(db, f'off-{MARK}@example.test', active=False, synced=False)
     else:
@@ -69,31 +87,8 @@ def test_any_sign_of_blocks_in_rspamd_makes_the_load_owed(db, monkeypatch, evide
                      '"x|y"' if evidence == 'target' else '{"/^a@b\\\\.c$/i": "a@b.c#1"}')
             s.commit()
     _sync_setting(monkeypatch, False)
-    _purge()
+    _delete_list(db)
     assert _key(db, PENDING) == '1'
-
-
-def test_a_purge_that_waited_while_the_sync_came_back_on_deletes_nothing(db, monkeypatch):
-    from app.models import SpamSuppression
-    from app.services.suppression_rows_lock import lock_suppression_rows
-    kept, new = f'kept-{MARK}@example.test', f'new-{MARK}@example.test'
-    _add(db, kept)
-    _sync_setting(monkeypatch, False)
-    done = threading.Event()
-    with db() as holder:
-        lock_suppression_rows(holder)
-        worker = threading.Thread(target=lambda: (_purge(), done.set()), daemon=True)
-        worker.start()
-        time.sleep(0.6)
-        assert not done.is_set(), 'the purge waits for the row lock'
-        monkeypatch.setattr(settings._inner, 'suppression_rspamd_sync', True)
-        holder.add(SpamSuppression(email=new, type='email', reason='manual', source='manual', active=True,
-                                   synced_to_rspamd=False, bounce_count=0, hard_bounce_count=0, soft_bounce_count=0))
-        holder.commit()
-    worker.join(10)
-    assert done.is_set()
-    assert set(_rows(db)) == {kept, new}
-    assert _key(db, PENDING) is None
 
 
 def test_every_list_change_is_refused_while_the_sync_is_off(db, monkeypatch):
@@ -248,6 +243,31 @@ def test_a_remove_whose_sync_comes_on_during_its_read_writes_nothing(db, rspamd,
     assert error.value.code == 'sync_on' and rspamd['writes'] == 0
 
 
+@pytest.mark.parametrize('refusal', ['map_changed', 'transition_changed'])
+def test_a_refused_remove_leaves_the_list_as_written(db, rspamd, monkeypatch, refusal):
+    from app.routers.suppressions import MapUnavailable, clear_managed_worker
+    block, theirs = f'block-{MARK}@example.test', f'theirs-{MARK}@example.test'
+    _add(db, block)
+    content = _section(_line(block))
+    rspamd['content'] = content
+    _rw(monkeypatch)
+    _sync_setting(monkeypatch, False)
+    token = _transition(db, True, False)
+
+    def read(n):
+        if n == 2 and refusal == 'map_changed':
+            return _section(_line(block), _line(theirs))
+        if n == 2:
+            _transition(db, True, False)
+        return content
+
+    rspamd['read_hook'] = read
+    with pytest.raises(MapUnavailable) as error:
+        clear_managed_worker(token)
+    assert error.value.code == refusal and rspamd['writes'] == 0
+    assert _rows(db)[block][:2] == (True, True), 'nothing waits to be written back on the next turn-on'
+
+
 def test_a_late_start_fresh_never_empties_a_list_kept_again(db, rspamd, monkeypatch):
     from app.routers.suppressions import MapUnavailable, start_fresh_worker
     kept = f'kept-{MARK}@example.test'
@@ -291,7 +311,7 @@ def test_the_save_names_the_transition_and_reports_a_purge_that_failed(monkeypat
     monkeypatch.setattr(rs, 'get_config_overrides_from_db', overrides)
     monkeypatch.setattr(rs, 'save_config_overrides_to_db', lambda db, ov: data.update(ov))
     monkeypatch.setattr(rs, 'has_config_overrides_in_db', lambda db: bool(data))
-    monkeypatch.setattr(rs, 'cleanup_disabled_feature_data', lambda db: {'suppressions': 'the database is busy'})
+    monkeypatch.setattr(rs, 'cleanup_disabled_feature_data', lambda db: {'dmarc': 'the database is busy'})
     monkeypatch.setattr(rs, 'run_feature_data_sweep_soon', lambda: None)
     monkeypatch.setattr(rs, 'reschedule_interval_jobs', lambda: None)
     monkeypatch.setattr(rs, 'mailcow_api', SimpleNamespace(reload_config=lambda: None, has_rw_key=False))
@@ -306,7 +326,7 @@ def test_the_save_names_the_transition_and_reports_a_purge_that_failed(monkeypat
     finally:
         monkeypatch.undo()
         cfg.reload_settings()
-    assert result['feature_data_errors'] == {'suppressions': 'the database is busy'}
+    assert result['feature_data_errors'] == {'dmarc': 'the database is busy'}
     assert result['rspamd_off_transition'] == 'T'
     assert seen and seen[0][1] is False
 
@@ -383,7 +403,7 @@ def test_turning_only_the_maps_off_keeps_the_list_and_its_state(db, monkeypatch)
         _set_key(s, 'spam_filter.rspamd_target', 'mail.example.test')
         s.commit()
     monkeypatch.setattr(type(settings._inner), 'is_feature_enabled', lambda self, name: name != 'rspamd')
-    assert 'suppressions' not in _purge()
+    assert 'suppressions' not in _sweep()
     assert blocked in _rows(db)
     assert _key(db, 'spam_filter.off_transition') == 'T-kept'
     assert _key(db, 'spam_filter.rspamd_target') == 'mail.example.test'

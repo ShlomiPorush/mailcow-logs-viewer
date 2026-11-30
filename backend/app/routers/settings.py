@@ -957,7 +957,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     prev_sync_sources =(settings.blacklist_source_transports, settings.blacklist_source_relayhosts)
     prev_credentials = {name: check["fingerprint"]() for name, check in _CREDENTIAL_CHECKS.items()}
     operator_session = get_session_from_request(request) if request is not None else None
-    from ..services.feature_data import spam_list_kept
+    from ..services.bounce_policy import rspamd_sync_on
     with _LIST_TRANSITION_LOCK, settings_reload_lock:
         before = build_settings(db)
         _validate_agent_access(allowed, before)
@@ -972,11 +972,11 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
             except users_store.UserError as e:
                 raise HTTPException(status_code=e.status, detail=e.detail)
         prev_sign_in = _session_bound_values(before)
-        list_was_kept, switches_before = spam_list_kept(), _spam_list_switches()
+        sync_was_on, switches_before = rspamd_sync_on(), _spam_list_switches()
         save_config_overrides_to_db(db, allowed)
         saved = reload_settings(db)
         rspamd_off_transition = _record_list_transition(
-            db, list_was_kept, spam_list_kept(), switched=_spam_list_switches() != switches_before)
+            db, sync_was_on, rspamd_sync_on(), switched=_spam_list_switches() != switches_before)
     oauth2_client.reload_config()
     if _session_bound_values(saved) != prev_sign_in:
         admitted = getattr(getattr(request, "state", None), "auth_generation", None)
@@ -1030,16 +1030,16 @@ def _spam_list_switches():
     return settings.is_feature_enabled('suppressions'), bool(settings.suppression_rspamd_sync)
 
 
-def _record_list_transition(db: Session, was_kept: bool, now_kept: bool, switched: bool = False) -> Optional[str]:
+def _record_list_transition(db: Session, was_on: bool, now_on: bool, switched: bool = False) -> Optional[str]:
     import secrets
     from ..models import SystemSetting
     from ..services.feature_data import _set_key
     from .suppressions import OFF_TRANSITION_KEY
     token = None
-    if not now_kept and (was_kept or switched):
+    if not now_on and (was_on or switched):
         token = secrets.token_hex(12)
         _set_key(db, OFF_TRANSITION_KEY, token)
-    elif now_kept and not was_kept:
+    elif now_on and not was_on:
         db.query(SystemSetting).filter(SystemSetting.key == OFF_TRANSITION_KEY).delete(synchronize_session=False)
     else:
         return None

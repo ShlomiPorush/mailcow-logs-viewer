@@ -108,6 +108,21 @@ test('the check rows keep to one short line', () => {
     }
 });
 
+test('a kept list that is not synced asks to turn the sync on, and only then', () => {
+    const c = load();
+    assert.equal(c.serverCheckFound('suppressions', { sync_on: true, total: 5 }).length, 0);
+    assert.equal(c.serverCheckFound('suppressions', { sync_on: false, total: 0 }).length, 0);
+    const found = c.serverCheckFound('suppressions', { sync_on: false, total: 5 });
+    assert.equal(found.length, 1);
+    vm.runInContext('appAccess.admin = true', c);
+    const [admin] = c.attentionCheckItems('suppressions', { sync_on: false, total: 5 });
+    assert.equal(admin.title, 'The suppression list is not synced with Rspamd');
+    assert.ok(admin.detail.length <= 60);
+    assert.equal(admin.action, 'Open settings');
+    vm.runInContext('appAccess.admin = false', c);
+    assert.equal(c.attentionCheckItems('suppressions', { sync_on: false, total: 5 })[0].action, 'Open list');
+});
+
 test('a DMARC line names its domain only while it fits, and blocklist counts must make sense', () => {
     const c = load();
     const one = (key, data) => c.attentionCheckItems(key, data)[0].detail;

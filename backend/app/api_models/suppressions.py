@@ -61,6 +61,8 @@ class SuppressionStats(Fixed):
     pending_sync: int = Field(description="Changes waiting to be written to Rspamd: entries to add, and "
                                           "disabled, expired or deleted entries to remove")
     auto_detected: int = Field(description="Entries the app made from bounces or the mail queue")
+    sync_on: bool = Field(description="Suppressions and Sync with Rspamd are on. While false the list is kept "
+                                      "but cannot be changed and does not reach Rspamd")
 
 
 class SuppressionConfig(Fixed):
@@ -68,7 +70,7 @@ class SuppressionConfig(Fixed):
     suppression_enabled: bool = Field(description="Handle failed mail automatically")
     suppression_auto_detect: bool
     suppression_rspamd_sync: bool = Field(description="Sync with Rspamd")
-    list_kept: bool = Field(description="The app keeps a list now: Suppressions and Sync with Rspamd are on")
+    list_kept: bool = Field(description="Suppressions and Sync with Rspamd are on, so the list syncs with Rspamd and can be changed")
     suppression_whitelist_domains: str = Field(description="Comma-separated domains never suppressed")
     suppression_hard_bounce_action: str = Field(description="suppress, delete or ignore")
     suppression_hard_bounce_excluded_codes: str = Field(description="Comma-separated 5.x.x codes excluded from "
@@ -175,7 +177,7 @@ class SuppressionErrorDetail(Fixed):
 
 
 class SuppressionListNotKept(Fixed):
-    """The list is not kept: Sync with Rspamd or Suppressions is off."""
+    """The list cannot be changed: Sync with Rspamd or Suppressions is off."""
     detail: SuppressionErrorDetail = Field(description="code sync_off")
 
 
@@ -244,7 +246,7 @@ class SuppressionSyncTurnedOff(Fixed):
 
 class SuppressionRspamdState(Fixed):
     """What the app has in Rspamd, read from the map, and whether it can change it."""
-    sync_on: bool = Field(description="The list is kept: Suppressions and Sync with Rspamd are on")
+    sync_on: bool = Field(description="Suppressions and Sync with Rspamd are on")
     active_count: int = Field(description="Active entries")
     list_count: int = Field(description="All entries")
     pending_count: int = Field(description="Changes waiting to be written: entries to add, disabled or expired "

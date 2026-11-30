@@ -324,7 +324,7 @@ var SETTINGS_FIELD_DESCRIPTIONS = {
     raw_logs_services: 'Turning a service off hides it from Logs. Services marked Always collected are still collected for other pages.',
 
     suppression_enabled: 'Turning this off stops automatic blocks, mail deletion, and the removal of blocks when their time is up.',
-    suppression_rspamd_sync: 'Syncs blocked addresses with Rspamd, which rejects new mail to them. Turning this off deletes the list of blocked addresses.',
+    suppression_rspamd_sync: 'Syncs blocked addresses with Rspamd, which rejects new mail to them. Turning this off keeps the list, but changes to it no longer reach Rspamd.',
     suppression_whitelist_domains: 'For example, example.com. Separate domains with commas.',
     suppression_hard_bounce_excluded_codes: 'Codes such as 5.1.1 explain why mail failed. For these failures, the app takes no action: it does not block addresses, count failures, or delete waiting mail.',
     suppression_soft_bounce_excluded_codes: 'Codes such as 4.2.2 explain why mail failed. For these failures, the app takes no action: it does not block addresses, count failures, or delete waiting mail.',
@@ -469,9 +469,9 @@ var SETTINGS_FIELD_HELP = {
         'The list of blocked addresses is on Outbound > Suppressions.',
         'The app sends changes to Rspamd and reads changes made there. It only syncs blocks in this app\'s part of the Rspamd list.',
         'The app checks Rspamd every 10 minutes. Changes made in the app are sent as soon as possible.',
-        'Turning sync off deletes the app\'s list, block end dates, failure counts, and saved failure details.',
+        'Turning sync off keeps the list, but it cannot be changed until sync is on again.',
         'When you save, you can also remove this app\'s blocks from Rspamd if the app can reach and change them. Blocks kept in Rspamd can still reject new mail.',
-        'Turning sync on again loads the blocks kept in Rspamd with no end date. The old end dates, counts, and failure details do not come back.',
+        'Turning sync on again sends the list to Rspamd and reads the changes made there meanwhile.',
         'Reading blocks needs the Rspamd password. Sending changes also needs a read-write API key.',
     ],
     suppression_enabled: [
@@ -1090,7 +1090,8 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
     const wasOn = featureWasOn && before.suppression_rspamd_sync === true;
     const nowOn = featureOn && value('suppression_rspamd_sync') === true;
     const featureOff = featureWasOn && !featureOn;
-    if (!featureWasOn && featureOn) return { action: nowOn ? 'import' : 'none', feature_on: true };
+    const featureOnNow = !featureWasOn && featureOn;
+    if (featureOnNow && !nowOn) return { action: 'none', feature_on: true };
     if (wasOn === nowOn && !featureOff) return { action: 'none' };
     const connectionChanged = SETTINGS_RSPAMD_CONNECTION_KEYS.some(key => key in payload && !locked.has(key)
         && payload[key] !== '********' && String(payload[key] ?? '') !== String(before[key] ?? ''));
@@ -1104,19 +1105,8 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
     const blocks = count => `${count} ${settingsPlural(count, 'block', 'blocks')}`;
 
     if (!nowOn || featureOff) {
-        if (n === 0) {
-            const rows = state.list_count || 0;
-            if (!featureOff && rows > 0) {
-                const ok = await showChoiceModal({
-                    title: 'Turn off sync with Rspamd?',
-                    message: `Deletes the list (${rows} ${settingsPlural(rows, 'entry', 'entries')}) and everything saved with it for good. Rspamd has no blocks to load back.`,
-                    choices: [{ value: 'off', label: 'Turn off', kind: 'danger' }]
-                });
-                if (!ok) return null;
-            }
-            return { action: 'none', feature_off: featureOff, purge_rspamd: state.writable ? 'remove' : 'keep' };
-        }
-        const lead = featureOff ? 'Turning off Suppressions deletes the app\'s list and everything saved with it for good.' : "Turning off Sync with Rspamd deletes the app's list and everything saved with it for good.";
+        if (n === 0) return { action: 'none', feature_off: featureOff };
+        const lead = "The app keeps its list, but changes to it no longer reach Rspamd.";
         if (n === null || !state.writable) {
             const why = state.reason_text || 'Rspamd cannot be reached.';
             const message = n === null
@@ -1134,11 +1124,12 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
     }
 
     const pending = state.pending_count;
-    if (!pending) return { action: 'import' };
+    if (!pending) return { action: 'import', feature_on: featureOnNow };
+    const title = featureOnNow ? 'Turn on Suppressions?' : 'Turn on sync with Rspamd?';
     if (!state.readable) {
         const why = state.reason_text || 'Rspamd cannot be reached.';
         const ok = await showChoiceModal({
-            title: 'Turn on sync with Rspamd?',
+            title,
             message: `The app cannot check its blocks in Rspamd now.\n${why}\nWith sync on, the app sends saved changes when it can connect.`,
             choices: [{ value: 'apply', label: 'Turn on', kind: 'primary' }]
         });
@@ -1146,7 +1137,7 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
     }
     const changes = `${pending} waiting ${settingsPlural(pending, 'change', 'changes')}`;
     const picked = await showChoiceModal({
-        title: 'Turn on sync with Rspamd?',
+        title,
         message: `Apply the ${changes}, or delete the list and this app's blocks in Rspamd?\nDeleting the list removes everything saved with it for good. Other blocks in Rspamd stay.`,
         choices: [{ value: 'fresh', label: 'Delete list and Rspamd blocks', kind: 'danger' }, { value: 'apply', label: 'Apply changes', kind: 'primary' }]
     });
@@ -1154,9 +1145,10 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
 }
 
 async function settingsRspamdAfterSave(plan, saved) {
-    if (plan.action === 'remove' && !plan.feature_off) {
+    const off = plan.feature_off ? 'Suppressions are off' : 'Sync with Rspamd is off';
+    if (plan.action === 'remove') {
         const transition = saved && saved.rspamd_off_transition;
-        if (!transition) return ["Another window already turned Sync with Rspamd off. No Rspamd blocks were removed by this save.", 'error'];
+        if (!transition) return [`Another window already turned ${plan.feature_off ? 'Suppressions' : 'Sync with Rspamd'} off. No Rspamd blocks were removed by this save.`, 'error'];
         const res = await authenticatedFetch('/api/suppressions/rspamd/clear', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ transition })
@@ -1164,12 +1156,12 @@ async function settingsRspamdAfterSave(plan, saved) {
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
             return [(body.detail && body.detail.code === 'not_confirmed')
-                ? 'Sync with Rspamd is off. Check Rspamd to see whether its blocks were removed before trying again.'
-                : `Sync with Rspamd is off. The app could not remove its blocks in Rspamd.\n${settingsErrorText(res, body)}`, 'error'];
+                ? `${off}. Check Rspamd to see whether its blocks were removed before trying again.`
+                : `${off}. The app could not remove its blocks in Rspamd.\n${settingsErrorText(res, body)}`, 'error'];
         }
-        return [`Sync with Rspamd is off. Removed ${body.removed_blocks} app ${settingsPlural(body.removed_blocks, 'block', 'blocks')} from Rspamd.`, 'success'];
+        return [`${off}. Removed ${body.removed_blocks} app ${settingsPlural(body.removed_blocks, 'block', 'blocks')} from Rspamd.`, 'success'];
     }
-    if (plan.action === 'keep' && !plan.feature_off) return ['Sync with Rspamd is off. Existing Rspamd blocks were kept.', 'success'];
+    if (plan.action === 'keep') return [`${off}. Existing Rspamd blocks were kept.`, 'success'];
     if (plan.action === 'apply') {
         const res = await authenticatedFetch('/api/suppressions/sync?after_change=true', { method: 'POST' });
         const body = await res.json().catch(() => ({}));
@@ -1191,7 +1183,7 @@ async function settingsRspamdAfterSave(plan, saved) {
             ? [`${what}. Loaded ${body.imported} ${settingsPlural(body.imported, 'block', 'blocks')} from Rspamd.`, 'success']
             : [`${what}. Rspamd has no saved blocks from this app to load.`, 'success'];
     }
-    if (plan.action === 'fresh') return ['Sync with Rspamd is on.\nThe old list, everything saved with it, and this app\'s blocks in Rspamd were deleted.', 'success'];
+    if (plan.action === 'fresh') return [`${plan.feature_on ? 'Suppressions are on' : 'Sync with Rspamd is on'}.\nThe old list, everything saved with it, and this app's blocks in Rspamd were deleted.`, 'success'];
     return null;
 }
 
@@ -2452,7 +2444,7 @@ function renderSettings(content, data) {
                     payload.verify_password = verified.password;
                 }
 
-                const PURGEABLE_FEATURES = ['netfilter', 'domains', 'dmarc', 'mailbox-stats', 'logs', 'blacklist', 'suppressions', 'quarantine', 'devices'];
+                const PURGEABLE_FEATURES = ['netfilter', 'domains', 'dmarc', 'mailbox-stats', 'logs', 'blacklist', 'quarantine', 'devices'];
                 const CONFIRM_FEATURES = [...PURGEABLE_FEATURES, 'rate-limits'];
                 let newlyDisabledFeatures = [];
                 let featuresChanged = false;
@@ -2514,11 +2506,6 @@ function renderSettings(content, data) {
                         rspamdToast = [`Settings saved, but Rspamd could not be reached: ${uiErrorText(rspamdErr)}`, 'error'];
                     }
                     if (rspamdToast && !(checkToast && checkToast[1] === 'error')) checkToast = rspamdToast;
-                    if (saved.feature_data_errors && saved.feature_data_errors['suppressions']) {
-                        const listText = 'The saved suppression list could not be deleted yet. It is tried again in a few minutes.';
-                        checkToast = checkToast && checkToast[1] === 'error'
-                            ? [`${checkToast[0]} ${listText}`, 'error'] : [`Settings saved, but the saved suppression list could not be deleted yet. It is tried again in a few minutes.`, 'error'];
-                    }
                     if (checkToast) showToast(...checkToast);
                     if (isEnablingBasicAuth) {
                         showToast('Basic Auth enabled.', 'success');
@@ -2534,36 +2521,18 @@ function renderSettings(content, data) {
                         if (purgeableNewlyDisabled.length > 0) {
                             showToast(`Purging data for ${purgeableNewlyDisabled.length} disabled feature(s)...`, 'info');
                             for (const feature of purgeableNewlyDisabled) {
-                                const wanted = rspamdPlan.purge_rspamd || (rspamdPlan.action === 'remove' ? 'remove' : 'keep');
-                                const transition = saved.rspamd_off_transition || null;
-                                const notOurs = wanted === 'remove' && !transition;
-                                const body = feature === 'suppressions'
-                                    ? { feature, rspamd: notOurs ? 'keep' : wanted, transition } : { feature };
                                 let failed = null;
                                 try {
                                     const res = await authenticatedFetch('/api/settings/purge-feature-data', {
                                         method: 'POST',
                                         headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify(body)
+                                        body: JSON.stringify({ feature })
                                     });
                                     if (!res.ok) failed = settingsErrorText(res, await uiReadJson(res));
                                 } catch (purgeErr) {
                                     failed = uiErrorText(purgeErr);
                                 }
-                                if (feature === 'suppressions') {
-                                    const toast = notOurs && rspamdPlan.action === 'remove' && !failed
-                                        ? ['Suppressions were already off (changed in another window). The saved list was deleted; nothing was removed from Rspamd.', 'error']
-                                        : failed
-                                        ? [rspamdPlan.action === 'remove'
-                                            ? `Suppressions are off. The saved list was deleted, but this app's Rspamd blocks could not be removed: ${failed}`
-                                            : 'Suppressions are off, but the saved list could not be deleted. Try again.', 'error']
-                                        : [rspamdPlan.action === 'remove' ? "Suppressions are off. The saved list and this app's Rspamd blocks were removed."
-                                            : rspamdPlan.action === 'keep' ? 'Suppressions are off. The saved list was deleted. Existing Rspamd blocks were kept.'
-                                            : 'Suppressions are off. The saved list was deleted.', 'success'];
-                                    if (toast[1] === 'error' || !(checkToast && checkToast[1] === 'error')) checkToast = toast;
-                                } else if (failed) {
-                                    checkToast = [`The data of ${feature} could not be deleted. Try again.`, 'error'];
-                                }
+                                if (failed) checkToast = [`The data of ${feature} could not be deleted. Try again.`, 'error'];
                             }
                         }
 
