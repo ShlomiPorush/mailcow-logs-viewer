@@ -1,9 +1,9 @@
 #!/bin/bash
 set -e
 
-# APP_MODULE and UVICORN_LOOP are set only by the demo image (see Dockerfile);
-# the regular image runs app.main on uvicorn's default event loop.
-set -- uvicorn "${APP_MODULE:-app.main:app}" --host 0.0.0.0 --port 8080 --workers 1 --loop "${UVICORN_LOOP:-auto}"
+if [ "$#" -eq 0 ]; then
+    set -- uvicorn "${APP_MODULE:-app.main:app}" --host 0.0.0.0 --port 8080 --workers 1 --loop "${UVICORN_LOOP:-auto}"
+fi
 
 rm -f /tmp/drain
 

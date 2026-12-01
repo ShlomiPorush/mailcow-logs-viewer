@@ -165,12 +165,13 @@ Both sign-in methods give the browser a cookie named `session_id` (`HttpOnly`, `
 
 A variable set in `.env` always wins over the value saved in the app. After you change `.env`, run `docker compose up -d`. Changes saved in **Settings** apply right away.
 
-If you lock yourself out:
+If you lock yourself out, or the app does not start because of its sign-in settings:
 
-1. Add `BASIC_AUTH_ENABLED=true`, `AUTH_USERNAME` and `AUTH_PASSWORD` to `.env`.
-2. Run `docker compose up -d` and sign in with those values.
-3. Fix the sign-in settings in **Settings** > **Authentication**.
-4. Remove the lines from `.env` again and run `docker compose up -d`.
+1. Stop the app: `docker compose stop app`.
+2. Run `docker compose run --rm app python -m app.recover` and type a new password twice. The command turns on Basic Auth in the app's saved settings for the built-in admin and prints its username. If OAuth2 is on but cannot work, it turns OAuth2 off. It changes nothing in `.env`.
+3. Run `docker compose up -d`, sign in with that username and password, and fix the sign-in settings in **Settings** > **Authentication**.
+
+With `AUTH_PASSWORD` set in `.env`, the command asks for no password: it fixes the saved settings, and you sign in with the password from `.env`. With `SETTINGS_EDIT_VIA_UI_ENABLED` off, sign-in comes only from `.env`: fix it there and run `docker compose up -d`.
 
 ## When sign-in fails
 
