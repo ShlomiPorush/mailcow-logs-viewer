@@ -218,7 +218,7 @@ function oauth2TestDetailsText(details) {
     return lines.join('\n');
 }
 
-function showOAuth2VerifyModal(payload, provider) {
+function showOAuth2VerifyModal(payload, provider, redirectUri) {
     return new Promise((resolve) => {
         document.getElementById('oauth2-verify-modal')?.remove();
         let timer = null;
@@ -306,7 +306,7 @@ function showOAuth2VerifyModal(payload, provider) {
             confirmBtn.disabled = true;
             let redirectOrigin = '';
             try {
-                redirectOrigin = new URL(payload.oauth2_redirect_uri || '').origin;
+                redirectOrigin = new URL(redirectUri || '').origin;
             } catch (e) {
                 redirectOrigin = '';
             }
@@ -1966,6 +1966,20 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
         envLockedHtml + '</div>';
 }
 
+function settingsChangedValues(form, config, initialValues, fieldValue) {
+    const payload = {};
+    for (const key of Object.keys(config)) {
+        const el = form.querySelector('[name="' + CSS.escape(key) + '"]');
+        if (!el || (initialValues.has(key) && initialValues.get(key) === fieldValue(el))) continue;
+        if (el.type === 'checkbox') {
+            payload[key] = el.checked;
+        } else if (!(SETTINGS_SENSITIVE_KEYS.includes(key) && el.value === '********')) {
+            payload[key] = typeof config[key] === 'number' ? (el.value === '' ? 0 : Number(el.value)) : el.value;
+        }
+    }
+    return payload;
+}
+
 function settingsCheckFields(form, initialValues, fieldValue) {
     form.querySelectorAll('[aria-invalid="true"]').forEach(el => el.removeAttribute('aria-invalid'));
     form.querySelectorAll('.ui-set-invalid').forEach(el => el.remove());
@@ -2546,20 +2560,7 @@ function renderSettings(content, data) {
             };
             const settingsSubmit = async () => {
                 if (!settingsCheckFields(form, initialValues, fieldValue)) return;
-                const payload = {};
-                const sensitiveKeys = SETTINGS_SENSITIVE_KEYS;
-                for (const key of Object.keys(data.editable_config)) {
-                    const el = form.querySelector('[name="' + CSS.escape(key) + '"]');
-                    if (!el) continue;
-                    if (el.type === 'checkbox') {
-                        payload[key] = el.checked;
-                    } else {
-                        const val = el.value;
-                        if (sensitiveKeys.includes(key) && val === '********') continue;
-                        if (typeof data.editable_config[key] === 'number') payload[key] = val === '' ? 0 : Number(val);
-                        else payload[key] = val === '' ? '' : val;
-                    }
-                }
+                const payload = settingsChangedValues(form, data.editable_config, initialValues, fieldValue);
 
                 const wasBasicAuthEnabled = data.editable_config.basic_auth_enabled === true ||
                     (data.configuration && data.configuration.basic_auth_enabled === true);
@@ -2586,7 +2587,8 @@ function renderSettings(content, data) {
                 if (payload.oauth2_enabled === true && !wasOAuth2Enabled && !oauth2Locked) {
                     const providerEl = form.querySelector('[name="oauth2_provider_name"]');
                     const provider = (providerEl && providerEl.value.trim()) || 'your provider';
-                    const testId = await showOAuth2VerifyModal(payload, provider);
+                    const redirectEl = form.querySelector('[name="oauth2_redirect_uri"]');
+                    const testId = await showOAuth2VerifyModal(payload, provider, redirectEl ? redirectEl.value : '');
                     if (!testId) return;
                     payload.verify_oauth2_test = testId;
                 }
