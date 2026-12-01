@@ -229,11 +229,11 @@ function showOAuth2VerifyModal(payload, provider) {
             id: 'oauth2-verify-modal', title: 'Test sign-in', size: 'md', backdropClass: 'ui-confirm',
             close: doCancel, bodyClass: 'ui-form-stack',
             body: `
-                    <div class="ui-banner ui-banner-warn"><div><b>Turn on OAuth2 / OIDC</b>
-                        <p>Sign in with ${escapeHtml(provider)} to confirm it works before you turn it on.</p></div></div>
+                    <div class="ui-banner ui-banner-warn"><div><b>Check the sign-in</b>
+                        <p>Sign in with ${escapeHtml(provider)} to confirm it works before you save, so nobody is locked out.</p></div></div>
                     <div id="oauth2-verify-state" class="ui-form-stack" role="status" aria-live="polite"></div>`,
             foot: `<button type="button" id="oauth2-verify-cancel" class="ui-btn">Cancel</button>
-                <button type="button" id="oauth2-verify-confirm" class="ui-btn ui-btn-primary" disabled>Turn on</button>`,
+                <button type="button" id="oauth2-verify-confirm" class="ui-btn ui-btn-primary" disabled>Save</button>`,
         });
 
         const stateEl = document.getElementById('oauth2-verify-state');
@@ -1966,6 +1966,20 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
         envLockedHtml + '</div>';
 }
 
+const SETTINGS_OAUTH2_TESTED_KEYS = ['oauth2_issuer_url', 'oauth2_use_oidc_discovery', 'oauth2_authorization_url',
+    'oauth2_token_url', 'oauth2_userinfo_url', 'oauth2_client_id', 'oauth2_client_secret', 'oauth2_redirect_uri', 'oauth2_scopes'];
+
+function settingsNeedsSignInTest(payload, data) {
+    const locked = new Set(data.env_locked_keys || []);
+    const onBefore = key => data.editable_config[key] === true || (data.configuration && data.configuration[key] === true);
+    const onAfter = key => (key in payload && !locked.has(key)) ? payload[key] === true : onBefore(key);
+    const legacy = data.legacy_auth_enabled === true;
+    if (!onAfter('oauth2_enabled')) return false;
+    if (!onBefore('oauth2_enabled')) return true;
+    if (onAfter('basic_auth_enabled') || legacy) return false;
+    return onBefore('basic_auth_enabled') || SETTINGS_OAUTH2_TESTED_KEYS.some(key => key in payload && !locked.has(key));
+}
+
 function settingsChangedValues(form, config, initialValues, fieldValue) {
     const payload = {};
     for (const key of Object.keys(config)) {
@@ -2581,10 +2595,7 @@ function renderSettings(content, data) {
                     payload.verify_password = verified.password;
                 }
 
-                const wasOAuth2Enabled = data.editable_config.oauth2_enabled === true ||
-                    (data.configuration && data.configuration.oauth2_enabled === true);
-                const oauth2Locked = (data.env_locked_keys || []).includes('oauth2_enabled');
-                if (payload.oauth2_enabled === true && !wasOAuth2Enabled && !oauth2Locked) {
+                if (settingsNeedsSignInTest(payload, data)) {
                     const providerEl = form.querySelector('[name="oauth2_provider_name"]');
                     const provider = (providerEl && providerEl.value.trim()) || 'your provider';
                     const testId = await showOAuth2VerifyModal(payload, provider);

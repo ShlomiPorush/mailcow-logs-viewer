@@ -62,7 +62,7 @@ For port 587, turn on **Use STARTTLS** (STARTTLS); port 465 always uses implicit
 
 ## Authentication
 
-Basic authentication and OAuth2/OIDC can be on together. Turning on **Enable Basic Auth** asks you to type the username and password again before it saves, so a typo cannot lock you out. Turning on **Enable OAuth2 / OIDC** asks you to sign in with your provider first, and shows who signed in and the access they would get. See [Sign-in configuration](../OAuth2_Configuration.md).
+Basic authentication and OAuth2/OIDC can be on together. Turning on **Enable Basic Auth** asks you to type the username and password again before it saves, so a typo cannot lock you out. Turning on **Enable OAuth2 / OIDC**, or turning Basic Auth off while it is on, asks you to sign in with your provider first, and shows who signed in and the access they would get. See [Sign-in configuration](../OAuth2_Configuration.md).
 
 **Session limits** sets how long a browser stays signed in, for both sign-in methods. **Longest session (hours)** counts from sign-in whatever the activity. **Sign out after inactivity**, off by default, ends a session after **Inactivity limit (minutes)** without typing, clicking, scrolling with the wheel or touching; pages that refresh by themselves do not count. A minute before, the page asks whether you are still there. A shorter longest session applies to open sessions at once, so a session already past it ends; turning on sign-out after inactivity does not sign anyone out, because their inactivity time starts then. AI agents are not affected. See [Sessions and signing out](../OAuth2_Configuration.md#sessions-and-signing-out).
 

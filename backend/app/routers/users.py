@@ -66,12 +66,12 @@ def list_users(request: Request, db: Session = Depends(get_db)):
 
 
 @router.post("", status_code=201, responses=documented(m.UserRow, status=201, errors={409: None, 422: Invalid, 500: None}))
-def create_user(body: NewUser, db: Session = Depends(get_db)):
+def create_user(body: NewUser, request: Request, db: Session = Depends(get_db)):
     """Add a local user or an OAuth2 entry. 409 for a name or email already there, the built-in
     admin's username, or a change that would leave no admin who can sign in."""
     return _run(users_store.create_user, db, kind=body.kind, username=body.username, email=body.email,
                 password=body.password, access_level=body.access, views=body.views, acts=body.acts,
-                disabled=body.disabled)
+                disabled=body.disabled, principal=getattr(request.state, "principal", None))
 
 
 @router.post("/password-check", responses=documented(m.PasswordChecked, errors={422: Invalid, 500: None}))
@@ -83,22 +83,24 @@ def check_password(body: PasswordCheck):
 
 
 @router.put("/oauth2-default", responses=documented(m.OAuth2DefaultSaved, errors={409: None, 422: Invalid, 500: None}))
-def set_oauth2_default(body: DefaultChange, db: Session = Depends(get_db)):
+def set_oauth2_default(body: DefaultChange, request: Request, db: Session = Depends(get_db)):
     """What everyone the OAuth2 provider signs in gets without an entry of their own; none signs them out.
     Applies to sessions already open."""
-    return _run(users_store.set_default, db, body.value, body.version)
+    return _run(users_store.set_default, db, body.value, body.version,
+                principal=getattr(request.state, "principal", None))
 
 
 @router.put("/{user_id}", responses=documented(m.UserRow, errors={404: None, 409: None, 422: Invalid, 500: None}))
-def change_user(user_id: int, body: UserChange, db: Session = Depends(get_db)):
+def change_user(user_id: int, body: UserChange, request: Request, db: Session = Depends(get_db)):
     """Change a user's access, password or whether they are disabled. 409 when the user changed
     since row_version, or when no admin could sign in afterwards."""
     return _run(users_store.update_user, db, user_id, access_level=body.access, views=body.views, acts=body.acts,
-                disabled=body.disabled, password=body.password, row_version=body.row_version)
+                disabled=body.disabled, password=body.password, row_version=body.row_version,
+                principal=getattr(request.state, "principal", None))
 
 
 @router.delete("/{user_id}", responses=documented(m.UserDeleted, errors={404: None, 409: None, 422: Invalid, 500: None}))
-def delete_user(user_id: int, db: Session = Depends(get_db)):
+def delete_user(user_id: int, request: Request, db: Session = Depends(get_db)):
     """Delete a user; their sessions end. An OAuth2 entry's person gets the OAuth2 default again."""
-    _run(users_store.delete_user, db, user_id)
+    _run(users_store.delete_user, db, user_id, principal=getattr(request.state, "principal", None))
     return {"deleted": 1}

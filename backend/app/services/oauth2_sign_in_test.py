@@ -71,6 +71,16 @@ def details(client: OAuth2Client, step: str, hidden: Iterable[Optional[str]] = (
     return out
 
 
+def needed(before, after) -> bool:
+    if not after.is_oauth2_enabled:
+        return False
+    if not before.is_oauth2_enabled:
+        return True
+    if after.is_basic_auth_enabled:
+        return False
+    return before.is_basic_auth_enabled or tested_values(before) != tested_values(after)
+
+
 def tested_values(source) -> Tuple:
     return tuple(getattr(source, key, None) for key in TESTED_KEYS)
 

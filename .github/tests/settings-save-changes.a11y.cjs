@@ -55,3 +55,22 @@ test('a masked secret is never sent, a new one is', () => {
     p.form.elements.smtp_password.value = '********';
     assert.deepEqual(p.changed(), {});
 });
+
+test('the sign-in test opens when OAuth2 becomes or stays the only way in', () => {
+    const w = new JSDOM('<!doctype html><html><head></head><body></body></html>', { runScripts: 'dangerously' }).window;
+    const script = w.document.createElement('script');
+    script.textContent = read('settings.js');
+    w.document.head.appendChild(script);
+    const data = (config, extra = {}) => ({ editable_config: config, configuration: config, env_locked_keys: [], ...extra });
+    const both = data({ basic_auth_enabled: true, oauth2_enabled: true });
+    const only = data({ basic_auth_enabled: false, oauth2_enabled: true });
+    const basicOnly = data({ basic_auth_enabled: true, oauth2_enabled: false });
+    const needs = (payload, d) => w.settingsNeedsSignInTest(payload, d);
+    assert.equal(needs({ oauth2_enabled: true }, basicOnly), true, 'turning OAuth2 on');
+    assert.equal(needs({ basic_auth_enabled: false }, both), true, 'turning Basic Auth off');
+    assert.equal(needs({ oauth2_client_id: 'new' }, only), true, 'changing the provider while it is the only way in');
+    assert.equal(needs({ oauth2_client_id: 'new' }, both), false, 'Basic Auth still lets the built-in admin in');
+    assert.equal(needs({ app_title: 'Logs' }, only), false);
+    assert.equal(needs({ basic_auth_enabled: false }, data({ basic_auth_enabled: true, oauth2_enabled: true }, { legacy_auth_enabled: true })), false);
+    assert.equal(needs({ basic_auth_enabled: false }, data({ basic_auth_enabled: true, oauth2_enabled: true }, { env_locked_keys: ['basic_auth_enabled'] })), false);
+});

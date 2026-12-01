@@ -316,12 +316,7 @@ def _validate_time_zone(allowed: Dict[str, Any], db: Session) -> None:
     raise HTTPException(status_code=400, detail=f"Unknown time zone: {zone}. Select a time zone from the list.")
 
 
-_ADMIN_SIGN_IN_KEYS = ("basic_auth_enabled", "auth_username", "auth_password", "oauth2_enabled")
-
-
-def _changes_admin_sign_in(allowed: Dict[str, Any], before: Settings) -> bool:
-    return any(key in allowed and (allowed[key] or "") != (getattr(before, key, None) or "")
-               for key in _ADMIN_SIGN_IN_KEYS)
+_SIGN_IN_FIELDS = frozenset({"basic_auth_enabled", "auth_username", "auth_password"})
 
 
 def _session_bound_values(source: Settings) -> tuple:
@@ -962,6 +957,8 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     operator_session = get_session_from_request(request) if request is not None else None
     from ..services.bounce_policy import rspamd_sync_on
     with _LIST_TRANSITION_LOCK, settings_reload_lock:
+        if any(key in _SIGN_IN_FIELDS or key.startswith("oauth2_") for key in allowed):
+            users_store.lock(db)
         before = build_settings(db)
         _validate_agent_access(allowed, before)
         locked = get_env_locked_keys()
@@ -971,17 +968,15 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
             raise HTTPException(status_code=400, detail=problem)
         tested = None
         try:
-            if after.oauth2_enabled and not before.oauth2_enabled:
+            if sign_in_tests.needed(before, after):
                 tested = sign_in_tests.find(body.get("verify_oauth2_test"))
                 if tested is not None and sign_in_tests.tested_values(tested.candidate) != sign_in_tests.tested_values(after):
                     raise users_store.UserError(400, users_store.SIGN_IN_TEST_CHANGED)
                 users_store.check_tested_sign_in(db, tested.result if tested else None, after)
-            if _changes_admin_sign_in(allowed, before):
-                users_store.check_sign_in_settings(db, before, allowed)
-            trust_key = "oauth2_trust_unverified_email"
-            users_store.check_own_admin_kept(
-                db, getattr(getattr(request, "state", None), "principal", None),
-                allowed[trust_key] if trust_key in allowed and trust_key not in locked else getattr(before, trust_key))
+            users_store.check_admin_name(db, before, after)
+            if after.oauth2_trust_unverified_email != before.oauth2_trust_unverified_email:
+                users_store.check_actor_stays_admin(db, getattr(getattr(request, "state", None), "principal", None),
+                                                    [users_store.sign_in_now(after)])
         except users_store.UserError as e:
             raise HTTPException(status_code=e.status, detail=e.detail)
         prev_sign_in = _session_bound_values(before)
@@ -1135,6 +1130,7 @@ def import_settings_from_env(db: Session = Depends(get_db)):
     if not settings.edit_settings_via_ui_enabled:
         raise HTTPException(status_code=403, detail="Settings editing is off. Set SETTINGS_EDIT_VIA_UI_ENABLED=true in the environment to enable it.")
     with _LIST_TRANSITION_LOCK, settings_reload_lock:
+        users_store.lock(db)
         current = build_settings(db)
         overrides = {key: getattr(current, key) for key in EDITABLE_SETTING_KEYS if hasattr(current, key)}
         save_config_overrides_to_db(db, overrides)

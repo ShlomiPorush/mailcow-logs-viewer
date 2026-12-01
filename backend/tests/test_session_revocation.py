@@ -38,7 +38,8 @@ def store(monkeypatch):
     monkeypatch.setattr(ss, "get_config_overrides_from_db", lambda db, types_: {
         k: ss._deserialize_value(ss._serialize_value(v), k, types_[k]) for k, v in data.items()})
     monkeypatch.setattr(settings_router, "save_config_overrides_to_db", lambda db, values: data.update(values))
-    monkeypatch.setattr(settings_router.users_store, "check_sign_in_settings", lambda db, before, allowed: None)
+    monkeypatch.setattr(settings_router.users_store, "lock", lambda db: None)
+    monkeypatch.setattr(settings_router.users_store, "check_admin_name", lambda db, before, after: None)
     monkeypatch.setattr(settings_router, "has_config_overrides_in_db", lambda db: bool(data))
     monkeypatch.setattr(settings_router, "cleanup_disabled_feature_data", lambda db: None)
     monkeypatch.setattr(settings_router, "reschedule_interval_jobs", lambda: None)

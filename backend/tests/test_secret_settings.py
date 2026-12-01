@@ -180,6 +180,7 @@ def _save(monkeypatch, stored_values, body):
     monkeypatch.setattr(settings_store, "get_config_overrides_from_db", lambda *args: dict(stored_values))
     saved = []
     monkeypatch.setattr(settings_router, "save_config_overrides_to_db", lambda *args: saved.append(args))
+    monkeypatch.setattr(settings_router.users_store, "lock", lambda db: None)
     main.app.dependency_overrides[get_db] = lambda: object()
     try:
         answer = TestClient(main.app, raise_server_exceptions=False).put("/api/settings", json=body)

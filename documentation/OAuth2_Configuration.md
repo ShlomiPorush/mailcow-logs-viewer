@@ -44,7 +44,7 @@ SESSION_SECRET_KEY=replace-with-the-generated-secret
 SESSION_EXPIRY_HOURS=24
 ```
 
-To set it up in the app instead, fill in the values in **Settings** > **Authentication**, turn on **Enable OAuth2 / OIDC** and save. The app first asks you to sign in with your provider in a new tab, and shows who signed in and the access they would get. **Turn on** works only after a sign-in that works. When Basic authentication is off, the account must also get Admin, so you cannot lock yourself out. When the test fails, **Details** shows the provider's answer, the endpoints and what the provider said about the person. It never shows the client secret or tokens.
+To set it up in the app instead, fill in the values in **Settings** > **Authentication**, turn on **Enable OAuth2 / OIDC** and save. The app first asks you to sign in with your provider in a new tab, and shows who signed in and the access they would get. **Save** works only after a sign-in that works. It asks again when you turn Basic authentication off, or change the provider values while it is off; then the account must also get Admin, so nobody is locked out. When the test fails, **Details** shows the provider's answer, the endpoints and what the provider said about the person. It never shows the client secret or tokens.
 
 The app uses PKCE (`S256`) on every login and sends the client secret when it exchanges the code. After sign-in it reads the user's details from the provider's UserInfo endpoint, so the access token must be allowed to call it.
 
@@ -147,7 +147,7 @@ Use your own tenant ID. Do not use the shared multi-tenant address unless you li
 - Access is **Admin** (everything), **Operator** (every page and action except editing Rspamd maps), **Viewer** (every page, no actions) or **Custom** (view or act per area). Only admins see Settings, Users and AI agents, and only admins can connect an agent.
 - **Everyone else who signs in with** your provider sets the access of people your provider lets in who are not on the list. It is **Admin** until you change it, which is how the app behaved before users existed. **No access** lets in only the people on the list.
 - A change applies at once, also to people who are signed in. A new password, other access or **Disable sign-in** signs a password user out. Before a change that lowers your own access, the app asks.
-- A change that would leave no admin who can sign in is refused.
+- While Basic authentication is on, the built-in admin can always sign in. While it is off, a change on this page, or to **Trust unverified email addresses**, must come from an admin signed in with your provider who stays an admin, so you cannot remove your own admin access then.
 
 ## Sessions and signing out
 
