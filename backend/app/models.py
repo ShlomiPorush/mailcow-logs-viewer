@@ -35,8 +35,9 @@ class PostfixLog(Base):
         Index('idx_postfix_sender_recipient', 'sender', 'recipient'),
         Index('idx_postfix_correlation', 'correlation_key'),
         Index('idx_postfix_message_id', 'message_id'),
-        Index('idx_postfix_cleanup_no_message_id', 'time',
-              postgresql_where=text("message_id IS NULL AND program LIKE '%/cleanup'")),
+        Index('idx_postfix_no_message_id_anchor', 'time',
+              postgresql_where=text("message_id IS NULL AND program LIKE '%/cleanup' AND queue_id IS NOT NULL "
+                                    "AND message ~ '^[0-9A-F]+: message-id='")),
         UniqueConstraint('time', 'program', 'queue_id', 'message', name='uq_postfix_log'),
     )
     
