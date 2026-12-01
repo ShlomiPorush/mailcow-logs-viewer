@@ -304,16 +304,6 @@ function showOAuth2VerifyModal(payload, provider) {
             timer = null;
             testId = null;
             confirmBtn.disabled = true;
-            let redirectOrigin = '';
-            try {
-                redirectOrigin = new URL(payload.oauth2_redirect_uri || '').origin;
-            } catch (e) {
-                redirectOrigin = '';
-            }
-            if (redirectOrigin && redirectOrigin !== window.location.origin) {
-                showResult({ ok: false, message: `The redirect URI points to ${redirectOrigin}, but this page is open at ${window.location.origin}. Open the app at the redirect URI's address, or fix the redirect URI.` });
-                return;
-            }
             stateEl.innerHTML = '<div class="ui-loading"><div class="loading"></div><p>Preparing the sign-in...</p></div>';
             try {
                 const res = await authenticatedFetch('/api/settings/test/oauth2', {
@@ -325,6 +315,16 @@ function showOAuth2VerifyModal(payload, provider) {
                 if (closed) return;
                 if (!started.ok) {
                     showResult(started);
+                    return;
+                }
+                let redirectOrigin = '';
+                try {
+                    redirectOrigin = new URL(started.redirect_uri || '').origin;
+                } catch (e) {
+                    redirectOrigin = '';
+                }
+                if (started.redirect_uri && redirectOrigin !== window.location.origin) {
+                    showResult({ ok: false, message: `The redirect URI points to ${redirectOrigin || started.redirect_uri}, but this page is open at ${window.location.origin}. Open the app at the redirect URI's address, or fix the redirect URI.` });
                     return;
                 }
                 testId = started.test_id;
@@ -1966,6 +1966,20 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
         envLockedHtml + '</div>';
 }
 
+function settingsChangedValues(form, config, initialValues, fieldValue) {
+    const payload = {};
+    for (const key of Object.keys(config)) {
+        const el = form.querySelector('[name="' + CSS.escape(key) + '"]');
+        if (!el || (initialValues.has(key) && initialValues.get(key) === fieldValue(el))) continue;
+        if (el.type === 'checkbox') {
+            payload[key] = el.checked;
+        } else if (!(SETTINGS_SENSITIVE_KEYS.includes(key) && el.value === '********')) {
+            payload[key] = typeof config[key] === 'number' ? (el.value === '' ? 0 : Number(el.value)) : el.value;
+        }
+    }
+    return payload;
+}
+
 function settingsCheckFields(form, initialValues, fieldValue) {
     form.querySelectorAll('[aria-invalid="true"]').forEach(el => el.removeAttribute('aria-invalid'));
     form.querySelectorAll('.ui-set-invalid').forEach(el => el.remove());
@@ -2546,20 +2560,7 @@ function renderSettings(content, data) {
             };
             const settingsSubmit = async () => {
                 if (!settingsCheckFields(form, initialValues, fieldValue)) return;
-                const payload = {};
-                const sensitiveKeys = SETTINGS_SENSITIVE_KEYS;
-                for (const key of Object.keys(data.editable_config)) {
-                    const el = form.querySelector('[name="' + CSS.escape(key) + '"]');
-                    if (!el) continue;
-                    if (el.type === 'checkbox') {
-                        payload[key] = el.checked;
-                    } else {
-                        const val = el.value;
-                        if (sensitiveKeys.includes(key) && val === '********') continue;
-                        if (typeof data.editable_config[key] === 'number') payload[key] = val === '' ? 0 : Number(val);
-                        else payload[key] = val === '' ? '' : val;
-                    }
-                }
+                const payload = settingsChangedValues(form, data.editable_config, initialValues, fieldValue);
 
                 const wasBasicAuthEnabled = data.editable_config.basic_auth_enabled === true ||
                     (data.configuration && data.configuration.basic_auth_enabled === true);

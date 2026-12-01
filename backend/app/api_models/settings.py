@@ -447,6 +447,7 @@ class SignInTestStart(Fixed):
     ok: bool
     test_id: Optional[str] = Field(default=None, description="Pass it to the result call and, once the test passed, as verify_oauth2_test when saving")
     start_url: Optional[str] = Field(default=None, description="Open it in a new tab: it leads to the provider's sign-in page")
+    redirect_uri: Optional[str] = Field(default=None, description="The redirect URI the test uses; the page must be open at its origin")
     message: Optional[str] = None
     details: Optional[SignInTestDetails] = None
 
