@@ -22,7 +22,7 @@ from ..agent_access.store import SIGN_IN_KEYS as _SESSION_BOUND_SETTING_KEYS
 from ..user_access import DEFAULT_ACCESS_KEY, DEFAULT_VERSION_KEY, caller_may, job_error
 from ..services import users_store
 from ..config import settings, EDITABLE_SETTING_KEYS, FEATURE_IDS, reload_settings, Settings
-from ..config import normalize_disabled_features, sign_in_problem
+from ..config import basic_admin_can_sign_in, normalize_disabled_features, sign_in_problem
 from ..config import _get_field_annotations, build_settings, get_env_locked_keys, settings_reload_lock
 from ..app_time import app_tz, configured_zone_name, is_valid_zone, DATE_FORMATS, TIME_FORMATS
 from ..scheduler import last_fetch_run_time, get_job_status, update_job_status, JOB_SKIPPED, JOB_STATUS_SET, reschedule_interval_jobs, clock_schedule, clock_parts, CLOCK_JOBS, dovecot_correlation_available, cleanup_disabled_feature_data, run_feature_data_sweep_soon, _mailbox_sync_needed
@@ -316,12 +316,19 @@ def _validate_time_zone(allowed: Dict[str, Any], db: Session) -> None:
     raise HTTPException(status_code=400, detail=f"Unknown time zone: {zone}. Select a time zone from the list.")
 
 
-_ADMIN_SIGN_IN_KEYS = ("basic_auth_enabled", "auth_username", "auth_password", "oauth2_enabled")
+def _admin_name_problem(before: Settings, after: Settings) -> Optional[str]:
+    if not after.is_basic_auth_enabled or basic_admin_can_sign_in(after) or (
+            after.is_oauth2_enabled and after.auth_username == before.auth_username and before.is_basic_auth_enabled):
+        return None
+    name = after.auth_username or ""
+    if not name.strip():
+        return "Enter a username for the built-in admin. Basic Auth cannot sign in without one."
+    if ":" in name:
+        return "The built-in admin's username cannot contain a colon (:), because Basic Auth cannot sign in with it."
+    return None
 
 
-def _changes_admin_sign_in(allowed: Dict[str, Any], before: Settings) -> bool:
-    return any(key in allowed and (allowed[key] or "") != (getattr(before, key, None) or "")
-               for key in _ADMIN_SIGN_IN_KEYS)
+_SIGN_IN_FIELDS = frozenset({"basic_auth_enabled", "auth_username", "auth_password"})
 
 
 def _session_bound_values(source: Settings) -> tuple:
@@ -962,26 +969,26 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     operator_session = get_session_from_request(request) if request is not None else None
     from ..services.bounce_policy import rspamd_sync_on
     with _LIST_TRANSITION_LOCK, settings_reload_lock:
+        if any(key in _SIGN_IN_FIELDS or key.startswith("oauth2_") for key in allowed):
+            users_store.lock(db)
         before = build_settings(db)
         _validate_agent_access(allowed, before)
         locked = get_env_locked_keys()
         after = before.model_copy(update={k: v for k, v in allowed.items() if k not in locked})
-        problem = sign_in_problem(after)
+        problem = sign_in_problem(after) or _admin_name_problem(before, after)
         if problem:
             raise HTTPException(status_code=400, detail=problem)
         tested = None
         try:
-            if after.oauth2_enabled and not before.oauth2_enabled:
+            if sign_in_tests.needed(before, after):
                 tested = sign_in_tests.find(body.get("verify_oauth2_test"))
                 if tested is not None and sign_in_tests.tested_values(tested.candidate) != sign_in_tests.tested_values(after):
                     raise users_store.UserError(400, users_store.SIGN_IN_TEST_CHANGED)
                 users_store.check_tested_sign_in(db, tested.result if tested else None, after)
-            if _changes_admin_sign_in(allowed, before):
-                users_store.check_sign_in_settings(db, before, allowed)
-            trust_key = "oauth2_trust_unverified_email"
-            users_store.check_own_admin_kept(
-                db, getattr(getattr(request, "state", None), "principal", None),
-                allowed[trust_key] if trust_key in allowed and trust_key not in locked else getattr(before, trust_key))
+            users_store.check_admin_name(db, before, after)
+            if tested is None and after.oauth2_trust_unverified_email != before.oauth2_trust_unverified_email:
+                users_store.check_actor_stays_admin(db, getattr(getattr(request, "state", None), "principal", None),
+                                                    [users_store.sign_in_now(after)])
         except users_store.UserError as e:
             raise HTTPException(status_code=e.status, detail=e.detail)
         prev_sign_in = _session_bound_values(before)
@@ -993,9 +1000,11 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
         rspamd_off_transition = _record_list_transition(
             db, sync_was_on, rspamd_sync_on(), switched=_spam_list_switches() != switches_before)
     oauth2_client.reload_config()
-    if _session_bound_values(saved) != prev_sign_in:
+    signs_everyone_out = tested is not None and not basic_admin_can_sign_in(saved)
+    if _session_bound_values(saved) != prev_sign_in or signs_everyone_out:
         admitted = getattr(getattr(request, "state", None), "auth_generation", None)
         keep = operator_session if (operator_session and saved.is_authentication_enabled
+                                    and not signs_everyone_out
                                     and response is not None and isinstance(admitted, int)) else None
         kept = revoke_all_sessions_keeping(keep, admitted)[1]
         try:
@@ -1135,6 +1144,7 @@ def import_settings_from_env(db: Session = Depends(get_db)):
     if not settings.edit_settings_via_ui_enabled:
         raise HTTPException(status_code=403, detail="Settings editing is off. Set SETTINGS_EDIT_VIA_UI_ENABLED=true in the environment to enable it.")
     with _LIST_TRANSITION_LOCK, settings_reload_lock:
+        users_store.lock(db)
         current = build_settings(db)
         overrides = {key: getattr(current, key) for key in EDITABLE_SETTING_KEYS if hasattr(current, key)}
         save_config_overrides_to_db(db, overrides)
@@ -1164,7 +1174,7 @@ OAUTH2_LOCKED_OFF = "OAUTH2_ENABLED is set to false in the environment, so OAuth
 
 def _oauth2_candidate(before: Settings, body: Dict[str, Any]) -> Settings:
     allowed = {k: v for k, v in body.items()
-               if k in EDITABLE_SETTING_KEYS and (k.startswith("oauth2_") or k == "basic_auth_enabled")}
+               if k in EDITABLE_SETTING_KEYS and (k.startswith("oauth2_") or k in ("basic_auth_enabled", "auth_username"))}
     _normalize_booleans(allowed)
     _reject_moved_secrets(allowed, before)
     if allowed.get("oauth2_client_secret") == MASK_PLACEHOLDER:
@@ -1176,7 +1186,7 @@ def _oauth2_candidate(before: Settings, body: Dict[str, Any]) -> Settings:
 @router.post("/settings/test/oauth2", responses=documented(m.SignInTestStart, description="A started sign-in test; a test that fails before the provider sign-in is still 200, with ok false", errors={400: None, 403: None}))
 async def start_oauth2_test(body: Dict[str, Any], db: Session = Depends(get_db)):
     """
-    Start a sign-in test with the OAuth2 values and basic_auth_enabled in the body (the Settings form's values;
+    Start a sign-in test with the OAuth2 values, basic_auth_enabled and auth_username in the body (the Settings form's values;
     ******** keeps the stored client secret). With Basic Auth off, the tested account must get Admin.
     Open start_url in a new tab, then read GET /api/settings/test/oauth2/{test_id}.
     """

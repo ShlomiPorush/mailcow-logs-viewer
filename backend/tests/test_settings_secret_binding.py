@@ -32,6 +32,7 @@ def store(monkeypatch):
     monkeypatch.setattr(ss, "get_config_overrides_from_db", lambda db, types_: {
         k: ss._deserialize_value(ss._serialize_value(v), k, types_[k]) for k, v in data.items()})
     monkeypatch.setattr(rs, "save_config_overrides_to_db", lambda db, ov: data.update(ov))
+    monkeypatch.setattr(rs.users_store, "lock", lambda db: None)
     monkeypatch.setattr(rs, "has_config_overrides_in_db", lambda db: bool(data))
     monkeypatch.setattr(rs, "cleanup_disabled_feature_data", lambda db: None)
     monkeypatch.setattr(rs, "reschedule_interval_jobs", lambda: None)

@@ -737,10 +737,7 @@ def test_a_refused_oauth2_login_gets_no_session_and_takes_no_slot(provider, monk
     assert r.status_code == 302 and r.headers["location"] == "/login?error=no_access"
     assert "session_id" not in refused.cookies and not session_module._session_store
     provider["email"] = "carol@example.com"
-    from app.database import get_db_context
-    with get_db_context() as db:
-        users_store.create_user(db, kind="oauth2", username=None, email="carol@example.com", password=None,
-                                access_level="viewer", views=(), acts=(), disabled=False)
+    _seed_entry("carol@example.com", "viewer")
     allowed = _client()
     assert _callback(allowed).headers["location"] == "/"
     assert allowed.get("/api/messages").status_code == 200
@@ -955,10 +952,7 @@ def test_the_tested_account_is_checked_again_when_saving(tester, monkeypatch):
 
 
 def test_a_disabled_oauth2_entry_cannot_sign_in(provider):
-    from app.database import get_db_context
-    with get_db_context() as db:
-        users_store.create_user(db, kind="oauth2", username=None, email="dave@example.com", password=None,
-                                access_level="admin", views=(), acts=(), disabled=True)
+    _seed_entry("dave@example.com", "admin", disabled=True)
     assert _callback(_client()).headers["location"] == "/login?error=no_access"
 
 
@@ -990,43 +984,6 @@ def test_an_unverified_address_matches_its_entry_only_while_trusted(oauth2, monk
     assert erin.get("/api/auth/status").json()["is_admin"] is True
 
 
-def test_turning_trust_off_is_refused_when_it_removes_your_own_admin(oauth2, refused_saves_only, monkeypatch):
-    monkeypatch.setenv("OAUTH2_CLIENT_SECRET", secrets.token_hex(16))
-    admin = _admin()
-    _set_default(admin, "viewer")
-    _add(admin, "carol@example.com", "admin", kind="oauth2")
-    monkeypatch.setattr(settings._inner, "oauth2_trust_unverified_email", True)
-    carol = _oauth2_client("carol@example.com", False)
-    r = carol.put("/api/settings", json={"oauth2_trust_unverified_email": False})
-    assert r.status_code == 409 and r.json()["detail"] == users_store.OWN_ADMIN_LOST
-    assert carol.get("/api/auth/status").json()["is_admin"] is True
-
-
-def test_switching_trust_is_allowed_only_for_someone_who_stays_admin(oauth2):
-    from app.database import get_db_context
-    admin = _admin()
-    _set_default(admin, "viewer")
-    _add(admin, "carol@example.com", "admin", kind="oauth2")
-    _add(admin, "frank@example.com", "viewer", kind="oauth2")
-
-    def principal(email, unverified):
-        return user_access.Principal("oauth2", True, frozenset(), email=email, email_unverified=unverified)
-
-    with get_db_context() as db:
-        users_store.check_own_admin_kept(db, user_access.builtin_admin(), False)
-        users_store.check_own_admin_kept(db, principal("carol@example.com", False), False)
-        users_store.check_own_admin_kept(db, principal("carol@example.com", True), True)
-        with pytest.raises(users_store.UserError):
-            users_store.check_own_admin_kept(db, principal("carol@example.com", True), False)
-    _set_default(admin, "admin")
-    with get_db_context() as db:
-        users_store.check_own_admin_kept(db, principal("dave@example.com", True), False)
-        users_store.check_own_admin_kept(db, principal("dave@example.com", True), True)
-        users_store.check_own_admin_kept(db, principal("frank@example.com", True), False)
-        with pytest.raises(users_store.UserError):
-            users_store.check_own_admin_kept(db, principal("frank@example.com", True), True)
-
-
 def test_an_edit_on_an_older_copy_is_refused(people):
     admin = _admin()
     row = _add(admin)
@@ -1055,55 +1012,112 @@ def test_a_settings_form_cannot_change_the_oauth2_default(oauth2, refused_saves_
     assert admin.get("/api/users").json()["oauth2"]["default_access"] == "viewer"
 
 
-def test_the_last_admin_cannot_be_demoted_in_oauth2_only_mode(oauth2, monkeypatch):
+def _seed_entry(email, access_level, disabled=False):
+    from datetime import datetime
+    from app.database import get_db_context
+    from app.models import User
+    with get_db_context() as db:
+        user = User(kind="oauth2", email=email, email_norm=email, access=access_level, scopes="", disabled=disabled,
+                    created_at=datetime.utcnow(), updated_at=datetime.utcnow())
+        db.add(user)
+        db.flush()
+        return {"id": user.id, "row_version": user.row_version}
+
+
+def _oauth2_only(monkeypatch):
+    from app.routers import settings as settings_router
+    monkeypatch.setattr(settings._inner, "basic_auth_enabled", False)
+    monkeypatch.setattr(settings._inner, "edit_settings_via_ui_enabled", True)
+    monkeypatch.setattr(settings._inner, "oauth2_client_secret", secrets.token_hex(16))
+    monkeypatch.setattr(settings_router, "build_settings", lambda db: settings._inner)
+
+
+def _oauth2_person(email, unverified=False):
+    return user_access.Principal("oauth2", True, frozenset(), email=email, email_unverified=unverified)
+
+
+def test_the_acting_admin_must_stay_admin_only_while_oauth2_is_the_only_way_in(oauth2):
+    from app.database import get_db_context
     admin = _admin()
-    row = _add(admin, "carol@example.com", "admin", kind="oauth2")
+    _set_default(admin, "viewer")
+    _add(admin, "carol@example.com", "admin", kind="oauth2")
+    _add(admin, "frank@example.com", "viewer", kind="oauth2")
+    basic_on = [users_store.SignIn(basic=True, env_name=ADMIN_NAME, oauth2=True, trust=False)]
+    only, trusting = ([users_store.SignIn(basic=False, env_name=ADMIN_NAME, oauth2=True, trust=t)] for t in (False, True))
+    with get_db_context() as db:
+        users_store.check_actor_stays_admin(db, user_access.builtin_admin(), basic_on)
+        users_store.check_actor_stays_admin(db, _oauth2_person("frank@example.com"), basic_on)
+        users_store.check_actor_stays_admin(db, _oauth2_person("carol@example.com"), only)
+        users_store.check_actor_stays_admin(db, _oauth2_person("carol@example.com", True), trusting)
+        for actor, readings in ((user_access.builtin_admin(), only), (None, only),
+                                (_oauth2_person("carol@example.com", True), only), (_oauth2_person("frank@example.com"), only)):
+            with pytest.raises(users_store.UserError) as refused:
+                users_store.check_actor_stays_admin(db, actor, readings)
+            assert refused.value.status == 409 and refused.value.detail == users_store.NO_ADMIN_LEFT
+
+
+def test_turning_trust_off_is_refused_when_it_removes_your_own_admin(oauth2, refused_saves_only, monkeypatch):
+    admin = _admin()
+    _set_default(admin, "viewer")
+    _add(admin, "carol@example.com", "admin", kind="oauth2")
+    _oauth2_only(monkeypatch)
+    monkeypatch.setattr(settings._inner, "oauth2_trust_unverified_email", True)
+    carol = _oauth2_client("carol@example.com", False)
+    r = carol.put("/api/settings", json={"oauth2_trust_unverified_email": False})
+    assert r.status_code == 409 and r.json()["detail"] == users_store.NO_ADMIN_LEFT
+    assert carol.get("/api/auth/status").json()["is_admin"] is True
+
+
+def test_with_oauth2_only_an_admin_can_change_others_but_not_remove_their_own_admin(oauth2, monkeypatch):
+    admin = _admin()
+    carol_row = _add(admin, "carol@example.com", "admin", kind="oauth2")
+    dave_row = _add(admin, "dave@example.com", "admin", kind="oauth2")
     _set_default(admin, "viewer")
     monkeypatch.setattr(settings._inner, "basic_auth_enabled", False)
     carol = _oauth2_client("carol@example.com")
-    r = _change(carol, row, access="operator")
-    assert r.status_code == 409 and r.json()["detail"] == "Keep at least one admin who can sign in before making this change."
-    assert carol.delete(f"/api/users/{row['id']}").status_code == 409
-    assert _change(carol, row, disabled=True).status_code == 409
+    for refused in (_change(carol, carol_row, access="operator"), carol.delete(f"/api/users/{carol_row['id']}"),
+                    _change(carol, carol_row, disabled=True)):
+        assert refused.status_code == 409 and refused.json()["detail"] == users_store.NO_ADMIN_LEFT
+    assert _change(carol, dave_row, access="operator").status_code == 200
     version = carol.get("/api/users").json()["oauth2"]["version"]
-    assert carol.put("/api/users/oauth2-default", json={"value": "admin", "version": version}).status_code == 200
-    assert _change(carol, row, access="operator").status_code == 200
-    dave = _oauth2_client("dave@example.com")
+    assert carol.put("/api/users/oauth2-default", json={"value": "none", "version": version}).status_code == 200
+    assert carol.put("/api/users/oauth2-default", json={"value": "admin", "version": version + 1}).status_code == 200
+    dave = _oauth2_client("erin@example.com")
     version = dave.get("/api/users").json()["oauth2"]["version"]
     assert dave.put("/api/users/oauth2-default", json={"value": "none", "version": version}).status_code == 409
 
 
-def test_two_demotions_at_once_leave_one_admin(oauth2, monkeypatch):
+def test_two_admins_demoting_each_other_at_once_leave_one_admin(oauth2, monkeypatch):
     admin = _admin()
-    first = _add(admin, "carol@example.com", "admin", kind="oauth2")
-    second = _add(admin, "dave@example.com", "admin", kind="oauth2")
+    carol_row = _add(admin, "carol@example.com", "admin", kind="oauth2")
+    dave_row = _add(admin, "dave@example.com", "admin", kind="oauth2")
     _set_default(admin, "viewer")
     monkeypatch.setattr(settings._inner, "basic_auth_enabled", False)
-    real = users_store.usable_admins
+    real = users_store.check_actor_stays_admin
 
-    def slow(db, sign_in, default):
-        count = real(db, sign_in, default)
+    def slow(db, principal, readings):
+        real(db, principal, readings)
         time.sleep(0.3)
-        return count
 
-    monkeypatch.setattr(users_store, "usable_admins", slow)
+    monkeypatch.setattr(users_store, "check_actor_stays_admin", slow)
     from app.database import SessionLocal
     results = []
     start = threading.Barrier(2)
 
-    def demote(row):
+    def demote(actor, row):
         db = SessionLocal()
         try:
             start.wait()
             users_store.update_user(db, row["id"], access_level="viewer", views=(), acts=(), disabled=False,
-                                    password=None, row_version=row["row_version"])
+                                    password=None, row_version=row["row_version"], principal=_oauth2_person(actor))
             results.append("ok")
         except users_store.UserError as e:
             results.append(e.status)
         finally:
             db.close()
 
-    threads = [threading.Thread(target=demote, args=(row,)) for row in (first, second)]
+    threads = [threading.Thread(target=demote, args=args)
+               for args in (("carol@example.com", dave_row), ("dave@example.com", carol_row))]
     for t in threads:
         t.start()
     for t in threads:
@@ -1111,68 +1125,87 @@ def test_two_demotions_at_once_leave_one_admin(oauth2, monkeypatch):
     assert sorted(results, key=str) == [409, "ok"]
 
 
-def test_a_settings_save_that_would_leave_no_admin_is_refused(oauth2):
-    _set_default(_admin(), "viewer")
-    from app.database import get_db_context
-    with get_db_context() as db:
-        with pytest.raises(users_store.UserError) as refused:
-            users_store.check_sign_in_settings(db, settings, {"basic_auth_enabled": False})
-    assert refused.value.status == 409 and refused.value.detail == users_store.NO_ADMIN_LEFT
-    with get_db_context() as db:
-        users_store.check_sign_in_settings(db, settings, {"auth_password": secrets.token_hex(16)})
-        with pytest.raises(users_store.UserError):
-            users_store.check_sign_in_settings(db, settings, {"auth_password": ""})
-
-
-def test_the_settings_save_runs_the_sign_in_check_under_the_lock(people, refused_saves_only, monkeypatch):
+def test_the_settings_save_takes_the_users_lock_before_reading_the_settings(people, refused_saves_only, monkeypatch):
     from app.routers import settings as settings_router
-    seen = []
+    order = []
+    real_lock, real_build = users_store.lock, settings_router.build_settings
+    monkeypatch.setattr(settings_router.users_store, "lock", lambda db: (order.append("lock"), real_lock(db))[1])
+    monkeypatch.setattr(settings_router, "build_settings", lambda db: (order.append("read"), real_build(db))[1])
+    _admin().put("/api/settings", json={"auth_username": "Root:"})
+    assert order[:2] == ["lock", "read"]
 
-    def refuse(db, before, allowed):
-        seen.append(dict(allowed))
-        raise users_store.UserError(409, users_store.NO_ADMIN_LEFT)
 
-    monkeypatch.setattr(settings_router.users_store, "check_sign_in_settings", refuse)
-    monkeypatch.setattr(settings_router.users_store, "check_tested_sign_in", lambda db, result, after: None)
-    monkeypatch.setenv("OAUTH2_CLIENT_SECRET", secrets.token_hex(16))
+def test_a_sign_in_test_is_needed_when_oauth2_becomes_or_stays_the_only_way_in():
+    from app.services.oauth2_sign_in_test import needed
+    on = settings._inner.model_copy(update={"basic_auth_enabled": True, "oauth2_enabled": True, "auth_enabled": False})
+    only = on.model_copy(update={"basic_auth_enabled": False})
+    off = on.model_copy(update={"oauth2_enabled": False})
+    assert needed(off, on) and needed(off, only) and needed(on, only)
+    assert not needed(on, on) and not needed(only, only) and not needed(on, off) and not needed(only, on)
+    assert needed(only, only.model_copy(update={"oauth2_client_id": "other"}))
+    assert not needed(on, on.model_copy(update={"oauth2_client_id": "other"}))
+    assert not needed(on.model_copy(update={"auth_enabled": True}),
+                      only.model_copy(update={"auth_enabled": True, "oauth2_client_id": "other"}))
+
+
+def test_turning_basic_auth_off_needs_a_passing_admin_sign_in_test(tester, monkeypatch):
+    from app.routers import settings as settings_router
+    monkeypatch.setattr(settings_router, "save_config_overrides_to_db", lambda db, allowed: tester.saved.append(allowed))
+    monkeypatch.setattr(settings_router, "reload_settings",
+                        lambda db: settings._inner.model_copy(update={"basic_auth_enabled": False}))
+    for key, value in _test_form().items():
+        monkeypatch.setattr(settings._inner, key, value)
     admin = _admin()
-    r = admin.put("/api/settings", json={"oauth2_enabled": True, "app_title": "Mail"})
-    assert r.status_code == 409 and seen == [{"oauth2_enabled": True, "app_title": "Mail"}]
+    _set_default(admin, "viewer")
+    r = admin.put("/api/settings", json={"basic_auth_enabled": False})
+    assert r.status_code == 400 and r.json()["detail"] == users_store.SIGN_IN_TEST_NEEDED
+    _add(admin, "dave@example.com", "admin", kind="oauth2")
+    test_id, result = _run_test(admin, _test_form(basic_auth_enabled=False))
+    assert result["ok"] is True and result["access"] == "admin"
+    r = admin.put("/api/settings", json={"basic_auth_enabled": False, "verify_oauth2_test": test_id})
+    assert r.status_code == 200, r.text
+    assert tester.saved == [{"basic_auth_enabled": False}]
+    assert admin.get("/api/users").status_code == 401
 
 
-def test_only_a_save_that_changes_who_can_sign_in_needs_the_check():
-    from types import SimpleNamespace
-    from app.routers.settings import _changes_admin_sign_in
-    before = SimpleNamespace(basic_auth_enabled=True, auth_username="admin", auth_password=secrets.token_hex(16),
-                             oauth2_enabled=False)
-    assert not _changes_admin_sign_in({"basic_auth_enabled": True, "auth_username": "admin", "app_title": "x",
-                                       "oauth2_client_id": "changed"}, before)
-    assert _changes_admin_sign_in({"basic_auth_enabled": False}, before)
-    assert _changes_admin_sign_in({"auth_username": "root"}, before)
-    assert _changes_admin_sign_in({"auth_password": ""}, before)
-    assert _changes_admin_sign_in({"oauth2_enabled": True}, before)
+def test_the_built_in_admin_name_must_work_for_basic_auth():
+    from app.routers.settings import _admin_name_problem
+    on = settings._inner.model_copy(update={"basic_auth_enabled": True, "auth_enabled": False, "auth_username": "admin"})
+    named = lambda name: on.model_copy(update={"auth_username": name})
+    assert "colon" in _admin_name_problem(on, named("ad:min"))
+    assert "username" in _admin_name_problem(on, named(""))
+    assert _admin_name_problem(on, named("root")) is None
+    with_oauth2 = named("ad:min").model_copy(update={"oauth2_enabled": True})
+    assert _admin_name_problem(with_oauth2, with_oauth2) is None
+    assert "colon" in _admin_name_problem(with_oauth2, named("ad:min").model_copy(update={"oauth2_enabled": False}))
+    off = on.model_copy(update={"basic_auth_enabled": False})
+    assert _admin_name_problem(off.model_copy(update={"auth_username": ""}), named(""))
+    assert _admin_name_problem(off, off.model_copy(update={"auth_username": ""})) is None
 
 
-def test_turning_basic_auth_off_with_an_oauth2_admin_is_allowed_by_the_guard(oauth2):
-    from app.database import get_db_context
-    with get_db_context() as db:
-        users_store._write_key(db, user_access.DEFAULT_ACCESS_KEY, "viewer")
-        users_store.create_user(db, kind="oauth2", username=None, email="carol@example.com", password=None,
-                                access_level="admin", views=(), acts=(), disabled=False)
-    with get_db_context() as db:
-        users_store.check_sign_in_settings(db, settings, {"basic_auth_enabled": False})
+def test_a_built_in_admin_basic_auth_cannot_use_does_not_count_as_a_way_in(people, refused_saves_only, monkeypatch):
+    from app.routers import settings as settings_router
+    from app.services.oauth2_sign_in_test import needed
+    monkeypatch.setattr(settings_router, "build_settings", lambda db: settings._inner)
+    admin = _admin()
+    for key, value in (("oauth2_enabled", True), ("oauth2_client_secret", secrets.token_hex(16)),
+                       ("auth_username", "ad:min")):
+        monkeypatch.setattr(settings._inner, key, value)
+    r = admin.put("/api/settings", json={"oauth2_enabled": False})
+    assert r.status_code == 400 and "colon" in r.json()["detail"]
+    assert needed(settings._inner, settings._inner.model_copy(update={"oauth2_client_id": "other"}))
+    assert users_store.sign_in_now().needs_proven_admin
 
 
-def test_a_local_admin_counts_only_while_basic_auth_is_on(people):
-    from app.database import get_db_context
-    with get_db_context() as db:
-        users_store.create_user(db, kind="local", username="alice", email=None, password=PASSWORD,
-                                access_level="admin", views=(), acts=(), disabled=False)
-    with get_db_context() as db:
-        on = users_store.SignIn(basic=True, password=False, env_name="admin", oauth2=False)
-        assert users_store.usable_admins(db, on, "admin") == 1
-        off = users_store.SignIn(basic=False, password=False, env_name="admin", oauth2=True)
-        assert users_store.usable_admins(db, off, "viewer") == 0
+def test_while_the_built_in_admin_cannot_sign_in_a_local_admin_cannot_remove_their_own_admin(people, monkeypatch):
+    admin = _admin()
+    alice = _add(admin, "alice", "admin")
+    bob = _add(admin, "bob", "admin")
+    monkeypatch.setattr(settings._inner, "auth_username", "ad:min")
+    alice_client = _sign_in("alice")
+    r = _change(alice_client, alice, access="viewer")
+    assert r.status_code == 409 and r.json()["detail"] == users_store.NO_ADMIN_LEFT
+    assert _change(alice_client, bob, access="viewer").status_code == 200
 
 
 def test_the_list_says_what_each_preset_and_user_gets(people):
@@ -1301,37 +1334,6 @@ def test_each_change_a_person_asks_for_is_logged_whatever_the_log_level(people):
     assert "Action by admin: POST /api/users answered 201" in lines.lines
     assert "Action by alice: POST /api/quarantine/rules answered 403" in lines.lines
     assert not any("/api/messages" in line for line in lines.lines)
-
-
-def _sign_in_off():
-    return settings._inner.model_copy(update={"basic_auth_enabled": False, "oauth2_enabled": False,
-                                              "auth_enabled": False})
-
-
-@pytest.mark.parametrize("default", ["none", "viewer"])
-def test_turning_oauth2_on_from_sign_in_off_needs_an_admin(people, default):
-    from app.database import get_db_context
-    _store_default(default)
-    with get_db_context() as db:
-        with pytest.raises(users_store.UserError) as refused:
-            users_store.check_sign_in_settings(db, _sign_in_off(), {"oauth2_enabled": True})
-    assert refused.value.status == 409
-    with get_db_context() as db:
-        users_store.create_user(db, kind="oauth2", username=None, email="carol@example.com", password=None,
-                                access_level="admin", views=(), acts=(), disabled=False)
-    with get_db_context() as db:
-        users_store.check_sign_in_settings(db, _sign_in_off(), {"oauth2_enabled": True})
-
-
-def test_turning_basic_auth_on_with_a_password_from_sign_in_off_passes(people):
-    from app.database import get_db_context
-    _store_default("none")
-    with get_db_context() as db:
-        users_store.check_sign_in_settings(db, _sign_in_off(), {"basic_auth_enabled": True,
-                                                                "auth_password": secrets.token_hex(16)})
-    with get_db_context() as db:
-        with pytest.raises(users_store.UserError):
-            users_store.check_sign_in_settings(db, _sign_in_off(), {"basic_auth_enabled": True, "auth_password": ""})
 
 
 def test_a_user_write_counts_the_saved_sign_in_not_the_one_in_memory(oauth2, monkeypatch):
@@ -1559,11 +1561,11 @@ def test_settings_info_keeps_settings_and_accounts_for_admins(people, monkeypatc
 
 def test_an_admin_counts_only_when_usable_both_as_saved_and_in_force(oauth2, monkeypatch):
     from app.database import get_db_context
-    monkeypatch.setattr(settings._inner, "basic_auth_enabled", False)
     _store_default("none")
     with get_db_context() as db:
         row = users_store.create_user(db, kind="oauth2", username=None, email="carol@example.com", password=None,
                                       access_level="admin", views=(), acts=(), disabled=False)
+    monkeypatch.setattr(settings._inner, "basic_auth_enabled", False)
     saved = settings._inner.model_copy(update={"basic_auth_enabled": True})
     monkeypatch.setattr(users_store, "build_settings", lambda db: saved)
     with get_db_context() as db:
@@ -1649,9 +1651,7 @@ def test_a_demotion_needs_an_admin_under_the_reading_in_force(oauth2, monkeypatc
     from app.database import get_db_context
     monkeypatch.setattr(settings._inner, "basic_auth_enabled", False)
     _store_default("none")
-    with get_db_context() as db:
-        row = users_store.create_user(db, kind="oauth2", username=None, email="carol@example.com", password=None,
-                                      access_level="admin", views=(), acts=(), disabled=False)
+    row = _seed_entry("carol@example.com", "admin")
     saved = settings._inner.model_copy(update={"basic_auth_enabled": True, "oauth2_enabled": False})
     monkeypatch.setattr(users_store, "build_settings", lambda db: saved)
     with get_db_context() as db:
@@ -1664,36 +1664,19 @@ def test_a_demotion_needs_an_admin_under_the_reading_in_force(oauth2, monkeypatc
             users_store.delete_user(db, row["id"])
 
 
-def test_a_demotion_with_another_admin_under_both_readings_passes(oauth2, monkeypatch):
+def test_another_admin_signed_in_with_oauth2_can_demote_an_admin(oauth2, monkeypatch):
     from app.database import get_db_context
     monkeypatch.setattr(settings._inner, "basic_auth_enabled", False)
     _store_default("none")
-    with get_db_context() as db:
-        first = users_store.create_user(db, kind="oauth2", username=None, email="carol@example.com", password=None,
-                                        access_level="admin", views=(), acts=(), disabled=False)
-    with get_db_context() as db:
-        users_store.create_user(db, kind="oauth2", username=None, email="dave@example.com", password=None,
-                                access_level="admin", views=(), acts=(), disabled=False)
+    first = _seed_entry("carol@example.com", "admin")
+    _seed_entry("dave@example.com", "admin")
     saved = settings._inner.model_copy(update={"basic_auth_enabled": True})
     monkeypatch.setattr(users_store, "build_settings", lambda db: saved)
     with get_db_context() as db:
         changed = users_store.update_user(db, first["id"], access_level="viewer", views=(), acts=(), disabled=False,
-                                          password=None, row_version=first["row_version"])
+                                          password=None, row_version=first["row_version"],
+                                          principal=_oauth2_person("dave@example.com"))
     assert changed["access"] == "viewer"
-
-
-def test_a_settings_save_counts_the_reading_in_force_before_it(oauth2, monkeypatch):
-    from app.database import get_db_context
-    monkeypatch.setattr(settings._inner, "basic_auth_enabled", False)
-    _store_default("none")
-    with get_db_context() as db:
-        users_store.create_user(db, kind="oauth2", username=None, email="carol@example.com", password=None,
-                                access_level="admin", views=(), acts=(), disabled=False)
-    before = settings._inner.model_copy(update={"basic_auth_enabled": True, "auth_password": "",
-                                                "oauth2_enabled": False})
-    with get_db_context() as db:
-        with pytest.raises(users_store.UserError):
-            users_store.check_sign_in_settings(db, before, {"auth_username": "root"})
 
 
 def test_the_users_answer_says_who_asked(oauth2, monkeypatch):

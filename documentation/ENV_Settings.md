@@ -118,7 +118,7 @@ The names are `netfilter` (Security), `queue`, `quarantine`, `suppressions`, `rs
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `BASIC_AUTH_ENABLED` | `false` | Sign-in with username and password. Needs a password. |
-| `AUTH_USERNAME` | `admin` | |
+| `AUTH_USERNAME` | `admin` | No colon (`:`): Basic Auth cannot sign in with one. |
 | `AUTH_PASSWORD` | Empty | Required while Basic authentication is on: without it, the app does not start and the Settings page does not save. |
 | `AUTH_MAX_FAILURE_CLIENTS` | `10000` | How many client addresses the failed-login counter tracks, at least 1. When full, the oldest make room. |
 | `OAUTH2_ENABLED` | `false` | Sign-in through an OAuth2/OIDC provider. |

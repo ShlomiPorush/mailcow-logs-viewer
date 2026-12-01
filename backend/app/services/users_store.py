@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from .. import session as sessions
 from .. import user_access as access
-from ..config import build_settings, get_env_locked_keys, settings
+from ..config import basic_admin_can_sign_in, build_settings, settings
 from ..models import SystemSetting, User
 from ..utils import format_datetime_for_api
 from . import passwords
@@ -23,13 +23,13 @@ USERNAME_RE = re.compile(r"[a-z0-9._@-]{1,64}")
 EMAIL_MAX = 320
 SIGN_IN_HASHES = threading.BoundedSemaphore(2)
 
-NO_ADMIN_LEFT = "Keep at least one admin who can sign in before making this change."
+NO_ADMIN_LEFT = ("The built-in admin cannot sign in now, so this change must leave you an admin. "
+                 "Ask another admin to make it, or turn on Basic Auth with a working username first.")
 STALE_USER = "Someone else changed this user. Reload and try again."
 STALE_DEFAULT = "Someone else changed the OAuth2 default access. Reload and try again."
 NO_VIEW = "Select View for at least one area."
 NOT_FOUND = "This user no longer exists. Reload the user list."
 BUSY = "Too many sign-in attempts at once. Try again in a moment."
-OWN_ADMIN_LOST = "This change takes away your own admin access. Ask another admin to make it."
 SIGN_IN_TEST_NEEDED = "Sign in with your provider to test it before you turn on OAuth2."
 SIGN_IN_TEST_CHANGED = "The OAuth2 settings changed after the test. Test the sign-in again."
 SIGN_IN_TEST_REFUSED = "The account you tested can no longer sign in. Check it under Users, then test again."
@@ -89,47 +89,47 @@ def _write_key(db: Session, key: str, value: str) -> None:
 @dataclass(frozen=True)
 class SignIn:
     basic: bool
-    password: bool
     env_name: str
     oauth2: bool
+    trust: bool
+    basic_on: bool = False
 
     @property
-    def enabled(self) -> bool:
-        return self.basic or self.oauth2
+    def needs_proven_admin(self) -> bool:
+        return not self.basic and (self.oauth2 or self.basic_on)
 
 
 def sign_in_now(source=None) -> SignIn:
     source = source or settings
-    return SignIn(bool(source.is_basic_auth_enabled), bool(source.auth_password), env_admin_name(source),
-                  bool(source.is_oauth2_enabled))
+    return SignIn(basic_admin_can_sign_in(source), env_admin_name(source), bool(source.is_oauth2_enabled),
+                  bool(source.oauth2_trust_unverified_email), bool(source.is_basic_auth_enabled))
 
 
 def sign_in_readings(db: Session) -> Tuple[SignIn, SignIn]:
     return sign_in_now(build_settings(db)), sign_in_now()
 
 
-def usable_admins(db: Session, sign_in: SignIn, default: str) -> int:
-    count = 0
-    if sign_in.basic:
-        count += 1 if sign_in.password else 0
-        count += db.query(func.count(User.id)).filter(
-            User.kind == "local", User.access == access.ADMIN, User.disabled.is_(False),
-            User.username_norm != sign_in.env_name).scalar() or 0
-    if sign_in.oauth2:
-        count += 1 if default == access.ADMIN else 0
-        count += db.query(func.count(User.id)).filter(
-            User.kind == "oauth2", User.access == access.ADMIN, User.disabled.is_(False)).scalar() or 0
-    return count
+def _stays_admin(db: Session, principal, sign_in: SignIn) -> bool:
+    if principal is None:
+        return False
+    if principal.kind == "oauth2" and sign_in.oauth2:
+        try:
+            return access.oauth2_access(db, principal.email or "",
+                                        principal.email_unverified and not sign_in.trust)[0] == access.ADMIN
+        except access.AccessEnded:
+            return False
+    if principal.kind == "local" and sign_in.basic_on:
+        user = db.execute(text("SELECT access, disabled, auth_version, username_norm FROM users "
+                               "WHERE id = :id AND kind = 'local'"), {"id": principal.user_id}).first()
+        return bool(user and user.access == access.ADMIN and not user.disabled
+                    and user.auth_version == principal.auth_version and user.username_norm != sign_in.env_name)
+    return False
 
 
-def _admins(db: Session, readings, default: str) -> List[int]:
-    return [usable_admins(db, sign_in, default) for sign_in in readings]
-
-
-def _guard(db: Session, readings, before: List[int], default: str) -> None:
+def check_actor_stays_admin(db: Session, principal, readings) -> None:
     db.flush()
-    for sign_in, count in zip(readings, before):
-        if sign_in.enabled and count > 0 and usable_admins(db, sign_in, default) == 0:
+    for sign_in in readings:
+        if sign_in.needs_proven_admin and not _stays_admin(db, principal, sign_in):
             db.rollback()
             raise UserError(409, NO_ADMIN_LEFT)
 
@@ -198,7 +198,8 @@ def _end_local_sessions(user_id: int, below: Optional[int] = None) -> None:
 
 
 def create_user(db: Session, *, kind: str, username: Optional[str], email: Optional[str],
-                password: Optional[str], access_level: str, views, acts, disabled: bool) -> Dict[str, Any]:
+                password: Optional[str], access_level: str, views, acts, disabled: bool,
+                principal=None) -> Dict[str, Any]:
     scopes = _scopes_from(access_level, views, acts)
     now = datetime.utcnow()
     if kind == "local":
@@ -225,11 +226,9 @@ def create_user(db: Session, *, kind: str, username: Optional[str], email: Optio
     if kind == "local" and norm in {r.env_name for r in readings}:
         db.rollback()
         raise UserError(409, "This is the built-in admin's username. Choose another one.")
-    default = read_default(db)["value"]
-    before = _admins(db, readings, default)
     db.add(user)
     try:
-        _guard(db, readings, before, default)
+        check_actor_stays_admin(db, principal, readings)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -241,7 +240,7 @@ def create_user(db: Session, *, kind: str, username: Optional[str], email: Optio
 
 
 def update_user(db: Session, user_id: int, *, access_level: str, views, acts, disabled: bool,
-                password: Optional[str], row_version: int) -> Dict[str, Any]:
+                password: Optional[str], row_version: int, principal=None) -> Dict[str, Any]:
     scopes = _scopes_from(access_level, views, acts)
     new_hash = None
     if password is not None:
@@ -261,8 +260,6 @@ def update_user(db: Session, user_id: int, *, access_level: str, views, acts, di
         db.rollback()
         raise UserError(422, "An OAuth2 entry has no password here; the provider checks it.")
     readings = sign_in_readings(db)
-    default = read_default(db)["value"]
-    before = _admins(db, readings, default)
     ends_sessions =(new_hash is not None or user.access != access_level
                      or (user.scopes or "") != scopes or bool(user.disabled) != disabled)
     table = User.__table__
@@ -273,7 +270,7 @@ def update_user(db: Session, user_id: int, *, access_level: str, views, acts, di
                 password_hash=new_hash if new_hash is not None else table.c.password_hash,
                 auth_version=table.c.auth_version + (1 if ends_sessions else 0),
                 row_version=table.c.row_version + 1, updated_at=datetime.utcnow()))
-    _guard(db, readings, before, default)
+    check_actor_stays_admin(db, principal, readings)
     db.commit()
     db.refresh(user)
     if ends_sessions and user.kind == "local":
@@ -281,7 +278,7 @@ def update_user(db: Session, user_id: int, *, access_level: str, views, acts, di
     return row(user)
 
 
-def delete_user(db: Session, user_id: int) -> None:
+def delete_user(db: Session, user_id: int, principal=None) -> None:
     lock(db)
     user = db.query(User).filter(User.id == user_id).first()
     if user is None:
@@ -289,77 +286,45 @@ def delete_user(db: Session, user_id: int) -> None:
         raise UserError(404, NOT_FOUND)
     kind = user.kind
     readings = sign_in_readings(db)
-    default = read_default(db)["value"]
-    before = _admins(db, readings, default)
     db.delete(user)
-    _guard(db, readings, before, default)
+    check_actor_stays_admin(db, principal, readings)
     db.commit()
     if kind == "local":
         _end_local_sessions(user_id)
 
 
-def set_default(db: Session, value: str, version: int) -> Dict[str, Any]:
+def set_default(db: Session, value: str, version: int, principal=None) -> Dict[str, Any]:
     lock(db)
     current = read_default(db)
     if current["version"] != version:
         db.rollback()
         raise UserError(409, STALE_DEFAULT)
     readings = sign_in_readings(db)
-    before = _admins(db, readings, current["value"])
     _write_key(db, access.DEFAULT_ACCESS_KEY, value)
     _write_key(db, access.DEFAULT_VERSION_KEY, str(version + 1))
-    _guard(db, readings, before, value)
+    check_actor_stays_admin(db, principal, readings)
     db.commit()
     return {"default_access": value, "version": version + 1}
 
 
-def check_sign_in_settings(db: Session, before, allowed: Dict[str, Any]) -> None:
-    lock(db)
-    locked = get_env_locked_keys()
-
-    def after(key):
-        return allowed[key] if key in allowed and key not in locked else getattr(before, key)
-
-    sign_in_before = sign_in_now(before)
-    basic_after = bool(after("basic_auth_enabled")) or bool(before.auth_enabled)
-    sign_in_after = SignIn(basic_after, bool(after("auth_password")),
-                           access.normalize_username(after("auth_username") or ""), bool(after("oauth2_enabled")))
-    if sign_in_after.env_name != sign_in_before.env_name and db.query(User.id).filter(
-            User.kind == "local", User.username_norm == sign_in_after.env_name).first() is not None:
+def check_admin_name(db: Session, before, after) -> None:
+    name = env_admin_name(after)
+    if name != env_admin_name(before) and db.query(User.id).filter(
+            User.kind == "local", User.username_norm == name).first() is not None:
         db.rollback()
         raise UserError(400, "A local user has this username. Choose another username for the built-in admin.")
-    default = read_default(db)["value"]
-    if sign_in_after.enabled and usable_admins(db, sign_in_after, default) == 0 and any(
-            not reading.enabled or usable_admins(db, reading, default) > 0
-            for reading in (sign_in_before, sign_in_now())):
-        db.rollback()
-        raise UserError(409, NO_ADMIN_LEFT)
-
-
-def check_own_admin_kept(db: Session, principal, trust_after: bool) -> None:
-    if principal is None or principal.kind != "oauth2":
-        return
-    unverified_after = principal.email_unverified and not trust_after
-    try:
-        stays_admin = access.oauth2_access(db, principal.email or "", unverified_after)[0] == access.ADMIN
-    except access.AccessEnded:
-        stays_admin = False
-    if not stays_admin:
-        db.rollback()
-        raise UserError(409, OWN_ADMIN_LOST)
 
 
 def check_tested_sign_in(db: Session, result: Optional[Dict[str, Any]], after) -> None:
     if not result or not result.get("ok"):
         raise UserError(400, SIGN_IN_TEST_NEEDED)
-    lock(db)
     try:
         level = access.oauth2_access(
             db, result["email"], result["unverified"] and not after.oauth2_trust_unverified_email)[0]
     except access.AccessEnded:
         db.rollback()
         raise UserError(409, SIGN_IN_TEST_REFUSED)
-    if not after.is_basic_auth_enabled and level != access.ADMIN:
+    if not basic_admin_can_sign_in(after) and level != access.ADMIN:
         db.rollback()
         raise UserError(409, f"Basic Auth is off, so the account you tested must be an admin, but it would get "
                              f"{access.ACCESS_LABELS.get(level, level)}. Keep Basic Auth on, or make the account "

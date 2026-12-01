@@ -6,6 +6,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, Optional, Tuple
 
+from ..config import basic_admin_can_sign_in
 from .oauth2_client import OAuth2Client
 
 TTL_SECONDS = 600
@@ -69,6 +70,16 @@ def details(client: OAuth2Client, step: str, hidden: Iterable[Optional[str]] = (
         out["claims"] = {shown(str(k), hidden, 100): shown(v, hidden, 300)
                          for k, v in list(claims.items())[:MAX_CLAIMS]}
     return out
+
+
+def needed(before, after) -> bool:
+    if not after.is_oauth2_enabled:
+        return False
+    if not before.is_oauth2_enabled:
+        return True
+    if basic_admin_can_sign_in(after):
+        return False
+    return basic_admin_can_sign_in(before) or tested_values(before) != tested_values(after)
 
 
 def tested_values(source) -> Tuple:

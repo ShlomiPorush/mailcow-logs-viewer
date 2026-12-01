@@ -1598,7 +1598,7 @@ Connects, logs in, lists the folders (up to 5 shown), opens the configured folde
 
 ## OAuth2 Sign-in Test
 
-Turning on OAuth2 in `PUT /api/settings` needs `verify_oauth2_test`: the `test_id` of a passed test made with the same OAuth2 values. Admins only; not offered to agents. A test lasts 10 minutes and creates no session.
+`PUT /api/settings` needs `verify_oauth2_test`, the `test_id` of a passed test made with the same OAuth2 values, when it turns OAuth2 on, or leaves OAuth2 as the only sign-in while turning Basic Auth off or changing the OAuth2 provider values. With Basic Auth off, the tested account must be an admin. Admins only; not offered to agents. A test lasts 10 minutes and creates no session.
 
 ### POST /api/settings/test/oauth2
 
