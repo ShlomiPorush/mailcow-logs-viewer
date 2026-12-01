@@ -151,14 +151,15 @@ def _representative_legs(db: Session, address_column, emails_lower: list,
 def get_message_legs(db: Session, emails: list, start_date: datetime, end_date: datetime,
                      with_activity: bool = True) -> dict:
     emails_lower = list({e.lower() for e in emails})
-    unit, _ = _activity_buckets(start_date, end_date)
     legs_by_side = {'sent': [], 'received': []}
     if not emails_lower:
         return legs_by_side
     for side, column in (('sent', MessageCorrelation.sender), ('received', MessageCorrelation.recipient)):
         legs = _representative_legs(db, column, emails_lower, start_date, end_date)
-        grouped = [legs.c.email, legs.c.final_status, legs.c.direction]
-        if with_activity and unit == 'hour':
+        grouped = [legs.c.email, legs.c.direction]
+        if side == 'sent':
+            grouped.append(legs.c.final_status)
+        if with_activity and _activity_unit(start_date, end_date) == 'hour':
             grouped.append(func.date_trunc('hour', legs.c.first_seen).label('bucket'))
         elif with_activity:
             grouped.append(func.date(func.timezone(app_tz().key, func.timezone('UTC', legs.c.first_seen))).label('bucket'))
@@ -208,8 +209,12 @@ def get_bulk_message_counts(legs_by_side: dict, emails: list) -> dict:
     return result
 
 
+def _activity_unit(start_date: datetime, end_date: datetime) -> str:
+    return 'hour' if end_date - start_date <= timedelta(days=2) else 'day'
+
+
 def _activity_buckets(start_date: datetime, end_date: datetime) -> tuple:
-    unit = 'hour' if end_date - start_date <= timedelta(days=2) else 'day'
+    unit = _activity_unit(start_date, end_date)
     buckets = []
     if unit == 'hour':
         cursor = utc_naive(start_date).replace(minute=0, second=0, microsecond=0)
