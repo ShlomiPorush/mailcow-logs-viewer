@@ -1693,8 +1693,8 @@ function renderNetfilterData(data) {
     container.innerHTML = `
         ${lockedNote}
         <div class="ui-ev-list">
-            <div class="ui-ev-row ui-ev-head"><span>When</span><span>Address</span><span>Account</span><span>Action</span><span>Where</span><span></span></div>
-            ${uniqueLogs.map((log, index) => {
+            <div class="ui-ev-row ui-ev-head"><span>When</span><span>Address</span><span>Account</span><span>Description</span><span>Action</span><span>Where</span><span></span></div>
+            ${uniqueLogs.map(log => {
                 const isBan = log.action === 'ban' || log.action === 'banned';
                 const isWarningOrUnban = log.action === 'warning' || log.action === 'unban';
                 const ipInBlacklist = log.ip && fail2banBlacklist.some(entry => entry === log.ip || entry === fail2banEntry(log.ip));
@@ -1703,36 +1703,24 @@ function renderNetfilterData(data) {
                 const flagUrl = log.country_code ? getFlagUrl(log.country_code, '16x12') : '';
                 const place = [log.country_name, log.city].filter(Boolean).join(', ');
                 const org = log.asn_org ? ` (${log.asn_org})` : '';
-                const account = log.username && log.username !== '-' ? uiEntity('address', log.username)
-                    : (log.attempts_left !== null && log.attempts_left !== undefined ? `<span class="ui-muted">${escapeHtml(String(log.attempts_left))} attempts left</span>` : '<span class="ui-muted">-</span>');
+                const account = log.username && log.username !== '-' ? uiEntity('address', log.username) : '<span class="ui-muted">-</span>';
                 return `
                 <div class="ui-ev-row ui-msg-${uiActionTone(log.action)}">
                     ${uiTime(log.time, formatListTime(log.time), { title: formatTime(log.time), cls: 'ui-muted' })}
                     <b class="ui-mono">${log.ip ? uiEntity('ip', log.ip, { mono: true }) : '-'}</b>
                     <span class="ui-ev-account">${account}</span>
+                    <span class="ui-ev-desc" title="${escapeHtml(log.message || '')}">${escapeHtml(log.description || log.message || '-')}</span>
                     <span>${uiActionTag(log.action)}</span>
                     <span class="ui-ev-where" title="${escapeHtml(place + org)}">${flagUrl ? `<img src="${flagUrl}" alt="" width="16" height="12" onerror="this.style.display='none'">` : ''}${escapeHtml(place || '-')}</span>
                     <span class="ui-st-acts">
                         ${showUnban ? `<button data-acts="security" onclick="unbanIP('${escapeJsArg(log.ip)}', this)" class="ui-btn ui-btn-sm" title="Unban ${escapeHtml(log.ip)}">Unban</button>` : ''}
                         ${showBan ? `<button data-acts="security" onclick="banIP('${escapeJsArg(log.ip)}', this)" class="ui-btn ui-btn-sm ui-btn-danger" title="Put ${escapeHtml(fail2banEntry(log.ip))} on the denylist; it stays until removed">Ban permanently</button>` : ''}
-                        <button type="button" class="ui-icon-btn ui-icon-btn-sm ui-ev-toggle" aria-expanded="false" aria-controls="ev-detail-${index}" title="Show the log line" onclick="toggleEventDetail(this)"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg></button>
                     </span>
-                    <div class="ui-ev-detail" id="ev-detail-${index}" hidden>
-                        <p class="ui-mono">${escapeHtml(log.message || '-')}</p>
-                        ${place || org ? `<p class="ui-muted">${escapeHtml([log.country_name, log.city].filter(Boolean).join(' '))}${escapeHtml(org)}</p>` : ''}
-                    </div>
                 </div>`;
             }).join('')}
         </div>
         ${renderPagination('netfilter', data.page, data.pages)}
     `;
-}
-
-function toggleEventDetail(btn) {
-    const detail = document.getElementById(btn.getAttribute('aria-controls'));
-    if (!detail) return;
-    detail.hidden = !detail.hidden;
-    btn.setAttribute('aria-expanded', !detail.hidden);
 }
 
 function fail2banEntry(ip) {

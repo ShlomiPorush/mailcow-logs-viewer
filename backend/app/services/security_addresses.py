@@ -55,6 +55,32 @@ def netfilter_service(message: Optional[str]):
     return None, False
 
 
+_LOGIN_NAMES = {'SMTP auth': 'SMTP', 'Mail login': 'Mail'}
+_RULE_NUMBER = re.compile(r'^\S+ matched rule id (\d+) \(')
+_BAN_MINUTES = re.compile(r'^Banning \S+ for (\d+) minutes')
+
+
+def netfilter_description(message: Optional[str], attempts_left: Optional[int]) -> str:
+    service, is_login = netfilter_service(message)
+    if is_login:
+        return f"{_LOGIN_NAMES.get(service, service)} login failed"
+    if service == 'SMTP probe':
+        return 'SMTP probe'
+    if service == 'SOGo':
+        return 'SOGo request refused'
+    if attempts_left is not None:
+        return f"{attempts_left} {'attempt' if attempts_left == 1 else 'attempts'} left before a ban"
+    rule = _RULE_NUMBER.match(message or '')
+    if rule:
+        return f"Matched rule {rule.group(1)}"
+    ban = _BAN_MINUTES.match(message or '')
+    if ban:
+        return f"Banned for {ban.group(1)} minutes"
+    if (message or '').startswith('Unbanning '):
+        return 'Unbanned'
+    return message or ''
+
+
 def netfilter_sources(db: Session, hours: int, now: Optional[datetime] = None) -> Tuple[Dict[str, dict], dict]:
     cutoff = (now or datetime.utcnow()) - timedelta(hours=hours)
     rows = db.query(

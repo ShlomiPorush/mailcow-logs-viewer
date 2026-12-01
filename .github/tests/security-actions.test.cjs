@@ -139,7 +139,19 @@ test('a Security event stored twice shows once', () => {
     vm.runInContext('mailcowRwConfigured = false; fail2banActiveBans = []; fail2banBlacklist = []', context);
     const event = { time: '2026-10-16T10:00:00Z', priority: 'warn', message: '203.0.113.7 matched rule id 3', ip: '203.0.113.7', action: 'warning' };
     context.renderNetfilterData({ data: [event, { ...event, id: 2 }, { ...event, message: '203.0.113.7 matched rule id 4' }], total: 3, page: 1, pages: 1 });
-    assert.equal((box.innerHTML.match(/class="ui-ev-detail"/g) || []).length, 2);
+    assert.equal((box.innerHTML.match(/class="ui-ev-desc"/g) || []).length, 2);
+});
+
+test('a Security event shows its description in the row and the whole log line on hover', () => {
+    const context = load();
+    const box = { innerHTML: '' };
+    context.document = { getElementById: id => (id === 'netfilter-logs' ? box : null) };
+    vm.runInContext('mailcowRwConfigured = false; fail2banActiveBans = []; fail2banBlacklist = []', context);
+    const message = '203.0.113.7 matched rule id 3 (MAILCOWAUTH: Login failed for user <b>a</b> with service imap from IP 203.0.113.7)';
+    context.renderNetfilterData({ data: [{ time: '2026-10-16T10:00:00Z', priority: 'warn', message, description: 'IMAP login failed',
+        ip: '203.0.113.7', action: 'warning' }], total: 1, page: 1, pages: 1 });
+    assert.match(box.innerHTML, /<span class="ui-ev-desc" title="203\.0\.113\.7 matched rule id 3 \(MAILCOWAUTH: Login failed for user &lt;b&gt;a&lt;\/b&gt;[^"]*">IMAP login failed<\/span>/);
+    assert.doesNotMatch(box.innerHTML, /<b>a<\/b>/);
 });
 
 test('a rule number goes to the server as typed, so a decimal is refused instead of cut; the saved number typed again is no change', () => {
