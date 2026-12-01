@@ -17,7 +17,8 @@ from starlette.datastructures import MutableHeaders
 from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from typing import Optional
 
-from .config import settings, reload_settings, sign_in_problem, SettingsLoadError
+from .config import settings, reload_settings, sign_in_problem, SettingsLoadError, StoredSecretRefused
+from .recover import start_hint
 from .database import init_db, check_db_connection
 from .scheduler import start_scheduler, stop_scheduler
 from .raw_logs_worker import start_raw_logs_scheduler, stop_raw_logs_scheduler
@@ -230,11 +231,13 @@ def prepare_app() -> None:
         load_stored_settings()
     except Exception as e:
         logger.error(f"Failed to initialize database or load the stored settings: {e}")
+        if isinstance(e, StoredSecretRefused):
+            logger.critical(start_hint(settings))
         raise
 
     problem = sign_in_problem(settings)
     if problem:
-        logger.error(problem)
+        logger.critical(f"{problem} {start_hint(settings)}")
         raise SettingsLoadError(problem)
 
     logger.info(f"Configuration: {settings.fetch_interval}s interval, {settings.retention_days}d retention")

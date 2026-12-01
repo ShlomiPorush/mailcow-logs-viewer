@@ -325,7 +325,7 @@ def _admin_name_problem(before: Settings, after: Settings) -> Optional[str]:
         return "Enter a username for the built-in admin. Basic Auth cannot sign in without one."
     if ":" in name:
         return "The built-in admin's username cannot contain a colon (:), because Basic Auth cannot sign in with it."
-    return None
+    return "The built-in admin's username cannot contain line breaks or other control characters."
 
 
 _SIGN_IN_FIELDS = frozenset({"basic_auth_enabled", "auth_username", "auth_password"})

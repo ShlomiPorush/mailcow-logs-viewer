@@ -98,7 +98,7 @@ def get_config_overrides_from_db(db: Session, field_types: Dict[str, type]) -> D
     return out
 
 
-def save_config_overrides_to_db(db: Session, overrides: Dict[str, Any]) -> None:
+def write_config_overrides(db: Session, overrides: Dict[str, Any]) -> None:
     for field_name, value in overrides.items():
         key = CONFIG_PREFIX + field_name
         value_str = _serialize_value(value)
@@ -108,6 +108,10 @@ def save_config_overrides_to_db(db: Session, overrides: Dict[str, Any]) -> None:
         else:
             row = SystemSetting(key=key, value=value_str)
             db.add(row)
+
+
+def save_config_overrides_to_db(db: Session, overrides: Dict[str, Any]) -> None:
+    write_config_overrides(db, overrides)
     db.commit()
 
 
