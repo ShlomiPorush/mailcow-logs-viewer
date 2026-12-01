@@ -6,6 +6,15 @@ import warnings
 
 COMMAND = "docker compose run --rm app python -m app.recover"
 SIGN_IN_ENV = ("basic_auth_enabled", "auth_enabled", "auth_password", "oauth2_enabled", "oauth2_client_secret")
+EMPTIABLE = {
+    "mailcow_api_key_rw": "mailcow read-write API key",
+    "session_secret_key": "session signing key",
+    "oauth2_client_secret": "OAuth2 client secret",
+    "smtp_password": "SMTP password",
+    "dmarc_imap_password": "DMARC IMAP password",
+    "rspamd_password": "Rspamd password",
+    "maxmind_license_key": "MaxMind license key",
+}
 
 
 class Refused(Exception):
@@ -63,8 +72,8 @@ def recover() -> dict:
     from sqlalchemy.exc import SQLAlchemyError
     from sqlalchemy.orm import Session
     from sqlalchemy.pool import NullPool
-    from .config import (SECRET_SETTING_KEYS, SettingsLoadError, _get_field_annotations, basic_admin_can_sign_in,
-                         build_settings, get_env_locked_keys, secret_setting_problem, settings, sign_in_problem)
+    from .config import (SettingsLoadError, _get_field_annotations, basic_admin_can_sign_in, build_settings,
+                         get_env_locked_keys, secret_setting_problem, settings, sign_in_problem)
     from .database import UTC_SESSION
     from .services import passwords
     from .services.settings_store import get_config_overrides_from_db, write_config_overrides
@@ -87,9 +96,8 @@ def recover() -> dict:
         with Session(engine) as db:
             db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": LOCK_KEY})
             stored = get_config_overrides_from_db(db, _get_field_annotations())
-            cleared = sorted(key for key in SECRET_SETTING_KEYS
-                             if key in stored and key not in locked and key != "auth_password"
-                             and secret_setting_problem(key, stored[key]) and not secret_setting_problem(key, ""))
+            cleared = sorted(key for key in EMPTIABLE
+                             if key in stored and key not in locked and secret_setting_problem(key, stored[key]))
             change = {key: "" for key in cleared}
             if "basic_auth_enabled" not in locked:
                 change["basic_auth_enabled"] = True
@@ -129,13 +137,13 @@ def main() -> int:
         return 1
     logging.getLogger("mlv.actions").info(
         f"Recovery command: the built-in admin '{done['name']}' can sign in with Basic Auth again")
-    password_from = "the password you typed" if done["typed"] else "the password in AUTH_PASSWORD"
-    print(f"Done. Start the app (docker compose up -d) and sign in as {done['name']} with {password_from}.")
+    source = "you typed" if done["typed"] else "in AUTH_PASSWORD"
+    print(f"Done. Start the app (docker compose up -d) and sign in as {done['name']} with the password {source}.")
     if done["oauth2_off"]:
         print("OAuth2 could not work with its saved settings, so it is off. Turn it on again under Settings.")
     if done["cleared"]:
         print(f"These saved values were refused and are now empty; enter them again under Settings: "
-              f"{', '.join(key.upper() for key in done['cleared'])}.")
+              f"{', '.join(EMPTIABLE[key] for key in done['cleared'])}.")
     return 0
 
 
