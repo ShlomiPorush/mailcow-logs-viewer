@@ -1,7 +1,7 @@
 import logging
 from fastapi import APIRouter, Depends, Query, HTTPException, Request
 from sqlalchemy.orm import Session, aliased
-from sqlalchemy import or_, and_, desc, exists, func, select, tuple_, literal, true
+from sqlalchemy import Integer, and_, case, cast, desc, exists, func, literal, or_, select, true, tuple_
 from datetime import datetime, timedelta, timezone
 import re
 from typing import List, Optional
@@ -243,19 +243,27 @@ def _first_seen_within(start_date, end_date) -> list:
     return bounds
 
 
+def _shared_message_key():
+    return case((MessageCorrelation.shares_message_id, message_group_key()))
+
+
 def _count_messages(query):
-    messages_found = query.with_entities(message_group_key()).group_by(message_group_key()).subquery()
-    return query.session.query(func.count()).select_from(messages_found).scalar() or 0
+    return _count_messages_matching(query, {"all": true()})["all"]
 
 
 def _count_messages_matching(query, conditions: dict) -> dict:
     keys = list(conditions)
+    shared_key = _shared_message_key()
     per_message = query.with_entities(
-        *(func.bool_or(conditions[key]).label(f"c{i}") for i, key in enumerate(keys))
-    ).group_by(message_group_key()).subquery()
-    counts = query.session.query(
-        *(func.count().filter(per_message.c[f"c{i}"]) for i in range(len(keys)))
-    ).one()
+        shared_key.label("shared_key"),
+        *(func.count().filter(conditions[key]).label(f"c{i}") for i, key in enumerate(keys))
+    ).group_by(shared_key).subquery()
+    whole_messages = per_message.c.shared_key.is_(None)
+    counts = query.session.query(*(
+        cast(func.coalesce(func.sum(case((whole_messages, per_message.c[f"c{i}"]),
+                                         else_=func.least(per_message.c[f"c{i}"], 1))), 0), Integer)
+        for i in range(len(keys))
+    )).one()
     return dict(zip(keys, counts))
 
 
@@ -418,13 +426,12 @@ def get_unified_messages(
                                          exact=exact, address=address, domain=domain, exact_ip=exact_ip)
         query = query.filter(MessageCorrelation.id <= watermark)
 
-        group_key = message_group_key()
         legs = query.with_entities(
             MessageCorrelation.id.label("leg_id"),
-            MessageCorrelation.first_seen.label("first_seen"),
+            MessageCorrelation.shares_message_id.label("shares_message_id"),
             message_sort_time().label("sort_time"),
             func.row_number().over(
-                partition_by=group_key,
+                partition_by=_shared_message_key(),
                 order_by=(
                     message_sort_time().asc(),
                     MessageCorrelation.id.asc()
@@ -438,7 +445,8 @@ def get_unified_messages(
             return (columns.sort_time.asc(), columns.leg_id.asc()) if order == "asc" \
                 else (desc(columns.sort_time), desc(columns.leg_id))
 
-        first_legs = select(legs.c.leg_id, legs.c.sort_time).where(legs.c.leg_rank == 1)
+        first_legs = select(legs.c.leg_id, legs.c.sort_time).where(
+            or_(legs.c.shares_message_id.is_(False), legs.c.leg_rank == 1))
         if after:
             mark = tuple_(legs.c.sort_time, legs.c.leg_id)
             first_legs = first_legs.where(mark > tuple_(*after) if order == "asc" else mark < tuple_(*after))
