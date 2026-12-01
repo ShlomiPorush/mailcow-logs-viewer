@@ -638,18 +638,12 @@ function entityOverview(data) {
             entitySourceTile('DMARC reports', s('dmarc'), d => ({ value: entityNum(d.messages), note: d.reports ? `Messages in ${uiCountLabel(d.reports, 'report', 'reports')} for ${uiCountLabel(d.domains, 'domain', 'domains')}` : 'No report names it' }), 'dmarc'),
         ];
     } else if (data.kind === 'address') {
-        const supTile = entitySourceTile('Suppressions', s('suppression'), sup => {
-            if (sup.entry) return { value: sup.entry.active ? 'Suppressed' : 'Suppression ended', tone: sup.entry.active ? 'warn' : '', note: `<bdi>${escapeHtml(sup.entry.reason || sup.entry.source || '')}</bdi>` };
-            if (sup.domain_entry && sup.domain_entry.active) return { value: 'Domain suppressed', tone: 'warn', note: `${escapeHtml(sup.domain_entry.email)} is on the list` };
-            return { value: 'Not suppressed', note: 'Mail to it is sent' };
-        });
         tiles = [
-            entitySourceTile(`Sent, ${days}`, s('messages'), m => ({ value: entityNum(m.sent), note: 'Messages from it' }), 'messages'),
-            entitySourceTile(`Received, ${days}`, s('messages'), m => ({ value: entityNum(m.received), note: 'Messages to it' }), 'messages'),
+            entitySourceTile(`Sent, ${days}`, s('messages'), m => ({ value: entityNum(m.sent), note: 'From this address' }), 'messages'),
+            entitySourceTile(`Received, ${days}`, s('messages'), m => ({ value: entityNum(m.received), note: 'To this address' }), 'messages'),
             entitySourceTile(`Failed logins, ${days}`, s('security'), e => ({ value: entityNum(e.rule_matches), note: e.ips ? `From ${entityNum(e.ips)} ${e.ips === 1 ? 'address' : 'addresses'}` : 'None' }), 'security'),
             entitySourceTile('Devices', s('devices'), d => ({ value: entityNum(d.count), note: `Seen in ${entityRangeText(data)}` }), 'devices'),
             entitySourceTile('Protection catches', s('protection'), p => ({ value: entityNum(p.count), note: p.count ? `${entityNum(p.open)} open` : 'None' }), 'security'),
-            supTile,
         ];
     } else {
         tiles = [
@@ -667,9 +661,6 @@ function entityOverview(data) {
                 if (warnings) return { value: `${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`, tone: 'warn', note: when };
                 return { value: 'All good', note: when };
             }),
-            entitySourceTile('Suppressions', s('suppression'), sup => (sup.entry
-                ? { value: sup.entry.active ? 'Suppressed' : 'Suppression ended', tone: sup.entry.active ? 'warn' : '', note: `<bdi>${escapeHtml(sup.entry.reason || sup.entry.source || '')}</bdi>` }
-                : { value: 'Not suppressed', note: 'Mail to it is sent' })),
         ];
     }
     return `<div class="ui-md-stack"><div class="ui-st-cards ui-ent-tiles">${tiles.join('')}</div>${entityRecent(data)}</div>`;
