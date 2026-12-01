@@ -29,8 +29,7 @@ def starting_answer(request: Request) -> Response:
     if method == "GET" and path == "/api/startup":
         return JSONResponse(startup.current.as_json(), headers=_NOT_STORED)
     if method == "GET" and path == "/api/health":
-        serves_alone = leader.is_leader()
-        return JSONResponse(STARTING_HEALTH, status_code=200 if serves_alone else 503, headers=_NOT_STORED)
+        return JSONResponse(STARTING_HEALTH, status_code=200 if leader.is_leader() else 503, headers=_NOT_STORED)
     browser_page = method == "GET" and path in BROWSER_PAGES
     if not browser_page and (_is_agent_path(path) or _has_bearer(request) or path.startswith("/api/")):
         return JSONResponse({"detail": UPDATING_DETAIL}, status_code=503, headers=_RETRY_LATER)

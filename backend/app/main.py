@@ -321,7 +321,8 @@ app = FastAPI(
         "With Basic auth on but no password set, those calls answer 500 with a sentence in plain text. "
         "An agent's call with a bearer token may also be refused or cut short by the agent gateway, which answers "
         "{error, message}. While the app starts, which can take minutes when it updates its database, every call "
-        "except GET /api/startup answers 503: /api/health with status starting, GET /api/auth/login and "
+        "except GET /api/startup answers 503: /api/health with status starting (200 instead while this "
+        "container runs alone, so a proxy that follows the health check shows the update page), GET /api/auth/login and "
         "GET /api/auth/callback with an HTML page that waits for the app, other calls with {detail} and a "
         "Retry-After header. GET /api/startup says which update step runs."
     ),

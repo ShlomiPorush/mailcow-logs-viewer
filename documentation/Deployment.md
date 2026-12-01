@@ -47,8 +47,9 @@ between the running image and the new one.
 | `mailcow-logs-viewer.compose-sha256` | The sha256 of the `docker-compose.yml` in the repository at that release. |
 | `mailcow-logs-viewer.rollout-from` | The oldest running release that this image may run beside during an update. |
 
-The image also has a health check: it passes when the app has finished
-starting and can reach its database. Before `docker rollout` stops the old
+The image also has a health check: it passes when the app answers and can
+reach its database, and, while the app starts, when no other container of the
+app runs (see [While the app starts](#while-the-app-starts)). Before `docker rollout` stops the old
 container, the image's `docker-rollout.pre-stop-hook` label turns that health
 check red and waits 40 seconds, so the proxy stops sending requests to the old
 container before it stops.
@@ -200,7 +201,7 @@ already runs under another project name, switch it once:
 
    ```bash
    docker compose up -d &&
-     timeout 900 sh -c 'until docker compose exec -T app curl -fs http://localhost:8080/api/startup | grep -q ready; do sleep 5; done'
+     timeout 900 sh -c "until docker compose exec -T app curl -fs http://localhost:8080/api/health | grep -q '\"healthy\"'; do sleep 5; done"
    ```
 
 With `external: true`, Compose refuses to start when a name is wrong instead of
@@ -222,7 +223,12 @@ healthy containers, such as the Traefik recipe in [Reverse Proxy](Reverse_Proxy.
 shows the page too, once Docker's first health check passes a few seconds after
 the start. While another container of the app still runs, as in an update without
 downtime, it answers 503, so `docker rollout` keeps sending requests to the
-running container until the new one is ready.
+running container until the new one is ready. Containers of one install tell
+this from a lock in the shared `/app/data` volume, so they must share it, as the
+shipped `docker-compose.yml` does, and a 2.9 container, which has no such lock,
+must be stopped before 3.0 starts. A container that starts while another holds
+the lock checks again once its database update is done. To know that the app has
+started, check for `"status": "healthy"` rather than for HTTP 200.
 
 A start that fails ends the process with an error, and the restart policy
 starts it again. Meanwhile the page says that it waits for the app; the app's
@@ -263,7 +269,7 @@ docker pull "ghcr.io/shlomiporush/mailcow-logs-viewer:$NEW" &&
   sed -i "s/^VERSION=.*/VERSION=$NEW/" .env &&
   docker compose stop app &&
   docker compose up -d app &&
-  timeout 900 sh -c 'until docker compose exec -T app curl -fs http://localhost:8080/api/startup | grep -q ready; do sleep 5; done'
+  timeout 900 sh -c "until docker compose exec -T app curl -fs http://localhost:8080/api/health | grep -q '\"healthy\"'; do sleep 5; done"
 ```
 
 The command ends when the new release has started, after its database update. To go back, run it again
