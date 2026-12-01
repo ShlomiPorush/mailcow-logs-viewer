@@ -245,8 +245,8 @@ def list_suppressions(
     type_filter: Optional[str] = None,
     reason_filter: Optional[str] = None,
     active_filter: Optional[str] = None,
-    sort_by: str = Query("created_at", regex="^(email|reason|bounce_count|created_at|expires_at)$"),
-    sort_dir: str = Query("desc", regex="^(asc|desc)$"),
+    sort_by: str = Query("created_at", pattern="^(email|reason|bounce_count|created_at|expires_at)$"),
+    sort_dir: str = Query("desc", pattern="^(asc|desc)$"),
 ):
     """List all suppressions with pagination, search, and filtering."""
     query = db.query(SpamSuppression)
