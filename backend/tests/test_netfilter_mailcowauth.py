@@ -114,6 +114,10 @@ SERVICES = [
     (f"{CLIENT} matched rule id 6 (SOGo[1]: [x] Login from '{CLIENT}' for user 'a' might not have worked - "
      'password policy: 65535)', 'SOGo', True),
     (f'{CLIENT} matched rule id 7 ({CLIENT} "GET /SOGo/so/a/Mail HTTP/1.1" 403 0)', 'SOGo', False),
+    (f'{CLIENT} matched rule id 7 ({CLIENT} "GET /SOGo/imap-login:/mailcow UI: /SASL HTTP/1.1" 403 0)', 'SOGo', False),
+    (f'{CLIENT} matched rule id 1 (mailcow UI: Invalid password for x"GET /SOGo/ by {CLIENT})', 'mailcow UI', True),
+    (f'imap-login: Disconnected (auth failed, 1 attempts in 2 secs): user=<"GET /SOGo/>, rip={CLIENT},',
+     'IMAP', True),
     (f'{CLIENT} matched rule id 8 (auth: passwd-file(a*b,{CLIENT},master,<x>): Password mismatch)',
      'Master user', True),
     (f'{CLIENT} matched rule id 8 (auth: passwd-file(a*b,{CLIENT},master): unknown user)', 'Master user', True),

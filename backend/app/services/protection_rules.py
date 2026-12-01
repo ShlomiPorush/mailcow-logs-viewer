@@ -239,12 +239,11 @@ def _same_ip(a: str, b: str) -> bool:
         return False
 
 
-def _in_pages(query, id_column, size: int = 1000, newest_first: bool = False):
+def _in_pages(query, id_column, size: int = 1000):
     last = None
-    order = id_column.desc() if newest_first else id_column
     while True:
-        after = query if last is None else query.filter(id_column < last if newest_first else id_column > last)
-        page = after.order_by(order).limit(size).all()
+        older = query if last is None else query.filter(id_column < last)
+        page = older.order_by(id_column.desc()).limit(size).all()
         yield from page
         if len(page) < size:
             return
@@ -568,7 +567,7 @@ def _earlier_login_ips(db: Session, login: _Login, context: ProtectionContext) -
         imap_source = (imap, RawServiceLog.id, lambda row: _dovecot_login(row[1]))
         sources.insert(0 if login.id < 0 else 1, imap_source)
     for query, id_column, parse in sources:
-        for row in _in_pages(query, id_column, 200, newest_first=True):
+        for row in _in_pages(query, id_column, 200):
             earlier = parse(row)
             if earlier and earlier[1] == login.username:
                 yield earlier[0]
