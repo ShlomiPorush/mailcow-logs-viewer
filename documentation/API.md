@@ -905,7 +905,7 @@ Rspamd scan results, paged. Each row has `id`, `time`, `message_id`, `subject`, 
 | `start_date` | datetime or null | Unset | Earliest log time (ISO 8601) |
 | `end_date` | datetime or null | Unset | Latest log time (ISO 8601) |
 
-Stored Netfilter lines (failed logins, Fail2ban bans and unbans, other messages), newest first, paged. Each row has `id`, `time`, `priority`, `message`, `ip`, `rule_id`, `attempts_left`, `username`, `auth_method`, `action`, `country_code`, `country_name`, `city`, `asn` and `asn_org`.
+Stored Netfilter lines (failed logins, Fail2ban bans and unbans, other messages), newest first, paged. Each row has `id`, `time`, `priority`, `message`, `description` (the line in a few words, such as "SMTP login failed"), `ip`, `rule_id`, `attempts_left`, `username`, `auth_method`, `action`, `country_code`, `country_name`, `city`, `asn` and `asn_org`.
 
 #### GET /logs/netfilter/overview
 

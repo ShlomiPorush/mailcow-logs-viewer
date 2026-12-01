@@ -1693,7 +1693,7 @@ function renderNetfilterData(data) {
     container.innerHTML = `
         ${lockedNote}
         <div class="ui-ev-list">
-            <div class="ui-ev-row ui-ev-head"><span>When</span><span>Address</span><span>Account</span><span>Action</span><span>Where</span><span></span></div>
+            <div class="ui-ev-row ui-ev-head"><span>When</span><span>Address</span><span>Account</span><span>Description</span><span>Action</span><span>Where</span><span></span></div>
             ${uniqueLogs.map((log, index) => {
                 const isBan = log.action === 'ban' || log.action === 'banned';
                 const isWarningOrUnban = log.action === 'warning' || log.action === 'unban';
@@ -1703,13 +1703,13 @@ function renderNetfilterData(data) {
                 const flagUrl = log.country_code ? getFlagUrl(log.country_code, '16x12') : '';
                 const place = [log.country_name, log.city].filter(Boolean).join(', ');
                 const org = log.asn_org ? ` (${log.asn_org})` : '';
-                const account = log.username && log.username !== '-' ? uiEntity('address', log.username)
-                    : (log.attempts_left !== null && log.attempts_left !== undefined ? `<span class="ui-muted">${escapeHtml(String(log.attempts_left))} attempts left</span>` : '<span class="ui-muted">-</span>');
+                const account = log.username && log.username !== '-' ? uiEntity('address', log.username) : '<span class="ui-muted">-</span>';
                 return `
                 <div class="ui-ev-row ui-msg-${uiActionTone(log.action)}">
                     ${uiTime(log.time, formatListTime(log.time), { title: formatTime(log.time), cls: 'ui-muted' })}
                     <b class="ui-mono">${log.ip ? uiEntity('ip', log.ip, { mono: true }) : '-'}</b>
                     <span class="ui-ev-account">${account}</span>
+                    <span class="ui-ev-desc" title="${escapeHtml(log.message || '')}">${escapeHtml(log.description || log.message || '-')}</span>
                     <span>${uiActionTag(log.action)}</span>
                     <span class="ui-ev-where" title="${escapeHtml(place + org)}">${flagUrl ? `<img src="${flagUrl}" alt="" width="16" height="12" onerror="this.style.display='none'">` : ''}${escapeHtml(place || '-')}</span>
                     <span class="ui-st-acts">
