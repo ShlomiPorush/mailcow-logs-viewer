@@ -122,6 +122,8 @@ SERVICES = [
      f'rip={CLIENT}, lip=172.22.1.250)', 'POP3', True),
     (f'{CLIENT} matched rule id 6 (imap-login: Disconnected: Inactivity (auth failed, 1 attempts in 180 secs): '
      f'user=<a>, method=PLAIN, rip={CLIENT},)', 'IMAP', True),
+    (f'{CLIENT} matched rule id 6 (imap-login: Disconnected: Connection closed: read(size=1003) failed: Connection reset '
+     f'by peer (auth failed, 1 attempts in 2 secs): user=<a>, method=PLAIN, rip={CLIENT},)', 'IMAP', True),
     (f'{CLIENT} matched rule id 8 (imap-login: Aborted login (tried to use disallowed plaintext auth): user=<(auth failed>, '
      f'rip={CLIENT}, lip=172.22.1.250)', 'IMAP', False),
     (f'{CLIENT} matched rule id 3 (warning: unknown[{CLIENT}]: SASL LOGIN authentication failed: '
