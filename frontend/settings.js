@@ -218,7 +218,7 @@ function oauth2TestDetailsText(details) {
     return lines.join('\n');
 }
 
-function showOAuth2VerifyModal(payload, provider, redirectUri) {
+function showOAuth2VerifyModal(payload, provider) {
     return new Promise((resolve) => {
         document.getElementById('oauth2-verify-modal')?.remove();
         let timer = null;
@@ -304,16 +304,6 @@ function showOAuth2VerifyModal(payload, provider, redirectUri) {
             timer = null;
             testId = null;
             confirmBtn.disabled = true;
-            let redirectOrigin = '';
-            try {
-                redirectOrigin = new URL(redirectUri || '').origin;
-            } catch (e) {
-                redirectOrigin = '';
-            }
-            if (redirectOrigin && redirectOrigin !== window.location.origin) {
-                showResult({ ok: false, message: `The redirect URI points to ${redirectOrigin}, but this page is open at ${window.location.origin}. Open the app at the redirect URI's address, or fix the redirect URI.` });
-                return;
-            }
             stateEl.innerHTML = '<div class="ui-loading"><div class="loading"></div><p>Preparing the sign-in...</p></div>';
             try {
                 const res = await authenticatedFetch('/api/settings/test/oauth2', {
@@ -325,6 +315,16 @@ function showOAuth2VerifyModal(payload, provider, redirectUri) {
                 if (closed) return;
                 if (!started.ok) {
                     showResult(started);
+                    return;
+                }
+                let redirectOrigin = '';
+                try {
+                    redirectOrigin = new URL(started.redirect_uri || '').origin;
+                } catch (e) {
+                    redirectOrigin = '';
+                }
+                if (redirectOrigin !== window.location.origin) {
+                    showResult({ ok: false, message: `The redirect URI points to ${redirectOrigin || started.redirect_uri}, but this page is open at ${window.location.origin}. Open the app at the redirect URI's address, or fix the redirect URI.` });
                     return;
                 }
                 testId = started.test_id;
@@ -2587,8 +2587,7 @@ function renderSettings(content, data) {
                 if (payload.oauth2_enabled === true && !wasOAuth2Enabled && !oauth2Locked) {
                     const providerEl = form.querySelector('[name="oauth2_provider_name"]');
                     const provider = (providerEl && providerEl.value.trim()) || 'your provider';
-                    const redirectEl = form.querySelector('[name="oauth2_redirect_uri"]');
-                    const testId = await showOAuth2VerifyModal(payload, provider, redirectEl ? redirectEl.value : '');
+                    const testId = await showOAuth2VerifyModal(payload, provider);
                     if (!testId) return;
                     payload.verify_oauth2_test = testId;
                 }

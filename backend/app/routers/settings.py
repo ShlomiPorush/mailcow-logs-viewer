@@ -1205,7 +1205,8 @@ async def start_oauth2_test(body: Dict[str, Any], db: Session = Depends(get_db))
         return {"ok": False, "message": "The provider's discovery document does not list all three endpoints. "
                 "Fill them in by hand.", "details": sign_in_tests.details(client, "discovery")}
     test = sign_in_tests.start(candidate, client)
-    return {"ok": True, "test_id": test.id, "start_url": f"/api/auth/oauth2-test/{test.id}"}
+    return {"ok": True, "test_id": test.id, "start_url": f"/api/auth/oauth2-test/{test.id}",
+            "redirect_uri": client.redirect_uri}
 
 
 @router.get("/settings/test/oauth2/{test_id}", responses=documented(m.SignInTestResult, description="The test's outcome; done is false while the person is still at the provider", errors={404: None}))

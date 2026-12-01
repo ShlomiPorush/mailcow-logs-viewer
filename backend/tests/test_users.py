@@ -785,6 +785,7 @@ def _start_test(client, form=None):
     r = client.post("/api/settings/test/oauth2", json=form or _test_form())
     assert r.status_code == 200 and r.json()["ok"], r.text
     started = r.json()
+    assert started["redirect_uri"] == (form or _test_form())["oauth2_redirect_uri"]
     location = client.get(started["start_url"], follow_redirects=False).headers["location"]
     assert location.startswith(AUTHORIZE)
     return started["test_id"], parse_qs(urlsplit(location).query)["state"][0]

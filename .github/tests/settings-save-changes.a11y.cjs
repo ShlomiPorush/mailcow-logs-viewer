@@ -19,12 +19,9 @@ function page() {
         <input type="text" name="oauth2_redirect_uri" value="" disabled>
     </form></body></html>`, { runScripts: 'dangerously', url: 'https://logs.example.com/settings' });
     const w = dom.window;
-    w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-    for (const source of [read('utils.js'), read('settings.js')]) {
-        const script = w.document.createElement('script');
-        script.textContent = source;
-        w.document.head.appendChild(script);
-    }
+    const script = w.document.createElement('script');
+    script.textContent = read('settings.js');
+    w.document.head.appendChild(script);
     const form = w.document.getElementById('f');
     const fieldValue = el => el.type === 'checkbox' ? String(el.checked) : el.value;
     const initialValues = new Map();
@@ -32,7 +29,7 @@ function page() {
     const config = { basic_auth_enabled: true, oauth2_enabled: false, app_title: 'Mail', fetch_interval: 60,
         smtp_password: '********', oauth2_redirect_uri: '' };
     const changed = () => ({ ...w.settingsChangedValues(form, config, initialValues, fieldValue) });
-    return { w, form, changed };
+    return { form, changed };
 }
 
 test('a save sends only the fields changed since the form loaded', () => {
