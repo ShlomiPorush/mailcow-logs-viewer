@@ -168,20 +168,24 @@ def _filtered_messages_query(db, search=None, sender=None, recipient=None, direc
     query = (base if base is not None else db.query(MessageCorrelation)).filter(excluded_addresses.correlation_visible())
 
     if search:
-        search_term = f"%{search}%"
+        lowered_term = func.lower(f"%{search}%")
+
+        def contains_term(column):
+            return func.lower(column).like(lowered_term)
+
         correlation_filters = or_(
-            MessageCorrelation.sender.ilike(search_term),
-            MessageCorrelation.recipient.ilike(search_term),
-            written_recipients.any_value(MessageCorrelation.written_recipients, lambda v: v.ilike(search_term)),
-            MessageCorrelation.subject.ilike(search_term),
-            MessageCorrelation.message_id.ilike(search_term),
-            MessageCorrelation.queue_id.ilike(search_term)
+            contains_term(MessageCorrelation.sender),
+            contains_term(MessageCorrelation.recipient),
+            written_recipients.any_value(MessageCorrelation.written_recipients, contains_term),
+            contains_term(MessageCorrelation.subject),
+            contains_term(MessageCorrelation.message_id),
+            contains_term(MessageCorrelation.queue_id)
         )
-        
+
         rspamd_subquery = select(RspamdLog.id).where(
             or_(
-                RspamdLog.ip.ilike(search_term),
-                RspamdLog.user.ilike(search_term)
+                contains_term(RspamdLog.ip),
+                contains_term(RspamdLog.user)
             )
         )
         
@@ -454,7 +458,7 @@ def get_unified_messages(
         found = db.query(MessageCorrelation, on_page.c.sort_time, on_page.c.total).join(
             on_page, MessageCorrelation.id == on_page.c.leg_id
         ).order_by(*in_order(on_page.c)).all()
-        total_before_filter = found[0][2] if found else _count_messages(query)
+        total_before_filter = found[0][2] if found else (_count_messages(query) if after or page > 1 else 0)
         more = len(found) > limit
         found = found[:limit]
         messages = [row[0] for row in found]
