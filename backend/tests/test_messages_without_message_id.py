@@ -362,24 +362,27 @@ def test_an_existing_install_swaps_the_index_and_keeps_its_lines(isolated_engine
     assert anchor.INDEX in _indexes(isolated_engine) and first.INDEX not in _indexes(isolated_engine)
 
 
-def test_the_count_of_messages_without_a_message_id_can_read_the_anchor_index(api):
+def test_the_count_of_messages_without_a_message_id_can_read_the_anchor_index(isolated_engine):
     from sqlalchemy import event
-    from app.database import SessionLocal, engine
+    from sqlalchemy.orm import Session
+    from app.database import Base
+    from app.models import PostfixLog
     from app.services import no_message_id
+    Base.metadata.create_all(isolated_engine, tables=[PostfixLog.__table__])
     sent = []
 
     def note(conn, cursor, statement, parameters, *args):
         if 'count(' in statement:
             sent.append((statement, parameters))
 
-    event.listen(engine, 'before_cursor_execute', note)
+    event.listen(isolated_engine, 'before_cursor_execute', note)
     try:
-        with SessionLocal() as db:
+        with Session(isolated_engine) as db:
             no_message_id.count(db)
     finally:
-        event.remove(engine, 'before_cursor_execute', note)
+        event.remove(isolated_engine, 'before_cursor_execute', note)
     statement, parameters = sent[-1]
-    connection = engine.raw_connection()
+    connection = isolated_engine.raw_connection()
     try:
         cursor = connection.cursor()
         cursor.execute('SET LOCAL enable_seqscan = off')
