@@ -17,7 +17,7 @@ MARKER = f'nfauth-{uuid.uuid4().hex[:8]}'
 CLIENT = '198.51.100.61'
 CLIENT6 = '2001:db8:cafe::61'
 VICTIM = '192.0.2.99'
-IPS = [f'198.51.100.{n}' for n in range(70, 90)]
+IPS = [f'198.51.100.{n}' for n in range(70, 110)]
 TARGETS = [CLIENT, CLIENT6, VICTIM] + IPS
 
 
@@ -105,6 +105,35 @@ SERVICES = [
     (failed(CLIENT, 'two\nlines with service smtp', 'sieve'), 'Sieve', True),
     (sasl(CLIENT, 'a'), 'SMTP auth', True),
     (f'{CLIENT} matched rule id 4 (warning: non-SMTP command from unknown[{CLIENT}]: GET /)', 'SMTP probe', False),
+    (f'{CLIENT} matched rule id 4 (warning: non-SMTP command from unknown[{CLIENT}]: X SASL LOGIN imap-login '
+     'Password mismatch)', 'SMTP probe', False),
+    (f'{CLIENT} matched rule id 5 (NOQUEUE: reject: RCPT from [{CLIENT}]: 501 Protocol error mailcow UI)',
+     'SMTP probe', False),
+    (f'{CLIENT} matched rule id 3 (warning: unknown[{CLIENT}]: SASL LOGIN authentication failed: x, '
+     f'sasl_username=a (warning: non-SMTP command from x)', 'SMTP auth', True),
+    (f"{CLIENT} matched rule id 6 (SOGo[1]: [x] Login from '{CLIENT}' for user 'a' might not have worked - "
+     'password policy: 65535)', 'SOGo', True),
+    (f'{CLIENT} matched rule id 7 ({CLIENT} "GET /SOGo/so/a/Mail HTTP/1.1" 403 0)', 'SOGo', False),
+    (f'{CLIENT} matched rule id 7 ({CLIENT} "GET /SOGo/imap-login:/mailcow UI: /SASL HTTP/1.1" 403 0)', 'SOGo', False),
+    (f'{CLIENT} matched rule id 1 (mailcow UI: Invalid password for x"GET /SOGo/ by {CLIENT})', 'mailcow UI', True),
+    (f'imap-login: Disconnected (auth failed, 1 attempts in 2 secs): user=<"GET /SOGo/>, rip={CLIENT},',
+     'IMAP', True),
+    (f'{CLIENT} matched rule id 7 (pop3-login: Aborted login (auth failed, 1 attempts in 2 secs): user=<a>, '
+     f'rip={CLIENT}, lip=172.22.1.250)', 'POP3', True),
+    (f'{CLIENT} matched rule id 6 (imap-login: Disconnected: Inactivity (auth failed, 1 attempts in 180 secs): '
+     f'user=<a>, method=PLAIN, rip={CLIENT},)', 'IMAP', True),
+    (f'{CLIENT} matched rule id 6 (imap-login: Disconnected: Connection closed: read(size=1003) failed: Connection reset '
+     f'by peer (auth failed, 1 attempts in 2 secs): user=<a>, method=PLAIN, rip={CLIENT},)', 'IMAP', True),
+    (f'{CLIENT} matched rule id 8 (imap-login: Aborted login (tried to use disallowed plaintext auth): user=<(auth failed>, '
+     f'rip={CLIENT}, lip=172.22.1.250)', 'IMAP', False),
+    (f'{CLIENT} matched rule id 3 (warning: unknown[{CLIENT}]: SASL LOGIN authentication failed: '
+     'Connection lost to authentication server)', 'SMTP auth', False),
+    (f'{CLIENT} matched rule id 8 (auth: passwd-file(a*b,{CLIENT},master,<x>): Password mismatch)',
+     'Master user', True),
+    (f'{CLIENT} matched rule id 8 (auth: passwd-file(a*b,{CLIENT},master): unknown user)', 'Master user', True),
+    (f'{CLIENT} matched rule id 8 (auth: static(a,{CLIENT},<x>): Password mismatch (SHA1 of given password: ab))',
+     'Master user', True),
+    (f'9 more attempts in the next 600 seconds until {CLIENT}/32 is banned', None, False),
     (f'{CLIENT} matched rule id 3 (MAILCOWAUTH: Login failed for user a with service imap from IP {CLIENT}) x',
      None, False),
 ]

@@ -99,7 +99,7 @@ def test_a_failed_imap_login_does_not_raise_a_breach_alert(db, raw):
 @pytest.fixture()
 def located(monkeypatch):
     from app.services import geoip_service
-    places = {SPRAY_IP: ('US', 'United States'), TYPO_IP: ('IL', 'Israel')}
+    places = {SPRAY_IP: ('US', 'United States'), TYPO_IP: ('IL', 'Israel'), TRAP_IP: ('US', 'United States')}
     monkeypatch.setattr(geoip_service, 'lookup_ip', lambda ip: dict(
         zip(('country_code', 'country_name'), places.get(ip, (None, None))), city=None, asn=None, asn_org=None))
 
@@ -135,6 +135,81 @@ def test_a_breach_alert_for_a_new_country_names_that_country(db, located):
     assert [(h.ip, h.rule, h.country_code, h.country_name) for h in hits] == [
         (SPRAY_IP, 'breach', 'US', 'United States')]
     assert 'logged in from US' in hits[0].reason
+
+
+def _new_country_rules(session, context):
+    from app.services import protection_rules
+    _rules(session, breach={'enabled': True, 'failures': 3, 'window_minutes': 60, 'new_country': True})
+    protection_rules.evaluate(session, context)
+
+
+def test_a_login_from_an_address_the_mailbox_used_before_is_not_a_new_country(db, located):
+    from app.services import protection_rules
+    from app.services.protection_rules import ProtectionContext
+    context = ProtectionContext(geoip=True)
+    _new_country_rules(db, context)
+    _login(db, TYPO_IP, minutes_ago=48 * 60)
+    _login(db, SPRAY_IP, minutes_ago=24 * 60)
+    _login(db, TYPO_IP)
+    protection_rules.evaluate(db, context)
+    assert [(h.ip, h.rule) for h in _hits(db)] == [(SPRAY_IP, 'breach')]
+
+
+def test_an_imap_login_counts_as_a_country_the_mailbox_used(db, raw, located):
+    from app.services import protection_rules
+    from app.services.protection_rules import ProtectionContext
+    context = ProtectionContext(geoip=True, raw_logs=True)
+    _new_country_rules(db, context)
+    _login(db, TYPO_IP, minutes_ago=48 * 60)
+    _dovecot(db, f'imap-login: Login: user=<Info@{DOMAIN}>, method=PLAIN, rip={TRAP_IP}, lip=172.22.1.250, '
+                 f'mpid=4242, TLS, session=<AbCdEf>', minutes_ago=24 * 60)
+    _login(db, SPRAY_IP)
+    protection_rules.evaluate(db, context)
+    assert [(h.ip, h.rule) for h in _hits(db)] == [(TRAP_IP, 'breach')]
+
+
+def _more_attempts(session, ip, left, minutes_ago):
+    from app.models import NetfilterLog
+    session.add(NetfilterLog(time=datetime.utcnow() - timedelta(minutes=minutes_ago), priority=MARKER, ip=ip,
+                             action='warning', attempts_left=left,
+                             message=f'{left} more attempts in the next 600 seconds until {ip}/32 is banned'))
+    session.commit()
+
+
+def _probe(session, ip, minutes_ago):
+    from app.models import NetfilterLog
+    session.add(NetfilterLog(time=datetime.utcnow() - timedelta(minutes=minutes_ago), priority=MARKER, ip=ip,
+                             rule_id=4, action='warning',
+                             message=f'{ip} matched rule id 4 (warning: non-SMTP command from unknown[{ip}]: '
+                                     f'SASL LOGIN authentication failed)'))
+    session.commit()
+
+
+def _failed_tries_rules(session):
+    from app.services import protection_rules
+    _rules(session, breach={'enabled': True, 'failures': 3, 'window_minutes': 60, 'new_country': False})
+    protection_rules.evaluate(session, _context())
+
+
+def test_each_failed_try_counts_once(db):
+    from app.services import protection_rules
+    _failed_tries_rules(db)
+    for left in (7, 6):
+        _fail(db, SPRAY_IP, f'info@{DOMAIN}', minutes_ago=10)
+        _more_attempts(db, SPRAY_IP, left, minutes_ago=10)
+    _login(db, SPRAY_IP)
+    protection_rules.evaluate(db, _context())
+    assert _hits(db) == []
+
+
+def test_smtp_probes_are_not_failed_tries(db):
+    from app.services import protection_rules
+    _failed_tries_rules(db)
+    for _ in range(3):
+        _probe(db, SPRAY_IP, minutes_ago=10)
+    _login(db, SPRAY_IP)
+    protection_rules.evaluate(db, _context())
+    assert _hits(db) == []
 
 
 def test_a_real_imap_login_exempts_the_address(db, raw):

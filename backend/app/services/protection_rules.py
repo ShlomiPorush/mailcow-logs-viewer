@@ -49,6 +49,7 @@ _INTERNAL_NETWORKS = [ipaddress.ip_network(n) for n in (
 _NAME_RE = re.compile(r"^[a-z0-9._%+\-]+(@[a-z0-9.\-]+)?$")
 _COUNTRY_RE = re.compile(r"^[A-Z]{2}$")
 _SUCCESS_LOGIN_WINDOW = timedelta(hours=24)
+NEW_COUNTRY_HISTORY = timedelta(days=30)
 _POSTFIX_LOGIN_RE = re.compile(
     r"[0-9A-Za-z]+: client=[^\s\[\],]*\[(?:IPv6:)?([0-9a-fA-F:.]+)\](?::\d+)?, "
     r"sasl_method=[^\s,]+, sasl_username=([^\s,]+)(?:,|$)")
@@ -241,7 +242,8 @@ def _same_ip(a: str, b: str) -> bool:
 def _in_pages(query, id_column, size: int = 1000):
     last = None
     while True:
-        page = (query if last is None else query.filter(id_column > last)).order_by(id_column).limit(size).all()
+        older = query if last is None else query.filter(id_column < last)
+        page = older.order_by(id_column.desc()).limit(size).all()
         yield from page
         if len(page) < size:
             return
@@ -549,14 +551,49 @@ def _successful_logins(db: Session, context: ProtectionContext) -> List[_Login]:
     return logins
 
 
-def _countries_of(ips: Iterable[str]) -> Set[str]:
+def _earlier_login_ips(db: Session, login: _Login, context: ProtectionContext) -> Iterable[str]:
+    since = login.time - NEW_COUNTRY_HISTORY
+    smtp = db.query(PostfixLog.id, PostfixLog.program, PostfixLog.message).filter(
+        PostfixLog.time >= since, PostfixLog.time < login.time, PostfixLog.program.like(_SMTPD_PROGRAM),
+        PostfixLog.message.ilike(f"%sasl_username={login.username}%"),
+    )
+    sources = [(smtp, PostfixLog.id, lambda row: _postfix_login(row[1], row[2]))]
+    if context.raw_logs:
+        message = RawServiceLog.raw_data["message"].astext
+        imap = db.query(RawServiceLog.id, message).filter(
+            RawServiceLog.service == "dovecot", RawServiceLog.time >= since, RawServiceLog.time < login.time,
+            message.ilike(f"%Login: user=<{login.username}>%"),
+        )
+        imap_source = (imap, RawServiceLog.id, lambda row: _dovecot_login(row[1]))
+        sources.insert(0 if login.id < 0 else 1, imap_source)
+    for query, id_column, parse in sources:
+        for row in _in_pages(query, id_column, 200):
+            earlier = parse(row)
+            if earlier and earlier[1] == login.username:
+                yield earlier[0]
+
+
+def _country_is_new(db: Session, login: _Login, context: ProtectionContext, country: str) -> bool:
     from . import geoip_service
-    out = set()
-    for ip in ips:
-        code = (geoip_service.lookup_ip(ip) or {}).get("country_code")
-        if code:
-            out.add(code)
-    return out
+    checked: Set[str] = set()
+    other_country = False
+    for ip in _earlier_login_ips(db, login, context):
+        if ip in checked:
+            continue
+        checked.add(ip)
+        code = geoip_service.lookup_ip(ip).get("country_code")
+        if code == country:
+            return False
+        other_country = other_country or bool(code)
+    return other_country
+
+
+def _failed_logins_before(db: Session, login: _Login, window_minutes: int) -> int:
+    from .security_addresses import netfilter_service
+    return sum(1 for line in db.query(NetfilterLog.ip, NetfilterLog.message).filter(
+        NetfilterLog.ip == login.ip, NetfilterLog.time >= login.time - timedelta(minutes=window_minutes),
+        NetfilterLog.time <= login.time,
+    ) if _attributed(line) and netfilter_service(line.message)[1])
 
 
 def _evaluate_breach(db: Session, context: ProtectionContext, rules: dict, now: datetime) -> List[ProtectionHit]:
@@ -572,28 +609,11 @@ def _evaluate_breach(db: Session, context: ProtectionContext, rules: dict, now: 
             continue
         reason = None
         geo = geoip_service.lookup_ip(login.ip) if context.geoip else {}
-        failures = sum(1 for line in db.query(NetfilterLog.ip, NetfilterLog.message).filter(
-            NetfilterLog.ip == login.ip, NetfilterLog.time >= login.time - timedelta(minutes=br["window_minutes"]),
-            NetfilterLog.time <= login.time,
-        ) if _attributed(line))
+        failures = _failed_logins_before(db, login, br["window_minutes"])
         if failures >= br["failures"]:
             reason = f"{login.username} logged in after {failures} failed tries from the same address"
-        elif br["new_country"] and context.geoip:
-            current = {geo["country_code"]} if geo.get("country_code") else set()
-            earlier_ips = set()
-            for _, program, message in _in_pages(db.query(PostfixLog.id, PostfixLog.program, PostfixLog.message).filter(
-                PostfixLog.time >= login.time - timedelta(days=30), PostfixLog.time < login.time,
-                PostfixLog.program.like(_SMTPD_PROGRAM),
-                PostfixLog.message.like(f"%sasl_username={login.username}%"),
-            ), PostfixLog.id, 500):
-                earlier = _postfix_login(program, message)
-                if earlier and earlier[1] == login.username and not _same_ip(earlier[0], login.ip):
-                    earlier_ips.add(earlier[0])
-                    if len(earlier_ips) >= 50:
-                        break
-            earlier = _countries_of(sorted(earlier_ips))
-            if current and earlier and not (current & earlier):
-                reason = f"{login.username} logged in from {', '.join(sorted(current))}, a country it did not use in 30 days"
+        elif br["new_country"] and geo.get("country_code") and _country_is_new(db, login, context, geo["country_code"]):
+            reason = f"{login.username} logged in from {geo['country_code']}, a country it did not use in 30 days"
         if not reason:
             continue
 
