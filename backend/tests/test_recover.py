@@ -191,6 +191,13 @@ def test_with_the_password_in_the_environment_it_fixes_the_saved_values_without_
     assert _saved().oauth2_enabled is False
 
 
+def test_every_secret_that_may_be_empty_can_be_emptied():
+    from app.config import SECRET_SETTING_KEYS, secret_setting_problem
+    may_be_empty = {key for key in SECRET_SETTING_KEYS if key != "auth_password" and not secret_setting_problem(key, "")}
+    from app.config import EDITABLE_SETTING_KEYS
+    assert set(recovery.EMPTIABLE) == may_be_empty & set(EDITABLE_SETTING_KEYS)
+
+
 def test_a_saved_secret_the_app_refuses_is_cleared_and_named(stored):
     store, typed = stored
     store({"basic_auth_enabled": False, "oauth2_enabled": True, "oauth2_client_secret": "replace-with-client-secret"})
