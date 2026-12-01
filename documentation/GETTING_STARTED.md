@@ -92,7 +92,7 @@ docker compose up -d
 curl http://localhost:8080/api/health
 ```
 
-A working app answers `{"status":"healthy","database":"connected"}`. HTTP 503 means the app cannot reach its database. The health check does not test the connection to mailcow.
+A working app answers `{"status":"healthy","database":"connected"}`. `"starting"` means the app has not finished starting, for example while it updates its database; a browser shows the step. HTTP 503 with `"unhealthy"` means the app cannot reach its database. The health check does not test the connection to mailcow.
 
 ## 6. Sign in and check the import
 
@@ -140,7 +140,7 @@ The app updates its database on startup and does not start if that fails; the re
 | Problem | What to check |
 | --- | --- |
 | The app does not start | `docker compose logs app`, the values in `.env` and the database container. |
-| `/api/health` returns 503 | The `POSTGRES_` values. |
+| `/api/health` returns 503 | With `"unhealthy"`, the `POSTGRES_` values. With `"starting"`, wait: the app is still starting. |
 | No new messages | **Fetch Logs** in **Status** > **Jobs**, `MAILCOW_URL`, and that the read-only key is active and allows the app's IP address. |
 | Messages have no subject or spam score | [Step 2](#2-make-postfix-add-a-message-id). |
 | An action is locked | Add the read-write key and click **Validate** in **Settings** > **mailcow**. |

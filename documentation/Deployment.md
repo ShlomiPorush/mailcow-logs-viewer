@@ -47,8 +47,9 @@ between the running image and the new one.
 | `mailcow-logs-viewer.compose-sha256` | The sha256 of the `docker-compose.yml` in the repository at that release. |
 | `mailcow-logs-viewer.rollout-from` | The oldest running release that this image may run beside during an update. |
 
-The image also has a health check: it passes when the app has finished
-starting and can reach its database. Before `docker rollout` stops the old
+The image also has a health check: it passes when the app answers and can
+reach its database, and, while the app starts, when no other container of the
+app runs (see [While the app starts](#while-the-app-starts)). Before `docker rollout` stops the old
 container, the image's `docker-rollout.pre-stop-hook` label turns that health
 check red and waits 40 seconds, so the proxy stops sending requests to the old
 container before it stops.
@@ -199,11 +200,39 @@ already runs under another project name, switch it once:
 4. Start the stack:
 
    ```bash
-   docker compose up -d --wait --wait-timeout 300
+   docker compose up -d &&
+     timeout 900 sh -c "until docker compose exec -T app curl -fs http://localhost:8080/api/health | grep -q '\"healthy\"'; do sleep 5; done"
    ```
 
 With `external: true`, Compose refuses to start when a name is wrong instead of
 creating an empty volume.
+
+## While the app starts
+
+A start can take minutes when the release updates the database. The app
+answers at once: a page that a browser opens or refreshes shows "Updating the
+database" with the step that runs, and opens the app by itself when the start
+is done. A tab left open from the release before shows that page the next time
+it is refreshed. API calls answer 503 with `Retry-After`, and
+`GET /api/startup` returns the step.
+
+Until the start is done, `/api/health` answers `"status": "starting"`. When the
+container runs alone, as in an update with downtime or a plain
+`docker compose up -d`, it answers 200, so a proxy that sends requests only to
+healthy containers, such as the Traefik recipe in [Reverse Proxy](Reverse_Proxy.md),
+shows the page too, once Docker's first health check passes a few seconds after
+the start. While another container of the app still runs, as in an update without
+downtime, it answers 503, so `docker rollout` keeps sending requests to the
+running container until the new one is ready. Containers of one install tell
+this from a lock in the shared `/app/data` volume, so they must share it, as the
+shipped `docker-compose.yml` does, and a 2.9 container, which has no such lock,
+must be stopped before 3.0 starts. A container that starts while another holds
+the lock checks again once its database update is done. To know that the app has
+started, check for `"status": "healthy"` rather than for HTTP 200.
+
+A start that fails ends the process with an error, and the restart policy
+starts it again. Meanwhile the page says that it waits for the app; the app's
+log says why.
 
 ## Update without downtime
 
@@ -239,10 +268,11 @@ NEW=X.Y.Z
 docker pull "ghcr.io/shlomiporush/mailcow-logs-viewer:$NEW" &&
   sed -i "s/^VERSION=.*/VERSION=$NEW/" .env &&
   docker compose stop app &&
-  docker compose up -d --wait --wait-timeout 300 app
+  docker compose up -d app &&
+  timeout 900 sh -c "until docker compose exec -T app curl -fs http://localhost:8080/api/health | grep -q '\"healthy\"'; do sleep 5; done"
 ```
 
-The command ends when the new container is healthy. To go back, run it again
+The command ends when the new release has started, after its database update. To go back, run it again
 with the version that ran before. An older release starts on a database that a
 newer one migrated, but going back past a revision with `downtime = True` needs
 the database backup from before the update.

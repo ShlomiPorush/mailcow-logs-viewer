@@ -8,8 +8,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const FRONTEND = path.join(ROOT, 'frontend');
 const BASELINE = path.join(ROOT, '.github', 'tests', 'ui-inventory.baseline.json');
 
-// Standalone files that are not part of the SPA.
-const IGNORED_FILES = new Set(['login.html']);
+const IGNORED_FILES = new Set(['login.html', 'updating.html']);
 
 // Names an inline handler may use without the frontend defining them.
 const BUILTINS = new Set([

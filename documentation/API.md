@@ -58,7 +58,7 @@ What applies to every endpoint:
 
 Basic authentication (`BASIC_AUTH_ENABLED`), OAuth2/OIDC (`OAUTH2_ENABLED`), or both. With both off (the default), no endpoint needs credentials.
 
-Public endpoints: `GET /api/health`, `GET /api/info`, `GET /api/auth/provider-info`, `GET /login`, `GET /api/auth/login` and `GET /api/auth/callback`. `POST /api/auth/session` and `POST /api/auth/activity` check credentials themselves. Every other `/api/*` endpoint is protected, including `GET /api/auth/verify`.
+Public endpoints: `GET /api/health`, `GET /api/startup`, `GET /api/info`, `GET /api/auth/provider-info`, `GET /login`, `GET /api/auth/login` and `GET /api/auth/callback`. `POST /api/auth/session` and `POST /api/auth/activity` check credentials themselves. Every other `/api/*` endpoint is protected, including `GET /api/auth/verify`.
 
 ### Authentication Methods
 
@@ -147,7 +147,15 @@ A failed mailcow API call, usually `{ "detail": "mailcow did not answer. Try aga
 
 ### GET /health
 
-Public. Returns 200 with `{ "status": "healthy", "database": "connected" }`, or 503 with `"unhealthy"` and `"disconnected"` when the database check fails.
+Public. Returns 200 with `{ "status": "healthy", "database": "connected" }`, or 503 with `"unhealthy"` and `"disconnected"` when the database check fails. Until the app has started, it returns `{ "status": "starting", "database": "not checked" }`: with 200 while this container runs alone, so a proxy that follows the health check shows the update page, and with 503 while another container of the app still runs, so an update without downtime keeps sending requests to that one.
+
+---
+
+### GET /startup
+
+Public. While the app starts, it returns the step that runs, such as `{ "state": "starting", "step": 17, "total": 22, "title": "Keep the last SOGo login of a mailbox." }`. `step` and `total` are null before and after the database update steps, and when the steps do not run in the expected order. Once the app has started, it returns `{ "state": "ready" }`.
+
+While the app starts, every other call answers 503: `/api/health` as above, other API and agent calls with `{ "detail": "The app is updating its database. Try again in a minute." }` and `Retry-After: 10`, pages (with `GET /api/auth/login` and `GET /api/auth/callback`) with the page that shows the step, and the live log WebSocket is refused.
 
 ---
 

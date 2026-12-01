@@ -520,7 +520,7 @@ def test_startup_does_not_ask_mailcow(mailcow, monkeypatch):
     import starlette.staticfiles as sf
     real_init = sf.StaticFiles.__init__
     monkeypatch.setattr(sf.StaticFiles, "__init__", lambda s, *a, **k: real_init(s, *a, **{**k, "check_dir": False}))
-    from app import main, migrations
+    from app import main, migrations, startup
     mailcow["answer"] = _raise(httpx.ConnectError)
     monkeypatch.setattr(settings._inner, "edit_settings_via_ui_enabled", False)
     monkeypatch.setattr(main, "init_db", lambda: None)
@@ -539,11 +539,18 @@ def test_startup_does_not_ask_mailcow(mailcow, monkeypatch):
         yield
     monkeypatch.setattr(main, "auth_store_maintenance", no_maintenance)
     monkeypatch.setattr(domains, "_server_ip_cache", None)
+    exits = []
+    monkeypatch.setattr(main.os, "_exit", exits.append)
+
+    async def started():
+        while not startup.is_ready() and not exits:
+            await asyncio.sleep(0.01)
 
     async def start():
         async with main.lifespan(main.app):
-            pass
+            await asyncio.wait_for(started(), 60)
     run(start())
+    assert exits == [] and startup.is_ready()
     assert mailcow["requests"] == []
 
 
