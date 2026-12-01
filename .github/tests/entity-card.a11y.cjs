@@ -161,14 +161,26 @@ test('a source that is off or failed says so, never zero', async () => {
     answer(w, 0, ipCard('198.51.100.23', {
         dmarc: { state: 'disabled', disabled: true, reason: 'The DMARC & TLS feature is turned off.' },
         security: { state: 'error', reason: 'Could not read the security events. The details are in the container log.' },
+        messages: ok({ count: 2, items: [], trend: { unit: 'day', start: range.start, count: [0, 1, 0, 0, 1, 0, 0] } }),
     }));
     await settle(w);
     const content = w.document.getElementById('entity-card-content');
-    const tile = label => [...content.querySelectorAll('.ui-st-card')].find(t => t.querySelector('.ui-st-card-label').textContent.startsWith(label));
-    assert.match(tile('DMARC reports').textContent, /Disabled in Settings/);
-    assert.match(tile('DMARC reports').textContent, /turned off/);
-    assert.match(tile('Security events').textContent, /Could not be read/);
-    assert.doesNotMatch(tile('Security events').querySelector('b').textContent, /\d/);
+    const facts = [...w.document.querySelectorAll('#entity-card-header .ui-ent-who > span')];
+    const fact = label => facts.find(s => s.textContent === label).nextElementSibling;
+    assert.match(fact('DMARC').textContent, /Disabled in Settings/);
+    const legend = [...content.querySelectorAll('.ui-ent-legend > span')].find(s => s.textContent.startsWith('Failed logins'));
+    assert.match(legend.textContent, /Could not be read/);
+    assert.doesNotMatch(legend.textContent, /\d/);
+    assert.equal(content.querySelectorAll('.ui-ent-chart path').length, 1, 'only the messages are drawn');
+    const plot = content.querySelector('.ui-ent-plot');
+    const tip = plot.querySelector('[role="tooltip"]');
+    plot.dispatchEvent(new w.MouseEvent('pointermove', { bubbles: true, clientX: 0 }));
+    assert.ok(!tip.hidden, 'hovering the chart shows its tooltip');
+    assert.match(tip.textContent, /Messages 0/);
+    assert.equal(plot.querySelectorAll('.ui-ent-dot').length, 1, 'a dot on the line of the day');
+    plot.dispatchEvent(new w.MouseEvent('pointerleave', { clientX: 0 }));
+    assert.ok(tip.hidden, 'leaving the chart hides it');
+    assert.equal(plot.querySelectorAll('.ui-ent-dot').length, 0);
     const tabs = w.document.getElementById('entity-card-tabs').textContent;
     assert.match(tabs, /DMARC\s*Off/);
     assert.match(tabs, /Security\s*Error/);

@@ -359,3 +359,42 @@ def test_default_range_is_the_last_seven_days(client):
 
 def test_missing_value_is_422(client):
     assert client.get("/api/entities/domain").status_code == 422
+
+
+def _slot(card, at):
+    start = datetime.fromisoformat(card["range"]["start"].replace("Z", ""))
+    trend = card["sources"]["messages"]["trend"]
+    return int((at - start).total_seconds() // (3600 if trend["unit"] == "hour" else 86400))
+
+
+def test_message_trend_adds_up_to_the_counts_in_the_slot_of_the_message(client):
+    card = _card(client, "address", ANN)
+    messages = card["sources"]["messages"]
+    trend = messages["trend"]
+    assert trend["unit"] == "day" and trend["start"] == card["range"]["start"]
+    assert len(trend["count"]) == 20
+    for name in ("count", "sent", "received"):
+        assert sum(trend[name]) == messages[name] > 0
+        assert [i for i, n in enumerate(trend[name]) if n] == [_slot(card, AT)]
+
+
+def test_a_message_with_two_deliveries_counts_once_in_the_trend(client):
+    messages = _card(client, "ip", IP)["sources"]["messages"]
+    assert sum(messages["trend"]["count"]) == messages["count"] == 1
+
+
+def test_security_trend_adds_up_to_the_events_and_failed_logins(client):
+    card = _card(client, "ip", IP)
+    security = card["sources"]["security"]
+    trend = security["trend"]
+    assert sum(trend["events"]) == security["events"] == 4
+    assert sum(trend["rule_matches"]) == security["rule_matches"] == 2
+    assert [i for i, n in enumerate(trend["events"]) if n] == [_slot(card, AT + timedelta(minutes=20))]
+
+
+def test_a_range_of_two_days_or_less_counts_per_hour(client):
+    card = _card(client, "address", ANN, start_date="2020-03-10T00:00:00Z", end_date="2020-03-11T00:00:00Z")
+    trend = card["sources"]["messages"]["trend"]
+    assert trend["unit"] == "hour" and len(trend["count"]) == 24
+    assert trend["sent"][12] == 1 and sum(trend["sent"]) == 1
+    assert card["sources"]["security"]["trend"]["unit"] == "hour"
