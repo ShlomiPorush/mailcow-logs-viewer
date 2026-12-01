@@ -376,7 +376,8 @@ class Traffic:
                 self.brute_force(batch, when())
             if self.rng.random() < 0.2 * weight * frac:
                 self.rate_limited(batch, when())
-            for _ in range(self._poisson(noise_per_minute * 60 * frac)):
+            connections = self._poisson(noise_per_minute * 60 * frac)
+            for _ in range(max(connections, 1) if noise_per_minute else connections):
                 self.connection_noise(batch, when())
             hour += 3600
         if end - start > 86400:
