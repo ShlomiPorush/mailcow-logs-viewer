@@ -556,7 +556,10 @@ def get_messages_without_message_id(
                    end=end_date if isinstance(end_date, datetime) else None,
                    search=search if isinstance(search, str) else None)
     try:
-        total = no_message_id.count(db, **filters)
+        if since:
+            total, by_time = no_message_id.counts_since(db, since_ranges(since), **filters)
+        else:
+            total = no_message_id.count(db, **filters)
         found, more = no_message_id.page(db, limit=limit, order=order, cursor=after, **filters)
         instances = no_message_id.instance_lines(db, found)
         rows = [no_message_id.summary(anchor, instances[anchor.id][1], instances[anchor.id][0], format_datetime_utc)
@@ -568,9 +571,6 @@ def get_messages_without_message_id(
             "next_cursor": f"{last.time.isoformat()}|{last.id}" if more and last else None,
         }
         if since:
-            by_time = {"all": no_message_id.count(db, search=filters["search"])}
-            for name, start in since_ranges(since):
-                by_time[name] = no_message_id.count(db, start=start, search=filters["search"])
             result["time"] = by_time
         return result
     except Exception as e:

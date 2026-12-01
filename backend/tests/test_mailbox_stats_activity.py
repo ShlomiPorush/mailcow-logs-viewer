@@ -127,3 +127,20 @@ def test_the_repeated_hour_at_the_end_of_daylight_saving_is_two_slots(env, monke
     assert sent[buckets.index('2026-10-25T00:00:00Z')] == 1
     assert sent[buckets.index('2026-10-25T01:00:00Z')] == 1
     assert sum(sent) == 2
+
+
+def test_the_counts_and_the_activity_read_each_side_once(env):
+    from sqlalchemy import event
+    from app.database import engine
+    _leg(REMOTE, USER, datetime.utcnow() - timedelta(hours=3), 'inbound')
+    statements = []
+
+    def note(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(engine, 'before_cursor_execute', note)
+    try:
+        _page('7days')
+    finally:
+        event.remove(engine, 'before_cursor_execute', note)
+    assert len([s for s in statements if 'row_number()' in s]) == 2

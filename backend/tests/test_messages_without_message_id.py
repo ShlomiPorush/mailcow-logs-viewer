@@ -386,3 +386,22 @@ def test_a_geoip_fault_does_not_keep_the_message_from_opening(api, monkeypatch):
     assert response.status_code == 200, response.text
     client = response.json()['client']
     assert client['ip'] == '192.0.2.40' and client['country_code'] is None
+
+
+def test_the_total_and_the_time_ranges_are_counted_together(api):
+    from sqlalchemy import event
+    from app.database import engine
+    _ingest(*_message(_q(41), NOW))
+    since = [f'recent:{(NOW - timedelta(days=1)).isoformat()}', f'week:{(NOW - timedelta(days=7)).isoformat()}']
+    statements = []
+
+    def note(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(engine, 'before_cursor_execute', note)
+    try:
+        body = api.get('/api/messages/without-message-id', params={'search': MARK, 'limit': 1, 'since': since}).json()
+    finally:
+        event.remove(engine, 'before_cursor_execute', note)
+    assert body['total'] == 1 and body['time'] == {'all': 1, 'recent': 1, 'week': 1}
+    assert len([s for s in statements if 'count(' in s]) == 1
