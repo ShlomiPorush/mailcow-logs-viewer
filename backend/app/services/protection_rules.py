@@ -560,6 +560,7 @@ def _countries_of(ips: Iterable[str]) -> Set[str]:
 
 
 def _evaluate_breach(db: Session, context: ProtectionContext, rules: dict, now: datetime) -> List[ProtectionHit]:
+    from . import geoip_service
     br = rules["breach"]
     logins = _successful_logins(db, context)
     if not br["enabled"] or not logins:
@@ -570,6 +571,7 @@ def _evaluate_breach(db: Session, context: ProtectionContext, rules: dict, now: 
         if never_ban(login.ip, allow, context.protected_ips):
             continue
         reason = None
+        geo = geoip_service.lookup_ip(login.ip) if context.geoip else {}
         failures = sum(1 for line in db.query(NetfilterLog.ip, NetfilterLog.message).filter(
             NetfilterLog.ip == login.ip, NetfilterLog.time >= login.time - timedelta(minutes=br["window_minutes"]),
             NetfilterLog.time <= login.time,
@@ -577,7 +579,7 @@ def _evaluate_breach(db: Session, context: ProtectionContext, rules: dict, now: 
         if failures >= br["failures"]:
             reason = f"{login.username} logged in after {failures} failed tries from the same address"
         elif br["new_country"] and context.geoip:
-            current = _countries_of([login.ip])
+            current = {geo["country_code"]} if geo.get("country_code") else set()
             earlier_ips = set()
             for _, program, message in _in_pages(db.query(PostfixLog.id, PostfixLog.program, PostfixLog.message).filter(
                 PostfixLog.time >= login.time - timedelta(days=30), PostfixLog.time < login.time,
@@ -598,7 +600,8 @@ def _evaluate_breach(db: Session, context: ProtectionContext, rules: dict, now: 
         class _Line:
             pass
         line = _Line()
-        line.id, line.time, line.username, line.country_code, line.country_name = login.id, login.time, login.username, None, None
+        line.id, line.time, line.username = login.id, login.time, login.username
+        line.country_code, line.country_name = geo.get("country_code"), geo.get("country_name")
         hit, is_new = _upsert(db, login.ip, "breach", reason, [line], rules, now)
         if hit is not None and is_new:
             created.append(hit)
