@@ -16,7 +16,7 @@ You can now add users with their own access permissions. To help you troubleshoo
 Thanks to everyone who reported issues and suggested ideas along the way.
 
 > [!WARNING]
-> The first start of 3.0 updates the database before the app opens. On a large database this can take a few minutes, and the app's log shows each step.
+> The first start of 3.0 updates the database before the app opens. On a large database this can take a few minutes, and the app's log shows each step. Meanwhile the browser shows the step and opens the app when it is done.
 
 ### Added
 
