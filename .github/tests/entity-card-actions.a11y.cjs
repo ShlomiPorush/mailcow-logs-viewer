@@ -140,8 +140,19 @@ test('an action that does not apply, or whose source is off, is not offered', as
         suppression: turnedOff('Sync with Rspamd is off, so the suppression list is not shown here.'),
         messages: off('This address is excluded, so Messages does not keep or show its mail.'),
     }));
-    assert.deepEqual(acts(w), ['Show security events']);
+    assert.deepEqual(acts(w), [], 'not a mailbox here and nothing in Security');
+    assert.equal($(w, '#entity-tab-security'), null);
+    assert.equal($(w, '#entity-tab-devices'), null);
+    await openCard(w, 'address', 'ann@example.org', addressCard('ann@example.org', {
+        mailbox: ok({ local: false, mailbox: null, alias: null }),
+        suppression: turnedOff('Sync with Rspamd is off, so the suppression list is not shown here.'),
+        messages: off('This address is excluded, so Messages does not keep or show its mail.'),
+        security: ok({ events: 2, rule_matches: 2, bans: 0, unbans: 0, ips: 1, items: [] }),
+    }));
+    assert.deepEqual(acts(w), ['Show security events'], 'someone tried it as a login');
     assert.deepEqual(menu(w), []);
+    assert.ok($(w, '#entity-tab-security'));
+    assert.equal($(w, '#entity-tab-devices'), null);
     await openCard(w, 'address', 'bob@example.net', addressCard('bob@example.net', {
         suppression: ok({ entry: { active: true, reason: 'manual' }, domain_entry: null }),
         mailbox: { state: 'error', reason: 'Could not read the mailboxes.' },
