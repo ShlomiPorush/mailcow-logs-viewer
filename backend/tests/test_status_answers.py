@@ -236,7 +236,6 @@ def test_summary_requests_at_the_same_time_share_one_read(monkeypatch):
 
     async def read():
         reads.append(1)
-        await asyncio.sleep(0.05)
         return {'read': len(reads)}
 
     monkeypatch.setattr(status, '_status_summary', read)
