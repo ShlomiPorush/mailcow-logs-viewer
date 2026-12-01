@@ -95,7 +95,7 @@ def _column_listed(column, hidden):
 def _written_listed(column, hidden):
     obj = case((func.jsonb_typeof(column) == 'object', column), else_=cast(literal('{}'), JSONB))
     rows = func.jsonb_each_text(obj).table_valued('key', 'value').alias('written')
-    return exists(select(literal(1)).select_from(rows).where(_norm(rows.c.value).in_(hidden)))
+    return and_(column.isnot(None), exists(select(literal(1)).select_from(rows).where(_norm(rows.c.value).in_(hidden))))
 
 
 def correlation_visible(model=MessageCorrelation):

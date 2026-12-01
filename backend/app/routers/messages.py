@@ -439,25 +439,25 @@ def get_unified_messages(
             ).label("leg_rank")
         ).subquery()
 
-        total_before_filter = _count_messages(query)
-
         def in_order(columns):
             return (columns.sort_time.asc(), columns.leg_id.asc()) if order == "asc" \
                 else (desc(columns.sort_time), desc(columns.leg_id))
 
-        first_legs = select(legs.c.leg_id, legs.c.sort_time).where(
-            or_(legs.c.shares_message_id.is_(False), legs.c.leg_rank == 1))
+        first_legs = select(legs.c.leg_id, legs.c.sort_time, func.count().over().label("total")).where(
+            or_(legs.c.shares_message_id.is_(False), legs.c.leg_rank == 1)).subquery()
+        page_legs = select(first_legs)
         if after:
-            mark = tuple_(legs.c.sort_time, legs.c.leg_id)
-            first_legs = first_legs.where(mark > tuple_(*after) if order == "asc" else mark < tuple_(*after))
-        on_page = first_legs.order_by(*in_order(legs.c)).offset(
+            mark = tuple_(first_legs.c.sort_time, first_legs.c.leg_id)
+            page_legs = page_legs.where(mark > tuple_(*after) if order == "asc" else mark < tuple_(*after))
+        on_page = page_legs.order_by(*in_order(first_legs.c)).offset(
             0 if after else (page - 1) * limit).limit(limit + 1).subquery()
-        found = db.query(MessageCorrelation, on_page.c.sort_time).join(
+        found = db.query(MessageCorrelation, on_page.c.sort_time, on_page.c.total).join(
             on_page, MessageCorrelation.id == on_page.c.leg_id
         ).order_by(*in_order(on_page.c)).all()
+        total_before_filter = found[0][2] if found else _count_messages(query)
         more = len(found) > limit
         found = found[:limit]
-        messages = [msg for msg, _ in found]
+        messages = [row[0] for row in found]
 
         message_ids = {msg.message_id for msg in messages if msg.message_id}
         legs_of = {}
