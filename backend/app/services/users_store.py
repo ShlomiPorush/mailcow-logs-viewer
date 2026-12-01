@@ -23,8 +23,8 @@ USERNAME_RE = re.compile(r"[a-z0-9._@-]{1,64}")
 EMAIL_MAX = 320
 SIGN_IN_HASHES = threading.BoundedSemaphore(2)
 
-NO_ADMIN_LEFT = ("Basic Auth is off, so this change must leave you an admin who is signed in with OAuth2. "
-                 "Sign in with your provider as an admin, ask another admin, or turn on Basic Auth first.")
+NO_ADMIN_LEFT = ("The built-in admin cannot sign in now, so this change must leave you an admin. "
+                 "Ask another admin to make it, or turn on Basic Auth with a working username first.")
 STALE_USER = "Someone else changed this user. Reload and try again."
 STALE_DEFAULT = "Someone else changed the OAuth2 default access. Reload and try again."
 NO_VIEW = "Select View for at least one area."
@@ -92,35 +92,44 @@ class SignIn:
     env_name: str
     oauth2: bool
     trust: bool
+    basic_on: bool = False
 
     @property
-    def oauth2_only(self) -> bool:
-        return self.oauth2 and not self.basic
+    def needs_proven_admin(self) -> bool:
+        return not self.basic and (self.oauth2 or self.basic_on)
 
 
 def sign_in_now(source=None) -> SignIn:
     source = source or settings
     return SignIn(basic_admin_can_sign_in(source), env_admin_name(source), bool(source.is_oauth2_enabled),
-                  bool(source.oauth2_trust_unverified_email))
+                  bool(source.oauth2_trust_unverified_email), bool(source.is_basic_auth_enabled))
 
 
 def sign_in_readings(db: Session) -> Tuple[SignIn, SignIn]:
     return sign_in_now(build_settings(db)), sign_in_now()
 
 
+def _stays_admin(db: Session, principal, sign_in: SignIn) -> bool:
+    if principal is None:
+        return False
+    if principal.kind == "oauth2" and sign_in.oauth2:
+        try:
+            return access.oauth2_access(db, principal.email or "",
+                                        principal.email_unverified and not sign_in.trust)[0] == access.ADMIN
+        except access.AccessEnded:
+            return False
+    if principal.kind == "local" and sign_in.basic_on:
+        user = db.execute(text("SELECT access, disabled, auth_version, username_norm FROM users "
+                               "WHERE id = :id AND kind = 'local'"), {"id": principal.user_id}).first()
+        return bool(user and user.access == access.ADMIN and not user.disabled
+                    and user.auth_version == principal.auth_version and user.username_norm != sign_in.env_name)
+    return False
+
+
 def check_actor_stays_admin(db: Session, principal, readings) -> None:
     db.flush()
     for sign_in in readings:
-        if not sign_in.oauth2_only:
-            continue
-        level = None
-        if principal is not None and principal.kind == "oauth2":
-            try:
-                level = access.oauth2_access(db, principal.email or "",
-                                             principal.email_unverified and not sign_in.trust)[0]
-            except access.AccessEnded:
-                level = None
-        if level != access.ADMIN:
+        if sign_in.needs_proven_admin and not _stays_admin(db, principal, sign_in):
             db.rollback()
             raise UserError(409, NO_ADMIN_LEFT)
 

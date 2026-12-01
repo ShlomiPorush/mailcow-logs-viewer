@@ -1172,15 +1172,15 @@ def test_the_built_in_admin_name_must_work_for_basic_auth():
     from app.routers.settings import _admin_name_problem
     on = settings._inner.model_copy(update={"basic_auth_enabled": True, "auth_enabled": False, "auth_username": "admin"})
     named = lambda name: on.model_copy(update={"auth_username": name})
-    assert "colon" in _admin_name_problem({"auth_username": "ad:min"}, on, named("ad:min"))
-    assert "username" in _admin_name_problem({"auth_username": ""}, on, named(""))
-    assert _admin_name_problem({"auth_username": "root"}, on, named("root")) is None
+    assert "colon" in _admin_name_problem(on, named("ad:min"))
+    assert "username" in _admin_name_problem(on, named(""))
+    assert _admin_name_problem(on, named("root")) is None
     with_oauth2 = named("ad:min").model_copy(update={"oauth2_enabled": True})
-    assert _admin_name_problem({"app_title": "x"}, with_oauth2, with_oauth2) is None
-    assert "colon" in _admin_name_problem({"oauth2_enabled": False}, with_oauth2, named("ad:min").model_copy(update={"oauth2_enabled": False}))
+    assert _admin_name_problem(with_oauth2, with_oauth2) is None
+    assert "colon" in _admin_name_problem(with_oauth2, named("ad:min").model_copy(update={"oauth2_enabled": False}))
     off = on.model_copy(update={"basic_auth_enabled": False})
-    assert _admin_name_problem({"basic_auth_enabled": True}, off.model_copy(update={"auth_username": ""}), named(""))
-    assert _admin_name_problem({"auth_username": ""}, off, off.model_copy(update={"auth_username": ""})) is None
+    assert _admin_name_problem(off.model_copy(update={"auth_username": ""}), named(""))
+    assert _admin_name_problem(off, off.model_copy(update={"auth_username": ""})) is None
 
 
 def test_a_built_in_admin_basic_auth_cannot_use_does_not_count_as_a_way_in(people, refused_saves_only, monkeypatch):
@@ -1194,7 +1194,18 @@ def test_a_built_in_admin_basic_auth_cannot_use_does_not_count_as_a_way_in(peopl
     r = admin.put("/api/settings", json={"oauth2_enabled": False})
     assert r.status_code == 400 and "colon" in r.json()["detail"]
     assert needed(settings._inner, settings._inner.model_copy(update={"oauth2_client_id": "other"}))
-    assert users_store.sign_in_now().oauth2_only
+    assert users_store.sign_in_now().needs_proven_admin
+
+
+def test_while_the_built_in_admin_cannot_sign_in_a_local_admin_cannot_remove_their_own_admin(people, monkeypatch):
+    admin = _admin()
+    alice = _add(admin, "alice", "admin")
+    bob = _add(admin, "bob", "admin")
+    monkeypatch.setattr(settings._inner, "auth_username", "ad:min")
+    alice_client = _sign_in("alice")
+    r = _change(alice_client, alice, access="viewer")
+    assert r.status_code == 409 and r.json()["detail"] == users_store.NO_ADMIN_LEFT
+    assert _change(alice_client, bob, access="viewer").status_code == 200
 
 
 def test_the_list_says_what_each_preset_and_user_gets(people):

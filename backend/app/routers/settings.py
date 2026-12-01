@@ -316,9 +316,9 @@ def _validate_time_zone(allowed: Dict[str, Any], db: Session) -> None:
     raise HTTPException(status_code=400, detail=f"Unknown time zone: {zone}. Select a time zone from the list.")
 
 
-def _admin_name_problem(allowed: Dict[str, Any], before: Settings, after: Settings) -> Optional[str]:
+def _admin_name_problem(before: Settings, after: Settings) -> Optional[str]:
     if not after.is_basic_auth_enabled or basic_admin_can_sign_in(after) or (
-            after.is_oauth2_enabled and "auth_username" not in allowed and before.is_basic_auth_enabled):
+            after.is_oauth2_enabled and after.auth_username == before.auth_username and before.is_basic_auth_enabled):
         return None
     name = after.auth_username or ""
     if not name.strip():
@@ -975,7 +975,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
         _validate_agent_access(allowed, before)
         locked = get_env_locked_keys()
         after = before.model_copy(update={k: v for k, v in allowed.items() if k not in locked})
-        problem = sign_in_problem(after) or _admin_name_problem(allowed, before, after)
+        problem = sign_in_problem(after) or _admin_name_problem(before, after)
         if problem:
             raise HTTPException(status_code=400, detail=problem)
         tested = None
@@ -1174,7 +1174,7 @@ OAUTH2_LOCKED_OFF = "OAUTH2_ENABLED is set to false in the environment, so OAuth
 
 def _oauth2_candidate(before: Settings, body: Dict[str, Any]) -> Settings:
     allowed = {k: v for k, v in body.items()
-               if k in EDITABLE_SETTING_KEYS and (k.startswith("oauth2_") or k == "basic_auth_enabled")}
+               if k in EDITABLE_SETTING_KEYS and (k.startswith("oauth2_") or k in ("basic_auth_enabled", "auth_username"))}
     _normalize_booleans(allowed)
     _reject_moved_secrets(allowed, before)
     if allowed.get("oauth2_client_secret") == MASK_PLACEHOLDER:
@@ -1186,7 +1186,7 @@ def _oauth2_candidate(before: Settings, body: Dict[str, Any]) -> Settings:
 @router.post("/settings/test/oauth2", responses=documented(m.SignInTestStart, description="A started sign-in test; a test that fails before the provider sign-in is still 200, with ok false", errors={400: None, 403: None}))
 async def start_oauth2_test(body: Dict[str, Any], db: Session = Depends(get_db)):
     """
-    Start a sign-in test with the OAuth2 values and basic_auth_enabled in the body (the Settings form's values;
+    Start a sign-in test with the OAuth2 values, basic_auth_enabled and auth_username in the body (the Settings form's values;
     ******** keeps the stored client secret). With Basic Auth off, the tested account must get Admin.
     Open start_url in a new tab, then read GET /api/settings/test/oauth2/{test_id}.
     """

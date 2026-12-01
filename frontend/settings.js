@@ -308,7 +308,7 @@ function showOAuth2VerifyModal(payload, provider) {
             try {
                 const res = await authenticatedFetch('/api/settings/test/oauth2', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(Object.fromEntries(Object.entries(payload).filter(([key]) => key.startsWith('oauth2_') || key === 'basic_auth_enabled'))),
+                    body: JSON.stringify(Object.fromEntries(Object.entries(payload).filter(([key]) => key.startsWith('oauth2_') || key === 'basic_auth_enabled' || key === 'auth_username'))),
                 });
                 if (!res.ok) throw await responseError(res);
                 const started = await res.json();
