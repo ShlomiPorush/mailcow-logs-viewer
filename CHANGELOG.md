@@ -15,6 +15,9 @@ You can now add users with their own access permissions. To help you troubleshoo
 
 Thanks to everyone who reported issues and suggested ideas along the way.
 
+> [!WARNING]
+> The first start of 3.0 updates the database before the app opens. On a large database this can take a few minutes, and the app's log shows each step. Meanwhile the browser shows the step and opens the app when it is done.
+
 ### Added
 
 - **Users with their own access** - Add people under Settings > Users. Each person signs in with a password or through OAuth2 and gets a role: Admin, Operator, Viewer or Custom. People who already sign in through OAuth2 stay Admin until you change them. [#544](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/544), [#573](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/573). Thanks to [@mumsa5054-source](https://github.com/mumsa5054-source) and [@rglauco](https://github.com/rglauco).
