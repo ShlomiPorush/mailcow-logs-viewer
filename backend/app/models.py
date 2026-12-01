@@ -156,7 +156,7 @@ class MessageCorrelation(Base):
     dovecot_detail = Column(Text)
 
     is_complete = Column(Boolean, default=False, index=True)
-    shares_message_id = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    shares_message_id = Column(Boolean, nullable=False, server_default=text("false"))
     
     first_seen = Column(DateTime, index=True)
     last_seen = Column(DateTime)
@@ -187,7 +187,7 @@ def mark_shared_message_ids(session, _flush_context):
     shared = (select(legs.c.message_id).where(legs.c.message_id.in_(written))
               .group_by(legs.c.message_id).having(func.count() > 1))
     session.connection().execute(update(legs).where(legs.c.message_id.in_(shared), legs.c.shares_message_id.is_(False))
-                                 .values(shares_message_id=True))
+                                 .values(shares_message_id=True, updated_at=legs.c.updated_at))
 
 
 class DomainDNSCheck(Base):

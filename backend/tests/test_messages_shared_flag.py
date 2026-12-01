@@ -47,7 +47,7 @@ def _message_id():
     return f'<{uuid.uuid4().hex}@{MARKER}>'
 
 
-def _leg(message_id, minutes_ago=5, status='delivered', direction='inbound'):
+def _leg(message_id, minutes_ago=5, status='delivered'):
     from app.database import get_db_context
     from app.models import MessageCorrelation
     when = datetime.utcnow() - timedelta(minutes=minutes_ago)
@@ -55,18 +55,28 @@ def _leg(message_id, minutes_ago=5, status='delivered', direction='inbound'):
     with get_db_context() as db:
         db.add(MessageCorrelation(
             correlation_key=key, message_id=message_id, sender=f'sender@{MARKER}', recipient='rcpt@example.com',
-            subject='shared flag test', direction=direction, final_status=status, is_complete=True,
+            subject='shared flag test', direction='inbound', final_status=status, is_complete=True,
             first_seen=when, last_seen=when))
     return key
 
 
-def _flags(*keys):
+def _column(name, *keys, db=None):
     from app.database import get_db_context
     from app.models import MessageCorrelation
-    with get_db_context() as db:
-        rows = dict(db.query(MessageCorrelation.correlation_key, MessageCorrelation.shares_message_id)
+
+    def read(session):
+        return dict(session.query(MessageCorrelation.correlation_key, getattr(MessageCorrelation, name))
                     .filter(MessageCorrelation.correlation_key.in_(keys)).all())
+    if db is not None:
+        rows = read(db)
+    else:
+        with get_db_context() as session:
+            rows = read(session)
     return [rows[key] for key in keys]
+
+
+def _flags(*keys, db=None):
+    return _column('shares_message_id', *keys, db=db)
 
 
 def _listed(client, **params):
@@ -78,8 +88,10 @@ def test_a_second_delivery_marks_both(client):
     first = _leg(shared)
     alone = _leg(_message_id())
     assert _flags(first, alone) == [False, False]
+    stored_at = _column('updated_at', first)
     second = _leg(shared)
     assert _flags(first, second, alone) == [True, True, False]
+    assert _column('updated_at', first) == stored_at
 
 
 def test_a_message_id_filled_in_later_marks_both(client):
@@ -109,6 +121,7 @@ def test_a_rolled_back_delivery_marks_nothing(client):
         db.add(MessageCorrelation(correlation_key=uuid.uuid4().hex, message_id=shared, sender=f'sender@{MARKER}',
                                   first_seen=datetime.utcnow(), is_complete=True))
         db.flush()
+        assert _flags(first, db=db) == [True]
         db.rollback()
     finally:
         db.close()
@@ -161,7 +174,7 @@ def test_a_watermark_between_deliveries_keeps_the_earlier_one(client):
     shared = _message_id()
     first = _leg(shared, minutes_ago=6)
     watermark = _listed(client)['watermark']
-    _leg(shared, minutes_ago=4)
+    _leg(shared, minutes_ago=8)
     held = _listed(client, upto_id=watermark)
     assert held['total'] == 1 and [row['correlation_key'] for row in held['data']] == [first]
 
@@ -202,28 +215,29 @@ def _migration():
     return module
 
 
-def _run(step):
+def test_the_upgrade_marks_stored_deliveries_with_and_without_the_column(client):
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
     from app.database import engine
-    with engine.begin() as conn:
-        with Operations.context(MigrationContext.configure(conn)):
-            step()
-
-
-def test_the_upgrade_marks_stored_deliveries_and_runs_again_safely(client):
-    from app.database import engine
     revision = _migration()
     shared = _message_id()
-    first, second, alone, empty = _leg(shared), _leg(shared), _leg(_message_id()), _leg('')
-    with engine.begin() as conn:
-        conn.execute(text("UPDATE message_correlations SET shares_message_id = false WHERE sender LIKE :m"),
-                     {'m': f'%{MARKER}'})
-    try:
-        _run(revision.downgrade)
-        _run(revision.upgrade)
-        assert _flags(first, second, alone, empty) == [True, True, False, False]
-        _run(revision.upgrade)
-        assert _flags(first, second, alone, empty) == [True, True, False, False]
-    finally:
-        _run(revision.upgrade)
+    keys = [_leg(shared), _leg(shared), _leg(_message_id()), _leg('')]
+
+    def flags(conn):
+        rows = dict(conn.execute(text("SELECT correlation_key, shares_message_id FROM message_correlations "
+                                      "WHERE correlation_key = ANY(:keys)"), {'keys': keys}).all())
+        return [rows[key] for key in keys]
+
+    with engine.connect() as conn:
+        transaction = conn.begin()
+        try:
+            conn.execute(text("UPDATE message_correlations SET shares_message_id = false "
+                              "WHERE correlation_key = ANY(:keys)"), {'keys': keys})
+            with Operations.context(MigrationContext.configure(conn)):
+                revision.upgrade()
+                assert flags(conn) == [True, True, False, False]
+                revision.downgrade()
+                revision.upgrade()
+                assert flags(conn) == [True, True, False, False]
+        finally:
+            transaction.rollback()
