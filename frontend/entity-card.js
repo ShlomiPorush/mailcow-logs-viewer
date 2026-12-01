@@ -389,8 +389,8 @@ function entityCanAct(data, act) {
     const lists = src('lists');
     switch (act) {
         case 'messages': return on('messages');
-        case 'security': return on('security') && entityShows(data, 'security');
-        case 'dns': return data.kind === 'domain' && typeof gsOpenDomain === 'function';
+        case 'security': return on('security') && (entityOwn(data) || (entityOk(src('security')) && src('security').events > 0));
+        case 'dns': return data.kind === 'domain' && typeof showAlertDomain === 'function';
         case 'ban': return data.kind === 'ip' && on('lists') && entityRw() && userCan('security', 'write') && !(entityOk(lists) && lists.denylisted_as);
         case 'allow': return data.kind === 'ip' && on('lists') && entityRw() && userCan('security', 'write') && !(entityOk(lists) && lists.allowlisted_as);
         case 'rbl': return data.kind === 'ip' && entityOk(src('rbl')) && userCan('status', 'write');
@@ -474,7 +474,10 @@ async function entityCardAct(act, button) {
         case 'rbl':
             return entityCardCheckRbl();
         case 'dns':
-            return entityCardLeave(gsOpenDomain(value));
+            if (!(await navigateTo('domains'))) return;
+            closeEntityCard();
+            entityCardCloseViews();
+            return showAlertDomain(value);
         case 'mailbox': {
             const range = period.preset ? { preset: period.preset } : { startDay: period.startDay, endDay: period.endDay };
             return openMailboxFor(entityMailboxOf(data), { ...range, onMoved: () => { closeEntityCard(); entityCardCloseViews(); } });
@@ -730,7 +733,7 @@ function entityActivity(data) {
     const line = s => (s.src.trend && Array.isArray(s.src.trend[s.name]) ? s.src.trend[s.name] : []);
     const legend = series.map(s => `<span><i class="is-${s.tone}"></i><span class="ui-muted">${escapeHtml(s.label)}</span>${shown.includes(s) ? `<b>${entityNum(s.src[s.name])}</b>` : entityStateText(s.src)}</span>`).join('');
     const drawn = shown.filter(s => line(s).length > 1 && line(s).some(Boolean));
-    if (!drawn.length && shown.length < series.length) return `<section>${head}<div class="ui-ent-legend">${legend}</div></section>`;
+    if (!drawn.length && (shown.length < series.length || shown.some(s => Number(s.src[s.name]) > 0))) return `<section>${head}<div class="ui-ent-legend">${legend}</div></section>`;
     if (!drawn.length) {
         const nothing = data.kind === 'ip' ? `No messages or failed logins in ${range}.` : `No mail in ${range}.`;
         return `<section>${head}<div class="ui-ent-legend">${legend}</div><p class="ui-muted ui-ent-note">${escapeHtml(nothing)}</p></section>`;
@@ -749,9 +752,13 @@ function entityActivity(data) {
         const words = `${entitySlotText(trend.unit, at(i), false)}: ${series.filter(s => drawn.includes(s)).map(s => `${entityNum(line(s)[i])} ${s.label.toLowerCase()}`).join(', ')}`;
         return `<rect x="${Math.max(0, x(i) - step / 2).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}"><title>${escapeHtml(words)}</title></rect>`;
     }).join('');
+    const peaks = drawn.map(s => {
+        const top = Math.max(...line(s));
+        return `${s.label} per ${trend.unit}, highest ${entityNum(top)} on ${entitySlotText(trend.unit, at(line(s).indexOf(top)), false)}`;
+    }).join('; ');
     const ticks = [0, slots - 1].map(i => `<span>${escapeHtml(entitySlotText(trend.unit, at(i), true))}</span>`).join('');
     return `<section>${head}<div class="ui-ent-legend">${legend}</div>
-        <svg class="ui-ent-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line class="is-base" x1="0" y1="${H - pad}" x2="${W}" y2="${H - pad}"/>${paths}${hovers}</svg>
+        <svg class="ui-ent-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(peaks)}"><line class="is-base" x1="0" y1="${H - pad}" x2="${W}" y2="${H - pad}"/>${paths}${hovers}</svg>
         <div class="ui-ent-axis">${ticks}</div></section>`;
 }
 
