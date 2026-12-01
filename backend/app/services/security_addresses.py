@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
 import ipaddress
+import re
 
 from sqlalchemy import case, desc, distinct, func
 from sqlalchemy.orm import Session
@@ -14,16 +15,18 @@ from .netfilter_address import mailcowauth_failure
 LISTS = ("review", "banned")
 CACHE_SECONDS = 10
 
+_SMTP_PROBE = r'^\S+ matched rule id \d+ \((warning: non-SMTP command from |NOQUEUE: reject: RCPT from )'
 _NETFILTER_SERVICES = (
     ('SASL ', 'SMTP auth', True),
-    ('non-SMTP command', 'SMTP probe', False),
-    ('Protocol error', 'SMTP probe', False),
     ('imap-login', 'IMAP', True),
     ('pop3-login', 'POP3', True),
     ('managesieve-login', 'Sieve', True),
-    ('SOGo', 'SOGo', True),
+    ('might not have worked', 'SOGo', True),
+    ('passwd-file(', 'Master user', True),
+    ('Password mismatch', 'Master user', True),
     ('mailcow UI', 'mailcow UI', True),
     ('Rspamd UI', 'Rspamd UI', True),
+    ('"GET /SOGo/', 'SOGo', False),
 )
 
 
@@ -41,6 +44,8 @@ def netfilter_service(message: Optional[str]):
     if failure:
         return _MAILCOWAUTH_SERVICES.get(failure[1], _MAILCOWAUTH_OTHER), True
     text = message or ''
+    if re.match(_SMTP_PROBE, text):
+        return 'SMTP probe', False
     for needle, service, is_login in _NETFILTER_SERVICES:
         if needle in text:
             return service, is_login
@@ -100,9 +105,10 @@ def attempt_sources(db: Session, hours: int, now: Optional[datetime] = None) -> 
     text = NetfilterLog.message
     mailcowauth = [(text.op('~')(_mailcowauth_pattern(token)), name) for token, name in _MAILCOWAUTH_SERVICES.items()]
     mailcowauth.append((text.op('~')(_mailcowauth_pattern('[a-z0-9]*')), _MAILCOWAUTH_OTHER))
-    service = case(*mailcowauth, *[(text.like(f'%{needle}%'), name) for needle, name, _ in _NETFILTER_SERVICES],
-                   else_=None)
-    login = case(*[(condition, 1) for condition, _ in mailcowauth],
+    probe = text.op('~')(_SMTP_PROBE)
+    service = case(*mailcowauth, (probe, 'SMTP probe'),
+                   *[(text.like(f'%{needle}%'), name) for needle, name, _ in _NETFILTER_SERVICES], else_=None)
+    login = case(*[(condition, 1) for condition, _ in mailcowauth], (probe, 0),
                  *[(text.like(f'%{needle}%'), 1 if is_login else 0) for needle, _, is_login in _NETFILTER_SERVICES],
                  else_=0)
     rows = db.query(

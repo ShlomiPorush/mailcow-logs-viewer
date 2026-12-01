@@ -17,7 +17,7 @@ MARKER = f'nfauth-{uuid.uuid4().hex[:8]}'
 CLIENT = '198.51.100.61'
 CLIENT6 = '2001:db8:cafe::61'
 VICTIM = '192.0.2.99'
-IPS = [f'198.51.100.{n}' for n in range(70, 90)]
+IPS = [f'198.51.100.{n}' for n in range(70, 100)]
 TARGETS = [CLIENT, CLIENT6, VICTIM] + IPS
 
 
@@ -105,6 +105,21 @@ SERVICES = [
     (failed(CLIENT, 'two\nlines with service smtp', 'sieve'), 'Sieve', True),
     (sasl(CLIENT, 'a'), 'SMTP auth', True),
     (f'{CLIENT} matched rule id 4 (warning: non-SMTP command from unknown[{CLIENT}]: GET /)', 'SMTP probe', False),
+    (f'{CLIENT} matched rule id 4 (warning: non-SMTP command from unknown[{CLIENT}]: X SASL LOGIN imap-login '
+     'Password mismatch)', 'SMTP probe', False),
+    (f'{CLIENT} matched rule id 5 (NOQUEUE: reject: RCPT from [{CLIENT}]: 501 Protocol error mailcow UI)',
+     'SMTP probe', False),
+    (f'{CLIENT} matched rule id 3 (warning: unknown[{CLIENT}]: SASL LOGIN authentication failed: x, '
+     f'sasl_username=a (warning: non-SMTP command from x)', 'SMTP auth', True),
+    (f"{CLIENT} matched rule id 6 (SOGo[1]: [x] Login from '{CLIENT}' for user 'a' might not have worked - "
+     'password policy: 65535)', 'SOGo', True),
+    (f'{CLIENT} matched rule id 7 ({CLIENT} "GET /SOGo/so/a/Mail HTTP/1.1" 403 0)', 'SOGo', False),
+    (f'{CLIENT} matched rule id 8 (auth: passwd-file(a*b,{CLIENT},master,<x>): Password mismatch)',
+     'Master user', True),
+    (f'{CLIENT} matched rule id 8 (auth: passwd-file(a*b,{CLIENT},master): unknown user)', 'Master user', True),
+    (f'{CLIENT} matched rule id 8 (auth: static(a,{CLIENT},<x>): Password mismatch (SHA1 of given password: ab))',
+     'Master user', True),
+    (f'9 more attempts in the next 600 seconds until {CLIENT}/32 is banned', None, False),
     (f'{CLIENT} matched rule id 3 (MAILCOWAUTH: Login failed for user a with service imap from IP {CLIENT}) x',
      None, False),
 ]
