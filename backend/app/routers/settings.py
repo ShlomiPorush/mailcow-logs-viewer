@@ -383,9 +383,10 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
     """
     with_settings = caller_may(request, "settings", READ)
     try:
-        last_postfix = db.query(func.max(PostfixLog.created_at)).scalar()
-        last_rspamd = db.query(func.max(RspamdLog.created_at)).scalar()
-        last_netfilter = db.query(func.max(NetfilterLog.created_at)).scalar()
+        last_postfix, last_rspamd, last_netfilter = (
+            db.query(model.created_at).order_by(model.id.desc()).limit(1).scalar()
+            for model in (PostfixLog, RspamdLog, NetfilterLog)
+        )
         last_correlation = db.query(func.max(MessageCorrelation.updated_at)).scalar()
         
         from ..services.figures import linking_figure

@@ -148,39 +148,32 @@ def _representative_legs(db: Session, address_column, emails_lower: list,
     ).subquery()
 
 
-def get_bulk_message_counts(db: Session, emails: list, start_date: datetime, end_date: datetime) -> dict:
+def get_message_legs(db: Session, emails: list, start_date: datetime, end_date: datetime,
+                     with_activity: bool = True) -> dict:
+    emails_lower = list({e.lower() for e in emails})
+    legs_by_side = {'sent': [], 'received': []}
+    if not emails_lower:
+        return legs_by_side
+    for side, column in (('sent', MessageCorrelation.sender), ('received', MessageCorrelation.recipient)):
+        legs = _representative_legs(db, column, emails_lower, start_date, end_date)
+        grouped = [legs.c.email, legs.c.direction]
+        if side == 'sent':
+            grouped.append(legs.c.final_status)
+        if with_activity and _activity_unit(start_date, end_date) == 'hour':
+            grouped.append(func.date_trunc('hour', legs.c.first_seen).label('bucket'))
+        elif with_activity:
+            grouped.append(func.date(func.timezone(app_tz().key, func.timezone('UTC', legs.c.first_seen))).label('bucket'))
+        legs_by_side[side] = db.query(*grouped, func.count().label('cnt')).filter(
+            legs.c.leg_rank == 1).group_by(*grouped).all()
+    return legs_by_side
+
+
+def get_bulk_message_counts(legs_by_side: dict, emails: list) -> dict:
     if not emails:
         return {}
 
     emails_lower = list({e.lower() for e in emails})
-
-    sent_legs = _representative_legs(
-        db, MessageCorrelation.sender, emails_lower, start_date, end_date)
-    sent_rows = db.query(
-        sent_legs.c.email,
-        sent_legs.c.final_status,
-        sent_legs.c.direction,
-        func.count().label('cnt')
-    ).filter(
-        sent_legs.c.leg_rank == 1
-    ).group_by(
-        sent_legs.c.email,
-        sent_legs.c.final_status,
-        sent_legs.c.direction
-    ).all()
-
-    recv_legs = _representative_legs(
-        db, MessageCorrelation.recipient, emails_lower, start_date, end_date)
-    recv_rows = db.query(
-        recv_legs.c.email,
-        recv_legs.c.direction,
-        func.count().label('cnt')
-    ).filter(
-        recv_legs.c.leg_rank == 1
-    ).group_by(
-        recv_legs.c.email,
-        recv_legs.c.direction
-    ).all()
+    sent_rows, recv_rows = legs_by_side['sent'], legs_by_side['received']
 
     sent_data = {}
     dir_data_sent = {}
@@ -216,8 +209,12 @@ def get_bulk_message_counts(db: Session, emails: list, start_date: datetime, end
     return result
 
 
+def _activity_unit(start_date: datetime, end_date: datetime) -> str:
+    return 'hour' if end_date - start_date <= timedelta(days=2) else 'day'
+
+
 def _activity_buckets(start_date: datetime, end_date: datetime) -> tuple:
-    unit = 'hour' if end_date - start_date <= timedelta(days=2) else 'day'
+    unit = _activity_unit(start_date, end_date)
     buckets = []
     if unit == 'hour':
         cursor = utc_naive(start_date).replace(minute=0, second=0, microsecond=0)
@@ -233,7 +230,7 @@ def _activity_buckets(start_date: datetime, end_date: datetime) -> tuple:
     return unit, buckets
 
 
-def get_bulk_activity(db: Session, addresses_by_mailbox: dict, start_date: datetime, end_date: datetime) -> dict:
+def get_bulk_activity(legs_by_side: dict, addresses_by_mailbox: dict, start_date: datetime, end_date: datetime) -> dict:
     unit, buckets = _activity_buckets(start_date, end_date)
     owner = {}
     for mailbox, addresses in addresses_by_mailbox.items():
@@ -243,16 +240,8 @@ def get_bulk_activity(db: Session, addresses_by_mailbox: dict, start_date: datet
               for mailbox in addresses_by_mailbox}
     index = {bucket: i for i, bucket in enumerate(buckets)}
     if owner:
-        for side, column in (('sent', MessageCorrelation.sender), ('received', MessageCorrelation.recipient)):
-            legs = _representative_legs(db, column, list(owner), start_date, end_date)
-            if unit == 'hour':
-                bucket = func.date_trunc('hour', legs.c.first_seen)
-            else:
-                bucket = func.date(func.timezone(app_tz().key, func.timezone('UTC', legs.c.first_seen)))
-            rows = db.query(legs.c.email, bucket.label('bucket'), func.count().label('cnt')).filter(
-                legs.c.leg_rank == 1
-            ).group_by(legs.c.email, bucket).all()
-            for row in rows:
+        for side in ('sent', 'received'):
+            for row in legs_by_side[side]:
                 i = index.get(row.bucket)
                 mailbox = owner.get(row.email)
                 if i is not None and mailbox:
@@ -306,8 +295,9 @@ def get_mailbox_stats_summary(
         total_sent_failed = 0
         
         if all_local_emails:
+            emails = list(all_local_emails)
             per_email_counts = get_bulk_message_counts(
-                db, list(all_local_emails), parsed_start, parsed_end)
+                get_message_legs(db, emails, parsed_start, parsed_end, with_activity=False), emails)
             for counts in per_email_counts.values():
                 total_sent += counts['sent_total']
                 total_received += counts['received_total']
@@ -403,7 +393,8 @@ def get_all_mailbox_stats(
             domain_alias_addresses[mb.username] = variants
             all_emails.extend(variants)
         
-        bulk_counts = get_bulk_message_counts(db, all_emails, parsed_start, parsed_end)
+        legs_by_side = get_message_legs(db, all_emails, parsed_start, parsed_end)
+        bulk_counts = get_bulk_message_counts(legs_by_side, all_emails)
         
         result = []
         for mb in mailboxes:
@@ -518,7 +509,7 @@ def get_all_mailbox_stats(
         end_index = start_index + page_size
         paginated_result = result[start_index:end_index]
 
-        activity = get_bulk_activity(db, {
+        activity = get_bulk_activity(legs_by_side, {
             mb['username']: [mb['username']] + [a['alias_address'] for a in mb['aliases']]
             for mb in paginated_result
         }, parsed_start, parsed_end)

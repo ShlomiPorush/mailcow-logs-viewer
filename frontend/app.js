@@ -836,7 +836,7 @@ async function loadNavCounters() {
         off('dmarc', 'dmarc') ? null : get('/api/dmarc/insights'),
         off('', 'status') ? null : get('/api/status/summary'),
         off('blacklist', 'status') ? null : get('/api/blacklist/summary'),
-        off('', 'status') ? null : get('/api/settings/info'),
+        off('', 'status') ? null : get('/api/info'),
     ]);
 
     if (dashboard !== READ_FAILED) {
@@ -881,7 +881,7 @@ async function loadNavCounters() {
     if (pip && (problems.length || !unchecked)) pip.classList.toggle('hidden', problems.length === 0);
 
     const host = document.getElementById('ui-server-host');
-    const url = info && info.configuration ? info.configuration.mailcow_url : '';
+    const url = info && info.mailcow_url ? info.mailcow_url : '';
     if (host && url) {
         try { host.textContent = new URL(url).hostname; } catch (e) { host.textContent = url; }
     }

@@ -21,10 +21,11 @@ def _postgres_available() -> bool:
 
 def _cleanup():
     from app.database import get_db_context
-    from app.models import MessageCorrelation
+    from app.models import MessageCorrelation, RspamdLog
     with get_db_context() as db:
         db.query(MessageCorrelation).filter(
             MessageCorrelation.sender.like(f'%{MARKER}')).delete(synchronize_session=False)
+        db.query(RspamdLog).filter(RspamdLog.sender_smtp.like(f'%{MARKER}')).delete(synchronize_session=False)
         db.commit()
 
 
@@ -41,17 +42,23 @@ def client():
     _cleanup()
 
 
-def _add(status, direction, message_id=None, minutes_ago=5):
+def _add(status, direction, message_id=None, minutes_ago=5, scan=None):
     from app.database import get_db_context
-    from app.models import MessageCorrelation
+    from app.models import MessageCorrelation, RspamdLog
     when = datetime.utcnow() - timedelta(minutes=minutes_ago)
     key = uuid.uuid4().hex
     with get_db_context() as db:
+        scan_id = None
+        if scan is not None:
+            row = RspamdLog(time=when, sender_smtp=f'sender@{MARKER}', direction=direction, **scan)
+            db.add(row)
+            db.flush()
+            scan_id = row.id
         db.add(MessageCorrelation(
             correlation_key=key, message_id=message_id or f'<{key}@{MARKER}>',
             sender=f'sender@{MARKER}', recipient='rcpt@example.com', subject='facet test',
             direction=direction, final_status=status, is_complete=True,
-            first_seen=when, last_seen=when))
+            first_seen=when, last_seen=when, rspamd_log_id=scan_id))
         db.commit()
 
 
@@ -101,3 +108,41 @@ def test_time_ranges_are_counted(client):
     dated = client.get('/api/messages/facets', params={'sender': MARKER, 'since': since,
                                                        'start_date': (now - timedelta(days=1)).isoformat()}).json()
     assert dated['time']['all'] == 3
+
+
+def test_spam_counts_scanned_spam_and_the_spam_status(client):
+    login = f'login@{MARKER}'
+    _add('delivered', 'inbound', scan={'is_spam': True, 'user': login})
+    _add('spam', 'inbound')
+    _add('delivered', 'inbound', scan={'is_spam': False, 'user': login})
+
+    everyone = client.get('/api/messages/facets', params={'sender': MARKER}).json()
+    assert everyone['status']['all'] == 3 and everyone['status']['spam'] == 2 and everyone['status']['delivered'] == 2
+    signed_in = client.get('/api/messages/facets', params={'sender': MARKER, 'user': login}).json()
+    assert signed_in['status']['all'] == 2 and signed_in['status']['spam'] == 1
+
+    def listed(**params):
+        return client.get('/api/messages', params={'sender': MARKER, 'status': 'spam', **params}).json()['total']
+    assert listed() == 2
+    assert listed(user=login) == 1
+
+
+def test_facets_read_the_messages_once(client):
+    from sqlalchemy import event
+    from app.database import engine
+    _add('delivered', 'inbound')
+    statements = []
+
+    def note(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(engine, 'before_cursor_execute', note)
+    try:
+        now = datetime.utcnow()
+        client.get('/api/messages/facets', params={
+            'sender': MARKER, 'status': 'spam', 'direction': 'inbound',
+            'since': [f"day:{(now - timedelta(days=1)).isoformat()}Z", f"week:{(now - timedelta(days=7)).isoformat()}Z"],
+        })
+    finally:
+        event.remove(engine, 'before_cursor_execute', note)
+    assert len([s for s in statements if 'message_correlations' in s]) == 1

@@ -96,12 +96,16 @@ def flow(db: Session, start: datetime, end: datetime, bucket: str, edges: List[d
 
     for idx, total, spam in db.query(
         bk.c.idx, func.count(RspamdLog.id), func.count().filter(RspamdLog.is_spam.is_(True)),
-    ).select_from(bk).join(RspamdLog, and_(RspamdLog.time >= bk.c.s, RspamdLog.time < bk.c.e)).group_by(bk.c.idx):
+    ).select_from(bk).join(RspamdLog, and_(RspamdLog.time >= bk.c.s, RspamdLog.time < bk.c.e)).filter(
+        RspamdLog.time >= lo, RspamdLog.time < hi,
+    ).group_by(bk.c.idx):
         out[idx].update(clean=total - spam, spam=spam)
     for idx, failures in db.query(
         bk.c.idx, func.count(NetfilterLog.id),
     ).select_from(bk).join(NetfilterLog, and_(NetfilterLog.time >= bk.c.s, NetfilterLog.time < bk.c.e,
-                                              NetfilterLog.rule_id == 3)).group_by(bk.c.idx):
+                                              NetfilterLog.rule_id == 3)).filter(
+        NetfilterLog.time >= lo, NetfilterLog.time < hi,
+    ).group_by(bk.c.idx):
         out[idx]["auth_failures"] = failures
 
     result = []
