@@ -590,7 +590,7 @@ def ip_summary(db: Session, ip: str, start: datetime, end: datetime,
     sources = {
         "messages": _run(db, None, "the messages", lambda: _messages_of_ip(db, ip, start, end)),
         "security": _run(db, "netfilter", "the security events",
-                         lambda: _security(db, _ip_spellings_match(NetfilterLog.ip, ip), start, end, with_ips=False)),
+                         lambda: _security(db, _ip_spellings_match(NetfilterLog.ip, ip), start, end, with_ips=False), snapshot=True),
         "lists": _run(db, "netfilter", "the Fail2ban lists", lambda: _lists(ip, read_fail2ban)),
         "protection": _run(db, "netfilter", "the protection catches", lambda: _protection_of_ip(db, ip, start, end),
                            snapshot=True),
@@ -617,7 +617,7 @@ def address_summary(db: Session, address: str, display: str, start: datetime, en
     sources = {
         "messages": messages,
         "security": _run(db, "netfilter", "the security events",
-                         lambda: _security(db, _netfilter_username(lowered(NetfilterLog.username)), start, end, with_ips=True)),
+                         lambda: _security(db, _netfilter_username(lowered(NetfilterLog.username)), start, end, with_ips=True), snapshot=True),
         "protection": _run(db, "netfilter", "the protection catches",
                            lambda: _protection(db, _usernames_match(lambda v: func.lower(v).in_(forms)), start, end)),
         "devices": _run(db, "devices", "the devices", lambda: _devices(db, lowered(EasDevice.username), start, end)),
@@ -638,7 +638,7 @@ def domain_summary(db: Session, domain: str, start: datetime, end: datetime) -> 
             db, _domain_match(MessageCorrelation.sender, domain), _domain_match(MessageCorrelation.recipient, domain),
             start, end)),
         "security": _run(db, "netfilter", "the security events", lambda: _security(
-            db, _netfilter_username(_domain_match(NetfilterLog.username, domain)), start, end, with_ips=True)),
+            db, _netfilter_username(_domain_match(NetfilterLog.username, domain)), start, end, with_ips=True), snapshot=True),
         "protection": _run(db, "netfilter", "the protection catches", lambda: _protection(
             db, _usernames_match(lambda v: or_(*[_like_suffix(v, f) for f in forms])), start, end)),
         "devices": _run(db, "devices", "the devices",
