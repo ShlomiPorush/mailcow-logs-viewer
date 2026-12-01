@@ -192,8 +192,10 @@ async function loadDmarcSettings() {
 
 function dmarcLoadControls() {
     const loads = [loadDmarcImapStatus(), loadDmarcSettings()];
-    const seq = dmarcLoadSeq;
-    if (!dmarcState.domains && dmarcState.currentView !== 'domains') dmarcGet('/api/dmarc/domains').then(list => { if (seq === dmarcLoadSeq) dmarcUpdateManageButton(list.domains || []); }).catch(() => {});
+    if (!dmarcState.domains && dmarcState.currentView !== 'domains') {
+        const seq = dmarcLoadSeq;
+        dmarcGet('/api/dmarc/domains').then(list => { if (seq === dmarcLoadSeq) dmarcUpdateManageButton(list.domains || []); }).catch(() => {});
+    }
     return Promise.all(loads).then(updateDmarcControls);
 }
 
