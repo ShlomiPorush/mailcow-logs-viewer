@@ -241,7 +241,7 @@ function entityCardFacts(data) {
         const seen = entityCardSeen(data);
         if (seen) facts.push(['Seen', seen]);
     } else {
-        const hosted = data.hosted === true ? 'This mailcow' : data.hosted === false ? 'Elsewhere' : '<span class="ui-muted">Not known yet</span>';
+        const hosted = data.hosted === true ? 'This server' : data.hosted === false ? 'External' : '<span class="ui-muted">Not known yet</span>';
         facts.push(['Hosted', hosted]);
         if (data.display && data.value && data.display !== data.value) facts.push(['ASCII', `<span class="ui-mono">${escapeHtml(data.value)}</span>`]);
     }
@@ -285,10 +285,10 @@ function entityCardVerdict(data) {
             return { tone: suppressed ? 'warn' : active ? 'ok' : 'warn', text, note: supNote };
         }
         if (entityOk(mailbox) && mailbox.alias) {
-            return { tone: suppressed ? 'warn' : 'info', text: mailbox.alias.active === false ? 'Inactive alias' : 'Alias on this mailcow', note: supNote };
+            return { tone: suppressed ? 'warn' : 'info', text: mailbox.alias.active === false ? 'Inactive alias' : 'Alias on this server', note: supNote };
         }
         if (!entityOk(mailbox) && data.hosted_domain !== false) return { tone: 'info', text: 'Mailbox not known', note: [mailbox.reason, supNote].filter(Boolean).join(' ') };
-        const text = data.hosted_domain === true ? 'Not a mailbox here' : data.hosted_domain === false ? 'Outside address' : 'Address';
+        const text = data.hosted_domain === true ? 'Not a mailbox here' : data.hosted_domain === false ? 'External address' : 'Address';
         return { tone: suppressed ? 'warn' : 'info', text, note: supNote };
     }
     const suppression = entitySrc(data, 'suppression');
@@ -296,9 +296,9 @@ function entityCardVerdict(data) {
     if (suppressed) return { tone: 'warn', text: 'Domain on the suppression list', note: 'Mail to its addresses is not sent.' };
     if (data.hosted === true) {
         const boxes = entitySrc(data, 'mailboxes');
-        return { tone: 'ok', text: 'Hosted on this mailcow', note: entityOk(boxes) ? `${uiCountLabel(boxes.mailboxes, 'mailbox', 'mailboxes')}, ${entityNum(boxes.aliases)} aliases.` : '' };
+        return { tone: 'ok', text: 'Hosted on this server', note: entityOk(boxes) ? `${uiCountLabel(boxes.mailboxes, 'mailbox', 'mailboxes')}, ${entityNum(boxes.aliases)} aliases.` : '' };
     }
-    return { tone: 'info', text: data.hosted === false ? 'Outside domain' : 'Domain', note: '' };
+    return { tone: 'info', text: data.hosted === false ? 'External domain' : 'Domain', note: '' };
 }
 
 let entityRwAsked = false;

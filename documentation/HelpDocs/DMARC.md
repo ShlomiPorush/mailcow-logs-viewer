@@ -11,7 +11,7 @@ The main report views cover the last 30 days; day views cover their selected day
 
 **Domains with reports** counts every domain that has a DMARC or TLS report. **Enforced (quarantine or reject)** counts the domains that publish a DMARC policy that acts on failing mail.
 
-In the domain table, **Not on server** marks a domain that is not an active domain or alias domain on this mailcow server, for example a domain you removed from mailcow that still has reports. **Not checked** means the domain's DNS has not been checked yet. A domain with only TLS reports shows `-` under **Messages** and **Passed DMARC**. **Encrypted** is the share of TLS sessions to the domain that succeeded. **Failing senders** counts the sending addresses that failed DMARC for most of their mail. Records come from [Domains](Domains.md) DNS checks, or a page-load lookup for domains outside those checks.
+In the domain table, **Not on server** marks a domain that is not an active domain or alias domain on this server, for example a domain you removed from mailcow that still has reports. **Not checked** means the domain's DNS has not been checked yet. A domain with only TLS reports shows `-` under **Messages** and **Passed DMARC**. **Encrypted** is the share of TLS sessions to the domain that succeeded. **Failing senders** counts the sending addresses that failed DMARC for most of their mail. Records come from [Domains](Domains.md) DNS checks, or a page-load lookup for domains outside those checks.
 
 ### To do
 

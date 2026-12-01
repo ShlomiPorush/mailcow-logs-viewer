@@ -1777,7 +1777,7 @@ Every domain with DMARC or TLS reports, newest `last_report` first, with 30-day 
 - `tls_rpt_status`: result of the last stored DNS check of the TLS-RPT record, or null when not checked. Scheduled DNS checks run every 6 hours for active mailcow domains and their alias domains.
 - `dmarc_record` and `tls_rpt_record`: from the stored DNS check, or looked up live for a domain without one (a domain not in mailcow). `checked` is false when the record could not be read; `policy` is set when a DMARC record was found.
 - `failing_sources`: source IPs that failed DMARC for most of their mail in the last 30 days.
-- `on_mailcow`: whether the domain is an active domain or alias domain on this mailcow server, null while the server's domains are not known yet. Read on every request, not cached.
+- `on_mailcow`: whether the domain is an active domain or alias domain on this server, null while the server's domains are not known yet. Read on every request, not cached.
 - `daily`: messages per day across every domain in the last 30 days.
 
 The list is cached for 5 minutes. Uploads, IMAP imports, deletions, retention cleanup and `POST /api/dmarc/cache/clear` clear it sooner.

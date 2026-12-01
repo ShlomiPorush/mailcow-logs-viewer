@@ -503,7 +503,7 @@ var SETTINGS_FIELD_HELP = {
     blacklist_dns_servers: 'Spamhaus rejects queries from public resolvers such as Google, Cloudflare and Quad9. Separate resolvers with commas. Leave empty to use the container resolver.',
     blacklist_source_transports: 'Checks the public IPs of active mailcow transports. Each next hop is resolved to all its public IPv4 addresses, so relay pools with several addresses are covered.',
     blacklist_source_relayhosts: 'Checks the public IPs of active mailcow relayhosts (sender-dependent transports).',
-    blacklist_source_manual_hosts: 'Accepts IP addresses and hostnames. A hostname covers its public IPv4 addresses, so enter IPv6 addresses directly. These are checked in addition to the sources above and can be hosts unrelated to this mailcow server.',
+    blacklist_source_manual_hosts: 'Accepts IP addresses and hostnames. A hostname covers its public IPv4 addresses, so enter IPv6 addresses directly. These are checked in addition to the sources above and can be hosts unrelated to this server.',
 
     domain_spf_source_transports: "Checks the public IPs of active mailcow transports against each domain's SPF record. Turn on when mail leaves through transports whose IPs must be in your SPF records.",
     domain_spf_source_relayhosts: "Checks the public IPs of active mailcow relayhosts against each domain's SPF record.",
@@ -637,7 +637,7 @@ var SETTINGS_FIELD_HELP = {
         'The app does not automatically block mail to these domains or delete mail waiting to be sent to them.',
         'If a message also goes to one of these domains, the whole message stays.',
         'Enter example.com to protect that domain. Mail to sub.example.com is not covered.',
-        'The app always ignores domains hosted on this mailcow, including alias domains. This setting does not remove existing blocks or stop you from adding blocks by hand.',
+        'The app always ignores domains hosted on this server, including alias domains. This setting does not remove existing blocks or stop you from adding blocks by hand.',
     ],
     quarantine_rules_max_actions: 'The most messages Auto-Rules can release or delete in one run. This prevents mass processing from a rule that is too broad.',
     quarantine_rules_interval: 'Lower values react faster to new quarantine items. Higher values add less load on mailcow.',
