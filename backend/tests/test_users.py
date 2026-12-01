@@ -1174,6 +1174,7 @@ def test_the_built_in_admin_name_must_work_for_basic_auth():
     named = lambda name: on.model_copy(update={"auth_username": name})
     assert "colon" in _admin_name_problem(on, named("ad:min"))
     assert "username" in _admin_name_problem(on, named(""))
+    assert "line breaks" in _admin_name_problem(on, named("ad" + chr(10) + "min"))
     assert _admin_name_problem(on, named("root")) is None
     with_oauth2 = named("ad:min").model_copy(update={"oauth2_enabled": True})
     assert _admin_name_problem(with_oauth2, with_oauth2) is None

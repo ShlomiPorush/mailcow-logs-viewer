@@ -232,12 +232,12 @@ def prepare_app() -> None:
     except Exception as e:
         logger.error(f"Failed to initialize database or load the stored settings: {e}")
         if isinstance(e, StoredSecretRefused):
-            logger.error(start_hint(settings))
+            logger.critical(start_hint(settings))
         raise
 
     problem = sign_in_problem(settings)
     if problem:
-        logger.error(f"{problem} {start_hint(settings)}")
+        logger.critical(f"{problem} {start_hint(settings)}")
         raise SettingsLoadError(problem)
 
     logger.info(f"Configuration: {settings.fetch_interval}s interval, {settings.retention_days}d retention")

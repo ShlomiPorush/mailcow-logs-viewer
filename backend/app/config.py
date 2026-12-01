@@ -98,7 +98,7 @@ def _secret_setting_message(key: str, problem: str) -> str:
 
 def basic_admin_can_sign_in(source: Any) -> bool:
     name = source.auth_username or ""
-    return bool(source.is_basic_auth_enabled and name.strip() and ":" not in name)
+    return bool(source.is_basic_auth_enabled and name.strip() and ":" not in name and name.isprintable())
 
 
 def sign_in_problem(source: Any) -> Optional[str]:

@@ -168,7 +168,7 @@ A variable set in `.env` always wins over the value saved in the app. After you 
 If you lock yourself out, or the app does not start because of its sign-in settings:
 
 1. Stop the app: `docker compose stop app`.
-2. Run `docker compose run --rm app python -m app.recover` and type a new password twice. The command turns on Basic Auth in the app's saved settings for the built-in admin and prints its username. If OAuth2 is on but cannot work, it turns OAuth2 off. It changes nothing in `.env`.
+2. Run `docker compose run --rm app python -m app.recover` and type a new password twice. The command turns on Basic Auth in the app's saved settings for the built-in admin and prints its username. If OAuth2 is on without a client secret, it turns OAuth2 off. It changes nothing in `.env`.
 3. Run `docker compose up -d`, sign in with that username and password, and fix the sign-in settings in **Settings** > **Authentication**.
 
 With `AUTH_PASSWORD` set in `.env`, the command asks for no password: it fixes the saved settings, and you sign in with the password from `.env`. With `SETTINGS_EDIT_VIA_UI_ENABLED` off, sign-in comes only from `.env`: fix it there and run `docker compose up -d`.

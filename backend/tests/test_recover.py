@@ -87,6 +87,13 @@ def test_a_name_basic_auth_cannot_use_is_replaced_by_a_free_one(stored):
     assert _saved().auth_username == "admin-2"
 
 
+def test_a_name_with_a_line_break_is_replaced(stored):
+    store, typed = stored
+    store({"basic_auth_enabled": True, "auth_username": "ad" + chr(10) + "min"})
+    typed(PASSWORD, PASSWORD)
+    assert recovery.recover()["name"] == "admin"
+
+
 def test_a_usable_name_is_kept(stored):
     store, typed = stored
     store({"basic_auth_enabled": True, "auth_username": "root"})

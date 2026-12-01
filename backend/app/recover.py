@@ -77,7 +77,7 @@ def recover() -> dict:
     if "basic_auth_enabled" in locked and not settings.is_basic_auth_enabled:
         raise Refused("BASIC_AUTH_ENABLED=false is set in the environment. Remove it to turn Basic Auth on here.")
     if "auth_username" in locked and not basic_admin_can_sign_in(settings.model_copy(update={"basic_auth_enabled": True})):
-        raise Refused("AUTH_USERNAME in the environment is empty or has a colon (:), which Basic Auth cannot use. "
+        raise Refused("AUTH_USERNAME in the environment is empty or has a colon (:) or a line break, which Basic Auth cannot use. "
                       "Change or remove it.")
     password = None if "auth_password" in locked else _ask_password(passwords.password_problem)
 
