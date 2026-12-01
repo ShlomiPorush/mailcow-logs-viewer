@@ -650,7 +650,7 @@ class Settings(BaseSettings):
     blacklist_source_manual_hosts: str = Field(
         default='',
         env='BLACKLIST_SOURCE_MANUAL_HOSTS',
-        description='Comma-separated IPv4/IPv6 addresses and hostnames to monitor on spam blacklists in addition to the sources above. May also be hosts unrelated to this mailcow server.'
+        description='Comma-separated IPv4/IPv6 addresses and hostnames to monitor on spam blacklists in addition to the sources above. May also be hosts unrelated to this server.'
     )
 
     domain_spf_source_server_ip: bool = Field(

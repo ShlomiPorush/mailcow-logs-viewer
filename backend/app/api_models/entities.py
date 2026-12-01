@@ -192,12 +192,12 @@ class AliasFacts(Fixed):
     address: str
     goto: Optional[str] = Field(description="Where it delivers, comma separated")
     primary_mailbox: Optional[str]
-    local_mailbox: Optional[str] = Field(description="The mailbox here the alias delivers to, as stored: primary_mailbox when it is a mailbox on this mailcow, else null")
+    local_mailbox: Optional[str] = Field(description="The mailbox here the alias delivers to, as stored: primary_mailbox when it is a mailbox on this server, else null")
     active: Optional[bool]
 
 
 class MailboxSource(Source):
-    local: bool = Field(None, description="A mailbox on this mailcow")
+    local: bool = Field(None, description="A mailbox on this server")
     mailbox: Optional[MailboxFacts] = None
     alias: Optional[AliasFacts] = None
 
@@ -276,7 +276,7 @@ class AddressCard(Fixed):
     value: str = Field(description="The address in lower case, its domain in ASCII")
     display: str = Field(description="The address as it was asked for")
     domain: str
-    hosted_domain: Optional[bool] = Field(description="Its domain is on this mailcow; null while that is not known")
+    hosted_domain: Optional[bool] = Field(description="Its domain is on this server; null while that is not known")
     excluded: bool = Field(description="One of the excluded addresses")
     range: Range
     sources: AddressSources
@@ -298,6 +298,6 @@ class DomainCard(Fixed):
     kind: str = Field(description="domain")
     value: str = Field(description="The domain in ASCII (IDNA), lower case, without a trailing dot")
     display: str = Field(description="The domain in Unicode when it is an IDN")
-    hosted: Optional[bool] = Field(description="On this mailcow; null while that is not known")
+    hosted: Optional[bool] = Field(description="On this server; null while that is not known")
     range: Range
     sources: DomainSources

@@ -439,7 +439,7 @@ async def get_domains_list():
     each with the state of its DMARC and TLS-RPT records and how many senders fail
     DMARC. The records come from the stored DNS checks; a domain that has none (one
     that is not a mailcow domain) is looked up live, once per cache period.
-    Each domain says whether it is a domain on this mailcow server (on_mailcow).
+    Each domain says whether it is a domain on this server (on_mailcow).
     """
     try:
         cache_key = get_dmarc_cache_key("domains_list")

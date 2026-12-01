@@ -145,7 +145,7 @@ class DmarcDomain(Fixed):
                                              "30 days")
     dmarc_record: DmarcRecordState = Field(description="From the stored DNS check, or looked up live without one")
     tls_rpt_record: RecordState = Field(description="As dmarc_record")
-    on_mailcow: Optional[bool] = Field(description="An active domain or alias domain on this mailcow server; null "
+    on_mailcow: Optional[bool] = Field(description="An active domain or alias domain on this server; null "
                                                    "while the server's domains are not known")
 
 
@@ -231,7 +231,7 @@ class DomainOverview(Fixed):
     totals: OverviewTotals
     dmarc_record: DmarcRecordCheck
     tls_rpt_record: TlsRptRecordCheck
-    on_mailcow: Optional[bool] = Field(description="An active domain or alias domain on this mailcow server; null "
+    on_mailcow: Optional[bool] = Field(description="An active domain or alias domain on this server; null "
                                                    "while the server's domains are not known")
 
 

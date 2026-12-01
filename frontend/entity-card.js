@@ -241,7 +241,7 @@ function entityCardFacts(data) {
         const seen = entityCardSeen(data);
         if (seen) facts.push(['Seen', seen]);
     } else {
-        const hosted = data.hosted === true ? 'This mailcow' : data.hosted === false ? 'Elsewhere' : '<span class="ui-muted">Not known yet</span>';
+        const hosted = data.hosted === true ? 'This server' : data.hosted === false ? 'External' : '<span class="ui-muted">Not known yet</span>';
         facts.push(['Hosted', hosted]);
         if (data.display && data.value && data.display !== data.value) facts.push(['ASCII', `<span class="ui-mono">${escapeHtml(data.value)}</span>`]);
     }
@@ -285,10 +285,10 @@ function entityCardVerdict(data) {
             return { tone: suppressed ? 'warn' : active ? 'ok' : 'warn', text, note: supNote };
         }
         if (entityOk(mailbox) && mailbox.alias) {
-            return { tone: suppressed ? 'warn' : 'info', text: mailbox.alias.active === false ? 'Inactive alias' : 'Alias on this mailcow', note: supNote };
+            return { tone: suppressed ? 'warn' : 'info', text: mailbox.alias.active === false ? 'Inactive alias' : 'Alias on this server', note: supNote };
         }
         if (!entityOk(mailbox) && data.hosted_domain !== false) return { tone: 'info', text: 'Mailbox not known', note: [mailbox.reason, supNote].filter(Boolean).join(' ') };
-        const text = data.hosted_domain === true ? 'Not a mailbox here' : data.hosted_domain === false ? 'Outside address' : 'Address';
+        const text = data.hosted_domain === true ? 'Not a mailbox here' : data.hosted_domain === false ? 'External address' : 'Address';
         return { tone: suppressed ? 'warn' : 'info', text, note: supNote };
     }
     const suppression = entitySrc(data, 'suppression');
@@ -296,9 +296,9 @@ function entityCardVerdict(data) {
     if (suppressed) return { tone: 'warn', text: 'Domain on the suppression list', note: 'Mail to its addresses is not sent.' };
     if (data.hosted === true) {
         const boxes = entitySrc(data, 'mailboxes');
-        return { tone: 'ok', text: 'Hosted on this mailcow', note: entityOk(boxes) ? `${uiCountLabel(boxes.mailboxes, 'mailbox', 'mailboxes')}, ${entityNum(boxes.aliases)} aliases.` : '' };
+        return { tone: 'ok', text: 'Hosted on this server', note: entityOk(boxes) ? `${uiCountLabel(boxes.mailboxes, 'mailbox', 'mailboxes')}, ${entityNum(boxes.aliases)} aliases.` : '' };
     }
-    return { tone: 'info', text: data.hosted === false ? 'Outside domain' : 'Domain', note: '' };
+    return { tone: 'info', text: data.hosted === false ? 'External domain' : 'Domain', note: '' };
 }
 
 let entityRwAsked = false;
@@ -638,18 +638,12 @@ function entityOverview(data) {
             entitySourceTile('DMARC reports', s('dmarc'), d => ({ value: entityNum(d.messages), note: d.reports ? `Messages in ${uiCountLabel(d.reports, 'report', 'reports')} for ${uiCountLabel(d.domains, 'domain', 'domains')}` : 'No report names it' }), 'dmarc'),
         ];
     } else if (data.kind === 'address') {
-        const supTile = entitySourceTile('Suppressions', s('suppression'), sup => {
-            if (sup.entry) return { value: sup.entry.active ? 'Suppressed' : 'Suppression ended', tone: sup.entry.active ? 'warn' : '', note: `<bdi>${escapeHtml(sup.entry.reason || sup.entry.source || '')}</bdi>` };
-            if (sup.domain_entry && sup.domain_entry.active) return { value: 'Domain suppressed', tone: 'warn', note: `${escapeHtml(sup.domain_entry.email)} is on the list` };
-            return { value: 'Not suppressed', note: 'Mail to it is sent' };
-        });
         tiles = [
-            entitySourceTile(`Sent, ${days}`, s('messages'), m => ({ value: entityNum(m.sent), note: 'Messages from it' }), 'messages'),
-            entitySourceTile(`Received, ${days}`, s('messages'), m => ({ value: entityNum(m.received), note: 'Messages to it' }), 'messages'),
+            entitySourceTile(`Sent, ${days}`, s('messages'), m => ({ value: entityNum(m.sent), note: 'From this address' }), 'messages'),
+            entitySourceTile(`Received, ${days}`, s('messages'), m => ({ value: entityNum(m.received), note: 'To this address' }), 'messages'),
             entitySourceTile(`Failed logins, ${days}`, s('security'), e => ({ value: entityNum(e.rule_matches), note: e.ips ? `From ${entityNum(e.ips)} ${e.ips === 1 ? 'address' : 'addresses'}` : 'None' }), 'security'),
             entitySourceTile('Devices', s('devices'), d => ({ value: entityNum(d.count), note: `Seen in ${entityRangeText(data)}` }), 'devices'),
             entitySourceTile('Protection catches', s('protection'), p => ({ value: entityNum(p.count), note: p.count ? `${entityNum(p.open)} open` : 'None' }), 'security'),
-            supTile,
         ];
     } else {
         tiles = [
@@ -667,9 +661,6 @@ function entityOverview(data) {
                 if (warnings) return { value: `${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`, tone: 'warn', note: when };
                 return { value: 'All good', note: when };
             }),
-            entitySourceTile('Suppressions', s('suppression'), sup => (sup.entry
-                ? { value: sup.entry.active ? 'Suppressed' : 'Suppression ended', tone: sup.entry.active ? 'warn' : '', note: `<bdi>${escapeHtml(sup.entry.reason || sup.entry.source || '')}</bdi>` }
-                : { value: 'Not suppressed', note: 'Mail to it is sent' })),
         ];
     }
     return `<div class="ui-md-stack"><div class="ui-st-cards ui-ent-tiles">${tiles.join('')}</div>${entityRecent(data)}</div>`;
