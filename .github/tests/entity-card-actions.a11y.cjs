@@ -428,6 +428,17 @@ test('without the Read-Write key Ban and Allow are locked, not hidden, and a lis
     assert.match($(w, '#entity-card-header').textContent, /ban state not known/);
 });
 
+test('a domain shows DMARC only when it has reports, hosted or not', async () => {
+    const w = page();
+    await openCard(w, 'domain', 'example.net', domainCard());
+    assert.equal($(w, '#entity-tab-dmarc'), null, 'a hosted domain without reports');
+    assert.doesNotMatch($(w, '#entity-card-header').textContent, /DMARC/);
+    const reported = ok({ reports: 2, messages: 10, dmarc_pass: 9, spf_pass: 9, dkim_pass: 8, sources: 1 });
+    await openCard(w, 'domain', 'example.net', { ...domainCard({ dmarc: reported }), hosted: false });
+    assert.ok($(w, '#entity-tab-dmarc'), 'an external domain whose reports come here');
+    assert.match($(w, '#entity-card-header').textContent, /90% of 10 messages passed/);
+});
+
 test('an open protection catch keeps the Security tab its row opens, and Check now shows the overview its result lands in', async () => {
     const w = page();
     await openCard(w, 'address', 'ann@example.org', addressCard('ann@example.org', {

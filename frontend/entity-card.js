@@ -264,10 +264,10 @@ function entityCardFacts(data) {
         }
         if (entityShows(data, 'dmarc')) {
             const dmarc = entitySrc(data, 'dmarc');
-            facts.push(['DMARC', !entityOk(dmarc) ? entityStateText(dmarc) : dmarc.messages
+            const shown = dmarc.messages
                 ? `${Math.round((Number(dmarc.dmarc_pass) || 0) * 100 / dmarc.messages)}% of ${uiCountLabel(dmarc.messages, 'message', 'messages')} passed`
-                : dmarc.reports ? `${uiCountLabel(dmarc.reports, 'report', 'reports')}, no messages`
-                : `<span class="ui-muted">No reports in ${escapeHtml(entityRangeText(data))}</span>`]);
+                : `${uiCountLabel(dmarc.reports, 'report', 'reports')}, no messages`;
+            facts.push(['DMARC', entityOk(dmarc) ? `<button type="button" class="ui-link-row ui-link" onclick="entityCardTab('dmarc')">${shown}</button>` : entityStateText(dmarc)]);
         }
         const dns = entitySrc(data, 'dns');
         if (entityOwn(data) && !entityOk(dns)) facts.push(['DNS', entityStateText(dns)]);
@@ -297,7 +297,8 @@ function entityShows(data, name) {
     const protection = entitySrc(data, 'protection');
     const some = (entityOk(src) && Number(count) > 0) || (name === 'security' && entityOk(protection) && Number(protection.count) > 0);
     if (data.kind === 'ip') return name === 'security' || some || (name === 'dmarc' && !entityOk(src));
-    if (name === 'dmarc' && data.kind !== 'domain') return false;
+    if (name === 'dmarc' && data.kind === 'domain') return some || src.state === 'error';
+    if (name === 'dmarc') return false;
     return entityOwn(data) || some;
 }
 
@@ -391,6 +392,7 @@ function entityCanAct(data, act) {
         case 'messages': return on('messages');
         case 'security': return on('security') && (entityOwn(data) || (entityOk(src('security')) && src('security').events > 0));
         case 'dns': return data.kind === 'domain' && typeof showAlertDomain === 'function';
+        case 'dmarc': return data.kind === 'domain';
         case 'ban': return data.kind === 'ip' && on('lists') && entityRw() && userCan('security', 'write') && !(entityOk(lists) && lists.denylisted_as);
         case 'allow': return data.kind === 'ip' && on('lists') && entityRw() && userCan('security', 'write') && !(entityOk(lists) && lists.allowlisted_as);
         case 'rbl': return data.kind === 'ip' && entityOk(src('rbl')) && userCan('status', 'write');
@@ -473,6 +475,8 @@ async function entityCardAct(act, button) {
             return;
         case 'rbl':
             return entityCardCheckRbl();
+        case 'dmarc':
+            return entityCardLeave(navigateTo('dmarc', { domain: shown }));
         case 'dns':
             if (!(await navigateTo('domains'))) return;
             closeEntityCard();
@@ -670,10 +674,6 @@ function entitySourceState(src, what) {
             inSettings ? '<button type="button" class="ui-btn ui-btn-sm" onclick="entityCardSettings()">Open Settings</button>' : '');
     }
     return `<div class="ui-empty" role="status"><b class="ui-text-fail">Could not read ${escapeHtml(what.toLowerCase())}</b>${escapeHtml(src && src.reason ? src.reason : 'The details are in the container log.')}</div>`;
-}
-
-function entityTile(label, { value = '', note = '' } = {}) {
-    return `<div class="ui-st-card"><span class="ui-st-card-label">${escapeHtml(label)}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
 }
 
 function entityStateText(src) {
@@ -1016,16 +1016,29 @@ function entityDevices(data) {
 
 const entityPct = (part, whole) => (whole ? `${Math.round((Number(part) || 0) * 100 / whole)}%` : '-');
 
+async function entityDmarcDays(data) {
+    if (!data.dmarcDays) {
+        const days = Math.max(1, Math.round((Date.parse(data.range.end) - Date.parse(data.range.start)) / 86400000));
+        data.dmarcDays = authenticatedFetch(`/api/dmarc/domains/${encodeURIComponent(data.value)}/overview?days=${days}`)
+            .then(response => (response.ok ? response.json() : null)).catch(() => null);
+    }
+    const overview = await data.dmarcDays;
+    const box = document.getElementById('entity-dmarc-days');
+    if (!box || !entityCardState || entityCardState.data !== data || entityCardState.tab !== 'dmarc') return;
+    const src = entitySrc(data, 'dmarc');
+    const daily = overview && Array.isArray(overview.daily_stats) ? overview.daily_stats : null;
+    const chart = !daily ? '<div class="ui-empty" role="status"><b class="ui-text-fail">Could not read the reports per day</b>The details are in the container log.</div>'
+        : daily.length ? dmarcChart(daily, { open: null, h: 140 }) : `<p class="ui-muted ui-ent-note">No reports in ${escapeHtml(entityRangeText(data))}.</p>`;
+    const passed = src.messages ? `<p class="ui-muted ui-ent-note">SPF passed for ${entityPct(src.spf_pass, src.messages)} and DKIM for ${entityPct(src.dkim_pass, src.messages)} of ${uiCountLabel(src.messages, 'message', 'messages')}.</p>` : '';
+    box.innerHTML = `<section class="ui-ent-dmarc"><div class="ui-md-card-head"><h4 class="ui-md-h">Messages per day</h4><button type="button" class="ui-link-row ui-link ui-ent-link" data-ent-act="dmarc" onclick="entityCardAct('dmarc', this)">Open in DMARC</button></div>${chart}${passed}</section>`;
+}
+
 function entityDmarc(data) {
     const src = entitySrc(data, 'dmarc');
     if (!entityOk(src)) return `<div class="ui-md-stack">${entitySourceState(src, 'DMARC reports')}</div>`;
     if (data.kind === 'domain') {
-        const last = src.last_received ? `Last stored ${uiTime(src.last_received, formatAgo(src.last_received), { title: formatTime(src.last_received) })}` : 'No report stored';
-        return `<div class="ui-md-stack"><div class="ui-st-cards ui-ent-tiles">
-            ${entityTile('Reports', { value: entityNum(src.reports), note: last })}
-            ${entityTile('Messages reported', { value: entityNum(src.messages), note: `From ${entityNum(src.sources)} sending ${src.sources === 1 ? 'address' : 'addresses'}` })}
-            ${entityTile('Passed DMARC', { value: entityPct(src.dmarc_pass, src.messages), note: `SPF ${entityPct(src.spf_pass, src.messages)}, DKIM ${entityPct(src.dkim_pass, src.messages)}` })}
-        </div><p class="ui-muted ui-ent-note">Reports whose period overlaps ${escapeHtml(entityRangeText(data))}.</p></div>`;
+        entityDmarcDays(data);
+        return '<div class="ui-md-stack" id="entity-dmarc-days"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div>';
     }
     const byDomain = Array.isArray(src.by_domain) ? src.by_domain : [];
     const records = Array.isArray(src.records) ? src.records : [];
