@@ -1,5 +1,6 @@
 import ipaddress
 import logging
+import math
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Dict, List, Optional, Tuple
@@ -156,8 +157,8 @@ def _message_sort_time():
 
 def _trend_slots(column, start: datetime, end: datetime):
     unit, size = ("hour", 3600) if end - start <= timedelta(days=2) else ("day", 86400)
-    slots = max(1, -(-int((end - start).total_seconds()) // size))
-    offset = func.extract("epoch", column) - _epoch(start)
+    slots = max(1, math.ceil((end - start).total_seconds() / size))
+    offset = func.extract("epoch", column - start)
     index = func.least(cast(func.floor(offset / size), Integer), slots - 1)
     return unit, slots, index
 
@@ -166,7 +167,7 @@ def _trend(start: datetime, unit: str, slots: int, names: Tuple[str, ...], rows)
     series = {name: [0] * slots for name in names}
     for index, *counts in rows:
         for name, count in zip(names, counts):
-            series[name][index] += int(count or 0)
+            series[name][index] += count
     return {"unit": unit, "start": iso(start), **series}
 
 
@@ -228,21 +229,20 @@ def _address_columns(address: str):
 
 def _security(db: Session, condition, start: datetime, end: datetime, with_ips: bool) -> dict:
     window = and_(NetfilterLog.time >= start, NetfilterLog.time <= end, condition)
-    figures = db.query(
-        func.count(NetfilterLog.id),
-        func.count(NetfilterLog.id).filter(NetfilterLog.rule_id.isnot(None)),
+    unit, slots, index = _trend_slots(NetfilterLog.time, start, end)
+    trend = _trend(start, unit, slots, ("events", "rule_matches"), db.query(
+        index, func.count(NetfilterLog.id), func.count(NetfilterLog.id).filter(NetfilterLog.rule_id.isnot(None)),
+    ).filter(window).group_by(index).all())
+    bans, unbans, ips, last_seen = db.query(
         func.count(NetfilterLog.id).filter(NetfilterLog.action.in_(_BAN_ACTIONS)),
         func.count(NetfilterLog.id).filter(NetfilterLog.action == "unban"),
         func.count(distinct(NetfilterLog.ip)),
         func.max(NetfilterLog.time),
     ).filter(window).one()
     rows = db.query(NetfilterLog).filter(window).order_by(desc(NetfilterLog.time), desc(NetfilterLog.id)).limit(ITEMS).all()
-    unit, slots, index = _trend_slots(NetfilterLog.time, start, end)
-    per_slot = db.query(index, func.count(NetfilterLog.id), func.count(NetfilterLog.id).filter(NetfilterLog.rule_id.isnot(None))
-                        ).filter(window).group_by(index).all()
     result = {
-        "events": figures[0], "rule_matches": figures[1], "bans": figures[2], "unbans": figures[3],
-        "last_seen": iso(figures[5]), "trend": _trend(start, unit, slots, ("events", "rule_matches"), per_slot),
+        "events": sum(trend["events"]), "rule_matches": sum(trend["rule_matches"]), "bans": bans, "unbans": unbans,
+        "last_seen": iso(last_seen), "trend": trend,
         "items": [{
             "_at": r.time, "time": iso(r.time), "ip": r.ip, "action": r.action, "rule_id": r.rule_id, "username": r.username,
             "service": security_addresses.netfilter_service(r.message)[0], "attempts_left": r.attempts_left,
@@ -250,7 +250,7 @@ def _security(db: Session, condition, start: datetime, end: datetime, with_ips: 
         } for r in rows],
     }
     if with_ips:
-        result["ips"] = figures[4]
+        result["ips"] = ips
     return result
 
 

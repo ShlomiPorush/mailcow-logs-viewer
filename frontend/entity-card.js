@@ -599,7 +599,7 @@ function entitySourceState(src, what) {
 
 function entityTrendLine(src, name, label, rangeText) {
     const trend = src && src.trend;
-    const counts = trend && Array.isArray(trend[name]) ? trend[name].map(Number) : [];
+    const counts = trend && Array.isArray(trend[name]) ? trend[name] : [];
     if (counts.length < 2 || !counts.some(Boolean)) return '';
     const W = 72, H = 18, pad = 2, hi = Math.max(...counts);
     const x = i => pad + i * (W - 2 * pad) / (counts.length - 1);
