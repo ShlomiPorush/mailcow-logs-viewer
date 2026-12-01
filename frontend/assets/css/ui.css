@@ -481,13 +481,19 @@
 .ui-ent-legend > span { display: inline-flex; align-items: baseline; gap: 7px; }
 .ui-ent-legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--tone); align-self: center; }
 .ui-ent-legend b { font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
-.ui-ent-chart { display: block; width: 100%; height: 84px; overflow: visible; direction: ltr; }
+.ui-ent-chart { display: block; width: 100%; height: 84px; overflow: visible; }
 .ui-ent-chart path { fill: none; stroke: var(--tone); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .ui-ent-chart .is-base { stroke: var(--ui-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.ui-ent-chart rect { fill: transparent; }
-.ui-ent-legend .is-ink, .ui-ent-chart .is-ink { --tone: var(--ui-ink); }
-.ui-ent-legend .is-info, .ui-ent-chart .is-info { --tone: var(--ui-info); }
-.ui-ent-legend .is-fail, .ui-ent-chart .is-fail { --tone: var(--ui-fail); }
+.ui-ent-plot { position: relative; direction: ltr; }
+.ui-ent-marks { position: absolute; inset: 0; pointer-events: none; }
+.ui-ent-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ui-line); }
+.ui-ent-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 2px var(--ui-bg); transform: translate(-50%, -50%); }
+.ui-ent-tip { display: grid; gap: 3px; }
+.ui-ent-tip span { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.ui-ent-tip i { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 1px var(--ui-bg); }
+.ui-ent-legend .is-ink, .ui-ent-plot .is-ink { --tone: var(--ui-ink); }
+.ui-ent-legend .is-info, .ui-ent-plot .is-info { --tone: var(--ui-info); }
+.ui-ent-legend .is-fail, .ui-ent-plot .is-fail { --tone: var(--ui-fail); }
 .ui-ent-axis { display: flex; justify-content: space-between; margin-top: 6px; color: var(--ui-muted); font-size: 12px; direction: ltr; }
 .ui-st-cards.ui-ent-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ui-ent-tiles .ui-st-card b { font-size: 20px; }

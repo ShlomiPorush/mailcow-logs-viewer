@@ -172,6 +172,15 @@ test('a source that is off or failed says so, never zero', async () => {
     assert.match(legend.textContent, /Could not be read/);
     assert.doesNotMatch(legend.textContent, /\d/);
     assert.equal(content.querySelectorAll('.ui-ent-chart path').length, 1, 'only the messages are drawn');
+    const plot = content.querySelector('.ui-ent-plot');
+    const tip = plot.querySelector('[role="tooltip"]');
+    plot.dispatchEvent(new w.MouseEvent('pointermove', { bubbles: true, clientX: 0 }));
+    assert.ok(!tip.hidden, 'hovering the chart shows its tooltip');
+    assert.match(tip.textContent, /Messages 0/);
+    assert.equal(plot.querySelectorAll('.ui-ent-dot').length, 1, 'a dot on the line of the day');
+    plot.dispatchEvent(new w.MouseEvent('pointerleave', { clientX: 0 }));
+    assert.ok(tip.hidden, 'leaving the chart hides it');
+    assert.equal(plot.querySelectorAll('.ui-ent-dot').length, 0);
     const tabs = w.document.getElementById('entity-card-tabs').textContent;
     assert.match(tabs, /DMARC\s*Off/);
     assert.match(tabs, /Security\s*Error/);

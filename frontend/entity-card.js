@@ -747,19 +747,53 @@ function entityActivity(data) {
     const x = i => pad + i * (W - 2 * pad) / (slots - 1);
     const y = v => H - pad - v / hi * (H - 2 * pad);
     const paths = drawn.map(s => `<path class="is-${s.tone}" d="${line(s).map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')}"/>`).join('');
-    const step = (W - 2 * pad) / (slots - 1);
-    const hovers = Array.from({ length: slots }, (_, i) => {
-        const words = `${entitySlotText(trend.unit, at(i), false)}: ${series.filter(s => drawn.includes(s)).map(s => `${entityNum(line(s)[i])} ${s.label.toLowerCase()}`).join(', ')}`;
-        return `<rect x="${Math.max(0, x(i) - step / 2).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}"><title>${escapeHtml(words)}</title></rect>`;
-    }).join('');
+    entityChartSlots = Array.from({ length: slots }, (_, i) => ({
+        x: x(i) / W * 100,
+        title: entitySlotText(trend.unit, at(i), false),
+        items: drawn.map(s => ({ tone: s.tone, label: s.label, value: line(s)[i], y: y(line(s)[i]) / H * 100 })),
+    }));
     const peaks = drawn.map(s => {
         const top = Math.max(...line(s));
         return `${s.label} per ${trend.unit}, highest ${entityNum(top)} on ${entitySlotText(trend.unit, at(line(s).indexOf(top)), false)}`;
     }).join('; ');
     const ticks = [0, slots - 1].map(i => `<span>${escapeHtml(entitySlotText(trend.unit, at(i), true))}</span>`).join('');
     return `<section>${head}<div class="ui-ent-legend">${legend}</div>
-        <svg class="ui-ent-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(peaks)}"><line class="is-base" x1="0" y1="${H - pad}" x2="${W}" y2="${H - pad}"/>${paths}${hovers}</svg>
+        <div class="ui-ent-plot" onpointermove="entityChartTip(event)" onpointerdown="entityChartTip(event)" onpointerleave="entityChartTipHide(event)">
+            <svg class="ui-ent-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(peaks)}"><line class="is-base" x1="0" y1="${H - pad}" x2="${W}" y2="${H - pad}"/>${paths}</svg>
+            <div class="ui-ent-marks"></div><div class="ui-dm-flow-tip ui-ent-tip" role="tooltip" hidden></div>
+        </div>
         <div class="ui-ent-axis">${ticks}</div></section>`;
+}
+
+let entityChartSlots = [];
+let entityChartTipTimer = null;
+function entityChartTip(event) {
+    const plot = event.currentTarget;
+    const tip = plot.querySelector('.ui-ent-tip');
+    const marks = plot.querySelector('.ui-ent-marks');
+    if (!tip || !marks || !entityChartSlots.length) return;
+    const box = plot.getBoundingClientRect();
+    const at = (event.clientX - box.left) / box.width * 100;
+    const slot = entityChartSlots.reduce((best, s) => (Math.abs(s.x - at) < Math.abs(best.x - at) ? s : best));
+    marks.innerHTML = `<span class="ui-ent-guide" style="left: ${slot.x}%"></span>`
+        + slot.items.map(item => `<span class="ui-ent-dot is-${item.tone}" style="left: ${slot.x}%; top: ${item.y}%"></span>`).join('');
+    tip.innerHTML = `<b>${escapeHtml(slot.title)}</b>`
+        + slot.items.map(item => `<span><i class="is-${item.tone}"></i>${escapeHtml(item.label)} ${entityNum(item.value)}</span>`).join('');
+    tip.hidden = false;
+    const half = tip.offsetWidth / 2;
+    tip.style.left = `${Math.min(Math.max(slot.x / 100 * box.width, half), box.width - half)}px`;
+    tip.style.top = `${Math.min(...slot.items.map(item => item.y)) / 100 * box.height - 10}px`;
+    clearTimeout(entityChartTipTimer);
+    if (event.pointerType !== 'mouse') entityChartTipTimer = setTimeout(() => entityChartTipHide({ currentTarget: plot }), 2500);
+}
+
+function entityChartTipHide(event) {
+    if (event.pointerType && event.pointerType !== 'mouse') return;
+    const plot = event.currentTarget;
+    const tip = plot && plot.querySelector('.ui-ent-tip');
+    const marks = plot && plot.querySelector('.ui-ent-marks');
+    if (tip) tip.hidden = true;
+    if (marks) marks.innerHTML = '';
 }
 
 function entityOverview(data) {
