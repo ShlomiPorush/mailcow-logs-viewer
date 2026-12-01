@@ -207,6 +207,32 @@ def test_only_marked_deliveries_are_grouped(client):
         assert 'BY CASE WHEN message_correlations.shares_message_id THEN' in statement, statement
 
 
+def test_a_page_runs_one_grouping_statement_and_a_page_past_the_end_keeps_the_total(client):
+    from sqlalchemy import event
+    from app.database import engine
+    shared = _message_id()
+    _leg(shared, minutes_ago=6)
+    _leg(shared, minutes_ago=4)
+    _leg(_message_id())
+    statements = []
+
+    def note(conn, cursor, statement, *args):
+        statements.append(' '.join(statement.split()))
+
+    event.listen(engine, 'before_cursor_execute', note)
+    try:
+        first = _listed(client, limit=1)
+    finally:
+        event.remove(engine, 'before_cursor_execute', note)
+    assert first['total'] == 2 and len(first['data']) == 1
+    assert len([s for s in statements if 'row_number()' in s or 'GROUP BY' in s]) == 1
+
+    past_the_end = _listed(client, limit=1, page=5)
+    assert past_the_end['total'] == 2 and past_the_end['pages'] == 2 and past_the_end['data'] == []
+    after_the_last = _listed(client, limit=1, upto_id=first['watermark'], cursor='2000-01-01T00:00:00|0')
+    assert after_the_last['total'] == 2 and after_the_last['data'] == []
+
+
 def _migration():
     path = next((Path(__file__).resolve().parents[1] / 'alembic' / 'versions').glob('0034_*.py'))
     spec = importlib.util.spec_from_file_location('shares_message_id_revision', path)
