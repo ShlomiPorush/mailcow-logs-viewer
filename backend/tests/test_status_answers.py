@@ -228,3 +228,21 @@ def test_container_logs(client):
     c, _, _ = client
     assert isinstance(c.get('/api/status/container-logs?lines=10').json()['logs'], list)
     assert c.get('/api/status/container-logs?lines=5').status_code == 422
+
+
+def test_summary_requests_at_the_same_time_share_one_read(monkeypatch):
+    import asyncio
+    reads = []
+
+    async def read():
+        reads.append(1)
+        await asyncio.sleep(0.05)
+        return {'read': len(reads)}
+
+    monkeypatch.setattr(status, '_status_summary', read)
+
+    async def together():
+        return await asyncio.gather(status.get_status_summary(), status.get_status_summary())
+
+    assert asyncio.run(together()) == [{'read': 1}, {'read': 1}]
+    assert asyncio.run(status.get_status_summary()) == {'read': 2}

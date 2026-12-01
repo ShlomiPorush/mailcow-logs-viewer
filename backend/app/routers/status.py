@@ -396,51 +396,59 @@ async def get_app_version_changelog(version: str):
         }
 
 
+_summary_running = None
+
+
 @router.get("/status/summary", responses=documented(m.StatusSummary))
 async def get_status_summary():
     """
     Get combined status summary for dashboard
     """
+    global _summary_running
+    if _summary_running is None or _summary_running.done():
+        _summary_running = asyncio.create_task(_status_summary())
     try:
-        import asyncio
-        
-        from ..services.figures import storage_figure
-        containers_data, storage_data, mailcow_info = await asyncio.gather(
-            _get_containers_status_internal(),
-            storage_figure(),
-            get_mailcow_info(),
-            return_exceptions=True
-        )
-        
-        containers_known = not isinstance(containers_data, Exception)
-        if not containers_known:
-            containers_data = {"summary": {"running": 0, "stopped": 0, "total": 0}}
-        containers_known = containers_known and containers_data.get("summary", {}).get("running", 0) > 0
-        if isinstance(storage_data, Exception):
-            storage_data = {"used_percent": "0%", "valid": False}
-        system_known = not isinstance(mailcow_info, Exception)
-        if not system_known:
-            mailcow_info = {"domains": {"total": 0}, "mailboxes": {"total": 0}, "aliases": {"total": 0}}
-        
-        return {
-            "containers": containers_data.get("summary", {}),
-            "containers_known": containers_known,
-            "storage": {
-                "used_percent": storage_data.get("used_percent", "0%"),
-                "used": storage_data.get("used", "0"),
-                "total": storage_data.get("total", "0"),
-                "known": bool(storage_data.get("valid")),
-            },
-            "system": {
-                "domains": mailcow_info.get("domains", {}).get("total", 0),
-                "mailboxes": mailcow_info.get("mailboxes", {}).get("total", 0),
-                "aliases": mailcow_info.get("aliases", {}).get("total", 0),
-                "known": system_known,
-            }
-        }
+        return await asyncio.shield(_summary_running)
     except Exception as e:
         logger.error(f"Error fetching status summary: {e}")
         raise internal_error(e)
+
+
+async def _status_summary():
+    from ..services.figures import storage_figure
+    containers_data, storage_data, mailcow_info = await asyncio.gather(
+        _get_containers_status_internal(),
+        storage_figure(),
+        get_mailcow_info(),
+        return_exceptions=True
+    )
+
+    containers_known = not isinstance(containers_data, Exception)
+    if not containers_known:
+        containers_data = {"summary": {"running": 0, "stopped": 0, "total": 0}}
+    containers_known = containers_known and containers_data.get("summary", {}).get("running", 0) > 0
+    if isinstance(storage_data, Exception):
+        storage_data = {"used_percent": "0%", "valid": False}
+    system_known = not isinstance(mailcow_info, Exception)
+    if not system_known:
+        mailcow_info = {"domains": {"total": 0}, "mailboxes": {"total": 0}, "aliases": {"total": 0}}
+
+    return {
+        "containers": containers_data.get("summary", {}),
+        "containers_known": containers_known,
+        "storage": {
+            "used_percent": storage_data.get("used_percent", "0%"),
+            "used": storage_data.get("used", "0"),
+            "total": storage_data.get("total", "0"),
+            "known": bool(storage_data.get("valid")),
+        },
+        "system": {
+            "domains": mailcow_info.get("domains", {}).get("total", 0),
+            "mailboxes": mailcow_info.get("mailboxes", {}).get("total", 0),
+            "aliases": mailcow_info.get("aliases", {}).get("total", 0),
+            "known": system_known,
+        }
+    }
 
 
 @router.get("/status/container-logs", responses=documented(m.ContainerLogs, errors={422: Invalid}))

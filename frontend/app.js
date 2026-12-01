@@ -544,6 +544,7 @@ function setAppTimezone(info) {
 }
 
 let appTitleText = document.title;
+let appMailcowUrl = '';
 let documentTitleQueued = false;
 function queueDocumentTitle() {
     if (documentTitleQueued) return;
@@ -561,6 +562,7 @@ async function loadAppInfo() {
     try {
         const response = await authenticatedFetch('/api/info');
         const data = await response.json();
+        appMailcowUrl = data.mailcow_url || '';
 
         if (data.app_title) {
             document.getElementById('app-title').textContent = data.app_title;
@@ -829,14 +831,13 @@ async function loadNavCounters() {
             return READ_FAILED;
         }
     };
-    const [dashboard, queue, quarantine, insights, summary, blacklist, info] = await Promise.all([
+    const [dashboard, queue, quarantine, insights, summary, blacklist] = await Promise.all([
         off('netfilter', 'security') ? null : get('/api/logs/netfilter/overview'),
         off('queue', 'outbound') ? null : get('/api/queue'),
         off('quarantine', 'quarantine') ? null : get('/api/quarantine'),
         off('dmarc', 'dmarc') ? null : get('/api/dmarc/insights'),
         off('', 'status') ? null : get('/api/status/summary'),
         off('blacklist', 'status') ? null : get('/api/blacklist/summary'),
-        off('', 'status') ? null : get('/api/settings/info'),
     ]);
 
     if (dashboard !== READ_FAILED) {
@@ -881,7 +882,7 @@ async function loadNavCounters() {
     if (pip && (problems.length || !unchecked)) pip.classList.toggle('hidden', problems.length === 0);
 
     const host = document.getElementById('ui-server-host');
-    const url = info && info.configuration ? info.configuration.mailcow_url : '';
+    const url = off('', 'status') ? '' : appMailcowUrl;
     if (host && url) {
         try { host.textContent = new URL(url).hostname; } catch (e) { host.textContent = url; }
     }
