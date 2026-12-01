@@ -207,7 +207,7 @@ def test_only_marked_deliveries_are_grouped(client):
         assert 'BY CASE WHEN message_correlations.shares_message_id THEN' in statement, statement
 
 
-def test_a_page_reads_the_deliveries_once_and_a_page_past_the_end_keeps_the_total(client):
+def test_a_page_runs_one_grouping_statement_and_a_page_past_the_end_keeps_the_total(client):
     from sqlalchemy import event
     from app.database import engine
     shared = _message_id()
