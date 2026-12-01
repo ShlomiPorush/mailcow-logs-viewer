@@ -118,7 +118,7 @@ The names are `netfilter` (Security), `queue`, `quarantine`, `suppressions`, `rs
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `BASIC_AUTH_ENABLED` | `false` | Sign-in with username and password. Needs a password. |
-| `AUTH_USERNAME` | `admin` | |
+| `AUTH_USERNAME` | `admin` | No colon (`:`): Basic Auth cannot sign in with one. |
 | `AUTH_PASSWORD` | Empty | Required while Basic authentication is on: without it, the app does not start and the Settings page does not save. |
 | `AUTH_MAX_FAILURE_CLIENTS` | `10000` | How many client addresses the failed-login counter tracks, at least 1. When full, the oldest make room. |
 | `OAUTH2_ENABLED` | `false` | Sign-in through an OAuth2/OIDC provider. |
@@ -132,6 +132,7 @@ The names are `netfilter` (Security), `queue`, `quarantine`, `suppressions`, `rs
 | `OAUTH2_CLIENT_SECRET` | Unset | Required while OAuth2 is on: without it, the app does not start and the Settings page does not save. |
 | `OAUTH2_REDIRECT_URI` | Unset | Callback address, exactly as registered with the provider, such as `https://logs.example.com/api/auth/callback`. |
 | `OAUTH2_SCOPES` | `openid profile email` | Scopes, separated by spaces. |
+| `OAUTH2_TRUST_UNVERIFIED_EMAIL` | `false` | Users on the list match even when the provider reports `email_verified: false`. Turn on only if people cannot set their own address at the provider. |
 | `SESSION_SECRET_KEY` | Empty | Signs the session cookie. Empty uses a temporary key for each run. Set a long random value, for example from `openssl rand -hex 32`. Sessions live in memory, so a restart signs everyone out either way. |
 | `SESSION_EXPIRY_HOURS` | `24` | Longest session in hours, counted from sign-in whatever the activity. A shorter value applies to open sessions at once; a longer one applies in full from the next sign-in. |
 | `SESSION_IDLE_ENABLED` | `false` | Sign out a browser session after a period without activity. Only typing, clicking, scrolling with the wheel and touching count; pages that refresh by themselves do not. |
@@ -256,7 +257,7 @@ Some services are collected whatever this list says, because other pages read th
 | --- | --- | --- |
 | `SUPPRESSION_ENABLED` | `false` | Enables the suppression jobs: bounce detection, deferred queue cleanup, Rspamd sync and expiry. Manual API actions still work while it is off. |
 | `SUPPRESSION_AUTO_DETECT` | `true` | Read the Postfix logs for bounces. The Outbound choices set it; set it here only to force it. |
-| `SUPPRESSION_RSPAMD_SYNC` | `true` | Sync with Rspamd: keep the suppression list and the app's section of Rspamd's `global_rcpt_blacklist.map` in step, both ways, so mail to the listed addresses is rejected. `false` keeps no list: the app deletes it (Rspamd is not touched), and `true` again loads the app's blocks back from Rspamd. Needs `RSPAMD_PASSWORD` and the read-write key. |
+| `SUPPRESSION_RSPAMD_SYNC` | `true` | Sync with Rspamd: keep the suppression list and the app's section of Rspamd's `global_rcpt_blacklist.map` in step, both ways, so mail to the listed addresses is rejected. `false` keeps the list, but it cannot be changed and does not reach Rspamd; `true` again reads the changes made in Rspamd and writes the list's waiting entries. Needs `RSPAMD_PASSWORD` and the read-write key. |
 | `SUPPRESSION_HARD_BOUNCE_ACTION` | `suppress` | For permanent failures (5.x.x): `suppress` (block the address and delete its queued mail), `delete` (only delete its queued mail) or `ignore`. With `SUPPRESSION_RSPAMD_SYNC=false`, `suppress` acts as `delete`. |
 | `SUPPRESSION_SOFT_BOUNCE_ACTION` | `count` | For temporary failures (4.x.x): `suppress`, `count` (suppress at the threshold) or `ignore`. Used only while `QUEUE_CLEANUP_ENABLED=false`. With `SUPPRESSION_RSPAMD_SYNC=false`, both that block act as `ignore`. |
 | `SUPPRESSION_HARD_BOUNCE_EXCLUDED_CODES` | Empty | Comma-separated 5.x.x codes to exclude from automatic handling, such as `5.2.2`. For these codes, the app does not block the address, count the failure, or delete queued mail. |

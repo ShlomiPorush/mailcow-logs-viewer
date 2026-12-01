@@ -27,6 +27,9 @@
 # and the Python and Node packages (.github/dependabot.yml). The images started
 # by `docker run` (PostgreSQL here and in the smoke scripts, Node in
 # build-utilities-css.sh) are outside its reach and are moved by hand.
+#   skill-client    runs the agent skill's command from an unrendered copy, on
+#                   Linux (node, sh) and Windows (node, Windows PowerShell, pwsh),
+#                   against a stand-in server.
 name: CI
 
 on:
@@ -170,6 +173,23 @@ jobs:
         run: |
           A11Y_MODULES=/tmp/tools/node_modules node --test .github/tests/*.a11y.cjs
 
+  skill-client:
+    name: Agent skill client (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: Run the skill client tests
+        run: node --test .github/tests/skill-client.test.mjs
+
   image-smoke:
     name: Image build and smoke test
     runs-on: ubuntu-latest
@@ -191,6 +211,9 @@ jobs:
 
       - name: The regular image does not contain the demo package
         run: docker run --rm --entrypoint sh mailcow-logs-viewer:ci -c 'test ! -e /app/demo'
+
+      - name: The image has its health check and drain hook
+        run: bash .github/scripts/image_rollout_check.sh mailcow-logs-viewer:ci
 
       - name: Boot the image against PostgreSQL and exercise it
         run: bash .github/scripts/smoke.sh mailcow-logs-viewer:ci
@@ -215,6 +238,9 @@ jobs:
             type=gha
             type=gha,scope=demo
           cache-to: type=gha,mode=max,scope=demo
+
+      - name: The demo image has its health check and drain hook
+        run: bash .github/scripts/image_rollout_check.sh mailcow-logs-viewer:ci-demo
 
       - name: Boot the demo image and check it is cut off from the network
         run: bash .github/scripts/demo_smoke.sh mailcow-logs-viewer:ci-demo

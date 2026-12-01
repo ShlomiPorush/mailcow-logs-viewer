@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import secrets
@@ -22,6 +23,7 @@ fake_internet.install()
 _init_db = app_main.init_db
 _traffic = None
 _start_scheduler = app_main.start_scheduler
+_start_background_work = app_main.start_background_work
 
 
 def _demo_init_db():
@@ -34,10 +36,14 @@ def _demo_init_db():
 
 
 def _demo_start_scheduler():
-    seed.run_ingest_blocking()
     _start_scheduler()
     seed.start_live_traffic(fake_mailcow.server, _traffic)
     seed.schedule_nightly_reset()
+
+
+async def _demo_start_background_work(stopping: asyncio.Event):
+    await asyncio.to_thread(seed.run_ingest)
+    await _start_background_work(stopping)
 
 
 app.add_middleware(DemoBannerMiddleware)
@@ -45,4 +51,5 @@ app.add_middleware(WriteRateLimitMiddleware)
 
 app_main.init_db = _demo_init_db
 app_main.start_scheduler = _demo_start_scheduler
+app_main.start_background_work = _demo_start_background_work
 logger.warning("[DEMO] Demo mode active: fictional data, no mail server")

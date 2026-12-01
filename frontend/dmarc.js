@@ -81,6 +81,8 @@ function dmarcShow(html, quiet = false) {
     const top = scroller ? scroller.scrollTop : 0;
     const cal = quiet ? view.querySelector('.ui-dm-cal-scroll') : null;
     const calLeft = cal ? cal.scrollLeft : null;
+    const side = quiet ? view.querySelector('.ui-dm-lay > aside') : null;
+    const sideTop = side ? side.scrollTop : null;
     const focused = quiet && document.activeElement && document.activeElement.closest && document.activeElement.closest('.ui-dm-cal-day');
     const stop = quiet ? view.querySelector('.ui-dm-cal-day[tabindex="0"]') : null;
     view.innerHTML = html;
@@ -89,6 +91,8 @@ function dmarcShow(html, quiet = false) {
     if (scroller) scroller.scrollTop = top;
     const calAgain = view.querySelector('.ui-dm-cal-scroll');
     if (calAgain && calLeft !== null) calAgain.scrollLeft = calLeft;
+    const sideAgain = view.querySelector('.ui-dm-lay > aside');
+    if (sideAgain && sideTop !== null) sideAgain.scrollTop = sideTop;
     const day = date => date ? view.querySelector(`.ui-dm-cal-day[data-date="${date}"]`) : null;
     const stopAgain = day(stop && stop.dataset.date);
     if (stopAgain) view.querySelectorAll('.ui-dm-cal-day').forEach(d => { d.tabIndex = d === stopAgain ? 0 : -1; });
@@ -400,21 +404,23 @@ function dmarcFlow(x) {
     const groups = x.groups.slice(0, 8);
     const receivers = Object.create(null);
     groups.forEach(g => g.reporters.forEach(r => {
-        const e = receivers[r.org_name] || (receivers[r.org_name] = { name: r.org_name, count: 0, pass: 0, from: Object.create(null) });
+        const e = receivers[r.org_name] || (receivers[r.org_name] = { name: r.org_name, count: 0, pass: 0, from: Object.create(null), passFrom: Object.create(null) });
         e.count += r.count; e.pass += r.dmarc_pass; e.from[g.key] = (e.from[g.key] || 0) + r.count;
+        e.passFrom[g.key] = (e.passFrom[g.key] || 0) + r.dmarc_pass;
     }));
     const recv = Object.values(receivers).sort((a, b) => b.count - a.count).slice(0, 8);
+    dmarcState.flow = { groups, recv };
     if (!groups.length) return '<p class="ui-dm-empty">No senders in the last 30 days.</p>';
     const total = groups.reduce((s, g) => s + g.total, 0) || 1, rtotal = recv.reduce((s, r) => s + r.count, 0) || 1;
     const links = [];
     recv.forEach((r, ri) => Object.entries(r.from).forEach(([key, count]) => {
         const gi = groups.findIndex(g => g.key === key);
-        if (gi >= 0) links.push([gi, ri, Math.max(2, count / rtotal * 24), dmarcTone(groups[gi].passPct)]);
+        links.push([gi, ri, Math.max(2, count / rtotal * 24), dmarcTone(groups[gi].passPct)]);
     }));
     const node = (col, i, title, sub, pct, action) => `<${action ? 'button type="button"' : 'div'} class="ui-dm-node ui-dm-${dmarcTone(pct)}" data-col="${col}" data-i="${i}" ${action ? `onclick="${action}"` : ''}><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small></${action ? 'button' : 'div'}>`;
     const domain = escapeJsArg(x.name);
     return `<div class="ui-dm-flow" id="dmarc-flow" data-g='${escapeHtml(JSON.stringify(groups.map(g => [Math.max(3, g.total / total * 24), dmarcTone(g.passPct)])))}' data-l='${escapeHtml(JSON.stringify(links))}'>
-        <svg aria-hidden="true"></svg><span class="ui-dm-colh" data-col="0">Your domain</span><span class="ui-dm-colh" data-col="1">Sent by</span><span class="ui-dm-colh" data-col="2">Reported by</span>
+        <svg role="group" aria-label="Lines of the mail flow" onpointermove="dmarcFlowTip(event)" onpointerdown="dmarcFlowTip(event)" onpointerleave="dmarcFlowTipHide(event)"></svg><div class="ui-dm-flow-tip" role="tooltip" hidden></div><span class="ui-dm-colh" data-col="0">Your domain</span><span class="ui-dm-colh" data-col="1">Sent by</span><span class="ui-dm-colh" data-col="2">Reported by</span>
         ${node(0, 0, x.name, `${dmarcNum(x.totals.total_messages)} messages · ${dmarcPct(x.totals.dmarc_pass_pct)} pass`, x.totals.dmarc_pass_pct)}
         ${groups.map((g, i) => node(1, i, g.name, `${dmarcNum(g.total)} · ${dmarcPct(g.passPct)} pass`, g.passPct, `loadSourceDetails('${domain}', '${escapeJsArg(g.ips[0].source_ip)}')`)).join('')}
         ${recv.map((r, i) => node(2, i, r.name, `${dmarcNum(r.count)} · ${dmarcPct(r.count ? r.pass / r.count * 100 : 0)} pass`, r.count ? r.pass / r.count * 100 : 0)).join('')}
@@ -462,13 +468,59 @@ function drawDmarcFlow() {
         });
         el.style.height = `${H}px`;
     }
-    const curve = (a, b, width, tone) => {
-        const d = narrow ? `M${a.x},${a.bottom} C${a.x},${(a.bottom + b.top) / 2} ${b.x},${(a.bottom + b.top) / 2} ${b.x},${b.top}`
-            : `M${a.right},${a.mid} C${(a.right + b.left) / 2},${a.mid} ${(a.right + b.left) / 2},${b.mid} ${b.left},${b.mid}`;
-        return `<path d="${d}" stroke="${color(tone)}" stroke-width="${width}" fill="none" stroke-opacity=".45" stroke-linecap="round"/>`;
-    };
-    svg.innerHTML = G.map(([width, tone], i) => pos[1][i] ? curve(pos[0][0], pos[1][i], width, tone) : '').join('')
-        + L.map(([gi, ri, width, tone]) => pos[1][gi] && pos[2][ri] ? curve(pos[1][gi], pos[2][ri], width, tone) : '').join('');
+    const lines = [];
+    G.forEach(([width, tone], i) => {
+        if (pos[1][i]) lines.push({ a: pos[0][0], b: pos[1][i], width, tone, label: dmarcFlowLabel(i) });
+    });
+    L.forEach(([gi, ri, width, tone]) => {
+        if (pos[1][gi] && pos[2][ri]) lines.push({ a: pos[1][gi], b: pos[2][ri], width, tone, label: dmarcFlowLabel(gi, ri) });
+    });
+    dmarcState.flowLabels = lines.map(line => line.label);
+    const path = ({ a, b }) => (narrow ? `M${a.x},${a.bottom} C${a.x},${(a.bottom + b.top) / 2} ${b.x},${(a.bottom + b.top) / 2} ${b.x},${b.top}`
+        : `M${a.right},${a.mid} C${(a.right + b.left) / 2},${a.mid} ${(a.right + b.left) / 2},${b.mid} ${b.left},${b.mid}`);
+    svg.innerHTML = lines.map((line, i) => ({ line, i })).sort((p, q) => q.line.width - p.line.width)
+        .map(({ line, i }) => `<path class="ui-dm-flow-near" data-line="${i}" d="${path(line)}" stroke="transparent" stroke-width="${Math.max(12, line.width + 8)}" fill="none" aria-hidden="true"/>`).join('')
+        + lines.map((line, i) => `<g class="ui-dm-flow-line" data-line="${i}" role="img" aria-label="${escapeHtml(line.label)}">`
+            + `<path d="${path(line)}" stroke="${color(line.tone)}" stroke-width="${line.width}" fill="none" stroke-opacity=".45" stroke-linecap="round"/></g>`).join('');
+}
+
+function dmarcFlowLabel(gi, ri) {
+    const flow = dmarcState.flow, g = flow && flow.groups[gi];
+    if (!g) return '';
+    if (ri === undefined) return `${g.name}: ${dmarcNum(g.total)} messages, ${dmarcPct(g.passPct)} passed DMARC`;
+    const r = flow.recv[ri];
+    if (!r) return '';
+    const count = r.from[g.key] || 0;
+    return `${g.name}, reported by ${r.name}: ${dmarcNum(count)} messages, ${dmarcPct(count ? (r.passFrom[g.key] || 0) / count * 100 : 0)} passed DMARC`;
+}
+
+let dmarcFlowTipTimer = null;
+function dmarcFlowTip(event) {
+    const el = document.getElementById('dmarc-flow');
+    const tip = el && el.querySelector('.ui-dm-flow-tip');
+    if (!tip) return;
+    const hit = event.target.closest && event.target.closest('[data-line]');
+    const label = hit ? (dmarcState.flowLabels || [])[+hit.dataset.line] : '';
+    el.querySelectorAll('.ui-dm-flow-line.is-on').forEach(g => { if (!hit || g.dataset.line !== hit.dataset.line) g.classList.remove('is-on'); });
+    if (!label) { tip.hidden = true; return; }
+    el.querySelector(`.ui-dm-flow-line[data-line="${hit.dataset.line}"]`)?.classList.add('is-on');
+    tip.textContent = label;
+    tip.hidden = false;
+    const box = el.getBoundingClientRect();
+    const half = tip.offsetWidth / 2;
+    tip.style.left = `${Math.min(Math.max(event.clientX - box.left, half), el.clientWidth - half)}px`;
+    tip.style.top = `${event.clientY - box.top - 12}px`;
+    clearTimeout(dmarcFlowTipTimer);
+    if (event.pointerType !== 'mouse') dmarcFlowTipTimer = setTimeout(() => dmarcFlowTipHide(), 2500);
+}
+
+function dmarcFlowTipHide(event) {
+    if (event && event.pointerType !== 'mouse') return;
+    const el = document.getElementById('dmarc-flow');
+    if (!el) return;
+    el.querySelectorAll('.ui-dm-flow-line.is-on').forEach(g => g.classList.remove('is-on'));
+    const tip = el.querySelector('.ui-dm-flow-tip');
+    if (tip) tip.hidden = true;
 }
 
 let dmarcFlowResize = null;
@@ -620,15 +672,14 @@ async function loadDomainOverview(domain, updateUrl = true, quiet = false) {
         if (seq !== dmarcLoadSeq || dmarcState.currentView !== 'domain' || dmarcState.currentDomain !== domain) return;
         if (quiet && dmarcBusy()) return;
         const shown = dmarcShow(`
-            <div class="ui-dm-ttl"><div><small>Last 30 days</small><h2>${escapeHtml(domain)}${dmarcNotOnServer(x.overview)}</h2></div></div>
             <div class="ui-dm-lay"><div>
-                ${dmarcCalendarCard(x)}
+                <div class="ui-dm-ttl"><div><small>Last 30 days</small><h2>${escapeHtml(domain)}${dmarcNotOnServer(x.overview)}</h2></div></div>
                 <div class="ui-dm-card"><header>Messages per day</header><div class="ui-dm-body">${dmarcChart(x.overview.daily_stats || [])}</div></div>
                 ${x.groups.length ? `<div class="ui-dm-card ui-dm-flow-card"><header>Mail flow</header><div class="ui-dm-body">${dmarcFlow(x)}</div></div>` : ''}
                 ${dmarcSendersCard(x)}
                 ${dmarcDaysCard(x)}
                 ${dmarcTlsCard(x)}
-            </div><aside>${dmarcTodoCard(dmarcDomainTasks(x))}${dmarcRecordsCard(x)}</aside></div>`, quiet);
+            </div><aside>${dmarcTodoCard(dmarcDomainTasks(x))}${dmarcCalendarCard(x)}${dmarcRecordsCard(x)}</aside></div>`, quiet);
         if (!shown) return;
         drawDmarcFlow();
         if (!quiet) dmarcCalendarToEnd();

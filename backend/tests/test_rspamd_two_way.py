@@ -51,8 +51,26 @@ def db(monkeypatch):
             s.commit()
 
     wipe()
+    _store_current_target(get_db_context)
     yield get_db_context
     wipe()
+
+
+def _store_current_target(db):
+    import json
+    from app.routers import suppressions as sup
+    from app.services.feature_data import _set_key
+    with db() as s:
+        _set_key(s, sup.TARGET_KEY, json.dumps(sup._connection_target()))
+        s.commit()
+
+
+def _forget_target(db):
+    from app.models import SystemSetting
+    from app.routers.suppressions import TARGET_KEY
+    with db() as s:
+        s.query(SystemSetting).filter(SystemSetting.key == TARGET_KEY).delete(synchronize_session=False)
+        s.commit()
 
 
 @pytest.fixture
@@ -387,6 +405,20 @@ def test_a_map_that_reads_differently_twice_deletes_nothing(db, rspamd):
     with pytest.raises(MapUnavailable) as error:
         _sync(automatic=True)
     assert error.value.code == 'map_changed' and kept in _rows(db)
+
+
+def test_the_first_sync_after_an_upgrade_writes_the_list_and_deletes_none_of_it(db, rspamd, monkeypatch):
+    _forget_target(db)
+    _rw(monkeypatch)
+    missing, off = f'missing-{MARK}@example.test', f'off-{MARK}@example.test'
+    _add(db, missing)
+    _add(db, off, active=False, synced=False)
+    rspamd['content'] = _section(_line(off))
+    _sync(automatic=True)
+    rows = _rows(db)
+    assert rows[missing][:2] == (True, True), 'written back, not taken as deleted in mailcow'
+    assert rows[off][:2] == (False, True), 'the waiting removal is still made, not taken as re-added'
+    assert _managed(rspamd) == [_line(missing)]
 
 
 def test_a_map_changed_before_the_save_is_not_written_over(db, rspamd):

@@ -1079,6 +1079,7 @@
     "oauth2_redirect_uri",
     "oauth2_scopes",
     "oauth2_token_url",
+    "oauth2_trust_unverified_email",
     "oauth2_use_oidc_discovery",
     "oauth2_userinfo_url",
     "quarantine_rules_interval",

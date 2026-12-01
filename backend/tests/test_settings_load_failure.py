@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from app import config, main
-from app.config import reload_settings, settings
+from app.config import SettingsLoadError, reload_settings, settings
 from app.services import settings_store
 
 DB_AUTH = {
@@ -63,7 +63,6 @@ def test_settings_api_reports_the_failure_instead_of_opening_the_api(db_only_aut
 
 
 def test_startup_aborts_when_stored_settings_cannot_be_read(monkeypatch):
-    import asyncio
     from app import database, migrations
 
     monkeypatch.setenv("SETTINGS_EDIT_VIA_UI_ENABLED", "true")
@@ -72,14 +71,7 @@ def test_startup_aborts_when_stored_settings_cannot_be_read(monkeypatch):
     monkeypatch.setattr(main, "check_db_connection", lambda: True)
     monkeypatch.setattr(main, "run_migrations", lambda: None)
     monkeypatch.setattr(migrations, "run_alembic_upgrade", lambda: None)
-    from unittest.mock import AsyncMock
     monkeypatch.setattr(main, "is_license_configured", lambda: False)
-    monkeypatch.setattr(main.mailcow_api, "test_connection", AsyncMock(return_value=False))
-    monkeypatch.setattr(main, "start_scheduler", lambda: None)
-    monkeypatch.setattr(main, "stop_scheduler", lambda: None)
-    monkeypatch.setattr(main, "start_raw_logs_scheduler", lambda: None)
-    monkeypatch.setattr(main, "stop_raw_logs_scheduler", lambda: None)
-    monkeypatch.setattr(main.mailcow_api, "aclose", AsyncMock())
 
     @contextmanager
     def fake_db():
@@ -89,12 +81,8 @@ def test_startup_aborts_when_stored_settings_cannot_be_read(monkeypatch):
     monkeypatch.setattr(settings_store, "get_config_overrides_from_db", _database_down)
     previous = config._settings_wrapper._inner
 
-    async def start():
-        async with main.lifespan(main.app):
-            pass
-
     try:
-        with pytest.raises(Exception):
-            asyncio.run(start())
+        with pytest.raises(SettingsLoadError, match="Could not read the settings stored in the database"):
+            main.prepare_app()
     finally:
         config._settings_wrapper._inner = previous

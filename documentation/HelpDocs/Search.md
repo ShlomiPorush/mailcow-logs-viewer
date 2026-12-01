@@ -37,6 +37,6 @@ On a phone, changing kind hides the keyboard.
 
 ## When something is missing
 
-- Domains, mailboxes, suppressions and IP addresses are omitted while **Domains**, **Mailbox Stats**, **Suppressions** or **Security** is off under **Settings** > **Features**. Disabled pages are omitted too. Suppressions are also omitted while **Sync with Rspamd** is off: the app keeps no list then.
+- Domains, mailboxes, suppressions and IP addresses are omitted while **Domains**, **Mailbox Stats**, **Suppressions** or **Security** is off under **Settings** > **Features**. Disabled pages are omitted too. Suppressions are also omitted while **Sync with Rspamd** is off.
 - Settings results are unavailable when UI editing is off (`SETTINGS_EDIT_VIA_UI_ENABLED`), because the read-only page has no editable fields to open.
 - Messages older than **Keep mail logs (days)** under **Settings** > **Fetch** have been deleted from the database. The default is 7 days.

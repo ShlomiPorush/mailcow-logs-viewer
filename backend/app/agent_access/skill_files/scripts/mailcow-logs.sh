@@ -8,6 +8,9 @@ umask 077
 DEFAULT_URL="__MAILCOW_LOGS_URL__"
 # Filled in with the skill's version when downloaded: the app says when a newer one is out (access)
 SKILL_VERSION="__MAILCOW_LOGS_SKILL_VERSION__"
+# Sent as r<revision> by a copy that was not downloaded from the app (installed from Git); raise it with skill.py.
+SKILL_REVISION=1
+case "$SKILL_VERSION" in __*) SKILL_HEADER="r$SKILL_REVISION" ;; *) SKILL_HEADER=$SKILL_VERSION ;; esac
 CLIENT_ID="mailcow-logs-cli"
 SCOPE="status:read status:write messages:read outbound:read outbound:write quarantine:read quarantine:write security:read security:write rspamd:read rspamd:write dmarc:read dmarc:write domains:read domains:write mailboxes:read mailboxes:write logs:read settings:read"
 WAIT_SECONDS="${MAILCOW_LOGS_WAIT_SECONDS:-90}"
@@ -147,8 +150,8 @@ HELP="mailcow-logs: use mailcow Logs Viewer after a person approves it.
   endpoints [area]      The API calls this connection may make, with their kind (read or act).
   get <path>            GET /api/<path>, for example: get 'messages?limit=20'
   post|put|patch|delete <path> [--json <body> | --json-file <file>]
-  status                Whether this agent is connected (no secrets).
-  disconnect            End this agent's connection.
+  status                Whether this computer user is connected (no secrets).
+  disconnect            End the connection, for every agent of this user.
 
   --url <address>       The mailcow Logs Viewer address (or MAILCOW_LOGS_URL)."
 
@@ -160,76 +163,75 @@ sha() {
   else openssl dgst -sha256 -r; fi
 }
 
-setup() {
-  command -v curl >/dev/null 2>&1 || fail missing_curl "curl is needed. Install curl, or Node 20 or later."
-  raw="${URL_OPTION:-${MAILCOW_LOGS_URL:-}}"
-  if [ -z "$raw" ]; then case "$DEFAULT_URL" in __*) ;; *) raw="$DEFAULT_URL" ;; esac fi
-  [ -n "$raw" ] || fail no_url "No mailcow Logs Viewer address. Pass --url https://<its address> or set MAILCOW_LOGS_URL."
-  raw=${raw%/}
+issuer_of() {
+  raw=${1%/}
+  BAD="Use the address alone, for example https://logs.example.com."
   case "$raw" in
     https://*) rest=${raw#https://} PROTO=https ;;
     http://*) rest=${raw#http://} PROTO=http ;;
-    *) fail insecure_url "The address must start with https:// (http only for this computer)." ;;
+    *) BAD="The address must start with https:// (http only for this computer)." && return 1 ;;
   esac
   hostpart=$(lower "$rest")
   case "$hostpart" in
     "[::1]" | "[::1]:"*) name="[::1]" port=${hostpart#"[::1]"} ;;
-    "" | *[!a-z0-9.:-]* | :* | *:*:*) fail insecure_url "Use the address alone, for example https://logs.example.com." ;;
+    "" | *[!a-z0-9.:-]* | :* | *:*:*) return 1 ;;
     *) name=${hostpart%%:*} port=${hostpart#"$name"} ;;
   esac
-  case "$port" in "" | :[0-9]*) ;; *) fail insecure_url "Use the address alone, for example https://logs.example.com." ;; esac
+  case "$port" in "") ;; :*[!0-9]* | : | :0* | :??????*) return 1 ;; esac
   if [ "$PROTO" = http ]; then
-    case "$name" in 127.0.0.1 | localhost | "[::1]") ;; *) fail insecure_url "The address must start with https:// (http only for this computer)." ;; esac
+    case "$name" in 127.0.0.1 | localhost | "[::1]") ;; *) BAD="The address must start with https:// (http only for this computer)." && return 1 ;; esac
   fi
   case "$hostpart" in *:443) [ "$PROTO" = https ] && hostpart=${hostpart%:443} ;; *:80) [ "$PROTO" = http ] && hostpart=${hostpart%:80} ;; esac
   ISSUER="$PROTO://$hostpart"
-  INSTALL=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P) || fail failed "Cannot find the skill's folder."
+}
+
+read_kept() {
+  KEPT=""
+  f="$DIR/address"
+  [ -e "$f" ] || [ -L "$f" ] || return 0
+  { [ -f "$f" ] && [ ! -L "$f" ]; } || fail insecure_credentials "$f must be a plain file."
+  check_private "$f"
+  KEPT=$(cat "$f")
+}
+
+keep_address() {
+  f="$DIR/address"
+  if [ -e "$f" ] || [ -L "$f" ]; then
+    { [ -f "$f" ] && [ ! -L "$f" ]; } || return 0
+    [ "$(cat "$f" 2>/dev/null)" = "$ISSUER" ] && return 0
+  fi
+  t="$DIR/.address.$(rand 6)"
+  if (
+    set -C
+    printf '%s\n' "$ISSUER" >"$t"
+  ) 2>/dev/null; then mv -f "$t" "$f" 2>/dev/null || rm -f "$t"; else rm -f "$t"; fi
+  return 0
+}
+
+again() { printf 'mailcow-logs connect%s --url "%s"' "${1:-}" "$ISSUER"; }
+
+setup() {
+  command -v curl >/dev/null 2>&1 || fail missing_curl "curl is needed. Install curl, or Node 20 or later."
   base="${XDG_CONFIG_HOME:-$HOME/.config}"
   DIR="${MAILCOW_LOGS_CREDENTIALS:-$base/mailcow-logs}"
   case "$DIR" in /*) ;; *) DIR="$(pwd -P)/$DIR" ;; esac
   plain_ok "$DIR" || fail insecure_credentials "The mailcow-logs folder's path cannot contain quotes or backslashes."
-  install_id
-  key=$(printf '%s\n%s' "$ISSUER" "$ID" | sha | cut -c1-32)
+  raw="${URL_OPTION:-${MAILCOW_LOGS_URL:-}}"
+  if [ -z "$raw" ]; then case "$DEFAULT_URL" in __*) ;; *) raw="$DEFAULT_URL" ;; esac fi
+  KEPT=""
+  [ -n "$raw" ] || read_kept
+  if [ -z "$raw" ] && [ -n "$KEPT" ]; then
+    case "$KEPT" in *[[:space:]]*) fail no_url "The address kept in $DIR/address is not valid. Pass --url \"<address>\"." ;; esac
+    issuer_of "$KEPT" || fail no_url "The address kept in $DIR/address is not valid. Pass --url \"<address>\"."
+  else
+    [ -n "$raw" ] || fail no_url "No mailcow Logs Viewer address. Ask the person for it, then run: mailcow-logs connect --url \"<address>\""
+    issuer_of "$raw" || fail insecure_url "$BAD"
+  fi
+  key=$(printf '%s' "$ISSUER" | sha | cut -c1-32)
   FILE="$DIR/$key.json"
   LOCK="$DIR/$key.lock"
   KINDS="$DIR/$key.kinds"
-  if [ -n "${MAILCOW_LOGS_AGENT_NAME:-}" ]; then
-    LABEL=$(printf '%s' "$MAILCOW_LOGS_AGENT_NAME" | cut -c1-60)
-  else
-    agent="Agent"
-    oldifs=$IFS
-    IFS=/
-    for part in $INSTALL; do
-      p=$(lower "$part")
-      case "$p" in
-        .claude) agent="Claude Code" && break ;;
-        .claude*) agent="Claude Code ($p)" && break ;;
-        .codex) agent="Codex" && break ;;
-        .codex*) agent="Codex ($p)" && break ;;
-        .cursor*) agent="Cursor" && break ;;
-      esac
-    done
-    IFS=$oldifs
-    LABEL=$(printf '%s on %s' "$agent" "$(host)" | cut -c1-60)
-  fi
-}
-
-install_id() {
-  f="$INSTALL/.install-id"
-  id=$(head -n1 "$f" 2>/dev/null | tr -d '\r')
-  case "$id" in "" | *[!0-9a-f]*) id="" ;; esac
-  if [ ${#id} -ne 32 ]; then
-    t="$f.$(rand 6)"
-    if (
-      set -C
-      printf '%s\n' "$(rand 16)" >"$t"
-    ) 2>/dev/null; then ln "$t" "$f" 2>/dev/null || :; fi
-    rm -f "$t"
-    id=$(head -n1 "$f" 2>/dev/null | tr -d '\r')
-    case "$id" in "" | *[!0-9a-f]*) id="" ;; esac
-  fi
-  [ ${#id} -eq 32 ] || fail cannot_save "Cannot write in $INSTALL. The agent's id is kept there; allow writing it."
-  ID=$id
+  LABEL=$(printf '%s' "${MAILCOW_LOGS_AGENT_NAME:-Agents on $(host)}" | cut -c1-60)
 }
 
 check_private() {
@@ -478,8 +480,8 @@ clear_pending() { R_deviceCode='' R_userCode='' R_link='' R_deviceExpiresAt=0 R_
 print_pending() {
   left=$((R_deviceExpiresAt - $(now)))
   [ $left -lt 0 ] && left=0
-  printf '{"status":"pending","link":"%s","code":"%s","expiresIn":%s,"next":"End your turn with a reply that shows the person the link and the code and asks them to reply once they approve. When they reply, run: mailcow-logs connect --wait"}\n' \
-    "$(esc "$R_link")" "$(esc "$R_userCode")" "$left"
+  printf '{"status":"pending","link":"%s","code":"%s","expiresIn":%s,"next":"End your turn with a reply that shows the person the link and the code and asks them to reply once they approve. When they reply, run: %s"}\n' \
+    "$(esc "$R_link")" "$(esc "$R_userCode")" "$left" "$(esc "$(again " --wait")")"
 }
 
 cmd_status() {
@@ -511,6 +513,7 @@ cmd_connect() {
   record_read || :
   revoke_pending
   if [ -n "$R_refreshToken" ] && [ "$REPLACE" != 1 ]; then
+    keep_address
     printf '{"status":"already_connected","label":"%s","scope":"%s"}\n' "$(esc "$R_label")" "$(esc "$R_scope")"
     return 0
   fi
@@ -546,16 +549,17 @@ cmd_wait() {
     acquire
     if ! record_read || [ -z "$R_deviceCode" ]; then
       if [ -n "$R_refreshToken" ]; then
+        keep_address
         printf '{"status":"connected","label":"%s","scope":"%s"}\n' "$(esc "$R_label")" "$(esc "$R_scope")"
         return 0
       fi
-      fail not_connected "No connection is being made. Run: mailcow-logs connect"
+      fail not_connected "No connection is being made. Run: $(again)"
     fi
     t=$(now)
     if [ $((R_deviceExpiresAt + STALE_CODE_SECONDS)) -le "$t" ]; then
       clear_pending
       record_write
-      fail expired "The code expired before it was approved. Run: mailcow-logs connect"
+      fail expired "The code expired before it was approved. Run: $(again)"
     fi
     wait=0
     if [ "$R_nextPollAt" -gt "$t" ]; then
@@ -577,6 +581,7 @@ cmd_wait() {
         record_write
         rm -f "$KINDS"
         revoke_pending
+        keep_address
         printf '{"status":"connected","label":"%s","scope":"%s"}\n' "$(esc "$R_label")" "$(esc "$R_scope")"
         return 0
       fi
@@ -595,14 +600,14 @@ cmd_wait() {
         expired_token | invalid_grant)
           clear_pending
           record_write
-          fail expired "The code is no longer valid. Run: mailcow-logs connect"
+          fail expired "The code is no longer valid. Run: $(again)"
           ;;
         *) http_fail "Waiting for the approval" ;;
       esac
     fi
     release
     if [ $(($(now) + wait)) -gt "$until" ]; then
-      printf '{"status":"still_waiting","next":"Not approved yet. Run again: mailcow-logs connect --wait"}\n'
+      printf '{"status":"still_waiting","next":"Not approved yet. Run again: %s"}\n' "$(esc "$(again " --wait")")"
       return 0
     fi
     sleep "$wait"
@@ -613,15 +618,15 @@ usable() { [ -n "$R_accessToken" ] && [ $((R_accessExpiresAt - $(now))) -gt 60 ]
 
 access_token() {
   stale=${1:-}
-  record_read || fail not_connected "Not connected. Run: mailcow-logs connect"
-  [ -n "$R_refreshToken" ] || fail not_connected "Not connected. Run: mailcow-logs connect"
+  record_read || fail not_connected "Not connected. Run: $(again)"
+  [ -n "$R_refreshToken" ] || fail not_connected "Not connected. Run: $(again)"
   if [ -z "$stale" ] && usable; then
     TOKEN=$R_accessToken
     return 0
   fi
   acquire
-  record_read || fail not_connected "Not connected. Run: mailcow-logs connect"
-  [ -n "$R_refreshToken" ] || fail not_connected "Not connected. Run: mailcow-logs connect"
+  record_read || fail not_connected "Not connected. Run: $(again)"
+  [ -n "$R_refreshToken" ] || fail not_connected "Not connected. Run: $(again)"
   revoke_pending
   if usable && [ "$R_accessToken" != "$stale" ]; then
     TOKEN=$R_accessToken
@@ -634,7 +639,7 @@ access_token() {
     fail busy "Another mailcow-logs command is refreshing this connection. Nothing was sent; run it again."
   fi
   if [ "$R_refreshStartedAt" != 0 ]; then
-    [ "$R_refreshRetried" != 0 ] && fail connection_ended "Two refreshes got no answer, so this connection cannot be trusted. Run: mailcow-logs connect --replace"
+    [ "$R_refreshRetried" != 0 ] && fail connection_ended "Two refreshes got no answer, so this connection cannot be trusted. Run: $(again " --replace")"
     R_refreshRetried=1
   fi
   R_refreshStartedAt=$(now)
@@ -672,7 +677,7 @@ access_token() {
     else
       record_remove
     fi
-    fail connection_ended "This connection has ended (disconnected in Settings, its time ran out, sign-in settings changed, or its token was used twice). Run: mailcow-logs connect"
+    fail connection_ended "This connection has ended (disconnected in Settings, its time ran out, sign-in settings changed, or its token was used twice). Run: $(again)"
   fi
   if [ "$STATUS" -lt 500 ]; then
     R_refreshStartedAt=$b_started R_refreshRetried=$b_retried
@@ -699,7 +704,7 @@ api_url() {
 }
 
 api_call() {
-  settings=$(printf 'header = "Authorization: Bearer %s"\nheader = "X-Mailcow-Logs-Skill: %s"' "$3" "$SKILL_VERSION")
+  settings=$(printf 'header = "Authorization: Bearer %s"\nheader = "X-Mailcow-Logs-Skill: %s"' "$3" "$SKILL_HEADER")
   if [ -n "${4:-}" ]; then settings=$(printf '%s\nheader = "Content-Type: application/json"\ndata-binary = "@%s"' "$settings" "$4"); fi
   http "$1" "$2" "$settings" "$API_TIMEOUT"
 }

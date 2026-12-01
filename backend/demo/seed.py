@@ -285,21 +285,12 @@ def seed_users(users=DEMO_USERS):
     return len(users)
 
 
-def run_ingest_blocking():
+def run_ingest():
     started = time.monotonic()
-    error = []
-
-    def worker():
-        try:
-            asyncio.run(ingest())
-        except Exception as e:  # pragma: no cover
-            error.append(e)
-
-    thread = threading.Thread(target=worker, name="demo-seed")
-    thread.start()
-    thread.join()
-    if error:
-        logger.error(f"[DEMO] Seeding failed: {error[0]}")
+    try:
+        asyncio.run(ingest())
+    except Exception as e:
+        logger.error(f"[DEMO] Seeding failed: {e}")
     logger.warning(f"[DEMO] Demo ready in {time.monotonic() - started:.0f}s")
 
 

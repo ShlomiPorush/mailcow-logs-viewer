@@ -281,6 +281,7 @@ class BasicAuthMiddleware(BaseHTTPMiddleware):
         public_paths = {
             "/login",
             "/api/health",
+            "/api/startup",
             "/api/info",
             "/api/auth/login",
             "/api/auth/callback",

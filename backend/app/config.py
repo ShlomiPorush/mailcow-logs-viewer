@@ -96,6 +96,11 @@ def _secret_setting_message(key: str, problem: str) -> str:
     return f"{key.upper()} {problem}. {hint}"
 
 
+def basic_admin_can_sign_in(source: Any) -> bool:
+    name = source.auth_username or ""
+    return bool(source.is_basic_auth_enabled and name.strip() and ":" not in name and name.isprintable())
+
+
 def sign_in_problem(source: Any) -> Optional[str]:
     if source.is_basic_auth_enabled and not (source.auth_password or "").strip():
         return ("Basic Auth is on (BASIC_AUTH_ENABLED, or the older AUTH_ENABLED), but AUTH_PASSWORD is not "
@@ -331,6 +336,10 @@ class Settings(BaseSettings):
     oauth2_use_oidc_discovery: bool = Field(
         default=True,
         description="Enable OIDC discovery (uses .well-known/openid-configuration)"
+    )
+    oauth2_trust_unverified_email: bool = Field(
+        default=False,
+        description="Match users on the list even when the provider reports email_verified=false"
     )
     cors_allowed_origins: str = Field(
         default="",
@@ -1078,6 +1087,7 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         case_sensitive = False
+        hide_input_in_errors = True
 
 
 def _get_editable_setting_keys() -> frozenset:
@@ -1127,7 +1137,8 @@ def _is_env_key_set(key: str) -> bool:
             explicit_env = jse.get('env')
             if explicit_env:
                 env_names.add(explicit_env.upper() if isinstance(explicit_env, str) else str(explicit_env).upper())
-    return any(name in os.environ for name in env_names)
+    present = {name.upper() for name in os.environ}
+    return any(name in present for name in env_names)
 
 
 def get_env_locked_keys() -> frozenset:
@@ -1135,6 +1146,10 @@ def get_env_locked_keys() -> frozenset:
 
 
 class SettingsLoadError(RuntimeError):
+    pass
+
+
+class StoredSecretRefused(SettingsLoadError):
     pass
 
 
@@ -1194,7 +1209,7 @@ def build_settings(db: Optional[Any] = None) -> Settings:
     for key in SECRET_SETTING_KEYS:
         problem = secret_setting_problem(key, allowed[key]) if key in allowed else None
         if problem:
-            raise SettingsLoadError(
+            raise StoredSecretRefused(
                 f"{key.upper()}, stored in Settings, {problem}. Set {key.upper()} in .env to a value "
                 "of your own: it overrides the stored one. To manage it in Settings again, use "
                 f"Migrate Settings from ENV, then remove {key.upper()} from .env.")

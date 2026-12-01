@@ -58,7 +58,7 @@ What applies to every endpoint:
 
 Basic authentication (`BASIC_AUTH_ENABLED`), OAuth2/OIDC (`OAUTH2_ENABLED`), or both. With both off (the default), no endpoint needs credentials.
 
-Public endpoints: `GET /api/health`, `GET /api/info`, `GET /api/auth/provider-info`, `GET /login`, `GET /api/auth/login` and `GET /api/auth/callback`. `POST /api/auth/session` and `POST /api/auth/activity` check credentials themselves. Every other `/api/*` endpoint is protected, including `GET /api/auth/verify`.
+Public endpoints: `GET /api/health`, `GET /api/startup`, `GET /api/info`, `GET /api/auth/provider-info`, `GET /login`, `GET /api/auth/login` and `GET /api/auth/callback`. `POST /api/auth/session` and `POST /api/auth/activity` check credentials themselves. Every other `/api/*` endpoint is protected, including `GET /api/auth/verify`.
 
 ### Authentication Methods
 
@@ -147,7 +147,15 @@ A failed mailcow API call, usually `{ "detail": "mailcow did not answer. Try aga
 
 ### GET /health
 
-Public. Returns 200 with `{ "status": "healthy", "database": "connected" }`, or 503 with `"unhealthy"` and `"disconnected"` when the database check fails.
+Public. Returns 200 with `{ "status": "healthy", "database": "connected" }`, or 503 with `"unhealthy"` and `"disconnected"` when the database check fails. Until the app has started, it returns `{ "status": "starting", "database": "not checked" }`: with 200 while this container runs alone, so a proxy that follows the health check shows the update page, and with 503 while another container of the app still runs, so an update without downtime keeps sending requests to that one.
+
+---
+
+### GET /startup
+
+Public. While the app starts, it returns the step that runs, such as `{ "state": "starting", "step": 17, "total": 22, "title": "Keep the last SOGo login of a mailbox." }`. `step` and `total` are null before and after the database update steps, and when the steps do not run in the expected order. Once the app has started, it returns `{ "state": "ready" }`.
+
+While the app starts, every other call answers 503: `/api/health` as above, other API and agent calls with `{ "detail": "The app is updating its database. Try again in a minute." }` and `Retry-After: 10`, pages (with `GET /api/auth/login` and `GET /api/auth/callback`) with the page that shows the step, and the live log WebSocket is refused.
 
 ---
 
@@ -192,8 +200,9 @@ OAuth2 off returns 400; missing client settings or failed discovery return 500.
 | `code` | string | Unset | Authorization code from the provider |
 | `state` | string | Unset | Signed state from `GET /api/auth/login` |
 | `error` | string | Unset | Set by the provider when it declined the sign-in |
+| `error_description` | string | Unset | The provider's text for `error`; shown in a [sign-in test](#oauth2-sign-in-test) |
 
-Public. Exchanges the code for tokens, reads the user information, creates the session and redirects (302) to the `next` page chosen at login, or `/`.
+Public. Exchanges the code for tokens, reads the user information, creates the session and redirects (302) to the `next` page chosen at login, or `/`. For a [sign-in test](#oauth2-sign-in-test) it stores the outcome, answers a short page (200) and creates no session.
 
 OAuth2 off returns 400. Every other failure redirects to `/login?error=<code>`:
 
@@ -265,7 +274,7 @@ Every `/api` route an agent may call takes `Authorization: Bearer <access token>
 
 | Method | Path | |
 | --- | --- | --- |
-| GET | `/api/agent/access` | The areas this connection may view or take action in, when it ends, the app version and the time zone. |
+| GET | `/api/agent/access` | The areas this connection may view or take action in, when it ends, the app version and the time zone. With `update_skill` when the skill version in `X-Mailcow-Logs-Skill` is older than the app's. |
 | GET | `/api/agent/endpoints` | The API calls this connection may make: `method`, `path`, `kind` (`read` or `act`), `area`, and when known `summary`, `parameters` and `body`. `?area=` limits it to one area. |
 
 Tokens work only where they were issued: tokens from the code flow on `/api`, tokens from MCP apps on `/mcp`.
@@ -1587,6 +1596,20 @@ Connects, logs in, lists the folders (up to 5 shown), opens the configured folde
 
 ---
 
+## OAuth2 Sign-in Test
+
+`PUT /api/settings` needs `verify_oauth2_test`, the `test_id` of a passed test made with the same OAuth2 values, when it turns OAuth2 on, or leaves OAuth2 as the only sign-in while turning Basic Auth off or changing the OAuth2 provider values. With Basic Auth off, the tested account must be an admin. Admins only; not offered to agents. A test lasts 10 minutes and creates no session.
+
+### POST /api/settings/test/oauth2
+
+Takes the `oauth2_*` values to test (`********` keeps the stored client secret) and returns `{ "ok": true, "test_id": "...", "start_url": "/api/auth/oauth2-test/..." }`. Open `start_url` in a new tab: it leads to the provider, which returns to `GET /api/auth/callback`. A test that fails before that returns `ok: false` with `message` and `details`.
+
+### GET /api/settings/test/oauth2/{test_id}
+
+`{ "done": false }` while the person is at the provider. Then `ok`, `message`, `email`, `unverified`, `access` and `details`: the step it reached, the endpoints, the provider's HTTP status and OAuth2 error, and the UserInfo claims. It never holds the client secret or tokens.
+
+---
+
 ## Export
 
 - CSV in UTF-8 with a byte order mark, so spreadsheets detect non-English text; decode with `utf-8-sig` in code.
@@ -2211,7 +2234,7 @@ Checks map entries, including regular expression syntax, without saving. Unlike 
 
 ### Suppressions
 
-The app keeps the list only while Suppressions and **Sync with Rspamd** (`suppression_rspamd_sync`) are on. Otherwise the reads return an empty list, and `POST /api/suppressions`, `PUT` and `DELETE /api/suppressions/{suppression_id}` and `POST /api/suppressions/import` return 409 with `{ "detail": { "code": "sync_off", "message": "Sync with Rspamd is off. Turn it on in Settings to manage suppressions." } }`.
+The list can be changed only while Suppressions and **Sync with Rspamd** (`suppression_rspamd_sync`) are on. Otherwise it is kept and the reads return it, and `POST /api/suppressions`, `PUT` and `DELETE /api/suppressions/{suppression_id}` and `POST /api/suppressions/import` return 409 with `{ "detail": { "code": "sync_off", "message": "Sync with Rspamd is off. Turn it on in Settings to manage suppressions." } }`.
 
 #### GET /api/suppressions
 
@@ -2226,7 +2249,7 @@ The app keeps the list only while Suppressions and **Sync with Rspamd** (`suppre
 | `sort_by` | string | `created_at` | `email`, `reason`, `bounce_count`, `created_at` or `expires_at` |
 | `sort_dir` | string | `desc` | `asc` or `desc` |
 
-`items`, `total`, `page`, `per_page` and `total_pages`. An item:
+`items`, `total`, `page`, `per_page`, `total_pages` and `sync_on` (`false` while the list cannot be changed). An item:
 
 ```json
 {
@@ -2245,13 +2268,13 @@ The app keeps the list only while Suppressions and **Sync with Rspamd** (`suppre
 
 #### GET /api/suppressions/stats
 
-Totals as top-level fields: `total`, `active`, `expired`, `hard_bounce`, `soft_bounce`, `rejected`, `manual`, `pending_sync` (changes waiting to be written to Rspamd, as `pending_count` in `/api/suppressions/rspamd/state`) and `auto_detected`.
+Totals as top-level fields: `total`, `active`, `expired`, `hard_bounce`, `soft_bounce`, `rejected`, `manual`, `pending_sync` (changes waiting to be written to Rspamd, as `pending_count` in `/api/suppressions/rspamd/state`), `auto_detected` and `sync_on` (Suppressions and Sync with Rspamd are on; while `false` the list is kept but cannot be changed).
 
 ---
 
 #### GET /api/suppressions/config
 
-The suppression settings (`suppression_enabled`, `suppression_auto_detect`, `suppression_rspamd_sync`, `list_kept` (the app keeps a list now: Suppressions and the sync on), `suppression_whitelist_domains` as the comma-separated string, `suppression_hard_bounce_action` (`suppress`, `delete` or `ignore`), `suppression_hard_bounce_excluded_codes`, `suppression_soft_bounce_excluded_codes`, `suppression_hard_bounce_standard_codes`, `suppression_soft_bounce_standard_codes`, `suppression_soft_bounce_action`, `suppression_soft_bounce_threshold`, `queue_cleanup_enabled`, `queue_cleanup_block`, `queue_cleanup_threshold_minutes`, `suppression_base_expiry_days`, `suppression_max_expiry_days`) and `rspamd_configured`, `rw_key_configured` and `is_fully_configured`. `is_fully_configured` means suppression is on and a read-write key is set; Rspamd sync also needs `rspamd_configured`. `suppression_hard_bounce_excluded_codes` and `suppression_soft_bounce_excluded_codes` are comma-separated strings of additional codes excluded from automatic handling. They accept 5.x.x and 4.x.x codes respectively, such as `5.2.2` and `4.2.2`. When `suppression_hard_bounce_standard_codes` or `suppression_soft_bounce_standard_codes` is `true`, the corresponding fixed list of codes is also excluded. View these lists in Settings > Outbound. For excluded codes, the app does not block the address, count the failure, or delete queued mail. Postfix returns permanently failed messages to the sender and keeps retrying temporarily failed messages.
+The suppression settings (`suppression_enabled`, `suppression_auto_detect`, `suppression_rspamd_sync`, `list_kept` (Suppressions and the sync are on, so the list syncs and can be changed), `suppression_whitelist_domains` as the comma-separated string, `suppression_hard_bounce_action` (`suppress`, `delete` or `ignore`), `suppression_hard_bounce_excluded_codes`, `suppression_soft_bounce_excluded_codes`, `suppression_hard_bounce_standard_codes`, `suppression_soft_bounce_standard_codes`, `suppression_soft_bounce_action`, `suppression_soft_bounce_threshold`, `queue_cleanup_enabled`, `queue_cleanup_block`, `queue_cleanup_threshold_minutes`, `suppression_base_expiry_days`, `suppression_max_expiry_days`) and `rspamd_configured`, `rw_key_configured` and `is_fully_configured`. `is_fully_configured` means suppression is on and a read-write key is set; Rspamd sync also needs `rspamd_configured`. `suppression_hard_bounce_excluded_codes` and `suppression_soft_bounce_excluded_codes` are comma-separated strings of additional codes excluded from automatic handling. They accept 5.x.x and 4.x.x codes respectively, such as `5.2.2` and `4.2.2`. When `suppression_hard_bounce_standard_codes` or `suppression_soft_bounce_standard_codes` is `true`, the corresponding fixed list of codes is also excluded. View these lists in Settings > Outbound. For excluded codes, the app does not block the address, count the failure, or delete queued mail. Postfix returns permanently failed messages to the sender and keeps retrying temporarily failed messages.
 
 ---
 
@@ -2335,11 +2358,11 @@ What the app has in Rspamd, read from the map: `{ "sync_on": true, "active_count
 
 #### POST /api/suppressions/rspamd/clear
 
-Removes the app's blocks after the list stopped being kept (Suppressions or Sync with Rspamd off): empties the managed section and leaves every other line of the map as it is. Optional body `{ "transition": "..." }`, the `rspamd_off_transition` of the save that turned it off. Returns `{ "removed_blocks": 12 }`. While the list is kept again: 409 `sync_on`; with a transition another save replaced: 409 `transition_changed`; both are checked again right before the save, and nothing is removed. When it cannot read or write the map: 409 with `{ "detail": { "code": "no_rw_key", "message": "..." } }`; a refused Read-Write key 502 `rejected_rw_key`; a write mailcow did not confirm 502 `not_confirmed`.
+Removes the app's blocks after Suppressions or Sync with Rspamd was turned off: empties the managed section and leaves every other line of the map as it is. Optional body `{ "transition": "..." }`, the `rspamd_off_transition` of the save that turned it off. Returns `{ "removed_blocks": 12 }`. While the sync is on again: 409 `sync_on`; with a transition another save replaced: 409 `transition_changed`; both are checked again right before the save, and nothing is removed. When it cannot read or write the map: 409 with `{ "detail": { "code": "no_rw_key", "message": "..." } }`; a refused Read-Write key 502 `rejected_rw_key`; a write mailcow did not confirm 502 `not_confirmed`.
 
 #### POST /api/suppressions/rspamd/import
 
-Loads the app's blocks from the managed section into the list after the list was deleted (Suppressions or Sync with Rspamd turned on again). A read only; nothing is written to Rspamd. Returns `{ "imported": 12, "pending": false, "loaded": true }`; `loaded` is `true` only for the request that did the load, so `imported` is its count. With nothing to load, `{ "imported": 0, "pending": false, "loaded": false }`. Without the Rspamd password, when the app may have blocks there: `"pending": true, "reason": "no_password"`, and automatic blocking waits until they load. When it cannot read the map: 409 with `{ "detail": { "code": "read_failed", "message": "..." } }`; when a line of the app's section cannot be kept as a block: 409 `import_failed`. It writes nothing, so it never answers 502.
+Loads the app's blocks from the managed section into an empty list (a new install, or after the list was deleted). A read only; nothing is written to Rspamd. Returns `{ "imported": 12, "pending": false, "loaded": true }`; `loaded` is `true` only for the request that did the load, so `imported` is its count. With nothing to load, `{ "imported": 0, "pending": false, "loaded": false }`. Without the Rspamd password, when the app may have blocks there: `"pending": true, "reason": "no_password"`, and automatic blocking waits until they load. When it cannot read the map: 409 with `{ "detail": { "code": "read_failed", "message": "..." } }`; when a line of the app's section cannot be kept as a block: 409 `import_failed`. It writes nothing, so it never answers 502.
 
 #### POST /api/suppressions/start-fresh
 

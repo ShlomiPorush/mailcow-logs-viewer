@@ -130,9 +130,7 @@ _SIGN_IN_ENV = ("SETTINGS_EDIT_VIA_UI_ENABLED", "AUTH_ENABLED", "BASIC_AUTH_ENAB
 
 
 def _start(monkeypatch):
-    import asyncio
     from contextlib import contextmanager
-    from unittest.mock import AsyncMock
     from app import database, migrations
 
     monkeypatch.setattr(main, "init_db", lambda: None)
@@ -145,19 +143,10 @@ def _start(monkeypatch):
         yield object()
     monkeypatch.setattr(database, "get_db_context", fake_db)
     monkeypatch.setattr(main, "is_license_configured", lambda: False)
-    monkeypatch.setattr(main.mailcow_api, "test_connection", AsyncMock(return_value=False))
-    monkeypatch.setattr(main, "start_scheduler", lambda: None)
-    monkeypatch.setattr(main, "stop_scheduler", lambda: None)
-    monkeypatch.setattr(main, "start_raw_logs_scheduler", lambda: None)
-    monkeypatch.setattr(main, "stop_raw_logs_scheduler", lambda: None)
-    monkeypatch.setattr(main.mailcow_api, "aclose", AsyncMock())
 
-    async def start():
-        async with main.lifespan(main.app):
-            pass
     previous = config._settings_wrapper._inner
     try:
-        asyncio.run(start())
+        main.prepare_app()
     finally:
         config._settings_wrapper._inner = previous
 
@@ -191,6 +180,7 @@ def _save(monkeypatch, stored_values, body):
     monkeypatch.setattr(settings_store, "get_config_overrides_from_db", lambda *args: dict(stored_values))
     saved = []
     monkeypatch.setattr(settings_router, "save_config_overrides_to_db", lambda *args: saved.append(args))
+    monkeypatch.setattr(settings_router.users_store, "lock", lambda db: None)
     main.app.dependency_overrides[get_db] = lambda: object()
     try:
         answer = TestClient(main.app, raise_server_exceptions=False).put("/api/settings", json=body)

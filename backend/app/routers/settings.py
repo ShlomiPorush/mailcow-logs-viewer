@@ -5,11 +5,13 @@ import threading
 import httpx
 from pydantic import ValidationError
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Request, Response
+from .. import leader
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc, text, or_
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, Optional
+from urllib.parse import urlsplit
 
 from ..database import get_db, get_db_context
 from ..models import PostfixLog, RspamdLog, NetfilterLog, MessageCorrelation
@@ -20,7 +22,7 @@ from ..agent_access.store import SIGN_IN_KEYS as _SESSION_BOUND_SETTING_KEYS
 from ..user_access import DEFAULT_ACCESS_KEY, DEFAULT_VERSION_KEY, caller_may, job_error
 from ..services import users_store
 from ..config import settings, EDITABLE_SETTING_KEYS, FEATURE_IDS, reload_settings, Settings
-from ..config import normalize_disabled_features, sign_in_problem
+from ..config import basic_admin_can_sign_in, normalize_disabled_features, sign_in_problem
 from ..config import _get_field_annotations, build_settings, get_env_locked_keys, settings_reload_lock
 from ..app_time import app_tz, configured_zone_name, is_valid_zone, DATE_FORMATS, TIME_FORMATS
 from ..scheduler import last_fetch_run_time, get_job_status, update_job_status, JOB_SKIPPED, JOB_STATUS_SET, reschedule_interval_jobs, clock_schedule, clock_parts, CLOCK_JOBS, dovecot_correlation_available, cleanup_disabled_feature_data, run_feature_data_sweep_soon, _mailbox_sync_needed
@@ -32,7 +34,8 @@ from ..services.imap_folders import describe_setting
 from ..services.geoip_downloader import is_license_configured, get_geoip_status
 from .domains import get_cached_server_ip
 from ..mailcow_api import mailcow_api, MailcowAPIError
-from ..services.oauth2_client import oauth2_client
+from ..services.oauth2_client import OAuth2Client, OAuth2ClientError, oauth2_client
+from ..services import oauth2_sign_in_test as sign_in_tests
 from ..session import get_session, get_session_from_request, set_session_cookie, revoke_all_sessions_keeping
 
 from ..utils import format_datetime_for_api as format_datetime_utc
@@ -161,18 +164,19 @@ def _normalize_booleans(allowed: Dict[str, Any]) -> None:
         allowed[key] = parsed
 
 
-def _reject_moved_secrets(allowed: Dict[str, Any]) -> None:
+def _reject_moved_secrets(allowed: Dict[str, Any], current: Optional[Settings] = None) -> None:
+    current = current or settings
     env_locked = get_env_locked_keys()
     reenter, from_env = [], []
     for secret, endpoints in _SECRET_BINDINGS.items():
-        if not str(getattr(settings, secret, None) or "").strip():
+        if not str(getattr(current, secret, None) or "").strip():
             continue
         posted = allowed.get(secret, MASK_PLACEHOLDER)
         if posted != MASK_PLACEHOLDER and secret not in env_locked:
             continue
         moved = [k for k in endpoints
                  if k in allowed and k not in env_locked
-                 and _comparable_setting(k, allowed[k]) != _comparable_setting(k, getattr(settings, k, None))]
+                 and _comparable_setting(k, allowed[k]) != _comparable_setting(k, getattr(current, k, None))]
         if moved:
             (from_env if secret in env_locked else reenter).append((secret, moved))
     if from_env:
@@ -312,12 +316,19 @@ def _validate_time_zone(allowed: Dict[str, Any], db: Session) -> None:
     raise HTTPException(status_code=400, detail=f"Unknown time zone: {zone}. Select a time zone from the list.")
 
 
-_ADMIN_SIGN_IN_KEYS = ("basic_auth_enabled", "auth_username", "auth_password", "oauth2_enabled")
+def _admin_name_problem(before: Settings, after: Settings) -> Optional[str]:
+    if not after.is_basic_auth_enabled or basic_admin_can_sign_in(after) or (
+            after.is_oauth2_enabled and after.auth_username == before.auth_username and before.is_basic_auth_enabled):
+        return None
+    name = after.auth_username or ""
+    if not name.strip():
+        return "Enter a username for the built-in admin. Basic Auth cannot sign in without one."
+    if ":" in name:
+        return "The built-in admin's username cannot contain a colon (:), because Basic Auth cannot sign in with it."
+    return "The built-in admin's username cannot contain line breaks or other control characters."
 
 
-def _changes_admin_sign_in(allowed: Dict[str, Any], before: Settings) -> bool:
-    return any(key in allowed and (allowed[key] or "") != (getattr(before, key, None) or "")
-               for key in _ADMIN_SIGN_IN_KEYS)
+_SIGN_IN_FIELDS = frozenset({"basic_auth_enabled", "auth_username", "auth_password"})
 
 
 def _session_bound_values(source: Settings) -> tuple:
@@ -514,7 +525,7 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                 },
                 "feature_data_sweep": {
                     "interval": "10 minutes",
-                    "description": "Deletes the data of turned-off features (and the suppression list while Sync with Rspamd is off), and loads this app's Rspamd blocks back when they are turned on again",
+                    "description": "Deletes the data of turned-off features, except the suppression list, and loads this app's Rspamd blocks into an empty suppression list",
                     "status": jobs_status.get('feature_data_sweep', {}).get('status', 'unknown'),
                     "last_run": format_datetime_utc(jobs_status.get('feature_data_sweep', {}).get('last_run')),
                     "error": jobs_status.get('feature_data_sweep', {}).get('error')
@@ -846,7 +857,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     """
     import secrets as _secrets
     if not settings.edit_settings_via_ui_enabled:
-        raise HTTPException(status_code=403, detail="Settings editing is off. Set SETTINGS_EDIT_VIA_UI_ENABLED=true in the environment to enable it.")
+        raise HTTPException(status_code=403, detail=EDITING_OFF)
     if any(key in body for key in ("oauth2_default_access", DEFAULT_ACCESS_KEY, DEFAULT_VERSION_KEY)):
         raise HTTPException(status_code=400, detail="The OAuth2 default access is changed under Users, not in Settings.")
     allowed = {k: v for k, v in body.items() if k in EDITABLE_SETTING_KEYS}
@@ -956,30 +967,44 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     prev_sync_sources =(settings.blacklist_source_transports, settings.blacklist_source_relayhosts)
     prev_credentials = {name: check["fingerprint"]() for name, check in _CREDENTIAL_CHECKS.items()}
     operator_session = get_session_from_request(request) if request is not None else None
-    from ..services.feature_data import spam_list_kept
+    from ..services.bounce_policy import rspamd_sync_on
     with _LIST_TRANSITION_LOCK, settings_reload_lock:
+        if any(key in _SIGN_IN_FIELDS or key.startswith("oauth2_") for key in allowed):
+            users_store.lock(db)
         before = build_settings(db)
         _validate_agent_access(allowed, before)
         locked = get_env_locked_keys()
-        problem = sign_in_problem(before.model_copy(
-            update={k: v for k, v in allowed.items() if k not in locked}))
+        after = before.model_copy(update={k: v for k, v in allowed.items() if k not in locked})
+        problem = sign_in_problem(after) or _admin_name_problem(before, after)
         if problem:
             raise HTTPException(status_code=400, detail=problem)
-        if _changes_admin_sign_in(allowed, before):
-            try:
-                users_store.check_sign_in_settings(db, before, allowed)
-            except users_store.UserError as e:
-                raise HTTPException(status_code=e.status, detail=e.detail)
+        tested = None
+        try:
+            if sign_in_tests.needed(before, after):
+                tested = sign_in_tests.find(body.get("verify_oauth2_test"))
+                if tested is not None and sign_in_tests.tested_values(tested.candidate) != sign_in_tests.tested_values(after):
+                    raise users_store.UserError(400, users_store.SIGN_IN_TEST_CHANGED)
+                users_store.check_tested_sign_in(db, tested.result if tested else None, after)
+            users_store.check_admin_name(db, before, after)
+            if tested is None and after.oauth2_trust_unverified_email != before.oauth2_trust_unverified_email:
+                users_store.check_actor_stays_admin(db, getattr(getattr(request, "state", None), "principal", None),
+                                                    [users_store.sign_in_now(after)])
+        except users_store.UserError as e:
+            raise HTTPException(status_code=e.status, detail=e.detail)
         prev_sign_in = _session_bound_values(before)
-        list_was_kept, switches_before = spam_list_kept(), _spam_list_switches()
+        sync_was_on, switches_before = rspamd_sync_on(), _spam_list_switches()
         save_config_overrides_to_db(db, allowed)
+        if tested is not None:
+            sign_in_tests.consume(tested.id)
         saved = reload_settings(db)
         rspamd_off_transition = _record_list_transition(
-            db, list_was_kept, spam_list_kept(), switched=_spam_list_switches() != switches_before)
+            db, sync_was_on, rspamd_sync_on(), switched=_spam_list_switches() != switches_before)
     oauth2_client.reload_config()
-    if _session_bound_values(saved) != prev_sign_in:
+    signs_everyone_out = tested is not None and not basic_admin_can_sign_in(saved)
+    if _session_bound_values(saved) != prev_sign_in or signs_everyone_out:
         admitted = getattr(getattr(request, "state", None), "auth_generation", None)
         keep = operator_session if (operator_session and saved.is_authentication_enabled
+                                    and not signs_everyone_out
                                     and response is not None and isinstance(admitted, int)) else None
         kept = revoke_all_sessions_keeping(keep, admitted)[1]
         try:
@@ -991,17 +1016,18 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
             set_session_cookie(response, kept, request)
         elif keep is not None:
             logger.info("The operator who saved signs in again")
-    feature_data_errors = cleanup_disabled_feature_data(db)
+    feature_data_errors = cleanup_disabled_feature_data(db) if leader.is_leader() else {}
     run_feature_data_sweep_soon()
     mailcow_api.reload_config()
     reschedule_interval_jobs()
 
     new_sync_sources = (settings.blacklist_source_transports, settings.blacklist_source_relayhosts)
-    if (settings.is_feature_enabled('blacklist')
+    from ..scheduler import scheduler as _scheduler
+    if (settings.is_feature_enabled('blacklist') and _scheduler.running
             and any(new and not old for old, new in zip(prev_sync_sources, new_sync_sources))):
         try:
             from datetime import datetime, timedelta, timezone
-            from ..scheduler import scheduler as _scheduler, sync_transports_job
+            from ..scheduler import sync_transports_job
             _scheduler.add_job(
                 sync_transports_job, 'date',
                 run_date=datetime.now(timezone.utc) + timedelta(seconds=1),
@@ -1028,16 +1054,16 @@ def _spam_list_switches():
     return settings.is_feature_enabled('suppressions'), bool(settings.suppression_rspamd_sync)
 
 
-def _record_list_transition(db: Session, was_kept: bool, now_kept: bool, switched: bool = False) -> Optional[str]:
+def _record_list_transition(db: Session, was_on: bool, now_on: bool, switched: bool = False) -> Optional[str]:
     import secrets
     from ..models import SystemSetting
     from ..services.feature_data import _set_key
     from .suppressions import OFF_TRANSITION_KEY
     token = None
-    if not now_kept and (was_kept or switched):
+    if not now_on and (was_on or switched):
         token = secrets.token_hex(12)
         _set_key(db, OFF_TRANSITION_KEY, token)
-    elif now_kept and not was_kept:
+    elif now_on and not was_on:
         db.query(SystemSetting).filter(SystemSetting.key == OFF_TRANSITION_KEY).delete(synchronize_session=False)
     else:
         return None
@@ -1118,6 +1144,7 @@ def import_settings_from_env(db: Session = Depends(get_db)):
     if not settings.edit_settings_via_ui_enabled:
         raise HTTPException(status_code=403, detail="Settings editing is off. Set SETTINGS_EDIT_VIA_UI_ENABLED=true in the environment to enable it.")
     with _LIST_TRANSITION_LOCK, settings_reload_lock:
+        users_store.lock(db)
         current = build_settings(db)
         overrides = {key: getattr(current, key) for key in EDITABLE_SETTING_KEYS if hasattr(current, key)}
         save_config_overrides_to_db(db, overrides)
@@ -1140,6 +1167,68 @@ def test_smtp():
     """Test SMTP connection with detailed logging"""
     result = test_smtp_connection()
     return result
+
+EDITING_OFF = "Settings editing is off. Set SETTINGS_EDIT_VIA_UI_ENABLED=true in the environment to enable it."
+OAUTH2_LOCKED_OFF = "OAUTH2_ENABLED is set to false in the environment, so OAuth2 cannot be turned on here."
+
+
+def _oauth2_candidate(before: Settings, body: Dict[str, Any]) -> Settings:
+    allowed = {k: v for k, v in body.items()
+               if k in EDITABLE_SETTING_KEYS and (k.startswith("oauth2_") or k in ("basic_auth_enabled", "auth_username"))}
+    _normalize_booleans(allowed)
+    _reject_moved_secrets(allowed, before)
+    if allowed.get("oauth2_client_secret") == MASK_PLACEHOLDER:
+        del allowed["oauth2_client_secret"]
+    locked = get_env_locked_keys()
+    return before.model_copy(update={**{k: v for k, v in allowed.items() if k not in locked}, "oauth2_enabled": True})
+
+
+@router.post("/settings/test/oauth2", responses=documented(m.SignInTestStart, description="A started sign-in test; a test that fails before the provider sign-in is still 200, with ok false", errors={400: None, 403: None}))
+async def start_oauth2_test(body: Dict[str, Any], db: Session = Depends(get_db)):
+    """
+    Start a sign-in test with the OAuth2 values, basic_auth_enabled and auth_username in the body (the Settings form's values;
+    ******** keeps the stored client secret). With Basic Auth off, the tested account must get Admin.
+    Open start_url in a new tab, then read GET /api/settings/test/oauth2/{test_id}.
+    """
+    if not settings.edit_settings_via_ui_enabled:
+        raise HTTPException(status_code=403, detail=EDITING_OFF)
+    if "oauth2_enabled" in get_env_locked_keys() and not settings.oauth2_enabled:
+        raise HTTPException(status_code=400, detail=OAUTH2_LOCKED_OFF)
+    candidate = _oauth2_candidate(await run_in_threadpool(build_settings, db), body)
+    client = OAuth2Client(candidate)
+    if not client.is_configured():
+        return {"ok": False, "message": "Fill in the client ID, the client secret, the redirect URI, and the issuer "
+                "URL or the three endpoints.", "details": sign_in_tests.details(client, "discovery")}
+    try:
+        callback_path = urlsplit(client.redirect_uri).path
+    except ValueError:
+        callback_path = None
+    if callback_path != "/api/auth/callback":
+        return {"ok": False, "message": "Enter a redirect URI that ends with /api/auth/callback.",
+                "details": sign_in_tests.details(client, "discovery")}
+    try:
+        await client.initialize()
+    except OAuth2ClientError as e:
+        return {"ok": False, "message": "Could not read the provider's endpoints.",
+                "details": sign_in_tests.details(client, "discovery", status=e.status, reason=str(e))}
+    if not (client.authorization_url and client.token_url and client.userinfo_url):
+        return {"ok": False, "message": "The provider's discovery document does not list all three endpoints. "
+                "Fill them in by hand.", "details": sign_in_tests.details(client, "discovery")}
+    test = sign_in_tests.start(candidate, client)
+    return {"ok": True, "test_id": test.id, "start_url": f"/api/auth/oauth2-test/{test.id}",
+            "redirect_uri": client.redirect_uri}
+
+
+@router.get("/settings/test/oauth2/{test_id}", responses=documented(m.SignInTestResult, description="The test's outcome; done is false while the person is still at the provider", errors={404: None}))
+def oauth2_test_result(test_id: str):
+    """The outcome of a sign-in test started with POST /api/settings/test/oauth2."""
+    test = sign_in_tests.find(test_id)
+    if test is None:
+        raise HTTPException(status_code=404, detail="This sign-in test has ended. Start it again.")
+    if test.result is None:
+        return {"done": False}
+    return {"done": True, **{k: v for k, v in test.result.items() if k != "email"}}
+
 
 @router.post("/settings/test/imap", responses=documented(m.ConnectionTest, description="The test's outcome and its steps; a failed test is still 200"))
 def test_imap():
@@ -1270,7 +1359,7 @@ def get_geoip_detailed_status():
     }
 
 
-@router.post("/settings/geoip/download", responses=documented(m.Started, description="The download started in the background; poll GET /api/settings/geoip/status", errors={400: None}))
+@router.post("/settings/geoip/download", dependencies=[Depends(leader.require_leader)], responses=documented(m.Started, description="The download started in the background; poll GET /api/settings/geoip/status", errors={400: None, 503: None}))
 def trigger_geoip_download(background_tasks: BackgroundTasks):
     """
     Trigger GeoIP database download in background.
@@ -1404,7 +1493,7 @@ def _restore_job_status(status_key: str, previous: dict, mark: dict) -> None:
         statuses[status_key] = {'last_run': None, 'status': 'idle', 'error': None}
 
 
-@router.post("/settings/jobs/{job_name}/run", responses=documented(m.JobStarted, description="The job started in the background", errors={404: None, 409: None}))
+@router.post("/settings/jobs/{job_name}/run", dependencies=[Depends(leader.require_leader)], responses=documented(m.JobStarted, description="The job started in the background", errors={404: None, 409: None, 503: None}))
 async def trigger_job(job_name: str, background_tasks: BackgroundTasks):
     """
     Manually trigger a background job.

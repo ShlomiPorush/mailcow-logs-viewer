@@ -81,7 +81,7 @@ def _r(*paths, area, kind, guard=None, body=None) -> Dict[Tuple[str, str], Rule]
 _ITEMS = '{"items": ["<id>", ...]}'
 
 POLICY: Dict[Tuple[str, str], Rule] = {
-    **_r("GET /api/docs/{doc_name}", "GET /api/info", "GET /api/health", area=ANY, kind=READ),
+    **_r("GET /api/docs/{doc_name}", "GET /api/info", "GET /api/health", "GET /api/startup", area=ANY, kind=READ),
 
     **_r("GET /api/security-alerts", area=ANY, kind=READ),
     **_r("POST /api/security-alerts/{alert_id}/acknowledge", "POST /api/security-alerts/acknowledge-all",
@@ -208,13 +208,16 @@ EXCLUDED: Dict[Tuple[str, str], str] = {
     **{(m, p): _SIGN_IN for m, p in (
         ("GET", "/api/auth/verify"), ("POST", "/api/auth/session"), ("GET", "/api/auth/provider-info"),
         ("GET", "/api/auth/login"), ("GET", "/api/auth/callback"), ("POST", "/api/auth/logout"),
-        ("GET", "/api/auth/logout"), ("GET", "/api/auth/status"), ("POST", "/api/auth/activity"))},
+        ("GET", "/api/auth/logout"), ("GET", "/api/auth/status"), ("POST", "/api/auth/activity"),
+        ("GET", "/api/auth/oauth2-test/{test_id}"))},
     ("GET", "/api/raw-logs/ws-token"): "issues a credential for the live log stream",
     ("PUT", "/api/settings"): _SETTINGS,
     ("POST", "/api/settings/purge-feature-data"): _SETTINGS,
     ("POST", "/api/settings/import-from-env"): _SETTINGS,
     ("POST", "/api/settings/test/smtp"): "test messages are not available to agents",
     ("POST", "/api/settings/test/imap"): "testing the stored IMAP credentials is not available to agents",
+    ("POST", "/api/settings/test/oauth2"): _SIGN_IN,
+    ("GET", "/api/settings/test/oauth2/{test_id}"): _SIGN_IN,
     ("POST", "/api/settings/imap/folders"): "listing the stored IMAP account's folders is not available to agents",
     ("POST", "/api/settings/geoip/download"): _SETTINGS,
     ("POST", "/api/settings/maxmind/validate"): "checks a credential",

@@ -36,6 +36,7 @@ _orig = sf.StaticFiles.__init__
 sf.StaticFiles.__init__ = lambda s, *a, **k: _orig(s, *a, **{**k, "check_dir": False})
 
 from app.main import app
+from app import startup
 from app.config import settings
 import app.scheduler as sch
 import app.raw_logs_worker as rlw
@@ -72,6 +73,7 @@ async def run():
     return out
 
 out = asyncio.run(run())
+startup.publish(startup.STARTED)
 from fastapi.testclient import TestClient
 info = TestClient(app).get("/api/info").json()
 out["info"] = {k: info.get(k) for k in ("timezone", "timezone_valid", "timezone_configured")}

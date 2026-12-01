@@ -44,6 +44,8 @@ SESSION_SECRET_KEY=replace-with-the-generated-secret
 SESSION_EXPIRY_HOURS=24
 ```
 
+To set it up in the app instead, fill in the values in **Settings** > **Authentication**, turn on **Enable OAuth2 / OIDC** and save. The app first asks you to sign in with your provider in a new tab, and shows who signed in and the access they would get. **Save** works only after a sign-in that works. It asks again when you turn Basic authentication off, or change the provider values while it is off; then the account must also get Admin, so nobody is locked out. When the test fails, **Details** shows the provider's answer, the endpoints and what the provider said about the person. It never shows the client secret or tokens.
+
 The app uses PKCE (`S256`) on every login and sends the client secret when it exchanges the code. After sign-in it reads the user's details from the provider's UserInfo endpoint, so the access token must be allowed to call it.
 
 ### Discovery or manual endpoints
@@ -141,11 +143,11 @@ Use your own tenant ID. Do not use the shared multi-tenant address unless you li
 **Settings** > **Users** lists everyone who may sign in, starting with the built-in admin. Only admins see it.
 
 - **Add user** with a password adds someone who signs in on the login page. The password needs at least 8 characters and must not be on the list of the 100,000 most common passwords ([NCSC](https://www.ncsc.gov.uk/blog-post/passwords-passwords-everywhere)). **Generate** creates one.
-- **Add user** with your provider adds someone who signs in with OAuth2, by the email address the provider reports for them. The app trusts that address, so your provider must not let people choose an address they do not own. An address the provider marks as not verified never matches.
+- **Add user** with your provider adds someone who signs in with OAuth2, by the email address the provider reports for them. The app trusts that address, so your provider must not let people choose an address they do not own. An address the provider marks as not verified (`email_verified: false`) matches only after you turn on **Trust unverified email addresses** under **Settings** > **Authentication**. Turn it on only if people cannot set their own address at your provider. Until then, and as soon as you turn it off again, such a person gets the access for everyone else.
 - Access is **Admin** (everything), **Operator** (every page and action except editing Rspamd maps), **Viewer** (every page, no actions) or **Custom** (view or act per area). Only admins see Settings, Users and AI agents, and only admins can connect an agent.
 - **Everyone else who signs in with** your provider sets the access of people your provider lets in who are not on the list. It is **Admin** until you change it, which is how the app behaved before users existed. **No access** lets in only the people on the list.
 - A change applies at once, also to people who are signed in. A new password, other access or **Disable sign-in** signs a password user out. Before a change that lowers your own access, the app asks.
-- A change that would leave no admin who can sign in is refused.
+- While Basic authentication is on, the built-in admin can always sign in. While it is off, a change on this page, or to **Trust unverified email addresses**, must come from an admin signed in with your provider who stays an admin, so you cannot remove your own admin access then.
 
 ## Sessions and signing out
 
@@ -163,12 +165,13 @@ Both sign-in methods give the browser a cookie named `session_id` (`HttpOnly`, `
 
 A variable set in `.env` always wins over the value saved in the app. After you change `.env`, run `docker compose up -d`. Changes saved in **Settings** apply right away.
 
-If you lock yourself out:
+If you lock yourself out, or the app does not start because of its sign-in settings:
 
-1. Add `BASIC_AUTH_ENABLED=true`, `AUTH_USERNAME` and `AUTH_PASSWORD` to `.env`.
-2. Run `docker compose up -d` and sign in with those values.
-3. Fix the sign-in settings in **Settings** > **Authentication**.
-4. Remove the lines from `.env` again and run `docker compose up -d`.
+1. Stop the app: `docker compose stop app`.
+2. Run `docker compose run --rm app python -m app.recover` and type a new password twice. The command turns on Basic Auth in the app's saved settings for the built-in admin and prints its username. If OAuth2 is on without a client secret, it turns OAuth2 off. It changes nothing in `.env`.
+3. Run `docker compose up -d`, sign in with that username and password, and fix the sign-in settings in **Settings** > **Authentication**.
+
+With `AUTH_PASSWORD` set in `.env`, the command asks for no password: it fixes the saved settings, and you sign in with the password from `.env`. With `SETTINGS_EDIT_VIA_UI_ENABLED` off, sign-in comes only from `.env`: fix it there and run `docker compose up -d`.
 
 ## When sign-in fails
 

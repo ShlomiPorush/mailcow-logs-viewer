@@ -791,6 +791,7 @@ function serverCheckFound(key, data) {
         if (data.containers_known === false) return null;
         return data.containers && data.containers.stopped > 0 ? [data.containers] : [];
     }
+    if (key === 'suppressions') return data.sync_on === false && data.total > 0 ? [data] : [];
     if (key === 'dmarc') {
         return (data.insights || []).filter(i =>
             i.recommendations.some(r => r.type === 'tighten_policy' || r.type === 'low_pass_rate') || (i.new_sources && i.new_sources.length > 0));
@@ -2240,7 +2241,7 @@ async function loadDashboard() {
 
 const ATTENTION_ALERTS_EVERY = 30000;
 const ATTENTION_CHECKS_EVERY = 5 * 60 * 1000;
-const ATTENTION_CHECKS = ['connection', 'blocklist', 'containers', 'fail2ban', 'dmarc', 'appVersion', 'mailcowVersion'];
+const ATTENTION_CHECKS = ['connection', 'blocklist', 'containers', 'fail2ban', 'suppressions', 'dmarc', 'appVersion', 'mailcowVersion'];
 const attention = {
     ready: false,
     timeout: 20000,
@@ -2572,6 +2573,11 @@ function attentionCheckItems(key, data) {
             detail: legacy.length === 1 ? 'Repair this entry in Security > Lists.' : 'Repair these entries in Security > Lists.',
             action: 'Open lists', onclick: "navigateTo('netfilter', { sub: 'lists' })", go: ['netfilter', { sub: 'lists' }] }];
     }
+    if (key === 'suppressions') {
+        const item = { tone: 'warn', title: 'The suppression list is not synced with Rspamd', detail: 'Its changes do not reach Rspamd. Turn on Sync with Rspamd.' };
+        return [userIsAdmin() ? { ...item, action: 'Open settings', onclick: "navigateTo('settings', { sub: 'outbound' })", go: ['settings', { sub: 'outbound' }] }
+            : { ...item, action: 'Open list', onclick: "navigateTo('outbound', { sub: 'suppressions' })", go: ['outbound', { sub: 'suppressions' }] }];
+    }
     if (key === 'dmarc') {
         const dmarc = found;
         return [{ tone: 'warn', title: dmarc.length === 1 ? `DMARC needs attention for ${dmarc[0].domain}` : `DMARC needs attention for ${dmarc.length} domains`,
@@ -2599,7 +2605,7 @@ function loadDashboardAttention({ force = true } = {}) {
     return attentionLoad(s, force, async () => {
         const off = (feature, area) => (window.disabledFeatures || []).includes(feature) || !userCan(area);
         const get = attentionRead;
-        const [blocklist, containers, dmarc, appVersion, mailcowVersion, connection, fail2ban] = await Promise.all([
+        const [blocklist, containers, dmarc, appVersion, mailcowVersion, connection, fail2ban, suppressions] = await Promise.all([
             off('blacklist', 'status') ? null : get('/api/blacklist/summary'),
             off('', 'status') ? null : get('/api/status/summary'),
             off('dmarc', 'dmarc') ? null : get('/api/dmarc/insights'),
@@ -2607,8 +2613,9 @@ function loadDashboardAttention({ force = true } = {}) {
             off('', 'status') ? null : get('/api/status/version'),
             off('', 'status') ? null : get('/api/status/mailcow-connection'),
             off('netfilter', 'security') ? null : get('/api/fail2ban'),
+            off('suppressions', 'outbound') ? null : get('/api/suppressions/stats'),
         ]);
-        const read = { connection, blocklist, containers, fail2ban, dmarc, appVersion, mailcowVersion };
+        const read = { connection, blocklist, containers, fail2ban, suppressions, dmarc, appVersion, mailcowVersion };
         return () => {
             for (const key of ATTENTION_CHECKS) {
                 if (!serverCheckFound(key, read[key])) { s.ok[key] = false; continue; }

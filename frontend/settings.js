@@ -51,6 +51,7 @@ const SETTINGS_LABEL_OVERRIDES = {
     oauth2_redirect_uri: 'Redirect URI',
     oauth2_scopes: 'Scopes',
     oauth2_use_oidc_discovery: 'Discover endpoints automatically',
+    oauth2_trust_unverified_email: 'Trust unverified email addresses',
     session_secret_key: 'Session signing key',
     session_max_entries: 'Maximum active sessions',
     smtp_enabled: 'Enable email delivery',
@@ -210,6 +211,137 @@ function showBasicAuthVerifyModal() {
     });
 }
 
+function oauth2TestDetailsText(details) {
+    if (!details) return '';
+    const lines = Object.entries(details).filter(([key]) => key !== 'claims').map(([key, value]) => `${key}: ${value ?? ''}`);
+    if (details.claims) lines.push(`claims: ${JSON.stringify(details.claims, null, 2)}`);
+    return lines.join('\n');
+}
+
+function showOAuth2VerifyModal(payload, provider) {
+    return new Promise((resolve) => {
+        document.getElementById('oauth2-verify-modal')?.remove();
+        let timer = null;
+        let closed = false;
+        let testId = null;
+
+        const { backdrop: overlay } = uiDialog({
+            id: 'oauth2-verify-modal', title: 'Test sign-in', size: 'md', backdropClass: 'ui-confirm',
+            close: doCancel, bodyClass: 'ui-form-stack',
+            body: `
+                    <div class="ui-banner ui-banner-warn"><div><b>Check the sign-in</b>
+                        <p>Sign in with ${escapeHtml(provider)} to confirm it works before you save, so nobody is locked out.</p></div></div>
+                    <div id="oauth2-verify-state" class="ui-form-stack" role="status" aria-live="polite"></div>`,
+            foot: `<button type="button" id="oauth2-verify-cancel" class="ui-btn">Cancel</button>
+                <button type="button" id="oauth2-verify-confirm" class="ui-btn ui-btn-primary" disabled>Save</button>`,
+        });
+
+        const stateEl = document.getElementById('oauth2-verify-state');
+        const confirmBtn = document.getElementById('oauth2-verify-confirm');
+
+        function stop() {
+            closed = true;
+            if (timer) clearTimeout(timer);
+            timer = null;
+        }
+
+        function doCancel() {
+            stop();
+            overlay.remove();
+            resolve(null);
+        }
+
+        function doConfirm() {
+            if (confirmBtn.disabled || !testId) return;
+            stop();
+            overlay.remove();
+            resolve(testId);
+        }
+
+        function showDetails(details, open) {
+            const text = oauth2TestDetailsText(details);
+            if (!text) return '';
+            return `<details${open ? ' open' : ''}><summary>Details</summary>
+                    <div class="ui-set-log">${text.split('\n').map(line => `<div>${escapeHtml(line)}</div>`).join('')}</div>
+                    <button type="button" class="ui-btn" data-oauth2-copy>Copy details</button></details>`;
+        }
+
+        function showResult(result) {
+            confirmBtn.disabled = true;
+            const details = result.details;
+            if (result.ok) {
+                const unverified = result.unverified ? ' The provider did not verify this address.' : '';
+                stateEl.innerHTML = `<p class="ui-banner ui-banner-ok">${escapeHtml(`${result.message}${unverified} You would get: ${result.access_label}.`)}</p>`;
+                confirmBtn.disabled = false;
+            } else {
+                stateEl.innerHTML = `<p class="ui-banner ui-banner-fail">${escapeHtml(result.message || 'The sign-in test failed.')}</p>
+                    ${showDetails(details, true)}
+                    <button type="button" class="ui-btn" data-oauth2-retry>Test again</button>`;
+            }
+            stateEl.querySelector('[data-oauth2-copy]')?.addEventListener('click', (e) => copyToClipboard(oauth2TestDetailsText(details), e, 'Details'));
+            stateEl.querySelector('[data-oauth2-retry]')?.addEventListener('click', begin);
+        }
+
+        async function poll() {
+            if (closed) return;
+            try {
+                const res = await authenticatedFetch(`/api/settings/test/oauth2/${encodeURIComponent(testId)}`);
+                if (!res.ok) throw await responseError(res);
+                const result = await res.json();
+                if (closed) return;
+                if (!result.done) {
+                    timer = setTimeout(poll, 1500);
+                    return;
+                }
+                showResult(result);
+            } catch (e) {
+                if (!closed) showResult({ ok: false, message: uiErrorText(e) });
+            }
+        }
+
+        async function begin() {
+            if (timer) clearTimeout(timer);
+            timer = null;
+            testId = null;
+            confirmBtn.disabled = true;
+            stateEl.innerHTML = '<div class="ui-loading"><div class="loading"></div><p>Preparing the sign-in...</p></div>';
+            try {
+                const res = await authenticatedFetch('/api/settings/test/oauth2', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(Object.fromEntries(Object.entries(payload).filter(([key]) => key.startsWith('oauth2_') || key === 'basic_auth_enabled' || key === 'auth_username'))),
+                });
+                if (!res.ok) throw await responseError(res);
+                const started = await res.json();
+                if (closed) return;
+                if (!started.ok) {
+                    showResult(started);
+                    return;
+                }
+                let redirectOrigin = '';
+                try {
+                    redirectOrigin = new URL(started.redirect_uri || '').origin;
+                } catch (e) {
+                    redirectOrigin = '';
+                }
+                if (started.redirect_uri && redirectOrigin !== window.location.origin) {
+                    showResult({ ok: false, message: `The redirect URI points to ${redirectOrigin || started.redirect_uri}, but this page is open at ${window.location.origin}. Open the app at the redirect URI's address, or fix the redirect URI.` });
+                    return;
+                }
+                testId = started.test_id;
+                stateEl.innerHTML = `<a class="ui-btn ui-btn-primary" href="${escapeHtml(started.start_url)}" target="_blank" rel="noopener noreferrer">Sign in with ${escapeHtml(provider)}</a>
+                    <p>The sign-in opens in a new tab. Come back here when it is done.</p>`;
+                timer = setTimeout(poll, 1500);
+            } catch (e) {
+                if (!closed) showResult({ ok: false, message: uiErrorText(e) });
+            }
+        }
+
+        document.getElementById('oauth2-verify-cancel').addEventListener('click', doCancel);
+        confirmBtn.addEventListener('click', doConfirm);
+        begin();
+    });
+}
+
 function showFeatureDisableConfirmModal(featureIds) {
     return new Promise((resolve) => {
         const existing = document.getElementById('feature-disable-confirm-modal');
@@ -279,6 +411,7 @@ var SETTINGS_FIELD_DESCRIPTIONS = {
     auth_max_failure_clients: 'Tracks failed Basic Auth sign-ins by IP address. Lower values make it easier to evade limits by switching addresses.',
     oauth2_enabled: 'Uses an external sign-in provider.',
     oauth2_provider_name: 'Shown on the sign-in button.',
+    oauth2_trust_unverified_email: 'Users on the list match even when the provider has not verified their address. Turn on only if people cannot set their own address at the provider.',
     oauth2_issuer_url: 'Use the issuer URL from your provider.',
     oauth2_redirect_uri: 'Must match the redirect URI registered with your provider.',
     session_secret_key: 'Changing this key signs out other users, cancels OAuth2 sign-ins in progress and disconnects all agents. Each agent must be connected again.',
@@ -324,7 +457,7 @@ var SETTINGS_FIELD_DESCRIPTIONS = {
     raw_logs_services: 'Turning a service off hides it from Logs. Services marked Always collected are still collected for other pages.',
 
     suppression_enabled: 'Turning this off stops automatic blocks, mail deletion, and the removal of blocks when their time is up.',
-    suppression_rspamd_sync: 'Syncs blocked addresses with Rspamd, which rejects new mail to them. Turning this off deletes the list of blocked addresses.',
+    suppression_rspamd_sync: 'Syncs blocked addresses with Rspamd, which rejects new mail to them. Turning this off keeps the list, but changes to it no longer reach Rspamd.',
     suppression_whitelist_domains: 'For example, example.com. Separate domains with commas.',
     suppression_hard_bounce_excluded_codes: 'Codes such as 5.1.1 explain why mail failed. For these failures, the app takes no action: it does not block addresses, count failures, or delete waiting mail.',
     suppression_soft_bounce_excluded_codes: 'Codes such as 4.2.2 explain why mail failed. For these failures, the app takes no action: it does not block addresses, count failures, or delete waiting mail.',
@@ -469,9 +602,9 @@ var SETTINGS_FIELD_HELP = {
         'The list of blocked addresses is on Outbound > Suppressions.',
         'The app sends changes to Rspamd and reads changes made there. It only syncs blocks in this app\'s part of the Rspamd list.',
         'The app checks Rspamd every 10 minutes. Changes made in the app are sent as soon as possible.',
-        'Turning sync off deletes the app\'s list, block end dates, failure counts, and saved failure details.',
+        'Turning sync off keeps the list, but it cannot be changed until sync is on again.',
         'When you save, you can also remove this app\'s blocks from Rspamd if the app can reach and change them. Blocks kept in Rspamd can still reject new mail.',
-        'Turning sync on again loads the blocks kept in Rspamd with no end date. The old end dates, counts, and failure details do not come back.',
+        'Turning sync on again sends the list to Rspamd and reads the changes made there meanwhile.',
         'Reading blocks needs the Rspamd password. Sending changes also needs a read-write API key.',
     ],
     suppression_enabled: [
@@ -536,7 +669,8 @@ const SETTINGS_LOG_CHOICES = { hard: ['suppress', 'delete'], soft: ['count', 'su
 const SETTINGS_SYNC_TWINS = { hard: { suppress: 'delete' }, soft: { queue: 'queue_delete', count: 'ignore', suppress: 'ignore' } };
 const SETTINGS_FIELD_NEEDS = {
     session_idle_timeout_minutes: 'session_idle_enabled',
-    oauth2_provider_name: 'oauth2_enabled'
+    oauth2_provider_name: 'oauth2_enabled',
+    oauth2_trust_unverified_email: 'oauth2_enabled'
 };
 
 function settingsShowNeeds(root) {
@@ -1090,7 +1224,8 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
     const wasOn = featureWasOn && before.suppression_rspamd_sync === true;
     const nowOn = featureOn && value('suppression_rspamd_sync') === true;
     const featureOff = featureWasOn && !featureOn;
-    if (!featureWasOn && featureOn) return { action: nowOn ? 'import' : 'none', feature_on: true };
+    const featureOnNow = !featureWasOn && featureOn;
+    if (featureOnNow && !nowOn) return { action: 'none' };
     if (wasOn === nowOn && !featureOff) return { action: 'none' };
     const connectionChanged = SETTINGS_RSPAMD_CONNECTION_KEYS.some(key => key in payload && !locked.has(key)
         && payload[key] !== '********' && String(payload[key] ?? '') !== String(before[key] ?? ''));
@@ -1104,19 +1239,8 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
     const blocks = count => `${count} ${settingsPlural(count, 'block', 'blocks')}`;
 
     if (!nowOn || featureOff) {
-        if (n === 0) {
-            const rows = state.list_count || 0;
-            if (!featureOff && rows > 0) {
-                const ok = await showChoiceModal({
-                    title: 'Turn off sync with Rspamd?',
-                    message: `Deletes the list (${rows} ${settingsPlural(rows, 'entry', 'entries')}) and everything saved with it for good. Rspamd has no blocks to load back.`,
-                    choices: [{ value: 'off', label: 'Turn off', kind: 'danger' }]
-                });
-                if (!ok) return null;
-            }
-            return { action: 'none', feature_off: featureOff, purge_rspamd: state.writable ? 'remove' : 'keep' };
-        }
-        const lead = featureOff ? 'Turning off Suppressions deletes the app\'s list and everything saved with it for good.' : "Turning off Sync with Rspamd deletes the app's list and everything saved with it for good.";
+        if (n === 0) return { action: 'none' };
+        const lead = "The app keeps its list, but changes to it no longer reach Rspamd.";
         if (n === null || !state.writable) {
             const why = state.reason_text || 'Rspamd cannot be reached.';
             const message = n === null
@@ -1134,29 +1258,32 @@ async function settingsRspamdTransition(payload, data, newDisabled) {
     }
 
     const pending = state.pending_count;
-    if (!pending) return { action: 'import' };
+    if (!pending) return { action: 'import', feature_on: featureOnNow };
+    const title = featureOnNow ? 'Turn on Suppressions?' : 'Turn on sync with Rspamd?';
     if (!state.readable) {
         const why = state.reason_text || 'Rspamd cannot be reached.';
         const ok = await showChoiceModal({
-            title: 'Turn on sync with Rspamd?',
+            title,
             message: `The app cannot check its blocks in Rspamd now.\n${why}\nWith sync on, the app sends saved changes when it can connect.`,
             choices: [{ value: 'apply', label: 'Turn on', kind: 'primary' }]
         });
-        return ok ? { action: 'apply', count: pending } : null;
+        return ok ? { action: 'apply', feature_on: featureOnNow } : null;
     }
+    if (!state.writable) return { action: 'apply', feature_on: featureOnNow };
     const changes = `${pending} waiting ${settingsPlural(pending, 'change', 'changes')}`;
     const picked = await showChoiceModal({
-        title: 'Turn on sync with Rspamd?',
+        title,
         message: `Apply the ${changes}, or delete the list and this app's blocks in Rspamd?\nDeleting the list removes everything saved with it for good. Other blocks in Rspamd stay.`,
         choices: [{ value: 'fresh', label: 'Delete list and Rspamd blocks', kind: 'danger' }, { value: 'apply', label: 'Apply changes', kind: 'primary' }]
     });
-    return picked ? { action: picked, count: pending } : null;
+    return picked ? { action: picked, feature_on: featureOnNow } : null;
 }
 
 async function settingsRspamdAfterSave(plan, saved) {
-    if (plan.action === 'remove' && !plan.feature_off) {
+    const off = plan.feature_off ? 'Suppressions are off' : 'Sync with Rspamd is off';
+    if (plan.action === 'remove') {
         const transition = saved && saved.rspamd_off_transition;
-        if (!transition) return ["Another window already turned Sync with Rspamd off. No Rspamd blocks were removed by this save.", 'error'];
+        if (!transition) return [`Another window already turned ${plan.feature_off ? 'Suppressions' : 'Sync with Rspamd'} off. No Rspamd blocks were removed by this save.`, 'error'];
         const res = await authenticatedFetch('/api/suppressions/rspamd/clear', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ transition })
@@ -1164,21 +1291,22 @@ async function settingsRspamdAfterSave(plan, saved) {
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
             return [(body.detail && body.detail.code === 'not_confirmed')
-                ? 'Sync with Rspamd is off. Check Rspamd to see whether its blocks were removed before trying again.'
-                : `Sync with Rspamd is off. The app could not remove its blocks in Rspamd.\n${settingsErrorText(res, body)}`, 'error'];
+                ? `${off}. Check Rspamd to see whether its blocks were removed before trying again.`
+                : `${off}. The app could not remove its blocks in Rspamd.\n${settingsErrorText(res, body)}`, 'error'];
         }
-        return [`Sync with Rspamd is off. Removed ${body.removed_blocks} app ${settingsPlural(body.removed_blocks, 'block', 'blocks')} from Rspamd.`, 'success'];
+        return [`${off}. Removed ${body.removed_blocks} app ${settingsPlural(body.removed_blocks, 'block', 'blocks')} from Rspamd.`, 'success'];
     }
-    if (plan.action === 'keep' && !plan.feature_off) return ['Sync with Rspamd is off. Existing Rspamd blocks were kept.', 'success'];
+    if (plan.action === 'keep') return [`${off}. Existing Rspamd blocks were kept.`, 'success'];
     if (plan.action === 'apply') {
+        const on = plan.feature_on ? 'Suppressions are on' : 'Sync with Rspamd is on';
         const res = await authenticatedFetch('/api/suppressions/sync?after_change=true', { method: 'POST' });
         const body = await res.json().catch(() => ({}));
-        if (!res.ok) return [`Sync with Rspamd is on. Changes have not reached Rspamd yet.\n${settingsErrorText(res, body)}`, 'error'];
+        if (!res.ok) return [`${on}. Changes have not reached Rspamd yet.\n${settingsErrorText(res, body)}`, 'error'];
         const list = (body.list_added || body.list_removed)
             ? ` List updated from Rspamd: ${body.list_added || 0} added, ${body.list_removed || 0} deleted.` : '';
-        if (body.written) return [`Sync with Rspamd is on. Rspamd updated: ${body.added} added, ${body.removed} removed.${list}`, 'success'];
-        if (body.pending_count) return [`Sync with Rspamd is on, but ${body.pending_count} ${settingsPlural(body.pending_count, 'change waits', 'changes wait')}: a read-write API key is missing. Add it in Settings > mailcow > Connection.${list}`, 'error'];
-        return [`Sync with Rspamd is on. Rspamd is already up to date.${list}`, 'success'];
+        if (body.written) return [`${on}. Rspamd updated: ${body.added} added, ${body.removed} removed.${list}`, 'success'];
+        if (body.pending_count) return [`${on}, but ${body.pending_count} ${settingsPlural(body.pending_count, 'change waits', 'changes wait')}: a read-write API key is missing. Add it in Settings > mailcow > Connection.${list}`, 'error'];
+        return [`${on}. Rspamd is already up to date.${list}`, 'success'];
     }
     if (plan.action === 'import') {
         const what = plan.feature_on ? 'Suppressions are on' : 'Sync with Rspamd is on';
@@ -1191,7 +1319,7 @@ async function settingsRspamdAfterSave(plan, saved) {
             ? [`${what}. Loaded ${body.imported} ${settingsPlural(body.imported, 'block', 'blocks')} from Rspamd.`, 'success']
             : [`${what}. Rspamd has no saved blocks from this app to load.`, 'success'];
     }
-    if (plan.action === 'fresh') return ['Sync with Rspamd is on.\nThe old list, everything saved with it, and this app\'s blocks in Rspamd were deleted.', 'success'];
+    if (plan.action === 'fresh') return [`${plan.feature_on ? 'Suppressions are on' : 'Sync with Rspamd is on'}.\nThe old list, everything saved with it, and this app's blocks in Rspamd were deleted.`, 'success'];
     return null;
 }
 
@@ -1388,7 +1516,7 @@ var SETTINGS_EDIT_TABS = [
         ]
     },
     {
-        id: 'features', label: 'Features', description: 'Choose which features to use. Turning a feature off deletes its stored data. You will be asked to confirm when you save.', groups: [
+        id: 'features', label: 'Features', description: 'Choose which features to use. Turning a feature off deletes its stored data, except the suppression list. You will be asked to confirm when you save.', groups: [
             { label: 'Features', keys: ['disabled_features'] }
         ]
     },
@@ -1406,7 +1534,7 @@ var SETTINGS_EDIT_TABS = [
     {
         id: 'auth', label: 'Authentication', description: 'Choose how users sign in and how long they stay signed in.', groups: [
             { label: 'Basic Auth', intro: 'Changing sign-in methods, credentials or provider endpoints signs out other users and disconnects agents.', keys: ['basic_auth_enabled', 'auth_username', 'auth_password', 'auth_max_failure_clients'] },
-            { label: 'OAuth2 / OIDC', keys: ['oauth2_enabled', 'oauth2_provider_name'] },
+            { label: 'OAuth2 / OIDC', keys: ['oauth2_enabled', 'oauth2_provider_name', 'oauth2_trust_unverified_email'] },
             { label: 'Endpoint discovery', needs: 'oauth2_enabled', keys: ['oauth2_issuer_url', 'oauth2_use_oidc_discovery'] },
             { label: 'Manual endpoints', needs: 'oauth2_enabled', keys: ['oauth2_authorization_url', 'oauth2_token_url', 'oauth2_userinfo_url'] },
             { label: 'Provider credentials', needs: 'oauth2_enabled', keys: ['oauth2_client_id', 'oauth2_client_secret', 'oauth2_redirect_uri', 'oauth2_scopes'] },
@@ -1836,6 +1964,38 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
         '<input type="' + inputType + '" id="edit-' + keyAttr + '" name="' + keyAttr + '" value="' + escapeHtml(valAttr) + '" placeholder="' + escapeHtml(placeholder) + '" ' + disabledAttr + ' class="ui-input' + changed + '">' +
         generateHtml + clearBtnHtml +
         envLockedHtml + '</div>';
+}
+
+const SETTINGS_OAUTH2_TESTED_KEYS = ['oauth2_issuer_url', 'oauth2_use_oidc_discovery', 'oauth2_authorization_url',
+    'oauth2_token_url', 'oauth2_userinfo_url', 'oauth2_client_id', 'oauth2_client_secret', 'oauth2_redirect_uri', 'oauth2_scopes'];
+
+function settingsNeedsSignInTest(payload, data) {
+    const locked = new Set(data.env_locked_keys || []);
+    const onBefore = key => data.editable_config[key] === true || (data.configuration && data.configuration[key] === true);
+    const onAfter = key => (key in payload && !locked.has(key)) ? payload[key] === true : onBefore(key);
+    const legacy = data.legacy_auth_enabled === true;
+    const usableName = name => !!String(name || '').trim() && !String(name).includes(':');
+    const nameBefore = data.editable_config.auth_username;
+    const nameAfter = ('auth_username' in payload && !locked.has('auth_username')) ? payload.auth_username : nameBefore;
+    if (!onAfter('oauth2_enabled')) return false;
+    if (!onBefore('oauth2_enabled')) return true;
+    if ((onAfter('basic_auth_enabled') || legacy) && usableName(nameAfter)) return false;
+    return ((onBefore('basic_auth_enabled') || legacy) && usableName(nameBefore))
+        || SETTINGS_OAUTH2_TESTED_KEYS.some(key => key in payload && !locked.has(key));
+}
+
+function settingsChangedValues(form, config, initialValues, fieldValue) {
+    const payload = {};
+    for (const key of Object.keys(config)) {
+        const el = form.querySelector('[name="' + CSS.escape(key) + '"]');
+        if (!el || (initialValues.has(key) && initialValues.get(key) === fieldValue(el))) continue;
+        if (el.type === 'checkbox') {
+            payload[key] = el.checked;
+        } else if (!(SETTINGS_SENSITIVE_KEYS.includes(key) && el.value === '********')) {
+            payload[key] = typeof config[key] === 'number' ? (el.value === '' ? 0 : Number(el.value)) : el.value;
+        }
+    }
+    return payload;
 }
 
 function settingsCheckFields(form, initialValues, fieldValue) {
@@ -2418,20 +2578,7 @@ function renderSettings(content, data) {
             };
             const settingsSubmit = async () => {
                 if (!settingsCheckFields(form, initialValues, fieldValue)) return;
-                const payload = {};
-                const sensitiveKeys = SETTINGS_SENSITIVE_KEYS;
-                for (const key of Object.keys(data.editable_config)) {
-                    const el = form.querySelector('[name="' + CSS.escape(key) + '"]');
-                    if (!el) continue;
-                    if (el.type === 'checkbox') {
-                        payload[key] = el.checked;
-                    } else {
-                        const val = el.value;
-                        if (sensitiveKeys.includes(key) && val === '********') continue;
-                        if (typeof data.editable_config[key] === 'number') payload[key] = val === '' ? 0 : Number(val);
-                        else payload[key] = val === '' ? '' : val;
-                    }
-                }
+                const payload = settingsChangedValues(form, data.editable_config, initialValues, fieldValue);
 
                 const wasBasicAuthEnabled = data.editable_config.basic_auth_enabled === true ||
                     (data.configuration && data.configuration.basic_auth_enabled === true);
@@ -2452,7 +2599,15 @@ function renderSettings(content, data) {
                     payload.verify_password = verified.password;
                 }
 
-                const PURGEABLE_FEATURES = ['netfilter', 'domains', 'dmarc', 'mailbox-stats', 'logs', 'blacklist', 'suppressions', 'quarantine', 'devices'];
+                if (settingsNeedsSignInTest(payload, data)) {
+                    const providerEl = form.querySelector('[name="oauth2_provider_name"]');
+                    const provider = (providerEl && providerEl.value.trim()) || 'your provider';
+                    const testId = await showOAuth2VerifyModal(payload, provider);
+                    if (!testId) return;
+                    payload.verify_oauth2_test = testId;
+                }
+
+                const PURGEABLE_FEATURES = ['netfilter', 'domains', 'dmarc', 'mailbox-stats', 'logs', 'blacklist', 'quarantine', 'devices'];
                 const CONFIRM_FEATURES = [...PURGEABLE_FEATURES, 'rate-limits'];
                 let newlyDisabledFeatures = [];
                 let featuresChanged = false;
@@ -2514,11 +2669,6 @@ function renderSettings(content, data) {
                         rspamdToast = [`Settings saved, but Rspamd could not be reached: ${uiErrorText(rspamdErr)}`, 'error'];
                     }
                     if (rspamdToast && !(checkToast && checkToast[1] === 'error')) checkToast = rspamdToast;
-                    if (saved.feature_data_errors && saved.feature_data_errors['suppressions']) {
-                        const listText = 'The saved suppression list could not be deleted yet. It is tried again in a few minutes.';
-                        checkToast = checkToast && checkToast[1] === 'error'
-                            ? [`${checkToast[0]} ${listText}`, 'error'] : [`Settings saved, but the saved suppression list could not be deleted yet. It is tried again in a few minutes.`, 'error'];
-                    }
                     if (checkToast) showToast(...checkToast);
                     if (isEnablingBasicAuth) {
                         showToast('Basic Auth enabled.', 'success');
@@ -2534,36 +2684,18 @@ function renderSettings(content, data) {
                         if (purgeableNewlyDisabled.length > 0) {
                             showToast(`Purging data for ${purgeableNewlyDisabled.length} disabled feature(s)...`, 'info');
                             for (const feature of purgeableNewlyDisabled) {
-                                const wanted = rspamdPlan.purge_rspamd || (rspamdPlan.action === 'remove' ? 'remove' : 'keep');
-                                const transition = saved.rspamd_off_transition || null;
-                                const notOurs = wanted === 'remove' && !transition;
-                                const body = feature === 'suppressions'
-                                    ? { feature, rspamd: notOurs ? 'keep' : wanted, transition } : { feature };
                                 let failed = null;
                                 try {
                                     const res = await authenticatedFetch('/api/settings/purge-feature-data', {
                                         method: 'POST',
                                         headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify(body)
+                                        body: JSON.stringify({ feature })
                                     });
                                     if (!res.ok) failed = settingsErrorText(res, await uiReadJson(res));
                                 } catch (purgeErr) {
                                     failed = uiErrorText(purgeErr);
                                 }
-                                if (feature === 'suppressions') {
-                                    const toast = notOurs && rspamdPlan.action === 'remove' && !failed
-                                        ? ['Suppressions were already off (changed in another window). The saved list was deleted; nothing was removed from Rspamd.', 'error']
-                                        : failed
-                                        ? [rspamdPlan.action === 'remove'
-                                            ? `Suppressions are off. The saved list was deleted, but this app's Rspamd blocks could not be removed: ${failed}`
-                                            : 'Suppressions are off, but the saved list could not be deleted. Try again.', 'error']
-                                        : [rspamdPlan.action === 'remove' ? "Suppressions are off. The saved list and this app's Rspamd blocks were removed."
-                                            : rspamdPlan.action === 'keep' ? 'Suppressions are off. The saved list was deleted. Existing Rspamd blocks were kept.'
-                                            : 'Suppressions are off. The saved list was deleted.', 'success'];
-                                    if (toast[1] === 'error' || !(checkToast && checkToast[1] === 'error')) checkToast = toast;
-                                } else if (failed) {
-                                    checkToast = [`The data of ${feature} could not be deleted. Try again.`, 'error'];
-                                }
+                                if (failed) checkToast = [`The data of ${feature} could not be deleted. Try again.`, 'error'];
                             }
                         }
 
