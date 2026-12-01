@@ -309,7 +309,6 @@ def check_admin_name(db: Session, before, after) -> None:
 def check_tested_sign_in(db: Session, result: Optional[Dict[str, Any]], after) -> None:
     if not result or not result.get("ok"):
         raise UserError(400, SIGN_IN_TEST_NEEDED)
-    lock(db)
     try:
         level = access.oauth2_access(
             db, result["email"], result["unverified"] and not after.oauth2_trust_unverified_email)[0]

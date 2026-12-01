@@ -1151,7 +1151,8 @@ def test_a_sign_in_test_is_needed_when_oauth2_becomes_or_stays_the_only_way_in()
 def test_turning_basic_auth_off_needs_a_passing_admin_sign_in_test(tester, monkeypatch):
     from app.routers import settings as settings_router
     monkeypatch.setattr(settings_router, "save_config_overrides_to_db", lambda db, allowed: tester.saved.append(allowed))
-    monkeypatch.setattr(settings_router, "reload_settings", lambda db: settings._inner)
+    monkeypatch.setattr(settings_router, "reload_settings",
+                        lambda db: settings._inner.model_copy(update={"basic_auth_enabled": False}))
     for key, value in _test_form().items():
         monkeypatch.setattr(settings._inner, key, value)
     admin = _admin()
@@ -1164,16 +1165,20 @@ def test_turning_basic_auth_off_needs_a_passing_admin_sign_in_test(tester, monke
     r = admin.put("/api/settings", json={"basic_auth_enabled": False, "verify_oauth2_test": test_id})
     assert r.status_code == 200, r.text
     assert tester.saved == [{"basic_auth_enabled": False}]
+    assert admin.get("/api/users").status_code == 401
 
 
-def test_a_built_in_admin_name_with_a_colon_is_refused():
-    from app.config import sign_in_problem
-    named = settings._inner.model_copy(update={"basic_auth_enabled": True, "auth_password": secrets.token_hex(8),
-                                               "auth_username": "ad:min"})
-    assert "colon" in sign_in_problem(named)
-    assert sign_in_problem(named.model_copy(update={"auth_username": "admin"})) is None
-    assert sign_in_problem(named.model_copy(update={"basic_auth_enabled": False, "auth_enabled": False})) is None
-
+def test_the_built_in_admin_name_must_work_for_basic_auth():
+    from app.routers.settings import _admin_name_problem
+    on = settings._inner.model_copy(update={"basic_auth_enabled": True, "auth_enabled": False, "auth_username": "admin"})
+    named = lambda name: on.model_copy(update={"auth_username": name})
+    assert "colon" in _admin_name_problem({"auth_username": "ad:min"}, on, named("ad:min"))
+    assert "username" in _admin_name_problem({"auth_username": ""}, on, named(""))
+    assert _admin_name_problem({"auth_username": "root"}, on, named("root")) is None
+    assert _admin_name_problem({"app_title": "x"}, named("ad:min"), named("ad:min")) is None
+    off = on.model_copy(update={"basic_auth_enabled": False})
+    assert _admin_name_problem({"basic_auth_enabled": True}, off.model_copy(update={"auth_username": ""}), named(""))
+    assert _admin_name_problem({"auth_username": ""}, off, off.model_copy(update={"auth_username": ""})) is None
 
 
 def test_the_list_says_what_each_preset_and_user_gets(people):

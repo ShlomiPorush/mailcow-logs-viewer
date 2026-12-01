@@ -316,6 +316,17 @@ def _validate_time_zone(allowed: Dict[str, Any], db: Session) -> None:
     raise HTTPException(status_code=400, detail=f"Unknown time zone: {zone}. Select a time zone from the list.")
 
 
+def _admin_name_problem(allowed: Dict[str, Any], before: Settings, after: Settings) -> Optional[str]:
+    if not after.is_basic_auth_enabled or ("auth_username" not in allowed and before.is_basic_auth_enabled):
+        return None
+    name = after.auth_username or ""
+    if not name.strip():
+        return "Enter a username for the built-in admin. Basic Auth cannot sign in without one."
+    if ":" in name:
+        return "The built-in admin's username cannot contain a colon (:), because Basic Auth cannot sign in with it."
+    return None
+
+
 _SIGN_IN_FIELDS = frozenset({"basic_auth_enabled", "auth_username", "auth_password"})
 
 
@@ -963,7 +974,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
         _validate_agent_access(allowed, before)
         locked = get_env_locked_keys()
         after = before.model_copy(update={k: v for k, v in allowed.items() if k not in locked})
-        problem = sign_in_problem(after)
+        problem = sign_in_problem(after) or _admin_name_problem(allowed, before, after)
         if problem:
             raise HTTPException(status_code=400, detail=problem)
         tested = None
@@ -974,7 +985,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
                     raise users_store.UserError(400, users_store.SIGN_IN_TEST_CHANGED)
                 users_store.check_tested_sign_in(db, tested.result if tested else None, after)
             users_store.check_admin_name(db, before, after)
-            if after.oauth2_trust_unverified_email != before.oauth2_trust_unverified_email:
+            if tested is None and after.oauth2_trust_unverified_email != before.oauth2_trust_unverified_email:
                 users_store.check_actor_stays_admin(db, getattr(getattr(request, "state", None), "principal", None),
                                                     [users_store.sign_in_now(after)])
         except users_store.UserError as e:
@@ -991,6 +1002,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     if _session_bound_values(saved) != prev_sign_in:
         admitted = getattr(getattr(request, "state", None), "auth_generation", None)
         keep = operator_session if (operator_session and saved.is_authentication_enabled
+                                    and (tested is None or saved.is_basic_auth_enabled)
                                     and response is not None and isinstance(admitted, int)) else None
         kept = revoke_all_sessions_keeping(keep, admitted)[1]
         try:

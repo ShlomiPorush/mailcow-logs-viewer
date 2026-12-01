@@ -100,8 +100,6 @@ def sign_in_problem(source: Any) -> Optional[str]:
     if source.is_basic_auth_enabled and not (source.auth_password or "").strip():
         return ("Basic Auth is on (BASIC_AUTH_ENABLED, or the older AUTH_ENABLED), but AUTH_PASSWORD is not "
                 "set. Set AUTH_PASSWORD, or turn Basic Auth off.")
-    if source.is_basic_auth_enabled and ":" in (source.auth_username or ""):
-        return "AUTH_USERNAME cannot contain a colon (:), because Basic Auth cannot sign in with it. Choose another one."
     if source.is_oauth2_enabled and not (source.oauth2_client_secret or "").strip():
         return ("OAuth2 is on, but OAUTH2_CLIENT_SECRET is not set. Set the client secret from your "
                 "provider, or turn OAuth2 off.")
