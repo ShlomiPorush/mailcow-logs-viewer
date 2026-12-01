@@ -17,7 +17,7 @@ MARKER = f'nfauth-{uuid.uuid4().hex[:8]}'
 CLIENT = '198.51.100.61'
 CLIENT6 = '2001:db8:cafe::61'
 VICTIM = '192.0.2.99'
-IPS = [f'198.51.100.{n}' for n in range(70, 100)]
+IPS = [f'198.51.100.{n}' for n in range(70, 110)]
 TARGETS = [CLIENT, CLIENT6, VICTIM] + IPS
 
 
@@ -118,6 +118,14 @@ SERVICES = [
     (f'{CLIENT} matched rule id 1 (mailcow UI: Invalid password for x"GET /SOGo/ by {CLIENT})', 'mailcow UI', True),
     (f'imap-login: Disconnected (auth failed, 1 attempts in 2 secs): user=<"GET /SOGo/>, rip={CLIENT},',
      'IMAP', True),
+    (f'{CLIENT} matched rule id 7 (pop3-login: Aborted login (auth failed, 1 attempts in 2 secs): user=<a>, '
+     f'rip={CLIENT}, lip=172.22.1.250)', 'POP3', True),
+    (f'{CLIENT} matched rule id 6 (imap-login: Disconnected: Inactivity (auth failed, 1 attempts in 180 secs): '
+     f'user=<a>, method=PLAIN, rip={CLIENT},)', 'IMAP', True),
+    (f'{CLIENT} matched rule id 8 (imap-login: Aborted login (tried to use disallowed plaintext auth): user=<(auth failed>, '
+     f'rip={CLIENT}, lip=172.22.1.250)', 'IMAP', False),
+    (f'{CLIENT} matched rule id 3 (warning: unknown[{CLIENT}]: SASL LOGIN authentication failed: '
+     'Connection lost to authentication server)', 'SMTP auth', False),
     (f'{CLIENT} matched rule id 8 (auth: passwd-file(a*b,{CLIENT},master,<x>): Password mismatch)',
      'Master user', True),
     (f'{CLIENT} matched rule id 8 (auth: passwd-file(a*b,{CLIENT},master): unknown user)', 'Master user', True),
