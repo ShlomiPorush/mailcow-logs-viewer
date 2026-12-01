@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from .. import session as sessions
 from .. import user_access as access
-from ..config import build_settings, settings
+from ..config import basic_admin_can_sign_in, build_settings, settings
 from ..models import SystemSetting, User
 from ..utils import format_datetime_for_api
 from . import passwords
@@ -100,7 +100,7 @@ class SignIn:
 
 def sign_in_now(source=None) -> SignIn:
     source = source or settings
-    return SignIn(bool(source.is_basic_auth_enabled), env_admin_name(source), bool(source.is_oauth2_enabled),
+    return SignIn(basic_admin_can_sign_in(source), env_admin_name(source), bool(source.is_oauth2_enabled),
                   bool(source.oauth2_trust_unverified_email))
 
 
@@ -315,7 +315,7 @@ def check_tested_sign_in(db: Session, result: Optional[Dict[str, Any]], after) -
     except access.AccessEnded:
         db.rollback()
         raise UserError(409, SIGN_IN_TEST_REFUSED)
-    if not after.is_basic_auth_enabled and level != access.ADMIN:
+    if not basic_admin_can_sign_in(after) and level != access.ADMIN:
         db.rollback()
         raise UserError(409, f"Basic Auth is off, so the account you tested must be an admin, but it would get "
                              f"{access.ACCESS_LABELS.get(level, level)}. Keep Basic Auth on, or make the account "

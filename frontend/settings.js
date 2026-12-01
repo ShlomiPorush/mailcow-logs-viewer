@@ -1974,10 +1974,14 @@ function settingsNeedsSignInTest(payload, data) {
     const onBefore = key => data.editable_config[key] === true || (data.configuration && data.configuration[key] === true);
     const onAfter = key => (key in payload && !locked.has(key)) ? payload[key] === true : onBefore(key);
     const legacy = data.legacy_auth_enabled === true;
+    const usableName = name => !!String(name || '').trim() && !String(name).includes(':');
+    const nameBefore = data.editable_config.auth_username;
+    const nameAfter = ('auth_username' in payload && !locked.has('auth_username')) ? payload.auth_username : nameBefore;
     if (!onAfter('oauth2_enabled')) return false;
     if (!onBefore('oauth2_enabled')) return true;
-    if (onAfter('basic_auth_enabled') || legacy) return false;
-    return onBefore('basic_auth_enabled') || SETTINGS_OAUTH2_TESTED_KEYS.some(key => key in payload && !locked.has(key));
+    if ((onAfter('basic_auth_enabled') || legacy) && usableName(nameAfter)) return false;
+    return ((onBefore('basic_auth_enabled') || legacy) && usableName(nameBefore))
+        || SETTINGS_OAUTH2_TESTED_KEYS.some(key => key in payload && !locked.has(key));
 }
 
 function settingsChangedValues(form, config, initialValues, fieldValue) {

@@ -6,6 +6,7 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, Optional, Tuple
 
+from ..config import basic_admin_can_sign_in
 from .oauth2_client import OAuth2Client
 
 TTL_SECONDS = 600
@@ -76,9 +77,9 @@ def needed(before, after) -> bool:
         return False
     if not before.is_oauth2_enabled:
         return True
-    if after.is_basic_auth_enabled:
+    if basic_admin_can_sign_in(after):
         return False
-    return before.is_basic_auth_enabled or tested_values(before) != tested_values(after)
+    return basic_admin_can_sign_in(before) or tested_values(before) != tested_values(after)
 
 
 def tested_values(source) -> Tuple:

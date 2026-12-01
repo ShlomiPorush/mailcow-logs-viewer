@@ -1175,10 +1175,26 @@ def test_the_built_in_admin_name_must_work_for_basic_auth():
     assert "colon" in _admin_name_problem({"auth_username": "ad:min"}, on, named("ad:min"))
     assert "username" in _admin_name_problem({"auth_username": ""}, on, named(""))
     assert _admin_name_problem({"auth_username": "root"}, on, named("root")) is None
-    assert _admin_name_problem({"app_title": "x"}, named("ad:min"), named("ad:min")) is None
+    with_oauth2 = named("ad:min").model_copy(update={"oauth2_enabled": True})
+    assert _admin_name_problem({"app_title": "x"}, with_oauth2, with_oauth2) is None
+    assert "colon" in _admin_name_problem({"oauth2_enabled": False}, with_oauth2, named("ad:min").model_copy(update={"oauth2_enabled": False}))
     off = on.model_copy(update={"basic_auth_enabled": False})
     assert _admin_name_problem({"basic_auth_enabled": True}, off.model_copy(update={"auth_username": ""}), named(""))
     assert _admin_name_problem({"auth_username": ""}, off, off.model_copy(update={"auth_username": ""})) is None
+
+
+def test_a_built_in_admin_basic_auth_cannot_use_does_not_count_as_a_way_in(people, refused_saves_only, monkeypatch):
+    from app.routers import settings as settings_router
+    from app.services.oauth2_sign_in_test import needed
+    monkeypatch.setattr(settings_router, "build_settings", lambda db: settings._inner)
+    admin = _admin()
+    for key, value in (("oauth2_enabled", True), ("oauth2_client_secret", secrets.token_hex(16)),
+                       ("auth_username", "ad:min")):
+        monkeypatch.setattr(settings._inner, key, value)
+    r = admin.put("/api/settings", json={"oauth2_enabled": False})
+    assert r.status_code == 400 and "colon" in r.json()["detail"]
+    assert needed(settings._inner, settings._inner.model_copy(update={"oauth2_client_id": "other"}))
+    assert users_store.sign_in_now().oauth2_only
 
 
 def test_the_list_says_what_each_preset_and_user_gets(people):

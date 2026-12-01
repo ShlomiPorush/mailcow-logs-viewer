@@ -22,7 +22,7 @@ from ..agent_access.store import SIGN_IN_KEYS as _SESSION_BOUND_SETTING_KEYS
 from ..user_access import DEFAULT_ACCESS_KEY, DEFAULT_VERSION_KEY, caller_may, job_error
 from ..services import users_store
 from ..config import settings, EDITABLE_SETTING_KEYS, FEATURE_IDS, reload_settings, Settings
-from ..config import normalize_disabled_features, sign_in_problem
+from ..config import basic_admin_can_sign_in, normalize_disabled_features, sign_in_problem
 from ..config import _get_field_annotations, build_settings, get_env_locked_keys, settings_reload_lock
 from ..app_time import app_tz, configured_zone_name, is_valid_zone, DATE_FORMATS, TIME_FORMATS
 from ..scheduler import last_fetch_run_time, get_job_status, update_job_status, JOB_SKIPPED, JOB_STATUS_SET, reschedule_interval_jobs, clock_schedule, clock_parts, CLOCK_JOBS, dovecot_correlation_available, cleanup_disabled_feature_data, run_feature_data_sweep_soon, _mailbox_sync_needed
@@ -317,7 +317,8 @@ def _validate_time_zone(allowed: Dict[str, Any], db: Session) -> None:
 
 
 def _admin_name_problem(allowed: Dict[str, Any], before: Settings, after: Settings) -> Optional[str]:
-    if not after.is_basic_auth_enabled or ("auth_username" not in allowed and before.is_basic_auth_enabled):
+    if not after.is_basic_auth_enabled or basic_admin_can_sign_in(after) or (
+            after.is_oauth2_enabled and "auth_username" not in allowed and before.is_basic_auth_enabled):
         return None
     name = after.auth_username or ""
     if not name.strip():
@@ -999,10 +1000,11 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
         rspamd_off_transition = _record_list_transition(
             db, sync_was_on, rspamd_sync_on(), switched=_spam_list_switches() != switches_before)
     oauth2_client.reload_config()
-    if _session_bound_values(saved) != prev_sign_in:
+    signs_everyone_out = tested is not None and not basic_admin_can_sign_in(saved)
+    if _session_bound_values(saved) != prev_sign_in or signs_everyone_out:
         admitted = getattr(getattr(request, "state", None), "auth_generation", None)
         keep = operator_session if (operator_session and saved.is_authentication_enabled
-                                    and (tested is None or saved.is_basic_auth_enabled)
+                                    and not signs_everyone_out
                                     and response is not None and isinstance(admitted, int)) else None
         kept = revoke_all_sessions_keeping(keep, admitted)[1]
         try:

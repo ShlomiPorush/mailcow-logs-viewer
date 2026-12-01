@@ -96,6 +96,11 @@ def _secret_setting_message(key: str, problem: str) -> str:
     return f"{key.upper()} {problem}. {hint}"
 
 
+def basic_admin_can_sign_in(source: Any) -> bool:
+    name = source.auth_username or ""
+    return bool(source.is_basic_auth_enabled and name.strip() and ":" not in name)
+
+
 def sign_in_problem(source: Any) -> Optional[str]:
     if source.is_basic_auth_enabled and not (source.auth_password or "").strip():
         return ("Basic Auth is on (BASIC_AUTH_ENABLED, or the older AUTH_ENABLED), but AUTH_PASSWORD is not "

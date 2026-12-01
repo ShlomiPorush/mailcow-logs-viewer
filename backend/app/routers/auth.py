@@ -14,7 +14,7 @@ from typing import Optional
 
 from .. import auth as auth_module
 from ..auth import safe_return_path, session_ended_response
-from ..config import settings
+from ..config import basic_admin_can_sign_in, settings
 from ..session import (
     create_session,
     SessionCapacityError,
@@ -162,7 +162,7 @@ def _tested_access(test: sign_in_tests.SignInTest, user_info: dict, hidden: list
     finally:
         db.close()
     label = user_access.ACCESS_LABELS.get(access, access)
-    if access != user_access.ADMIN and not test.candidate.is_basic_auth_enabled:
+    if access != user_access.ADMIN and not basic_admin_can_sign_in(test.candidate):
         return _test_failure(test, "access", f"{who} signed in, but would get {label}. Basic Auth is off, so this "
                              "account must be an admin. Keep Basic Auth on, or make it an admin under Users.",
                              hidden, claims=user_info)
