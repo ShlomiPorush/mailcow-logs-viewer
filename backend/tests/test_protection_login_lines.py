@@ -96,6 +96,47 @@ def test_a_failed_imap_login_does_not_raise_a_breach_alert(db, raw):
     assert _hits(db) == []
 
 
+@pytest.fixture()
+def located(monkeypatch):
+    from app.services import geoip_service
+    places = {SPRAY_IP: ('US', 'United States'), TYPO_IP: ('IL', 'Israel')}
+    monkeypatch.setattr(geoip_service, 'lookup_ip', lambda ip: dict(
+        zip(('country_code', 'country_name'), places.get(ip, (None, None))), city=None, asn=None, asn_org=None))
+
+
+def _login(session, ip, minutes_ago=0):
+    _postfix(session, f'4Fq2Lk7Xz: client=unknown[{ip}]:52814, sasl_method=PLAIN, sasl_username=info@{DOMAIN}',
+             program='postfix/submission/smtpd', minutes_ago=minutes_ago)
+
+
+def test_a_breach_alert_after_failed_tries_names_the_country_of_the_login(db, located):
+    from app.services import protection_rules
+    from app.services.protection_rules import ProtectionContext
+    context = ProtectionContext(geoip=True)
+    _rules(db, breach={'enabled': True, 'failures': 3, 'window_minutes': 60, 'new_country': False})
+    protection_rules.evaluate(db, context)
+    for _ in range(3):
+        _fail(db, SPRAY_IP, f'info@{DOMAIN}', minutes_ago=10)
+    _login(db, SPRAY_IP)
+    protection_rules.evaluate(db, context)
+    assert [(h.rule, h.country_code, h.country_name) for h in _hits(db)] == [('breach', 'US', 'United States')]
+
+
+def test_a_breach_alert_for_a_new_country_names_that_country(db, located):
+    from app.services import protection_rules
+    from app.services.protection_rules import ProtectionContext
+    context = ProtectionContext(geoip=True)
+    _rules(db, breach={'enabled': True, 'failures': 3, 'window_minutes': 60, 'new_country': True})
+    protection_rules.evaluate(db, context)
+    _login(db, TYPO_IP, minutes_ago=24 * 60)
+    _login(db, SPRAY_IP)
+    protection_rules.evaluate(db, context)
+    hits = _hits(db)
+    assert [(h.ip, h.rule, h.country_code, h.country_name) for h in hits] == [
+        (SPRAY_IP, 'breach', 'US', 'United States')]
+    assert 'logged in from US' in hits[0].reason
+
+
 def test_a_real_imap_login_exempts_the_address(db, raw):
     from app.services import protection_rules
     _dovecot(db, f'imap-login: Login: user=<info@{DOMAIN}>, method=PLAIN, rip={TYPO_IP}, lip=172.22.1.250, '

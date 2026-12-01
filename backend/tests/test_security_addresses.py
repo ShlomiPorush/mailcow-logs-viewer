@@ -211,6 +211,16 @@ def test_an_address_without_a_line_today_takes_its_country_from_older_lines(clie
     assert _ips(page) == [ip] and page['items'][0]['country'] == COUNTRY
 
 
+def test_an_address_without_any_line_takes_its_country_from_geoip(client, monkeypatch):
+    from app.services import geoip_service
+    monkeypatch.setattr(geoip_service, 'lookup_ip', lambda ip: {
+        'country_code': 'TL', 'country_name': COUNTRY, 'city': None, 'asn': None, 'asn_org': 'Test Net'})
+    _hit(IPS[0], 'alert', rule='breach', country=None)
+    page = _get(client, list='review')
+    assert _ips(page) == [IPS[0]]
+    assert (page['items'][0]['country'], page['items'][0]['country_code']) == (COUNTRY, 'TL')
+
+
 def test_a_network_keeps_its_addresses_and_counts_only_those(client, fail2ban):
     from app.database import get_db_context
     from app.models import NetfilterLog

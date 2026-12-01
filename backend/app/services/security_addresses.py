@@ -8,7 +8,7 @@ from sqlalchemy import case, desc, distinct, func
 from sqlalchemy.orm import Session
 
 from ..models import NetfilterLog, ProtectionHit
-from . import protection_rules
+from . import geoip_service, protection_rules
 from .netfilter_address import mailcowauth_failure
 
 LISTS = ("review", "banned")
@@ -317,6 +317,14 @@ def collect(db: Session, f2b: Optional[dict], now: Optional[datetime] = None, ho
         for ip, name, code, org in rows:
             a = addresses[ip]
             a.update(country=name or "", country_code=code or "", org=a["org"] or org or "")
+        for ip in missing:
+            a = addresses[ip]
+            if a["country"] or "/" in ip:
+                continue
+            geo = geoip_service.lookup_ip(ip)
+            if geo["country_code"]:
+                a.update(country=geo["country_name"] or "", country_code=geo["country_code"],
+                         org=a["org"] or geo["asn_org"] or "")
 
     out = []
     for a in addresses.values():
