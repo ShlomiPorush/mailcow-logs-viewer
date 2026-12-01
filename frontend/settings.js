@@ -323,7 +323,7 @@ function showOAuth2VerifyModal(payload, provider) {
                 } catch (e) {
                     redirectOrigin = '';
                 }
-                if (redirectOrigin !== window.location.origin) {
+                if (started.redirect_uri && redirectOrigin !== window.location.origin) {
                     showResult({ ok: false, message: `The redirect URI points to ${redirectOrigin || started.redirect_uri}, but this page is open at ${window.location.origin}. Open the app at the redirect URI's address, or fix the redirect URI.` });
                     return;
                 }
