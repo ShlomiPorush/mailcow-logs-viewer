@@ -495,11 +495,6 @@
 .ui-ent-legend .is-info, .ui-ent-plot .is-info { --tone: var(--ui-info); }
 .ui-ent-legend .is-fail, .ui-ent-plot .is-fail { --tone: var(--ui-fail); }
 .ui-ent-axis { display: flex; justify-content: space-between; margin-top: 6px; color: var(--ui-muted); font-size: 12px; direction: ltr; }
-.ui-st-cards.ui-ent-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.ui-ent-tiles .ui-st-card b { font-size: 20px; }
-.ui-ent-tiles .ui-st-card.is-off b { font-size: 15px; font-weight: 650; }
-.ui-ent-tiles .ui-st-card.is-off b.ui-fail { color: var(--ui-fail); }
-.ui-ent-tiles .ui-st-card small { overflow-wrap: anywhere; }
 .ui-ent-recent .ui-sec-ev { grid-template-columns: 96px minmax(0, 1fr) auto; padding: 8px 0; border-top: 1px solid var(--ui-line); font-size: var(--ui-fs); }
 .ui-ent-recent .ui-sec-ev:first-child { border-top: 0; }
 .ui-ent-recent .ui-sec-ev time { font-size: var(--ui-fs-sm); }
@@ -2739,7 +2734,7 @@ html:has(#entity-card:not(.hidden)) :is(.ui-page, .ui-scroll, .ui-gs-body, .ui-s
 #entity-card .ui-dialog-body { overscroll-behavior: contain; }
 #message-modal .ui-dialog-body, #message-modal-content { overscroll-behavior: contain; }
 
-.ui-dm, .ui-dm-dialog { --dm-line: color-mix(in srgb, var(--ui-ink) 13%, transparent); --dm-head: color-mix(in srgb, var(--ui-ink) 4%, var(--ui-bg)); }
+.ui-dm, .ui-dm-dialog, .ui-ent-dmarc { --dm-line: color-mix(in srgb, var(--ui-ink) 13%, transparent); --dm-head: color-mix(in srgb, var(--ui-ink) 4%, var(--ui-bg)); }
 .ui-dm { display: grid; gap: 18px; align-content: start; }
 .ui-dm-card { border: 1px solid var(--dm-line); border-radius: 10px; background: var(--ui-bg); overflow: hidden; }
 .ui-dm-fold > summary { list-style: none; cursor: pointer; }
@@ -2812,6 +2807,7 @@ html:has(#entity-card:not(.hidden)) :is(.ui-page, .ui-scroll, .ui-gs-body, .ui-s
 .ui-dm-cols { position: relative; display: flex; align-items: flex-end; gap: 5px; margin-inline-start: 40px; }
 .ui-dm-col { position: relative; flex: 1; max-width: 46px; height: 100%; display: flex; flex-direction: column-reverse; padding: 0; border: 0; background: none; cursor: pointer; }
 .ui-dm-col:disabled { cursor: default; }
+.ui-ent-dmarc .ui-dm-col { max-width: none; }
 .ui-dm-col i { display: block; background: var(--ui-ok); }
 .ui-dm-col i.is-fail { background: var(--ui-fail); }
 .ui-dm-col:focus-visible i { filter: brightness(1.15); }
@@ -2989,7 +2985,6 @@ button.ui-aa-col:focus-visible { outline: 2px solid var(--ui-focus); outline-off
     .ui-dialog-backdrop:not(.ui-docked) .ui-dialog > .ui-dialog-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
     #message-modal:not(.ui-docked) .ui-md-content { padding-bottom: calc(var(--ui-pad-x) + env(safe-area-inset-bottom)); }
     #entity-card .ui-md-content { padding-bottom: calc(var(--ui-pad-x) + env(safe-area-inset-bottom)); }
-    .ui-st-cards.ui-ent-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .ui-ent-recent .ui-sec-ev { grid-template-columns: 76px minmax(0, 1fr); }
     .ui-ent-recent .ui-sec-ev > .ui-tag { grid-column: 2; justify-self: start; }
     .ui-ev-row.ui-ent-ev { grid-template-columns: minmax(0, 1fr) auto; }
