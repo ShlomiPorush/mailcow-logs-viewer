@@ -597,10 +597,22 @@ function entitySourceState(src, what) {
     return `<div class="ui-empty" role="status"><b class="ui-text-fail">Could not read ${escapeHtml(what.toLowerCase())}</b>${escapeHtml(src && src.reason ? src.reason : 'The details are in the container log.')}</div>`;
 }
 
-function entityTile(label, { value = '', note = '', tone = '', tab = '', off = false, action = '', id = '' } = {}) {
+function entityTrendLine(src, name, label, rangeText) {
+    const trend = src && src.trend;
+    const counts = trend && Array.isArray(trend[name]) ? trend[name].map(Number) : [];
+    if (counts.length < 2 || !counts.some(Boolean)) return '';
+    const W = 72, H = 18, pad = 2, hi = Math.max(...counts);
+    const x = i => pad + i * (W - 2 * pad) / (counts.length - 1);
+    const y = v => H - pad - v / hi * (H - 2 * pad);
+    const d = counts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+    const words = `${label} per ${trend.unit === 'hour' ? 'hour' : 'day'} in ${rangeText}, ${entityNum(hi)} at most`;
+    return `<span class="ui-spark"><svg class="ui-spark-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escapeHtml(words)}"><title>${escapeHtml(words)}</title><path d="${d}"/><circle cx="${x(counts.length - 1).toFixed(1)}" cy="${y(counts[counts.length - 1]).toFixed(1)}" r="1.8"/></svg></span>`;
+}
+
+function entityTile(label, { value = '', trend = '', note = '', tone = '', tab = '', off = false, action = '', id = '' } = {}) {
     const open = tab && !off && !action;
     const tag = open ? `button type="button" onclick="entityCardTab('${tab}')"` : 'div';
-    return `<${tag}${id ? ` id="${id}"` : ''} class="ui-st-card${off ? ' is-off' : ''}"><span class="ui-st-card-label">${escapeHtml(label)}</span><b${tone ? ` class="ui-${tone}"` : ''}>${value}</b>${note ? `<small>${note}</small>` : ''}${action ? `<span class="ui-ent-tile-act">${action}</span>` : ''}</${open ? 'button' : 'div'}>`;
+    return `<${tag}${id ? ` id="${id}"` : ''} class="ui-st-card${off ? ' is-off' : ''}"><span class="ui-st-card-label">${escapeHtml(label)}</span><b${tone ? ` class="ui-${tone}"` : ''}>${value}</b>${trend}${note ? `<small>${note}</small>` : ''}${action ? `<span class="ui-ent-tile-act">${action}</span>` : ''}</${open ? 'button' : 'div'}>`;
 }
 
 function entitySourceTile(label, src, ok, tab = '', id = '') {
@@ -623,11 +635,12 @@ function entityMessageOutcomes(src) {
 function entityOverview(data) {
     const s = name => entitySrc(data, name);
     const days = entityRangeShort(data);
+    const line = (src, name, label) => entityTrendLine(src, name, label, entityRangeText(data));
     let tiles = [];
     if (data.kind === 'ip') {
         tiles = [
-            entitySourceTile(`Messages, ${days}`, s('messages'), m => ({ value: entityNum(m.count), note: escapeHtml(entityMessageOutcomes(m) || 'Sent from this address') }), 'messages'),
-            entitySourceTile(`Security events, ${days}`, s('security'), e => ({ value: entityNum(e.events), note: `${uiCountLabel(e.rule_matches, 'failed login', 'failed logins')}, ${uiCountLabel(e.bans, 'ban', 'bans')}` }), 'security'),
+            entitySourceTile(`Messages, ${days}`, s('messages'), m => ({ value: entityNum(m.count), trend: line(m, 'count', 'Messages'), note: escapeHtml(entityMessageOutcomes(m) || 'Sent from this address') }), 'messages'),
+            entitySourceTile(`Security events, ${days}`, s('security'), e => ({ value: entityNum(e.events), trend: line(e, 'events', 'Security events'), note: `${uiCountLabel(e.rule_matches, 'failed login', 'failed logins')}, ${uiCountLabel(e.bans, 'ban', 'bans')}` }), 'security'),
             entitySourceTile('Protection catches', s('protection'), p => ({ value: entityNum(p.count), note: p.count ? `${entityNum(p.open)} open` : 'None' }), 'security'),
             entitySourceTile('Allowlist and denylist', s('lists'), l => (
                 l.ban ? { value: 'Banned', tone: 'fail', note: `Fail2ban bans ${escapeHtml(l.ban.network)}` }
@@ -639,16 +652,16 @@ function entityOverview(data) {
         ];
     } else if (data.kind === 'address') {
         tiles = [
-            entitySourceTile(`Sent, ${days}`, s('messages'), m => ({ value: entityNum(m.sent), note: 'From this address' }), 'messages'),
-            entitySourceTile(`Received, ${days}`, s('messages'), m => ({ value: entityNum(m.received), note: 'To this address' }), 'messages'),
-            entitySourceTile(`Failed logins, ${days}`, s('security'), e => ({ value: entityNum(e.rule_matches), note: e.ips ? `From ${entityNum(e.ips)} ${e.ips === 1 ? 'address' : 'addresses'}` : 'None' }), 'security'),
+            entitySourceTile(`Sent, ${days}`, s('messages'), m => ({ value: entityNum(m.sent), trend: line(m, 'sent', 'Sent'), note: 'From this address' }), 'messages'),
+            entitySourceTile(`Received, ${days}`, s('messages'), m => ({ value: entityNum(m.received), trend: line(m, 'received', 'Received'), note: 'To this address' }), 'messages'),
+            entitySourceTile(`Failed logins, ${days}`, s('security'), e => ({ value: entityNum(e.rule_matches), trend: line(e, 'rule_matches', 'Failed logins'), note: e.ips ? `From ${entityNum(e.ips)} ${e.ips === 1 ? 'address' : 'addresses'}` : 'None' }), 'security'),
             entitySourceTile('Devices', s('devices'), d => ({ value: entityNum(d.count), note: `Seen in ${entityRangeText(data)}` }), 'devices'),
             entitySourceTile('Protection catches', s('protection'), p => ({ value: entityNum(p.count), note: p.count ? `${entityNum(p.open)} open` : 'None' }), 'security'),
         ];
     } else {
         tiles = [
-            entitySourceTile(`Messages, ${days}`, s('messages'), m => ({ value: entityNum(m.count), note: `${entityNum(m.sent)} sent, ${entityNum(m.received)} received` }), 'messages'),
-            entitySourceTile(`Failed logins, ${days}`, s('security'), e => ({ value: entityNum(e.rule_matches), note: e.ips ? `From ${entityNum(e.ips)} ${e.ips === 1 ? 'address' : 'addresses'}` : 'None' }), 'security'),
+            entitySourceTile(`Messages, ${days}`, s('messages'), m => ({ value: entityNum(m.count), trend: line(m, 'count', 'Messages'), note: `${entityNum(m.sent)} sent, ${entityNum(m.received)} received` }), 'messages'),
+            entitySourceTile(`Failed logins, ${days}`, s('security'), e => ({ value: entityNum(e.rule_matches), trend: line(e, 'rule_matches', 'Failed logins'), note: e.ips ? `From ${entityNum(e.ips)} ${e.ips === 1 ? 'address' : 'addresses'}` : 'None' }), 'security'),
             entitySourceTile('Mailboxes', s('mailboxes'), b => ({ value: entityNum(b.mailboxes), note: `${entityNum(b.active_mailboxes)} active, ${uiCountLabel(b.aliases, 'alias', 'aliases')}` })),
             entitySourceTile(`DMARC reports, ${days}`, s('dmarc'), d => ({ value: entityNum(d.reports), note: d.messages ? `${Math.round((Number(d.dmarc_pass) || 0) * 100 / d.messages)}% of ${entityNum(d.messages)} messages passed` : 'No messages reported' }), 'dmarc'),
             entitySourceTile('DNS check', s('dns'), d => {

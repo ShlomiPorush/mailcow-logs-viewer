@@ -34,10 +34,23 @@ class MessageItem(Fixed):
     final_status: Optional[str]
 
 
+class Trend(Fixed):
+    """The figures slot by slot from the start of the range, oldest first; the last slot ends at the range end."""
+    unit: str = Field(description="hour when the range is 2 days or less, else day")
+    start: str = Field(description="Where the first slot starts: the start of the range, " + TIME)
+
+
+class MessagesTrend(Trend):
+    count: List[int] = Field(description="Messages per slot, each counted in the slot of its earliest delivery")
+    sent: List[int] = Field(None, description="Sent by the address or domain (address and domain cards)")
+    received: List[int] = Field(None, description="Sent to the address or domain (address and domain cards)")
+
+
 class MessagesSource(Source):
     count: int = Field(None, description="Messages in the range, not deliveries (excluded addresses left out)")
     sent: int = Field(None, description="Of them, sent by the address or domain (address and domain cards)")
     received: int = Field(None, description="Of them, sent to the address or domain (address and domain cards)")
+    trend: MessagesTrend = Field(None, description="The same figures per hour or day")
     items: List[MessageItem] = Field(None, description="The newest, at most 50")
 
 
@@ -53,7 +66,13 @@ class SecurityItem(Fixed):
     message: Optional[str] = Field(description="The line as Netfilter wrote it")
 
 
+class SecurityTrend(Trend):
+    events: List[int] = Field(description="Netfilter lines per slot")
+    rule_matches: List[int] = Field(description="Rule matches (failed attempts) per slot")
+
+
 class SecuritySource(Source):
+    trend: SecurityTrend = Field(None, description="Lines and rule matches per hour or day")
     events: int = Field(None, description="Netfilter lines in the range")
     rule_matches: int = Field(None, description="Of them, rule matches (failed attempts)")
     bans: int = Field(None, description="Of them, bans")

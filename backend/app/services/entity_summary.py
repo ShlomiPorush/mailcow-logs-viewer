@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Dict, List, Optional, Tuple
 
-from sqlalchemy import and_, case, cast, desc, distinct, exists, func, literal, or_, select
+from sqlalchemy import Integer, and_, case, cast, desc, distinct, exists, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
@@ -154,10 +154,31 @@ def _message_sort_time():
     return message_sort_time()
 
 
-def _count_messages(db: Session, condition, *parts) -> List[int]:
-    key = _message_group_key()
-    counts = [func.count(distinct(key))] + [func.count(distinct(key)).filter(part) for part in parts]
-    return [int(n or 0) for n in db.query(*counts).select_from(MessageCorrelation).filter(condition).one()]
+def _trend_slots(column, start: datetime, end: datetime):
+    unit, size = ("hour", 3600) if end - start <= timedelta(days=2) else ("day", 86400)
+    slots = max(1, -(-int((end - start).total_seconds()) // size))
+    offset = func.extract("epoch", column) - _epoch(start)
+    index = func.least(cast(func.floor(offset / size), Integer), slots - 1)
+    return unit, slots, index
+
+
+def _trend(start: datetime, unit: str, slots: int, names: Tuple[str, ...], rows) -> dict:
+    series = {name: [0] * slots for name in names}
+    for index, *counts in rows:
+        for name, count in zip(names, counts):
+            series[name][index] += int(count or 0)
+    return {"unit": unit, "start": iso(start), **series}
+
+
+def _count_messages(db: Session, condition, start: datetime, end: datetime,
+                    names: Tuple[str, ...], *parts) -> Tuple[List[int], dict]:
+    messages = db.query(func.min(MessageCorrelation.first_seen).label("at"),
+                        *[func.bool_or(part).label(f"part{i}") for i, part in enumerate(parts)]
+                        ).select_from(MessageCorrelation).filter(condition).group_by(_message_group_key()).subquery()
+    unit, slots, index = _trend_slots(messages.c.at, start, end)
+    counts = [func.count()] + [func.count().filter(messages.c[f"part{i}"]) for i in range(len(parts))]
+    trend = _trend(start, unit, slots, names, db.query(index, *counts).select_from(messages).group_by(index).all())
+    return [sum(trend[name]) for name in names], trend
 
 
 def _latest_messages(db: Session, condition, limit: int = ITEMS) -> List[dict]:
@@ -186,14 +207,16 @@ def _messages_of_ip(db: Session, ip: str, start: datetime, end: datetime) -> dic
     scanned_from = MessageCorrelation.rspamd_log_id.in_(
         select(RspamdLog.id).where(_ip_spellings_match(RspamdLog.ip, ip)))
     condition = and_(_in_range(start, end), scanned_from)
-    count, = _count_messages(db, condition)
-    return {"count": count, "items": _latest_messages(db, condition)}
+    (count,), trend = _count_messages(db, condition, start, end, ("count",))
+    return {"count": count, "trend": trend, "items": _latest_messages(db, condition)}
 
 
 def _messages_of(db: Session, sender, recipient, start: datetime, end: datetime) -> dict:
     condition = and_(_in_range(start, end), or_(sender, recipient))
-    count, sent, received = _count_messages(db, condition, sender, recipient)
-    return {"count": count, "sent": sent, "received": received, "items": _latest_messages(db, condition)}
+    (count, sent, received), trend = _count_messages(db, condition, start, end, ("count", "sent", "received"),
+                                                     sender, recipient)
+    return {"count": count, "sent": sent, "received": received, "trend": trend,
+            "items": _latest_messages(db, condition)}
 
 
 def _address_columns(address: str):
@@ -214,9 +237,12 @@ def _security(db: Session, condition, start: datetime, end: datetime, with_ips: 
         func.max(NetfilterLog.time),
     ).filter(window).one()
     rows = db.query(NetfilterLog).filter(window).order_by(desc(NetfilterLog.time), desc(NetfilterLog.id)).limit(ITEMS).all()
+    unit, slots, index = _trend_slots(NetfilterLog.time, start, end)
+    per_slot = db.query(index, func.count(NetfilterLog.id), func.count(NetfilterLog.id).filter(NetfilterLog.rule_id.isnot(None))
+                        ).filter(window).group_by(index).all()
     result = {
         "events": figures[0], "rule_matches": figures[1], "bans": figures[2], "unbans": figures[3],
-        "last_seen": iso(figures[5]),
+        "last_seen": iso(figures[5]), "trend": _trend(start, unit, slots, ("events", "rule_matches"), per_slot),
         "items": [{
             "_at": r.time, "time": iso(r.time), "ip": r.ip, "action": r.action, "rule_id": r.rule_id, "username": r.username,
             "service": security_addresses.netfilter_service(r.message)[0], "attempts_left": r.attempts_left,
