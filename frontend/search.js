@@ -700,12 +700,13 @@ async function gsOpenSetting(setting) {
 }
 
 async function gsOpenDomain(name) {
-    if (!(await navigateTo('domains'))) return;
+    if (!(await navigateTo('domains'))) return false;
     const id = domainRowId(name);
     const details = await gsWaitFor(() => gsEl(id + '-details'));
-    if (!details) return;
+    if (!details) return false;
     if (details.classList.contains('hidden')) toggleDomainDetails(id);
     gsReveal([...document.querySelectorAll('[data-domain-row]')].find(el => el.dataset.domainRow === name) || details, 'start');
+    return true;
 }
 
 async function gsOpenMailbox(username, text) {

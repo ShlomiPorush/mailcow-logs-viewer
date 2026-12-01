@@ -249,9 +249,8 @@ function entityCardFacts(data) {
         if (seen) facts.push(['Seen', seen]);
         if (entityShows(data, 'devices')) {
             const devices = entitySrc(data, 'devices');
-            facts.push(['Devices', !entityOk(devices) ? entityStateText(devices) : devices.count
-                ? `<button type="button" class="ui-link-row ui-link" onclick="entityCardTab('devices')">${uiCountLabel(devices.count, 'device', 'devices')}</button>`
-                : `<span class="ui-muted">None in ${escapeHtml(entityRangeText(data))}</span>`]);
+            const shown = !entityOk(devices) ? entityStateText(devices) : devices.count ? uiCountLabel(devices.count, 'device', 'devices') : `None in ${escapeHtml(entityRangeText(data))}`;
+            facts.push(['Devices', `<button type="button" class="ui-link-row ui-link" onclick="entityCardTab('devices')">${shown}</button>`]);
         }
     } else {
         const hosted = data.hosted === true ? 'This server' : data.hosted === false ? 'External' : '<span class="ui-muted">Not known yet</span>';
@@ -267,13 +266,14 @@ function entityCardFacts(data) {
             const dmarc = entitySrc(data, 'dmarc');
             facts.push(['DMARC', !entityOk(dmarc) ? entityStateText(dmarc) : dmarc.messages
                 ? `${Math.round((Number(dmarc.dmarc_pass) || 0) * 100 / dmarc.messages)}% of ${uiCountLabel(dmarc.messages, 'message', 'messages')} passed`
+                : dmarc.reports ? `${uiCountLabel(dmarc.reports, 'report', 'reports')}, no messages`
                 : `<span class="ui-muted">No reports in ${escapeHtml(entityRangeText(data))}</span>`]);
         }
         const dns = entitySrc(data, 'dns');
         if (entityOwn(data) && !entityOk(dns)) facts.push(['DNS', entityStateText(dns)]);
         else if (entityOwn(data) && !dns.checked) facts.push(['DNS', '<span class="ui-muted">Not checked</span>']);
         else if (entityOwn(data) && !Object.values(entityDnsProblems(dns)).some(Boolean)) {
-            facts.push(['DNS', `All good${dns.checked_at ? `. <span class="ui-muted">Checked ${uiTime(dns.checked_at, formatAgo(dns.checked_at), { title: formatTime(dns.checked_at) })}</span>` : ''}`]);
+            facts.push(['DNS', `No errors or warnings${dns.checked_at ? `. <span class="ui-muted">Checked ${uiTime(dns.checked_at, formatAgo(dns.checked_at), { title: formatTime(dns.checked_at) })}</span>` : ''}`]);
         }
     }
     return facts;
@@ -294,7 +294,8 @@ function entityOwn(data) {
 function entityShows(data, name) {
     const src = entitySrc(data, name);
     const count = name === 'security' ? src.events : name === 'dmarc' ? (data.kind === 'ip' ? src.messages : src.reports) : src.count;
-    const some = entityOk(src) && Number(count) > 0;
+    const protection = entitySrc(data, 'protection');
+    const some = (entityOk(src) && Number(count) > 0) || (name === 'security' && entityOk(protection) && Number(protection.count) > 0);
     if (data.kind === 'ip') return name === 'security' || some || (name === 'dmarc' && !entityOk(src));
     if (name === 'dmarc' && data.kind !== 'domain') return false;
     return entityOwn(data) || some;
@@ -473,7 +474,7 @@ async function entityCardAct(act, button) {
         case 'rbl':
             return entityCardCheckRbl();
         case 'dns':
-            return entityCardLeave(gsOpenDomain(value).then(() => true));
+            return entityCardLeave(gsOpenDomain(value));
         case 'mailbox': {
             const range = period.preset ? { preset: period.preset } : { startDay: period.startDay, endDay: period.endDay };
             return openMailboxFor(entityMailboxOf(data), { ...range, onMoved: () => { closeEntityCard(); entityCardCloseViews(); } });
@@ -549,6 +550,7 @@ async function entityCardCheckRbl() {
     if (!uiMayAct('status')) return;
     const data = entityCardState && entityCardState.data;
     if (!data || data.kind !== 'ip' || entityRblCheck) return;
+    if (entityCardState.tab !== 'overview') entityCardShowTab('overview');
     const value = data.value;
     entityRblBusy = null;
     const check = { run: ++entityRblRuns, value, percent: 0, text: 'Starting the check...', started: Date.now(), poll: null, asking: false };
@@ -667,8 +669,8 @@ function entitySourceState(src, what) {
     return `<div class="ui-empty" role="status"><b class="ui-text-fail">Could not read ${escapeHtml(what.toLowerCase())}</b>${escapeHtml(src && src.reason ? src.reason : 'The details are in the container log.')}</div>`;
 }
 
-function entityTile(label, { value = '', note = '', tone = '' } = {}) {
-    return `<div class="ui-st-card"><span class="ui-st-card-label">${escapeHtml(label)}</span><b${tone ? ` class="ui-${tone}"` : ''}>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+function entityTile(label, { value = '', note = '' } = {}) {
+    return `<div class="ui-st-card"><span class="ui-st-card-label">${escapeHtml(label)}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
 }
 
 function entityStateText(src) {
@@ -726,31 +728,28 @@ function entityActivity(data) {
     const head = `<div class="ui-md-card-head"><h4 class="ui-md-h">Activity, ${escapeHtml(range.replace(/^the /, ''))}</h4></div>`;
     const shown = series.filter(s => entityOk(s.src));
     const line = s => (s.src.trend && Array.isArray(s.src.trend[s.name]) ? s.src.trend[s.name] : []);
-    if (!shown.length) {
-        const reasons = [...new Set(series.map(s => s.src.reason || (s.src.state === 'disabled' ? 'It is turned off.' : 'It could not be read.')))];
-        return `<section>${head}<p class="ui-muted ui-ent-note">${escapeHtml(reasons.join(' '))}</p></section>`;
-    }
     const legend = series.map(s => `<span><i class="is-${s.tone}"></i><span class="ui-muted">${escapeHtml(s.label)}</span>${shown.includes(s) ? `<b>${entityNum(s.src[s.name])}</b>` : entityStateText(s.src)}</span>`).join('');
-    const drawn = shown.filter(s => line(s).some(Boolean));
+    const drawn = shown.filter(s => line(s).length > 1 && line(s).some(Boolean));
+    if (!drawn.length && shown.length < series.length) return `<section>${head}<div class="ui-ent-legend">${legend}</div></section>`;
     if (!drawn.length) {
         const nothing = data.kind === 'ip' ? `No messages or failed logins in ${range}.` : `No mail in ${range}.`;
         return `<section>${head}<div class="ui-ent-legend">${legend}</div><p class="ui-muted ui-ent-note">${escapeHtml(nothing)}</p></section>`;
     }
     const trend = drawn[0].src.trend;
-    const slots = Math.max(...drawn.map(s => line(s).length));
+    const slots = line(drawn[0]).length;
     const size = trend.unit === 'hour' ? 3600000 : 86400000;
     const at = i => new Date(Date.parse(trend.start) + i * size).toISOString();
     const W = 600, H = 80, pad = 3;
     const hi = Math.max(1, ...drawn.flatMap(line));
-    const x = i => (slots === 1 ? W / 2 : pad + i * (W - 2 * pad) / (slots - 1));
+    const x = i => pad + i * (W - 2 * pad) / (slots - 1);
     const y = v => H - pad - v / hi * (H - 2 * pad);
     const paths = drawn.map(s => `<path class="is-${s.tone}" d="${line(s).map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')}"/>`).join('');
-    const step = slots > 1 ? (W - 2 * pad) / (slots - 1) : W;
+    const step = (W - 2 * pad) / (slots - 1);
     const hovers = Array.from({ length: slots }, (_, i) => {
         const words = `${entitySlotText(trend.unit, at(i), false)}: ${series.filter(s => drawn.includes(s)).map(s => `${entityNum(line(s)[i])} ${s.label.toLowerCase()}`).join(', ')}`;
         return `<rect x="${Math.max(0, x(i) - step / 2).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}"><title>${escapeHtml(words)}</title></rect>`;
     }).join('');
-    const ticks = [...new Set([0, Math.floor((slots - 1) / 2), slots - 1])].map(i => `<span>${escapeHtml(entitySlotText(trend.unit, at(i), true))}</span>`).join('');
+    const ticks = [0, slots - 1].map(i => `<span>${escapeHtml(entitySlotText(trend.unit, at(i), true))}</span>`).join('');
     return `<section>${head}<div class="ui-ent-legend">${legend}</div>
         <svg class="ui-ent-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line class="is-base" x1="0" y1="${H - pad}" x2="${W}" y2="${H - pad}"/>${paths}${hovers}</svg>
         <div class="ui-ent-axis">${ticks}</div></section>`;

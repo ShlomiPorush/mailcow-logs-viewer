@@ -428,6 +428,22 @@ test('without the Read-Write key Ban and Allow are locked, not hidden, and a lis
     assert.match($(w, '#entity-card-header').textContent, /ban state not known/);
 });
 
+test('an open protection catch keeps the Security tab its row opens, and Check now shows the overview its result lands in', async () => {
+    const w = page();
+    await openCard(w, 'address', 'ann@example.org', addressCard('ann@example.org', {
+        mailbox: ok({ local: false, mailbox: null, alias: null }),
+        protection: ok({ count: 1, open: 1, items: [] }),
+    }));
+    assert.ok($(w, '#entity-tab-security'), 'the catch is listed in Security');
+    assert.match($(w, '#entity-card-content .ui-ent-attn').textContent, /1 open protection catch/);
+    w.reply = (url, method) => (url.startsWith('/api/blacklist/check') && method === 'POST' ? new Promise(() => {}) : {});
+    await openCard(w, 'ip', '203.0.113.45', ipCard());
+    w.entityCardTab('messages');
+    $(w, '[data-ent-act="rbl-tile"]').click();
+    await settle(w);
+    assert.equal($(w, '#entity-tab-overview').getAttribute('aria-selected'), 'true');
+});
+
 test('Check now posts the address and force in the URL, shows the progress and then the stored result', async () => {
     const w = page();
     let finish;
