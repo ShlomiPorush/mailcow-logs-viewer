@@ -76,8 +76,6 @@ def netfilter_description(message: Optional[str], attempts_left: Optional[int]) 
     ban = _BAN_MINUTES.match(message or '')
     if ban:
         return f"Banned for {ban.group(1)} minutes"
-    if (message or '').startswith('Unbanning '):
-        return 'Unbanned'
     return message or ''
 
 

@@ -75,7 +75,7 @@ def test_service_comes_from_the_log_text():
     ('1 more attempts in the next 600 seconds until 1.2.3.4/32 is banned', 1, '1 attempt left before a ban'),
     ('1.2.3.4 matched rule id 12 (custom line)', None, 'Matched rule 12'),
     ('Banning 1.2.3.4/32 for 30 minutes', None, 'Banned for 30 minutes'),
-    ('Unbanning 1.2.3.4/32', None, 'Unbanned'),
+    ('Unbanning 1.2.3.4/32', None, 'Unbanning 1.2.3.4/32'),
     ('Address 1.2.3.4 is allowlisted by rule 1.2.3.0/24', None, 'Address 1.2.3.4 is allowlisted by rule 1.2.3.0/24'),
     (None, None, ''),
 ])
