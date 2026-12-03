@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
+const { loadI18n } = require('./browser-i18n.cjs');
 
 const modules = process.env.A11Y_MODULES || '/tmp/a11y/node_modules';
 const { JSDOM } = require(path.join(modules, 'jsdom'));
@@ -24,6 +25,7 @@ function page() {
         <div class="settings-edit-content" data-keep-scroll><div data-tab-extra="users"><div id="users-panel"></div></div></div>
         </body></html>`, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/settings/users' });
     const w = dom.window;
+    loadI18n(w);
     w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
     const run = source => {
         const script = w.document.createElement('script');

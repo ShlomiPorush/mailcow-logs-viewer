@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
+const { loadI18n } = require('./browser-i18n.cjs');
 
 const modules = process.env.A11Y_MODULES || '/tmp/a11y/node_modules';
 const { JSDOM } = require(path.join(modules, 'jsdom'));
@@ -16,6 +17,7 @@ function page({ on = false, url = '', redirect = '', locked = false, at = 'https
         <input type="text" id="edit-oauth2_redirect_uri" value="${redirect}">
     </form></body></html>`, { runScripts: 'dangerously', pretendToBeVisual: true, url: at });
     const w = dom.window;
+    loadI18n(w);
     w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
     for (const source of [read('utils.js'), read('settings.js')]) {
         const script = w.document.createElement('script');

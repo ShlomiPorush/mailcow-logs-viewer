@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
+const { loadI18n } = require('./browser-i18n.cjs');
 
 const modules = process.env.A11Y_MODULES || '/tmp/a11y/node_modules';
 const { JSDOM } = require(path.join(modules, 'jsdom'));
@@ -14,6 +15,7 @@ const indexHtml = fs.readFileSync(path.join(frontend, 'index.html'), 'utf8');
 function page(body) {
     const dom = new JSDOM(`<!doctype html><html lang="en"><head><title>t</title><style>.hidden{display:none}</style></head><body>${body}</body></html>`,
         { runScripts: 'dangerously', pretendToBeVisual: true });
+    loadI18n(dom.window);
     dom.window.eval(utils);
     dom.window.eval(axeSource);
     return dom.window;
