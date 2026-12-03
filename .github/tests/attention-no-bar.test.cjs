@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const vm = require('./browser-vm.cjs');
 const { test } = require('node:test');
 
 const frontend = path.join(__dirname, '../../frontend');
@@ -102,7 +102,8 @@ test('the update note keeps its version and release notes link', () => {
 
 test('the quarantine rule note keeps its text', () => {
     const app = fs.readFileSync(path.join(frontend, 'app.js'), 'utf8');
-    assert.match(app, /<div class="ui-alert ui-alert-warn ui-qr-note">\s*<div class="ui-alert-text"><p><b>Priority:<\/b> Delete rules always take priority over Release rules\./);
+    const english = app.replace(/\$\{i18n\.html\(("(?:[^"\\]|\\.)*")\)\}/g, (_, key) => JSON.parse(key));
+    assert.match(english, /<div class="ui-alert ui-alert-warn ui-qr-note">\s*<div class="ui-alert-text"><p><b>Priority:<\/b> Delete rules always take priority over Release rules\./);
 });
 
 test('the base alert pads both sides, and no alert grid keeps a column for the bar', () => {

@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
+const { loadI18n } = require('./browser-i18n.cjs');
 
 const modules = process.env.A11Y_MODULES || '/tmp/a11y/node_modules';
 const { JSDOM } = require(path.join(modules, 'jsdom'));
@@ -20,6 +21,7 @@ function page(client, answer) {
     const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, beforeParse,
         url: 'https://logs.example.com/oauth/consent?request=r1' });
     const w = dom.window;
+    loadI18n(w);
     w.fetch = async () => ({ ok: true, status: 200, json: async () => answer });
     const script = w.document.createElement('script');
     script.textContent = fs.readFileSync(path.join(frontend, 'authorize.js'), 'utf8');

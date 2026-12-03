@@ -11,7 +11,7 @@ const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
 const PAGE = new JSDOM(read('index.html')).window.document;
 PAGE.querySelectorAll('script').forEach(el => el.remove());
 const BODY = PAGE.body.innerHTML;
-const SCRIPTS = [...read('index.html').matchAll(/src="\/static\/([a-z_-]+\.js)/g)].map(m => m[1]).filter(name => name !== 'session-guard.js');
+const SCRIPTS = [...read('index.html').matchAll(/src="\/static\/((?:i18n\/)?[a-z_-]+\.js)/g)].map(m => m[1]).filter(name => name !== 'session-guard.js');
 
 const STUBS = `
     window.requests = [];

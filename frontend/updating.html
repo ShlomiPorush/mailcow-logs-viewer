@@ -141,7 +141,20 @@
     <script>
         const POLL_MILLISECONDS = 2000;
         const POLL_TIMEOUT_MILLISECONDS = 5000;
-        const WAITING_TEXT = 'Waiting for the app. It may be restarting; its log says why.';
+        // The startup gate also serves this page for static asset requests.
+        let startupRussian = false;
+        try { startupRussian = localStorage.getItem('mailcow.viewer.language') === 'ru'; } catch {}
+        const startupLabels = { 'Preparing the database': 'Подготовка базы данных',
+            'Updating the database': 'Обновление базы данных', 'Starting the app': 'Запуск приложения' };
+        if (startupRussian) {
+            document.documentElement.lang = 'ru';
+            document.title = 'Обновление базы данных | mailcow Logs Viewer';
+            document.querySelector('h1').textContent = startupLabels['Updating the database'];
+            document.querySelector('.ui-updating-note').textContent = 'Приложение откроется автоматически после обновления.';
+            document.getElementById('updating-bar').setAttribute('aria-label', 'Обновление базы данных');
+            document.getElementById('updating-step').textContent = startupLabels['Preparing the database'];
+        }
+        const WAITING_TEXT = startupRussian ? 'Ожидание запуска приложения. Подробности см. в журнале приложения.' : 'Waiting for the app. It may be restarting; its log says why.';
         const stepLine = document.getElementById('updating-step');
         const detailLine = document.getElementById('updating-detail');
         const bar = document.getElementById('updating-bar');
@@ -161,7 +174,7 @@
         }
 
         function showStep(snapshot) {
-            const stepText = `Step ${snapshot.step} of ${snapshot.total}`;
+            const stepText = startupRussian ? `Шаг ${snapshot.step} из ${snapshot.total}` : `Step ${snapshot.step} of ${snapshot.total}`;
             const done = snapshot.step - 1;
             setText(stepLine, stepText);
             setText(detailLine, snapshot.title);
@@ -177,7 +190,7 @@
             if (Number.isInteger(snapshot.step) && Number.isInteger(snapshot.total) && snapshot.total > 0) {
                 showStep(snapshot);
             } else {
-                showBusy(snapshot.title);
+                showBusy(startupRussian ? startupLabels[snapshot.title] || snapshot.title : snapshot.title);
             }
         }
 

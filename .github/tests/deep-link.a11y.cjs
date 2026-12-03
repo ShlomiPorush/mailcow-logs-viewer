@@ -12,7 +12,7 @@ const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
 const html = read('index.html');
 const scripts = [...new JSDOM(html).window.document.querySelectorAll('script[src]')]
     .map(el => new URL(el.getAttribute('src'), 'http://localhost').pathname)
-    .filter(src => /^\/static\/[\w.-]+\.js$/.test(src))
+    .filter(src => /^\/static\/(?:i18n\/)?[\w.-]+\.js$/.test(src))
     .map(src => src.slice('/static/'.length));
 
 const INFO = { app_title: 'mailcow Logs Viewer', version: '3.0.0', auth_enabled: true, disabled_features: [],

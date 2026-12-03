@@ -723,7 +723,6 @@
     "/api/dmarc/reports/domains/{param}",
     "/api/dmarc/reports/{param}/{param}",
     "/api/dmarc/upload",
-    "/api/docs/{param}",
     "/api/domains/all",
     "/api/domains/check-all-dns",
     "/api/domains/{param}/check-dns",

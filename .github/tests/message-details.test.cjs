@@ -1,13 +1,13 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const vm = require('./browser-vm.cjs');
 const { test } = require('node:test');
 
 const frontend = path.join(__dirname, '../../frontend');
 const source = fs.readFileSync(path.join(frontend, 'message-details.js'), 'utf8');
 
-function harness(data, ok = true) {
+function harness(data, ok = true, locale = 'en') {
     const elements = new Map();
     const listeners = {};
     const element = id => {
@@ -29,11 +29,12 @@ function harness(data, ok = true) {
         querySelectorAll: () => ['overview', 'postfix', 'spam', 'netfilter'].map(tab => element('modal-tab-' + tab)),
         addEventListener: (name, handler) => { listeners[name] = handler; },
     };
-    const context = vm.createContext({ document, window: { disabledFeatures: [] }, console: { log() {}, error() {} },
+    const context = vm.createContext({ document, localStorage: { getItem: key => key === 'mailcow.viewer.language' ? locale : null }, window: { disabledFeatures: [] }, console: { log() {}, error() {} },
         authenticatedFetch: async url => { requests.push(url); return { ok, status: 500, statusText: 'Test failure', json: async () => data }; },
         renderGeoIPInfo: () => '', appTimezone: 'UTC',
         setTimeout: () => 0, clearTimeout: () => {},
     });
+    if (locale === 'ru') for (const code of ['en', 'ru']) vm.runInContext(fs.readFileSync(path.join(frontend, 'i18n', code + '.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.join(frontend, 'utils.js'), 'utf8'), context);
     const app = fs.readFileSync(path.join(frontend, 'app.js'), 'utf8');
     const responseErrorStart = app.indexOf('async function responseError(');
@@ -552,4 +553,29 @@ test('a delivery with nothing logged yet names the one recipient another deliver
     assert.match(to, /^<div>[\s\S]*friend@outside\.example\.net/);
     assert.doesNotMatch(to.split('</div>')[0], />-</);
     assert.doesNotMatch(header, /All \d+ recipients/);
+});
+
+
+test('Russian recipient delivery steps display counts without English words', async () => {
+    const h = harness(messageToMany(), true, 'ru');
+    await h.context.viewMessageDetails('example-key');
+    const overview = h.element('message-modal-content').innerHTML;
+    assert.match(overview, /Доставлено: 1 получатель</);
+    assert.match(overview, /Доставка отложена: 1 получатель</);
+    assert.match(overview, /Возврат письма: 1 получатель</);
+    assert.doesNotMatch(overview, /(?:for|to) \d+ recipients?/);
+});
+
+test('same-second delivery steps keep their semantic order in both languages', () => {
+    const time = '2026-01-01T00:00:00Z';
+    const data = { ...message(), postfix: [
+        { time, program: 'postfix/smtp', recipient: 'recipient@example.com', status: 'sent' },
+        { time, program: 'postfix/cleanup', queue_id: 'TEST123', message: 'message-id=<example>' },
+        { time, program: 'postfix/smtpd', message: 'client=host[192.0.2.1]' },
+    ], rspamd: { time, score: 1 }, dovecot: null };
+    for (const locale of ['en', 'ru']) {
+        const h = harness(data, true, locale);
+        const steps = h.context.buildDeliverySteps(data);
+        assert.deepEqual(Array.from(steps, step => step.stage), [0, 1, 2, 3]);
+    }
 });

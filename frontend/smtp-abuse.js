@@ -22,7 +22,7 @@ async function loadSmtpAbusePanel() {
     } catch (error) {
         console.error('SMTP abuse panel error:', error);
         const panel = document.getElementById('smtp-abuse-panel');
-        if (panel) panel.innerHTML = `<p class="ui-empty ui-text-fail">Could not load outgoing spam protection: ${escapeHtml(uiErrorText(error))}</p>`;
+        if (panel) panel.innerHTML = `<p class="ui-empty ui-text-fail">${i18n.html("Could not load outgoing spam protection: {0}", escapeHtml(uiErrorText(error)))}</p>`;
     }
 }
 
@@ -53,7 +53,7 @@ async function refreshSmtpAbusePanel() {
 function renderSmtpAbusePanel() {
     const panel = document.getElementById('smtp-abuse-panel');
     if (!panel) return;
-    if (!smtpAbuseStatus) { panel.innerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>'; return; }
+    if (!smtpAbuseStatus) { panel.innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.html("Loading...")}</p></div>`; return; }
 
     const status = smtpAbuseStatus;
     const mayAct = userCan('security', 'write');
@@ -74,24 +74,24 @@ function renderSmtpAbusePanel() {
             <td>${escapeHtml(String(item.message_count))}</td>
             <td>${
                 item.blocked_by_protection
-                    ? uiTag('SMTP disabled', 'fail')
+                    ? uiTag(i18n.t("SMTP disabled"), 'fail')
                     : item.whitelisted
-                        ? uiTag('Allowlisted', 'ok')
+                        ? uiTag(i18n.t("Allowlisted"), 'ok')
                         : item.over_threshold
-                            ? uiTag('Over limit', 'warn')
-                            : '<span class="ui-muted">Normal</span>'
+                            ? uiTag(i18n.t("Over limit"), 'warn')
+                            : `<span class="ui-muted">${i18n.html("Normal")}</span>`
             }</td>
             <td class="ui-td-end ui-nowrap">${
                 locked ? '' : (item.blocked_by_protection || item.smtp_access === false
-                    ? `<button data-acts="security" type="button" onclick="smtpAbuseActionOnce('${escapeJsArg(item.email)}', 'unblock', this)" class="ui-btn ui-btn-sm ui-btn-primary">Re-enable SMTP</button>`
-                    : `<button data-acts="security" type="button" onclick="smtpAbuseActionOnce('${escapeJsArg(item.email)}', 'block', this)" class="ui-btn ui-btn-sm ui-btn-danger">Disable SMTP</button>`)
+                    ? `<button data-acts="security" type="button" onclick="smtpAbuseActionOnce('${escapeJsArg(item.email)}', 'unblock', this)" class="ui-btn ui-btn-sm ui-btn-primary">${i18n.html("Re-enable SMTP")}</button>`
+                    : `<button data-acts="security" type="button" onclick="smtpAbuseActionOnce('${escapeJsArg(item.email)}', 'block', this)" class="ui-btn ui-btn-sm ui-btn-danger">${i18n.html("Disable SMTP")}</button>`)
             }</td>
         </tr>`;
 
     const tableHead = `
         <thead><tr>
-            <th>Mailbox</th><th>Sent in ${escapeHtml(String(status.window_minutes))} minutes</th>
-            <th>Status</th><th></th>
+            <th>${i18n.html("Mailbox")}</th><th>${i18n.html("Sent in {0} minutes", escapeHtml(String(status.window_minutes)))}</th>
+            <th>${i18n.html("Status")}</th><th></th>
         </tr></thead>`;
 
     panel.innerHTML = `
@@ -99,20 +99,20 @@ function renderSmtpAbusePanel() {
             <div class="ui-list-head">
                 <p class="ui-set-desc ui-sa-intro">
                     ${status.enabled
-                        ? `Review blocked mailboxes and recent sending. ${status.revoke_app_passwords
-                            ? 'Blocked mailboxes still receive mail, but mail apps using revoked app passwords lose access.'
-                            : 'Blocked mailboxes still receive mail and allow IMAP access.'}`
-                        : 'Automatic blocking is off. Recent sending appears below.'}
+                        ? i18n.t("Review blocked mailboxes and recent sending. {0}", status.revoke_app_passwords
+                            ? i18n.t("Blocked mailboxes still receive mail, but mail apps using revoked app passwords lose access.")
+                            : i18n.t("Blocked mailboxes still receive mail and allow IMAP access."))
+                        : i18n.t("Automatic blocking is off. Recent sending appears below.")}
                 </p>
             </div>
 
             ${blockedRows.length ? `
             <div class="ui-sa-block">
-                <h4 class="ui-md-h ui-text-fail">Blocked mailboxes (${blockedRows.length})</h4>
+                <h4 class="ui-md-h ui-text-fail">${i18n.html("Blocked mailboxes ({0})", blockedRows.length)}</h4>
                 <div class="ui-dtable-scroll ui-sa-table is-blocked">
                     <table class="ui-dtable">${tableHead}<tbody>${blockedRows.map(mailboxRow).join('')}</tbody></table>
                 </div>
-                ${status.unblock_grace_minutes > 0 ? `<p class="ui-set-desc">Automatic blocking is paused for ${escapeHtml(String(status.unblock_grace_minutes))} minutes after you re-enable sending.</p>` : ''}
+                ${status.unblock_grace_minutes > 0 ? `<p class="ui-set-desc">${i18n.html("Automatic blocking is paused for {0} minutes after you re-enable sending.", escapeHtml(String(status.unblock_grace_minutes)))}</p>` : ''}
             </div>` : ''}
 
             <div class="ui-sa-block">
@@ -120,14 +120,14 @@ function renderSmtpAbusePanel() {
                 <div class="ui-dtable-scroll ui-sa-table">
                     <table class="ui-dtable">${tableHead}<tbody>${
                         pageRows.map(mailboxRow).join('') ||
-                        `<tr><td colspan="4" class="ui-empty">No outbound activity in the last ${escapeHtml(String(status.window_minutes))} minutes</td></tr>`
+                        `<tr><td colspan="4" class="ui-empty">${i18n.html("No outbound activity in the last {0} minutes", escapeHtml(String(status.window_minutes)))}</td></tr>`
                     }</tbody></table>
                 </div>
                 ${pageCount > 1 ? `
-                <nav class="ui-pager" aria-label="Activity pages">
-                    <button type="button" onclick="smtpAbusePage--; renderSmtpAbusePanel()" ${smtpAbusePage === 1 ? 'disabled' : ''} class="ui-btn ui-btn-sm">Previous</button>
-                    <span class="ui-muted">Page ${smtpAbusePage} of ${pageCount}</span>
-                    <button type="button" onclick="smtpAbusePage++; renderSmtpAbusePanel()" ${smtpAbusePage === pageCount ? 'disabled' : ''} class="ui-btn ui-btn-sm">Next</button>
+                <nav class="ui-pager" aria-label="${i18n.html("Activity pages")}">
+                    <button type="button" onclick="smtpAbusePage--; renderSmtpAbusePanel()" ${smtpAbusePage === 1 ? 'disabled' : ''} class="ui-btn ui-btn-sm">${i18n.html("Previous")}</button>
+                    <span class="ui-muted">${i18n.html("Page {0} of {1}", smtpAbusePage, pageCount)}</span>
+                    <button type="button" onclick="smtpAbusePage++; renderSmtpAbusePanel()" ${smtpAbusePage === pageCount ? 'disabled' : ''} class="ui-btn ui-btn-sm">${i18n.html("Next")}</button>
                 </nav>` : ''}
             </div>
 
@@ -145,16 +145,14 @@ function renderSmtpAbusePanel() {
                 ${smtpAbuseWhitelist.length ? `
                 <div class="ui-sa-list">
                     <div class="ui-list-head">
-                        <span class="ui-muted">Mailboxes on the allowlist: ${smtpAbuseWhitelist.length}</span>
-                        <input id="smtp-abuse-whitelist-filter" type="search" value="${escapeHtml(filter)}" oninput="renderSmtpAbusePanel()" placeholder="Filter" aria-label="Filter allowlist" class="ui-input ui-rl-search ui-head-actions">
+                        <span class="ui-muted">${i18n.html("Mailboxes on the allowlist: {0}", smtpAbuseWhitelist.length)}</span>
+                        <input id="smtp-abuse-whitelist-filter" type="search" value="${escapeHtml(filter)}" oninput="renderSmtpAbusePanel()" placeholder="${i18n.html("Filter")}" aria-label="${i18n.html("Filter allowlist")}" class="ui-input ui-rl-search ui-head-actions">
                     </div>
-                    <ul class="ui-sa-items">${
-                        filteredWhitelist.map(item => `
+                    <ul class="ui-sa-items">${filteredWhitelist.map(item => `
                         <li>
                             <span class="ui-mono ui-dtable-wrap">${uiEntity('address', item.email, { mono: true, plain: true })}</span>
-                            ${locked ? '' : `<button data-acts="security" type="button" onclick="removeSmtpAbuseWhitelistOnce('${escapeJsArg(item.email)}', this)" class="ui-btn ui-btn-sm ui-btn-danger">Remove</button>`}
-                        </li>`).join('') || '<li class="ui-muted">No matching entries</li>'
-                    }</ul>
+                            ${locked ? '' : `<button data-acts="security" type="button" onclick="removeSmtpAbuseWhitelistOnce('${escapeJsArg(item.email)}', this)" class="ui-btn ui-btn-sm ui-btn-danger">${i18n.html("Remove")}</button>`}
+                        </li>`).join('') || `<li class="ui-muted">${i18n.html("No matching entries")}</li>`}</ul>
                 </div>` : ''}
             </div>
         </div>`;
@@ -162,8 +160,8 @@ function renderSmtpAbusePanel() {
 
     if (locked && mayAct) {
         const note = !status.rw_key_configured
-            ? uiLocked('Outgoing spam controls are unavailable', `Stopping a mailbox and editing the allowlist ${UI_RW_KEY_TEXT}`)
-            : uiLocked('Outgoing spam controls are unavailable', 'Turn on Outgoing spam above to block or re-enable sending and edit the allowlist.', '');
+            ? uiLocked(i18n.t("Outgoing spam controls are unavailable"), i18n.t("Stopping a mailbox and editing the allowlist {0}", UI_RW_KEY_TEXT))
+            : uiLocked(i18n.t("Outgoing spam controls are unavailable"), i18n.t("Turn on Outgoing spam above to block or re-enable sending and edit the allowlist."), '');
         panel.insertAdjacentHTML('afterbegin', `<div class="ui-list-note ui-flush">${note}</div>`);
     }
 }
@@ -173,14 +171,14 @@ function smtpAbuseActionOnce(email, action, button) {
 }
 async function smtpAbuseAction(email, action) {
     if (!uiMayAct('security')) return;
-    const verb = action === 'block' ? 'Disable SMTP for' : 'Re-enable SMTP for';
+    const verb = action === 'block' ? i18n.t("Disable SMTP for") : i18n.t("Re-enable SMTP for");
     const confirmed = await showConfirmModal({
-        title: action === 'block' ? 'Disable SMTP' : 'Re-enable SMTP',
+        title: action === 'block' ? i18n.t("Disable SMTP") : i18n.t("Re-enable SMTP"),
         message: `${verb} ${email}?` + (action !== 'block' ? ''
             : smtpAbuseStatus && smtpAbuseStatus.revoke_app_passwords
-                ? ' The mailbox still receives mail, but the app tries to revoke the app passwords used by mail apps. If SMTP is set up, its owner gets an email.'
-                : ' The mailbox still receives mail. If SMTP is set up, its owner gets an email.'),
-        confirmText: action === 'block' ? 'Disable SMTP' : 'Re-enable',
+                ? i18n.t(" The mailbox still receives mail, but the app tries to revoke the app passwords used by mail apps. If SMTP is set up, its owner gets an email.")
+                : i18n.t(" The mailbox still receives mail. If SMTP is set up, its owner gets an email.")),
+        confirmText: action === 'block' ? i18n.t("Disable SMTP") : 'Re-enable',
         isDangerous: action === 'block'
     });
     if (!confirmed) return;
@@ -190,13 +188,13 @@ async function smtpAbuseAction(email, action) {
             `/api/smtp-abuse/mailboxes/${encodeURIComponent(email)}/${action}`, { method: 'POST' });
         if (!response.ok) {
             const detail = await response.json().catch(() => ({}));
-            showToast(`Could not ${action} SMTP: ${uiHttpErrorText(response.status, detail)}`, 'error');
+            showToast(i18n.t("Could not {0} SMTP: {1}", action, uiHttpErrorText(response.status, detail)), 'error');
             return;
         }
-        showToast(action === 'block' ? 'SMTP disabled' : 'SMTP re-enabled', 'success');
+        showToast(action === 'block' ? i18n.t("SMTP disabled") : i18n.t("SMTP re-enabled"), 'success');
         loadSmtpAbusePanel();
     } catch (e) {
-        showToast(`Could not ${action} SMTP: ${uiErrorText(e)}`, 'error');
+        showToast(i18n.t("Could not {0} SMTP: {1}", action, uiErrorText(e)), 'error');
     }
 }
 
@@ -225,15 +223,15 @@ async function saveSmtpAbuseWhitelist(quiet = false) {
         });
         if (!response.ok) {
             const detail = await response.json().catch(() => ({}));
-            showToast(`Could not save the allowlist: ${uiHttpErrorText(response.status, detail)}`, 'error');
+            showToast(i18n.t("Could not save the allowlist: {0}", uiHttpErrorText(response.status, detail)), 'error');
             return false;
         }
         smtpAbuseWhitelistDraft = null;
-        if (!quiet) showToast('Allowlist saved', 'success');
+        if (!quiet) showToast(i18n.t("Allowlist saved"), 'success');
         await loadSmtpAbusePanel();
         return true;
     } catch (e) {
-        showToast(`Could not save the allowlist: ${uiErrorText(e)}`, 'error');
+        showToast(i18n.t("Could not save the allowlist: {0}", uiErrorText(e)), 'error');
         return false;
     }
 }
@@ -243,14 +241,14 @@ function removeSmtpAbuseWhitelistOnce(email, button) {
 }
 async function removeSmtpAbuseWhitelist(email) {
     if (!uiMayAct('security')) return;
-    if (!await showConfirmModal({ title: 'Remove from the allowlist', message: `Remove ${email} from the allowlist? It can then be blocked automatically again.`, confirmText: 'Remove', focusCancel: true })) return;
+    if (!await showConfirmModal({ title: i18n.t("Remove from the allowlist"), message: i18n.t("Remove {0} from the allowlist? It can then be blocked automatically again.", email), confirmText: i18n.t("Remove"), focusCancel: true })) return;
     try {
         const response = await authenticatedFetch(
             `/api/smtp-abuse/whitelist/${encodeURIComponent(email)}`, { method: 'DELETE' });
         if (!response.ok) throw await responseError(response);
-        showToast('Allowlist entry removed', 'success');
+        showToast(i18n.t("Allowlist entry removed"), 'success');
         loadSmtpAbusePanel();
     } catch (e) {
-        showToast(`Could not remove the allowlist entry: ${uiErrorText(e)}`, 'error');
+        showToast(i18n.t("Could not remove the allowlist entry: {0}", uiErrorText(e)), 'error');
     }
 }

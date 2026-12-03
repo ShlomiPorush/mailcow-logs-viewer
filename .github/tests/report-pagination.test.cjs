@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const vm = require('./browser-vm.cjs');
 const { test } = require('node:test');
 
 const source = fs.readFileSync(path.join(__dirname, '../../frontend/dmarc.js'), 'utf8');
@@ -21,7 +21,7 @@ const DOMAINS = [
     { domain: 'example.net', dmarc_reports: 1, tls_reports: 0, last_report: 1767312000 },
 ];
 
-function harness({ allowDelete = true, confirm = true } = {}) {
+function harness({ allowDelete = true, confirm = true, locale = 'en' } = {}) {
     const elements = {};
     const element = id => elements[id] || (elements[id] = {
         innerHTML: '', value: '', style: {}, attributes: {},
@@ -40,6 +40,7 @@ function harness({ allowDelete = true, confirm = true } = {}) {
         json: async () => ({ domains: DOMAINS.slice(calls.summaries++ ? 1 : 0), allow_delete: allowDelete }) });
     calls.summaries = 0;
     const context = vm.createContext({
+        localStorage: { getItem: key => key === 'mailcow.viewer.language' ? locale : null },
         document: { getElementById: id => id.endsWith('-modal') ? modal : element(id) },
         authenticatedFetch: (url, options) => url === '/api/dmarc/reports/domains' ? summary()
             : new Promise(resolve => requests.push({ url, options, resolve })),
@@ -54,6 +55,7 @@ function harness({ allowDelete = true, confirm = true } = {}) {
         appTimezone: 'UTC',
         userCan: () => true, uiMayAct: () => true,
     });
+    if (locale === 'ru') for (const code of ['en', 'ru']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n', code + '.js'), 'utf8'), context);
     vm.runInContext(zoneHelpers, context);
     vm.runInContext(errorHelpers + responseErrorSource, context);
     vm.runInContext(source.slice(start, end), context);
@@ -476,4 +478,14 @@ test('closing while a request is on its way clears the busy state', async () => 
     h.run('closeReportsManagementModal()');
     assert.equal(h.content.attributes['aria-busy'], undefined);
     assert.equal(h.content.style.opacity, '');
+});
+
+
+test('Russian report counts and search results use the actual Russian catalog', () => {
+    const h = harness({ locale: 'ru' });
+    for (const [n, expected] of [[0, '0 отчётов DMARC'], [1, '1 отчёт DMARC'], [2, '2 отчёта DMARC'], [11, '11 отчётов DMARC'], [21, '21 отчёт DMARC']]) {
+        assert.equal(h.run(`reportsCount(${n}, 'DMARC')`), expected);
+    }
+    h.run("reportsManagementState.search = 'test'; renderReportsManagementTable([], false, {total: 22, page: 1, total_pages: 1})");
+    assert.match(h.element('dmarc-reports-total').innerHTML, />22<\/span> найденных отчёта/);
 });

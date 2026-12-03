@@ -24,6 +24,7 @@ COPY backend/alembic/ /app/alembic/
 
 # Copy frontend files
 COPY frontend/ /app/frontend/
+COPY documentation/HelpDocs/ /app/frontend/i18n/help/en/
 
 # Copy VERSION file
 COPY VERSION /app/VERSION
@@ -51,7 +52,7 @@ ENTRYPOINT ["./entrypoint.sh"]
 # stage copies backend/demo, so the regular image never contains it.
 FROM base AS demo
 COPY --chown=appuser:appuser backend/demo/ /app/demo/
-# Help panels normally fetch these from GitHub; the demo serves them locally
+# The original demo documentation endpoint also serves the English release documents
 COPY --chown=appuser:appuser documentation/HelpDocs/ /app/demo/HelpDocs/
 # The asyncio loop matters: uvloop connects in C and would bypass the
 # Python-level network guard in demo/network_guard.py. The mailcow API keys
