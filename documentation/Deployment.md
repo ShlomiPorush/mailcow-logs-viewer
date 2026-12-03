@@ -39,12 +39,11 @@ well, turn on its immutable tags setting for the repository.
 
 ## Image labels
 
-The app image of every release carries two labels that a rollout tool compares
-between the running image and the new one.
+The app image of every release carries a label that a rollout tool compares
+with the running release.
 
 | Label | Value |
 |---|---|
-| `mailcow-logs-viewer.compose-sha256` | The sha256 of the `docker-compose.yml` in the repository at that release. |
 | `mailcow-logs-viewer.rollout-from` | The oldest running release that this image may run beside during an update. |
 
 The image also has a health check: it passes when the app answers and can
@@ -237,21 +236,18 @@ log says why.
 ## Update without downtime
 
 Check first that the new release may run beside the running one: its
-`rollout-from` must not be newer than the running version, and its
-`compose-sha256` must equal the running image's. In the directory of the host's
-`docker-compose.yml`:
+`rollout-from` must not be newer than the running version. In the directory of
+the host's `docker-compose.yml`:
 
 ```bash
 NEW=X.Y.Z
 docker pull "ghcr.io/shlomiporush/mailcow-logs-viewer:$NEW"
 echo "running: $(docker compose exec -T app cat /app/VERSION)"
-for image in "$(docker compose images -q app)" "ghcr.io/shlomiporush/mailcow-logs-viewer:$NEW"; do
-  docker image inspect --format '{{index .Config.Labels "mailcow-logs-viewer.rollout-from"}} {{index .Config.Labels "mailcow-logs-viewer.compose-sha256"}}' "$image"
-done
+docker image inspect --format '{{index .Config.Labels "mailcow-logs-viewer.rollout-from"}}' "ghcr.io/shlomiporush/mailcow-logs-viewer:$NEW"
 ```
 
-When either check fails, or the running image has no labels, use the update
-with downtime below. Otherwise:
+When the check fails, or the running version is unknown, use the update with
+downtime below. Otherwise:
 
 ```bash
 sed -i "s/^VERSION=.*/VERSION=$NEW/" .env &&
