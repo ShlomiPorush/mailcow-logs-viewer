@@ -116,20 +116,33 @@ def _is_blocked_answer(answer) -> bool:
     return bool(values) and all(v.startswith(BLOCKED_RESPONSE_PREFIX) for v in values)
 
 
+def _log_disagreement(query: str, rdtype: str, not_found_from: list, answered_by: str):
+    if not_found_from:
+        logger.warning(f"DNS resolvers disagree on {rdtype} {query}: {', '.join(not_found_from)} "
+                       f"found no record, {answered_by} returned it")
+
+
 async def _resolve_with_fallback(query: str, rdtype: str, timeout: int, udp_servers: list, doh_urls: list):
     last_error = None
-    
+    not_found = None
+    not_found_from = []
+
     for dns_servers in udp_servers:
         try:
             resolver = dns.asyncresolver.Resolver()
             resolver.nameservers = dns_servers
             resolver.timeout = timeout
             resolver.lifetime = timeout
-            
-            return await resolver.resolve(query, rdtype)
-            
-        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
-            raise
+
+            answer = await resolver.resolve(query, rdtype)
+            _log_disagreement(query, rdtype, not_found_from, '/'.join(dns_servers))
+            return answer
+
+        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer) as e:
+            if not_found is None:
+                not_found = e
+            not_found_from.append('/'.join(dns_servers))
+            continue
         except (dns.resolver.NoNameservers, dns.exception.Timeout) as e:
             last_error = str(e)
             logger.debug(f"DNS UDP failed ({dns_servers[0]}) for {query}: {e}")
@@ -138,42 +151,51 @@ async def _resolve_with_fallback(query: str, rdtype: str, timeout: int, udp_serv
             last_error = str(e)
             logger.debug(f"DNS UDP error ({dns_servers[0]}) for {query}: {e}")
             continue
-    
+
+    if not_found is not None:
+        logger.info(f"No {rdtype} record for {query} at {', '.join(not_found_from)}")
+        raise not_found
+
     logger.info(f"All UDP DNS servers failed for {query}, trying DoH fallback...")
-    
+
     for doh_url in doh_urls:
         try:
             q = dns.message.make_query(dns.name.from_text(query), rdtype)
-            
-            response = await dns.asyncquery.https(q, doh_url, timeout=timeout)
-            
-            if response.rcode() == dns.rcode.NXDOMAIN:
-                raise dns.resolver.NXDOMAIN()
 
-            if response.rcode() != dns.rcode.NOERROR:
+            response = await dns.asyncquery.https(q, doh_url, timeout=timeout)
+
+            if response.rcode() == dns.rcode.NXDOMAIN:
+                missing = dns.resolver.NXDOMAIN()
+            elif response.rcode() != dns.rcode.NOERROR:
                 last_error = f"{doh_url} answered {dns.rcode.to_text(response.rcode())}"
                 logger.debug(f"DoH failed ({doh_url}) for {query}: {last_error}")
                 continue
+            else:
+                answer = dns.resolver.Answer(
+                    qname=dns.name.from_text(query),
+                    rdtype=dns.rdatatype.from_text(rdtype),
+                    rdclass=dns.rdataclass.IN,
+                    response=response,
+                )
+                if answer.rrset is not None:
+                    _log_disagreement(query, rdtype, not_found_from, doh_url)
+                    logger.info(f"DoH fallback succeeded ({doh_url}) for {query}")
+                    return answer
+                missing = dns.resolver.NoAnswer()
 
-            answer_section = response.answer
-            if not answer_section:
-                raise dns.resolver.NoAnswer()
-            
-            logger.info(f"DoH fallback succeeded ({doh_url}) for {query}")
-            return dns.resolver.Answer(
-                qname=dns.name.from_text(query),
-                rdtype=dns.rdatatype.from_text(rdtype),
-                rdclass=dns.rdataclass.IN,
-                response=response,
-            )
-            
-        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
-            raise
+            if not_found is None:
+                not_found = missing
+            not_found_from.append(doh_url)
+
         except Exception as e:
             last_error = str(e)
             logger.debug(f"DoH failed ({doh_url}) for {query}: {e}")
             continue
-    
+
+    if not_found is not None:
+        logger.info(f"No {rdtype} record for {query} at {', '.join(not_found_from)}")
+        raise not_found
+
     error_msg = f"All DNS resolvers failed for {query} (UDP + DoH)"
     if last_error:
         error_msg += f" - last error: {last_error}"

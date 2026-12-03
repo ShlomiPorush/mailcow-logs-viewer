@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **DNS records reported missing by mistake** - A domain's DKIM, SPF or DMARC record is no longer reported as missing, with a DNS change alert, when one public DNS resolver fails to find it. The check now asks the next resolver first. [#649](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/649). Thanks to [@mjisoton](https://github.com/mjisoton).
+
 ## [3.0.0] - 2026-11-30
 
 Version 3.0 was months in the making: an all-new interface, a layout that works just as well on your phone, more features, and better visibility into security events, with protection rules that ban attackers for you.
