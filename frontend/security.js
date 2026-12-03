@@ -1074,14 +1074,14 @@ const securityNum = (value, onchange, min, max, label, width = 5, disabled = fal
 function securityBanText(hours) {
     const h = Number(hours);
     const known = PROTECTION_BAN_LENGTHS.find(([v]) => v === h);
-    return h === 0 ? i18n.t("until removed by hand") : `for ${known ? known[1] : i18n.count(h, 'hour', 'hours')}`;
+    return h === 0 ? i18n.t("until removed by hand") : i18n.t("for {0}", known ? known[1] : i18n.count(h, 'hour', 'hours'));
 }
 
 function securityBanSelect(rule, hours) {
     const h = Number(hours);
     const lengths = PROTECTION_BAN_LENGTHS.some(([v]) => v === h) ? PROTECTION_BAN_LENGTHS : [...PROTECTION_BAN_LENGTHS, [h, i18n.count(h, 'hour', 'hours')]];
     return `<select class="ui-sec-in" onchange="setProtectionRule('${rule}', 'ban_hours', this.value)" aria-label="${i18n.html("Ban length")}">
-        ${lengths.map(([v, text]) => `<option value="${v}" ${v === h ? 'selected' : ''}>${v === 0 ? i18n.t("until removed by hand") : `for ${escapeHtml(text)}`}</option>`).join('')}</select>`;
+        ${lengths.map(([v, text]) => `<option value="${v}" ${v === h ? 'selected' : ''}>${escapeHtml(v === 0 ? i18n.t("until removed by hand") : i18n.t("for {0}", text))}</option>`).join('')}</select>`;
 }
 
 function securityRuleSentence(key, edit) {
@@ -1093,11 +1093,11 @@ function securityRuleSentence(key, edit) {
     const banning = r.mode === 'enforce' && caps.can_ban;
     const mail = !edit && r.notify ? i18n.t(" You get a notification.") : '';
     const who = {
-        trap: () => `${i18n.html("any IP that tries one of")} <b>${i18n.count(r.names.length, 'trap name', 'trap names')}</b>`,
+        trap: () => i18n.html("any IP that tries one of {0}", `<b>${escapeHtml(i18n.count(r.names.length, 'trap name', 'trap names'))}</b>`),
         unknown_accounts: () => i18n.t("an IP that tries {0} login names that do not exist within {1} minutes", num('threshold', 2, 100, i18n.t("Number of accounts"), 3), num('window_minutes', 5, 1440, i18n.t("Minutes"), 4)),
         repeat_offender: () => i18n.t("an IP Fail2ban banned {0} times within {1} days", num('threshold', 2, 50, i18n.t("Number of bans"), 3), num('window_days', 1, 365, i18n.t("Days"), 3)),
         subnet: () => i18n.t("a whole network (IPv4 /24) when {0} of its addresses attack within {1} hours", num('threshold', 2, 256, i18n.t("Number of addresses"), 3), num('window_hours', 1, 168, i18n.t("Hours"), 3)),
-        country: () => `${i18n.html("an IP with a failed login from one of")} <b>${i18n.count(r.countries.length, 'country', 'countries')}</b>`,
+        country: () => i18n.html("an IP with a failed login from one of {0}", `<b>${escapeHtml(i18n.count(r.countries.length, 'country', 'countries'))}</b>`),
     }[key];
     if (who) {
         if (edit) return i18n.t("Ban {0} {1}.", who(), securityBanSelect(key, r.ban_hours));
@@ -1114,7 +1114,10 @@ function securityF2bSentence(edit) {
     const v = securityF2bValues();
     const off = !mailcowRwConfigured;
     if (!edit) {
-        return `${i18n.html("An IP with")} <b>${i18n.html("{0} failed logins", escapeHtml(String(v.max_attempts)))}</b> ${i18n.html("within")} <b>${escapeHtml(formatSeconds(v.retry_window))}</b> ${i18n.html("is banned for")} <b>${escapeHtml(formatSeconds(v.ban_time))}</b>${v.ban_time_increment ? `${i18n.html(", longer each time it comes back, up to")} <b>${escapeHtml(formatSeconds(v.max_ban_time))}</b>` : ''}.`;
+        const bold = value => `<b>${escapeHtml(String(value))}</b>`;
+        return i18n.html("An IP with {0} failed logins within {1} is banned for {2}.",
+            bold(v.max_attempts), bold(formatSeconds(v.retry_window)), bold(formatSeconds(v.ban_time)))
+            + (v.ban_time_increment ? i18n.html(" The ban grows each time it comes back, up to {0}.", bold(formatSeconds(v.max_ban_time))) : '');
     }
     const n = (key, min, max, label, width) => securityNum(v[key], `setSecurityF2b('${key}', this.value)`, min, max, label, width, off);
     const hint = key => `<span class="ui-sec-hint">${escapeHtml(formatSeconds(v[key]))}</span>`;
@@ -1128,7 +1131,9 @@ function securityAbuseSentence(edit) {
     const editable = securityAppSettingsEditable();
     const locked = key => !editable || (securityAppSettings.env_locked_keys || []).includes(key);
     if (!edit) {
-        return `${i18n.html("Stops a mailbox from sending when it sends more than")} <b>${i18n.html("{0} messages", escapeHtml(String(val('smtp_abuse_threshold'))))}</b> ${i18n.html("within")} <b>${i18n.html("{0} minutes", escapeHtml(String(val('smtp_abuse_window_minutes'))))}</b>. Receiving is never affected.`;
+        return i18n.html("Stops a mailbox from sending when it sends more than {0} messages within {1} minutes. Receiving is never affected.",
+            `<b>${escapeHtml(String(val('smtp_abuse_threshold')))}</b>`,
+            `<b>${escapeHtml(String(val('smtp_abuse_window_minutes')))}</b>`);
     }
     const n = (key, min, label, width) => securityNum(val(key), `setSecurityAbuse('${key}', Number(this.value))`, min, 0, label, width, locked(key));
     return i18n.t("Stop a mailbox from sending when it sends more than {0} messages within {1} minutes.\n        After you let it send again, wait {2} minutes before it can be stopped again.", n('smtp_abuse_threshold', 1, i18n.t("Messages"), 5), n('smtp_abuse_window_minutes', 1, i18n.t("Minutes the messages are counted in"), 4), n('smtp_abuse_unblock_grace_minutes', 0, i18n.t("Minutes before it can be stopped again"), 4));

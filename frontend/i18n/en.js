@@ -1,4 +1,13 @@
 i18n.register('en', {
+  "{0}m": "{0}m",
+  "{0}h": "{0}h",
+  "{0}d": "{0}d",
+  "Stops a mailbox from sending when it sends more than {0} messages within {1} minutes. Receiving is never affected.": "Stops a mailbox from sending when it sends more than {0} messages within {1} minutes. Receiving is never affected.",
+  " The ban grows each time it comes back, up to {0}.": " The ban grows each time it comes back, up to {0}.",
+  "An IP with {0} failed logins within {1} is banned for {2}.": "An IP with {0} failed logins within {1} is banned for {2}.",
+  "an IP with a failed login from one of {0}": "an IP with a failed login from one of {0}",
+  "any IP that tries one of {0}": "any IP that tries one of {0}",
+  "for {0}": "for {0}",
   "mailcow cannot be reached. It is tried again within 30 seconds.": "mailcow cannot be reached. It is tried again within 30 seconds.",
   "Failed to connect to mailcow API: All connection attempts failed": "Failed to connect to mailcow API: All connection attempts failed",
   "Could not import {0}:": "Could not import {0}:",

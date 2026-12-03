@@ -742,18 +742,18 @@ function formatSeconds(seconds) {
     if (seconds >= 86400) {
         const days = Math.floor(seconds / 86400);
         const hours = Math.floor((seconds % 86400) / 3600);
-        return hours > 0 ? i18n.t("{0}d {1}h", days, hours) : `${days}d`;
+        return hours > 0 ? i18n.t("{0}d {1}h", days, hours) : i18n.t("{0}d", days);
     }
     if (seconds >= 3600) {
         const hours = Math.floor(seconds / 3600);
         const mins = Math.floor((seconds % 3600) / 60);
-        return mins > 0 ? i18n.t("{0}h {1}m", hours, mins) : `${hours}h`;
+        return mins > 0 ? i18n.t("{0}h {1}m", hours, mins) : i18n.t("{0}h", hours);
     }
     if (seconds >= 60) {
         const mins = Math.floor(seconds / 60);
-        return `${mins}m`;
+        return i18n.t("{0}m", mins);
     }
-    return `${seconds}s`;
+    return i18n.t("{0}s", seconds);
 }
 
 function formatSize(bytes) {
