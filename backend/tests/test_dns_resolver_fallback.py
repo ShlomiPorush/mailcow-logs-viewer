@@ -94,6 +94,7 @@ def test_dmarc_card_does_not_claim_missing_record_on_servfail(monkeypatch):
     assert result['message'] != 'No DMARC record configured'
 
 
+
 DKIM_RECORD = 'v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A'
 
 
@@ -110,10 +111,14 @@ def _udp_outcomes(monkeypatch, *outcomes):
     return asked
 
 
-def _doh_must_not_be_asked(monkeypatch):
-    async def https(*args, **kwargs):
-        raise AssertionError('DoH asked')
+def _doh_calls(monkeypatch):
+    asked = []
+
+    async def https(q, url, timeout=None):
+        asked.append(url)
+        raise dns.exception.Timeout()
     monkeypatch.setattr(dns.asyncquery, 'https', https)
+    return asked
 
 
 def _txt_answer(value):
@@ -129,31 +134,37 @@ def test_a_record_one_resolver_misses_is_taken_from_the_next(monkeypatch):
 
 
 def test_a_record_every_resolver_misses_is_missing(monkeypatch):
-    _udp_outcomes(monkeypatch, dns.resolver.NXDOMAIN(), dns.resolver.NoAnswer())
-    _doh_must_not_be_asked(monkeypatch)
+    udp = _udp_outcomes(monkeypatch, dns.resolver.NXDOMAIN(), dns.resolver.NoAnswer())
+    doh = _doh_calls(monkeypatch)
 
     with pytest.raises(dns.resolver.NXDOMAIN):
         asyncio.run(dns_resolver.resolve(DOMAIN, 'TXT'))
+    assert (len(udp), doh) == (2, [])
 
 
 def test_a_miss_and_a_timeout_stay_a_miss(monkeypatch):
-    _udp_outcomes(monkeypatch, dns.resolver.NoAnswer(), dns.exception.Timeout())
-    _doh_must_not_be_asked(monkeypatch)
+    udp = _udp_outcomes(monkeypatch, dns.resolver.NoAnswer(), dns.exception.Timeout())
+    doh = _doh_calls(monkeypatch)
 
     with pytest.raises(dns.resolver.NoAnswer):
         asyncio.run(dns_resolver.resolve(DOMAIN, 'TXT'))
+    assert (len(udp), doh) == (2, [])
 
 
-def test_a_doh_miss_is_checked_against_the_next_doh_server(monkeypatch):
+@pytest.mark.parametrize('first_answer', ['nxdomain', 'cname without the record'])
+def test_a_doh_miss_is_checked_against_the_next_doh_server(monkeypatch, first_answer):
     _udp_blocked(monkeypatch)
-    record = dns.rrset.from_text(dns.name.from_text(DOMAIN), 300, 'IN', 'TXT', '"v=spf1 mx -all"')
+    name = dns.name.from_text(DOMAIN)
+    record = dns.rrset.from_text(name, 300, 'IN', 'TXT', '"v=spf1 mx -all"')
 
     async def https(q, url, timeout=None):
         response = dns.message.make_response(q)
-        if url == dns_resolver.DOH_URLS[0]:
+        if url != dns_resolver.DOH_URLS[0]:
+            response.answer.append(record)
+        elif first_answer == 'nxdomain':
             response.set_rcode(dns.rcode.NXDOMAIN)
         else:
-            response.answer.append(record)
+            response.answer.append(dns.rrset.from_text(name, 300, 'IN', 'CNAME', 'keys.example.net.'))
         return dns.message.from_wire(response.to_wire())
     monkeypatch.setattr(dns.asyncquery, 'https', https)
 
@@ -173,6 +184,4 @@ def test_one_resolver_missing_the_dkim_record_does_not_alert(monkeypatch):
     after = asyncio.run(domains.check_dkim_record(DOMAIN))
 
     assert after['status'] == 'success'
-    stored = SimpleNamespace(**{f'{key}_check': None for key in
-                                ('spf', 'dmarc', 'dnssec', 'tlsa', 'mta_sts', 'tls_rpt')}, dkim_check=before)
-    assert domains.detect_dns_changes(stored, {'dkim': after}) == []
+    assert domains.detect_dns_changes(SimpleNamespace(dkim_check=before), {'dkim': after}) == []
