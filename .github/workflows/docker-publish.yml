@@ -61,13 +61,11 @@ jobs:
           echo "demo=$demo" >> "$GITHUB_OUTPUT"
 
       # Rollout labels, see documentation/Deployment.md.
-      - name: Rollout label values
+      - name: Rollout label value
         id: rollout
         if: steps.state.outputs.app == 'build'
         run: |
-          compose_sha256=$(sha256sum docker-compose.yml | cut -d ' ' -f 1)
           rollout_from=$(python3 .github/scripts/rollout_from.py --version "${GITHUB_REF_NAME#v}")
-          echo "compose_sha256=$compose_sha256" >> "$GITHUB_OUTPUT"
           echo "rollout_from=$rollout_from" >> "$GITHUB_OUTPUT"
 
       - name: Extract metadata for Docker
@@ -82,7 +80,6 @@ jobs:
             type=semver,pattern={{version}}
             type=raw,value=latest
           labels: |
-            mailcow-logs-viewer.compose-sha256=${{ steps.rollout.outputs.compose_sha256 }}
             mailcow-logs-viewer.rollout-from=${{ steps.rollout.outputs.rollout_from }}
 
       - name: Build and push Docker image
@@ -112,7 +109,6 @@ jobs:
           flavor: |
             latest=false
           labels: |
-            mailcow-demo.compose-sha256=untracked
             mailcow-demo.rollout-from=0.0.0
 
       - name: Build and push the demo image
