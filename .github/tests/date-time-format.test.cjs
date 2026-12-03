@@ -3,7 +3,7 @@ process.env.TZ = 'America/New_York';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const vm = require('./browser-vm.cjs');
 const { test } = require('node:test');
 
 const frontend = path.join(__dirname, '../../frontend');

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
-const vm = require('node:vm');
+const vm = require('./browser-vm.cjs');
 
 const frontend = path.join(__dirname, '../../frontend');
 const settings = fs.readFileSync(path.join(frontend, 'settings.js'), 'utf8');

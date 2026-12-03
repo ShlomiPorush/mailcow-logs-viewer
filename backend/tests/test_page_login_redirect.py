@@ -97,7 +97,7 @@ def test_login_page_links_its_files_by_content_hash(auth_mode, client, monkeypat
     response = client.get("/login")
     assert response.status_code == 200
     refs = re.findall(r'/static/[^"]+\.(?:css|js)\?v=([^"]*)"', response.text)
-    assert len(refs) == 2
+    assert len(refs) == 6
     assert all(re.fullmatch(r"[0-9a-f]{12}", ref) for ref in refs), refs
 
 

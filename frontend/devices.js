@@ -55,16 +55,16 @@ async function loadDevices(page, { quiet = false } = {}) {
         console.error('Failed to load devices:', error);
         if (quiet && devicesShownJson !== null) return;
         devicesShownJson = null;
-        container.innerHTML = `<p class="ui-empty ui-text-fail">Could not load the devices: ${escapeHtml(uiSentence(uiErrorText(error)))} <button type="button" class="ui-link-row ui-link" onclick="loadDevices()">Try again</button></p>`;
+        container.innerHTML = `<p class="ui-empty ui-text-fail">${i18n.html("Could not load the devices: {0}", escapeHtml(uiSentence(uiErrorText(error))))} <button type="button" class="ui-link-row ui-link" onclick="loadDevices()">${i18n.html("Try again")}</button></p>`;
     }
 }
 
 function renderDevicesSummary(data) {
     const note = document.getElementById('devices-last-update');
     if (data.last_status === 'failed') {
-        note.innerHTML = '<span class="ui-text-warn">The last check failed. See Status → Jobs.</span>';
+        note.innerHTML = `<span class="ui-text-warn">${i18n.html("The last check failed. See Status → Jobs.")}</span>`;
     } else {
-        note.textContent = data.last_run ? `Checked ${formatAgo(data.last_run)}` : 'Not checked yet';
+        note.textContent = data.last_run ? i18n.t("Checked {0}", formatAgo(data.last_run)) : i18n.t("Not checked yet");
         note.title = data.last_run ? formatTime(data.last_run) : '';
     }
 }
@@ -72,7 +72,7 @@ function renderDevicesSummary(data) {
 function renderDevicesTypes(types, picked) {
     const select = document.getElementById('devices-type-filter');
     const all = [...new Set([...(types || []), ...(picked ? [picked] : [])])];
-    select.innerHTML = '<option value="" data-short="All">All device types</option>'
+    select.innerHTML = `<option value="" data-short="${i18n.html("All")}">${i18n.html("All device types")}</option>`
         + all.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
     select.value = picked;
     uiFilterBarSync();
@@ -83,40 +83,40 @@ function renderDevicesList(container, data) {
     document.getElementById('devices-count').textContent = uiCountLabel(data.total, 'device', 'devices');
     document.getElementById('devices-foot').classList.toggle('hidden', data.total_pages <= 1);
     pager.innerHTML = data.total_pages > 1 ? `
-        <nav class="ui-pager" aria-label="Device pages">
-            ${data.page > 1 ? `<button onclick="loadDevices(${Number(data.page) - 1})" class="ui-btn ui-btn-sm">← Prev</button>` : ''}
-            <span class="ui-muted">Page ${Number(data.page)}/${Number(data.total_pages)}</span>
-            ${data.page < data.total_pages ? `<button onclick="loadDevices(${Number(data.page) + 1})" class="ui-btn ui-btn-sm">Next →</button>` : ''}
+        <nav class="ui-pager" aria-label="${i18n.html("Device pages")}">
+            ${data.page > 1 ? `<button onclick="loadDevices(${Number(data.page) - 1})" class="ui-btn ui-btn-sm">${i18n.html("← Prev")}</button>` : ''}
+            <span class="ui-muted">${i18n.html("Page {0}/{1}", Number(data.page), Number(data.total_pages))}</span>
+            ${data.page < data.total_pages ? `<button onclick="loadDevices(${Number(data.page) + 1})" class="ui-btn ui-btn-sm">${i18n.html("Next →")}</button>` : ''}
         </nav>` : '';
 
     if (!data.items.length) {
         container.innerHTML = data.summary.devices === 0 ? `
             <div class="ui-empty">
-                <p><b>No ActiveSync devices yet</b></p>
-                <p>A phone, tablet or Outlook appears here after its first sync over ActiveSync. The SOGo log is read every minute.</p>
+                <p><b>${i18n.html("No ActiveSync devices yet")}</b></p>
+                <p>${i18n.html("A phone, tablet or Outlook appears here after its first sync over ActiveSync. The SOGo log is read every minute.")}</p>
             </div>` : `
             <div class="ui-empty">
-                <p><b>No devices match these filters</b></p>
-                <p><button onclick="resetDevicesFilters()" class="ui-btn ui-btn-sm">Reset filters</button></p>
+                <p><b>${i18n.html("No devices match these filters")}</b></p>
+                <p><button onclick="resetDevicesFilters()" class="ui-btn ui-btn-sm">${i18n.html("Reset filters")}</button></p>
             </div>`;
         return;
     }
 
-    const geoNote = data.geoip ? '' : `<div class="ui-list-note ui-flush">${uiLocked('Location needs GeoIP',
-        'The country, city and network of each address come from the MaxMind GeoIP databases. Add the MaxMind keys in Settings → MaxMind.')}</div>`;
+    const geoNote = data.geoip ? '' : `<div class="ui-list-note ui-flush">${uiLocked(i18n.t("Location needs GeoIP"),
+        i18n.t("The country, city and network of each address come from the MaxMind GeoIP databases. Add the MaxMind keys in Settings → MaxMind."))}</div>`;
     const newAfter = Date.now() - data.thresholds.new_days * 86400000;
     const staleBefore = Date.now() - data.thresholds.stale_days * 86400000;
     container.innerHTML = `${geoNote}
         <div class="ui-table ui-stack" data-sort-handler="devicesSortBy" data-sort-at="devices-search" data-sort-name="devices" data-sort-default="Last seen:desc" style="--ui-cols: minmax(200px, 1.6fr) minmax(170px, 1.4fr) minmax(120px, 1fr) minmax(120px, 1fr) 100px 100px; --ui-table-min: 880px">
-            <div class="ui-tr ui-tr-head"><span data-sort-kind="text"${devicesSortAttr('username')}>User</span><span data-sort-kind="text"${devicesSortAttr('device_type')}>Device</span><span data-sort-kind="text"${devicesSortAttr('last_ip')}>Last IP</span><span data-sort-kind="text"${devicesSortAttr('last_command')}>Last request</span><span data-sort-kind="date"${devicesSortAttr('first_seen')}>First seen</span><span data-sort-kind="date"${devicesSortAttr('last_seen')}>Last seen</span></div>
+            <div class="ui-tr ui-tr-head"><span data-sort-kind="text"${devicesSortAttr('username')}>${i18n.html("User")}</span><span data-sort-kind="text"${devicesSortAttr('device_type')}>${i18n.html("Device")}</span><span data-sort-kind="text"${devicesSortAttr('last_ip')}>${i18n.html("Last IP")}</span><span data-sort-kind="text"${devicesSortAttr('last_command')}>${i18n.html("Last request")}</span><span data-sort-kind="date"${devicesSortAttr('first_seen')}>${i18n.html("First seen")}</span><span data-sort-kind="date"${devicesSortAttr('last_seen')}>${i18n.html("Last seen")}</span></div>
             ${data.items.map(d => renderDeviceRow(d, newAfter, staleBefore)).join('')}
         </div>`;
 }
 
 function deviceStatusTag(status) {
     if (!status || status < 400) return '';
-    const label = status === 401 ? 'Sign-in failed' : status === 403 ? 'Refused' : `Error ${Number(status)}`;
-    return `<span class="ui-tag ui-tag-fail" title="SOGo answered HTTP ${Number(status)}">${label}</span>`;
+    const label = status === 401 ? i18n.t("Sign-in failed") : status === 403 ? i18n.t("Refused") : `Error ${Number(status)}`;
+    return `<span class="ui-tag ui-tag-fail" title="${i18n.html("SOGo answered HTTP {0}", Number(status))}">${label}</span>`;
 }
 
 function deviceLocation(d) {
@@ -128,11 +128,11 @@ function deviceLocation(d) {
 }
 
 const DEVICE_CLIENT_NOTE = {
-    Gmail: 'Gmail, or another app built on the Android mail code: they name devices the same way',
+    Gmail: i18n.t("Gmail, or another app built on the Android mail code: they name devices the same way"),
 };
 
 function renderDeviceRow(d, newAfter, staleBefore) {
-    const name = d.model || d.device_type || 'Unknown device';
+    const name = d.model || d.device_type || i18n.t("Unknown device");
     const client = d.client && d.client.toLowerCase() !== name.toLowerCase() ? d.client : '';
     const isNew = new Date(d.first_seen).getTime() >= newAfter;
     const isStale = new Date(d.last_seen).getTime() < staleBefore;
@@ -140,11 +140,11 @@ function renderDeviceRow(d, newAfter, staleBefore) {
         <div class="ui-tr">
             <span class="ui-td">${uiEntity('address', d.username)}</span>
             <div class="ui-td ui-q-who">
-                <div><bdi title="${escapeHtml(`Device ID ${d.device_id}${d.model ? ` (reported as ${d.device_type})` : ''}`)}">${escapeHtml(name)}</bdi>${client ? ` <small class="ui-muted" title="${escapeHtml(DEVICE_CLIENT_NOTE[client] || 'Recognised from how the app names the device')}">${escapeHtml(client)}</small>` : ''} ${isNew ? uiTag('New', 'info') : ''}</div>
+                <div><bdi title="${escapeHtml(i18n.t("Device ID {0}{1}", d.device_id, d.model ? i18n.t(" (reported as {0})", d.device_type) : ''))}">${escapeHtml(name)}</bdi>${client ? ` <small class="ui-muted" title="${escapeHtml(DEVICE_CLIENT_NOTE[client] || i18n.t("Recognised from how the app names the device"))}">${escapeHtml(client)}</small>` : ''} ${isNew ? uiTag(i18n.t("New"), 'info') : ''}</div>
             </div>
             <div class="ui-td ui-q-who ui-dev-ip"><div><small class="ui-sec-unit">IP </small>${d.last_ip ? uiEntity('ip', d.last_ip, { mono: true }) : '<span class="ui-muted">-</span>'}</div>${deviceLocation(d)}</div>
-            <span class="ui-td ui-td-wrap"><small class="ui-sec-unit">Last request </small>${escapeHtml(d.last_command || '-')} ${deviceStatusTag(d.last_status)}</span>
-            <span class="ui-td"><small class="ui-sec-unit">First seen </small>${uiTime(d.first_seen, formatAgo(d.first_seen), { title: formatTime(d.first_seen) })}</span>
-            <span class="ui-td${isStale ? ' ui-muted' : ''}"><small class="ui-sec-unit">Last seen </small>${uiTime(d.last_seen, formatAgo(d.last_seen), { title: formatTime(d.last_seen) })}</span>
+            <span class="ui-td ui-td-wrap"><small class="ui-sec-unit">${i18n.html("Last request")} </small>${escapeHtml(d.last_command || '-')} ${deviceStatusTag(d.last_status)}</span>
+            <span class="ui-td"><small class="ui-sec-unit">${i18n.html("First seen")} </small>${uiTime(d.first_seen, formatAgo(d.first_seen), { title: formatTime(d.first_seen) })}</span>
+            <span class="ui-td${isStale ? ' ui-muted' : ''}"><small class="ui-sec-unit">${i18n.html("Last seen")} </small>${uiTime(d.last_seen, formatAgo(d.last_seen), { title: formatTime(d.last_seen) })}</span>
         </div>`;
 }

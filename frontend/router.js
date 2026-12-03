@@ -591,20 +591,20 @@ function initRouter() {
 }
 
 const TAB_LABELS = {
-    'dashboard': 'Dashboard',
-    'messages': 'Messages',
-    'netfilter': 'Security',
-    'outbound': 'Outbound',
-    'quarantine': 'Quarantine',
+    'dashboard': i18n.t("Dashboard"),
+    'messages': i18n.t("Messages"),
+    'netfilter': i18n.t("Security"),
+    'outbound': i18n.t("Outbound"),
+    'quarantine': i18n.t("Quarantine"),
     'rspamd': 'Rspamd',
-    'status': 'Status',
-    'domains': 'Domains',
-    'dmarc': 'DMARC & TLS',
-    'mailbox-stats': 'Mailbox Stats',
-    'devices': 'Devices',
-    'logs': 'Logs',
-    'settings': 'Settings',
-    'about': 'About'
+    'status': i18n.t('Status'),
+    'domains': i18n.t("Domains"),
+    'dmarc': i18n.t("DMARC & TLS"),
+    'mailbox-stats': i18n.t("Mailbox Stats"),
+    'devices': i18n.t("Devices"),
+    'logs': i18n.t("Logs"),
+    'settings': i18n.t("Settings"),
+    'about': i18n.t("About")
 };
 
 function toggleMobileMenu() {

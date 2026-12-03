@@ -5,6 +5,8 @@ A self-hosted dashboard for mailcow mail servers. It collects mailcow's logs and
 ![Dashboard](images/Main-light.png#gh-light-mode-only)
 ![Dashboard](images/Main-dark.png#gh-dark-mode-only)
 
+[Русская локализация, проверка и сборка Docker-образа](documentation/Localization.ru.md)
+
 ## Features
 
 - Follow every message from arrival to delivery, with its spam score and full log, and export the list to CSV.

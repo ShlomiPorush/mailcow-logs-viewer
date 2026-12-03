@@ -3,7 +3,7 @@ process.env.TZ = 'America/New_York';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const vm = require('./browser-vm.cjs');
 const { test } = require('node:test');
 
 const frontend = path.join(__dirname, '../../frontend');
@@ -298,7 +298,7 @@ test('the allowlist and denylist count failed logins over the last 24 hours, not
 
 test('Mailbox Stats names its own dates First seen and Last synced, not mailcow\'s', () => {
     const source = fs.readFileSync(path.join(frontend, 'mailbox-stats.js'), 'utf8');
-    assert.match(source, /<span>First seen \/ Last synced<\/span>/);
+    assert.match(source, /<span>\$\{i18n\.html\("First seen \/ Last synced"\)\}<\/span>/);
     assert.doesNotMatch(source, /Created \/ Modified/);
 });
 

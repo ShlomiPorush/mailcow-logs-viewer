@@ -262,7 +262,7 @@ test('the backend routes are read', () => {
 });
 
 test('Take action in any one alert area is enough for the alert controls, and only then', () => {
-    const vm = require('node:vm');
+    const vm = require('./browser-vm.cjs');
     const context = vm.createContext({ document: { documentElement: { classList: { toggle() {} } } } });
     vm.runInContext(fs.readFileSync(path.join(FRONTEND, 'utils.js'), 'utf8').split('\nfunction uiSaveBar')[0], context);
     const can = (scopes, area, kind = 'write') => vm.runInContext(
@@ -292,7 +292,7 @@ const BYPASSES = {
     'a new write call nobody decided about': ['domains.js', t => t + "\nasync function forgetDomain(name) {\n    await authenticatedFetch(`/api/domains/${name}/check-dns`, { method: 'POST' });\n}\n", 'not in WRITES'],
     'a write function without its guard': ['domains.js', t => t.replace("    if (!uiMayAct('domains')) return;\n", ''), "checkAllDomainsDNS does not start"],
     'a control without data-acts': ['index.html', t => t.replace('onclick="checkAllDomainsDNS()" class="ui-btn ui-btn-primary ui-head-primary" data-acts="domains"', 'onclick="checkAllDomainsDNS()" class="ui-btn ui-btn-primary ui-head-primary"'), 'without data-acts="domains"'],
-    'a control in a template without data-acts': ['spam_filter.js', t => t.replace('title="Delete permanently" data-acts="outbound"', 'title="Delete permanently"'), 'calls deleteSuppression'],
+    'a control in a template without data-acts': ['spam_filter.js', t => t.replace('title="${i18n.html("Delete permanently")}" data-acts="outbound"', 'title="${i18n.html("Delete permanently")}"'), 'calls deleteSuppression'],
 };
 
 for (const [name, [file, edit, expect]] of Object.entries(BYPASSES)) {
