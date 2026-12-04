@@ -183,9 +183,14 @@ function pyLiteral(source) {
 
 function scanPython(file, text, keys, plurals, errors) {
     const add = keyChecker(file, text, errors);
-    for (const match of text.matchAll(/\bi18n\.(t|tn|mark)\(/g)) {
+    for (const match of text.matchAll(/\bi18n\.(t|tn|mark)\s*\(/g)) {
         const name = `i18n.${match[1]}`;
         const args = pyCallArguments(text, match.index + match[0].length - 1);
+        const hidden = args.find(arg => /^\(|^\w+\s*=(?!=)/.test(arg.text));
+        if (hidden) {
+            errors.push(`${file}:${lineOf(text, hidden.at)}: ${name} takes its texts as plain positional arguments, not in brackets or by name`);
+            continue;
+        }
         if (match[1] === 'tn') {
             const one = args[1] && pyLiteral(args[1].text);
             const many = args[2] && pyLiteral(args[2].text);

@@ -206,15 +206,19 @@ test('the key list refuses Python keys it cannot read exactly', () => {
             'i18n.t("a" + b)',
             'i18n.tn(n, ONE, "many")',
             'i18n.t(" padded")',
+            'i18n.mark(("Grouped"))',
+            'i18n.t(key="Named")',
+            'i18n.t ((f"{x}"))',
         ].join('\n'),
     });
-    assert.equal(errors.length, 6, errors.join('\n'));
+    assert.equal(errors.length, 9, errors.join('\n'));
     assert.match(errors[0], /b\.py:1: a key cannot be a triple-quoted string/);
     assert.match(errors[1], /b\.py:2: a key must be a plain string literal, without a prefix/);
     assert.match(errors[2], /b\.py:3: a key can only escape/);
     assert.match(errors[3], /b\.py:4: a key must be plain string literals only/);
     assert.match(errors[4], /b\.py:5: i18n\.tn needs its singular and plural text/);
     assert.match(errors[5], /b\.py:6: i18n\.t key must be trimmed/);
+    for (const [i, line] of [[6, 7], [7, 8], [8, 9]]) assert.match(errors[i], new RegExp(`b\\.py:${line}: i18n\\.\\w+ takes its texts as plain positional arguments`));
 });
 
 test('the key list refuses keys the page step could never match', () => {

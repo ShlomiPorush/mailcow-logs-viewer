@@ -253,7 +253,7 @@ function gsJobOff(job) {
 }
 
 function gsJobEvery(text) {
-    if (!/^\d/.test(text)) return text;
+    if (i18n.lang !== 'en' || !/^\d/.test(text)) return text;
     return i18n.t('Every {0}', text.replace(/^1 (second|minute|hour|day)\b/, '$1'));
 }
 

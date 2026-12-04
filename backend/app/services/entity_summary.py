@@ -555,7 +555,7 @@ def _timeline(sources: Dict[str, dict], start: datetime, end: datetime, device_f
                         else "unban" if row["action"] == "unban" else None)
                 if kind:
                     items.append({"_at": row["_at"], "time": row["time"], "kind": kind, "ip": row["ip"], "username": row["username"],
-                                  "service": row["service"]})
+                                  "service": i18n.t(row["service"]) if row["service"] else row["service"]})
             elif name == "protection":
                 items.append({"_at": row["_at"], "time": row["first_seen"], "kind": "protection", "hit_id": row["id"], "ip": row["ip"],
                               "rule": row["rule"], "status": row["status"]})

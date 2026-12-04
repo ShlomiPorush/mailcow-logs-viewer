@@ -157,3 +157,33 @@ def test_the_agent_page_texts_are_in_the_key_list():
     catalog = json.loads((Path(__file__).resolve().parents[2] / "frontend" / "i18n" / "en.json").read_text(encoding="utf-8"))
     for key in ("Connect an agent", "{0} - mailcow Logs Viewer", "Sign in first", "Continue"):
         assert key in catalog, key
+
+
+def test_the_folder_picker_shows_the_certificate_hint_in_the_page_language(monkeypatch, catalogs):
+    import secrets
+    import ssl
+    from app.services import connection_test
+    from app.services.mail_tls import certificate_error_hint
+    for key, value in (('dmarc_imap_host', 'imap.example'), ('dmarc_imap_user', 'reports'),
+                       ('dmarc_imap_password', secrets.token_urlsafe(24))):
+        monkeypatch.setattr(settings._inner, key, value)
+    error = ssl.SSLCertVerificationError(1, "certificate verify failed")
+    error.verify_message = "self-signed certificate"
+
+    def refuse(current):
+        raise error
+
+    monkeypatch.setattr(connection_test, '_open_imap', refuse)
+    english = connection_test.list_imap_folders()
+    assert english['error'] == 'tls' and english['message'] == certificate_error_hint(error, 'DMARC_IMAP_VERIFY_SSL')
+    key = english["message"].replace("(self-signed certificate)", "({0})").replace("DMARC_IMAP_VERIFY_SSL", "{1}").replace("DMARC & TLS IMAP", "{2}")
+    monkeypatch.setitem(i18n._catalogs["de"], key, "Zertifikat: {0} / {1} / {2}")
+    assert in_language("de", connection_test.list_imap_folders)['message'] == "Zertifikat: self-signed certificate / DMARC_IMAP_VERIFY_SSL / DMARC & TLS IMAP"
+
+
+def test_a_suppression_ending_within_the_hour_counts_minutes_by_the_language_rules(catalogs, monkeypatch):
+    from datetime import timedelta
+    from app.routers.suppressions import _humanize_timedelta
+    assert [_humanize_timedelta(timedelta(minutes=m)) for m in (0, 1, 2)] == ["0 minute", "1 minute", "2 minutes"]
+    monkeypatch.setitem(i18n._catalogs["ru"], "{0} minute|{0} minutes", {"one": "{0} минута", "few": "{0} минуты", "many": "{0} минут"})
+    assert [in_language("ru", lambda m=m: _humanize_timedelta(timedelta(minutes=m))) for m in (21, 22, 25)] == ["21 минута", "22 минуты", "25 минут"]

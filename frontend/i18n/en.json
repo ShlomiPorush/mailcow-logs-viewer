@@ -3223,6 +3223,7 @@
   "The server refused the request (HTTP {0})": "The server refused the request (HTTP {0})",
   "The server sent an answer the app could not read": "The server sent an answer the app could not read",
   "The server took too long to answer": "The server took too long to answer",
+  "The server's TLS certificate is not trusted ({0}). If this server uses a self-signed certificate, set {1} to Off (Settings > {2}, or the environment); otherwise check the host name and the certificate.": "The server's TLS certificate is not trusted ({0}). If this server uses a self-signed certificate, set {1} to Off (Settings > {2}, or the environment); otherwise check the host name and the certificate.",
   "The service accepted the test notification": "The service accepted the test notification",
   "The sign-in opens in a new tab. Come back here when it is done.": "The sign-in opens in a new tab. Come back here when it is done.",
   "The sign-in test failed.": "The sign-in test failed.",
@@ -4150,6 +4151,10 @@
   "{0} min ago": "{0} min ago",
   "{0} minute": "{0} minute",
   "{0} minutes": "{0} minutes",
+  "{0} minute|{0} minutes": {
+    "one": "{0} minute",
+    "other": "{0} minutes"
+  },
   "{0} month|{0} months": {
     "one": "{0} month",
     "other": "{0} months"

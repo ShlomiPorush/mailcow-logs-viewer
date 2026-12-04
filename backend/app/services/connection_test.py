@@ -208,9 +208,13 @@ def list_imap_folders() -> Dict:
     try:
         connection = _open_imap(current)
         folders, unreadable = list_folders(connection)
-    except ssl.SSLError as e:
-        hint = certificate_error_hint(e, 'DMARC_IMAP_VERIFY_SSL') if isinstance(e, ssl.SSLCertVerificationError) else None
-        return failed("tls", hint or i18n.t("The secure connection to the IMAP server failed. Check the port and the TLS settings."))
+    except ssl.SSLCertVerificationError as e:
+        return failed("tls", i18n.t(
+            "The server's TLS certificate is not trusted ({0}). If this server uses a self-signed certificate, "
+            "set {1} to Off (Settings > {2}, or the environment); otherwise check the host name and the certificate.",
+            getattr(e, "verify_message", None) or str(e), "DMARC_IMAP_VERIFY_SSL", i18n.t("DMARC & TLS IMAP")))
+    except ssl.SSLError:
+        return failed("tls", i18n.t("The secure connection to the IMAP server failed. Check the port and the TLS settings."))
     except imaplib.IMAP4.abort:
         return failed("unreachable", i18n.t("The IMAP server closed the connection. Try again in a moment."))
     except imaplib.IMAP4.error:

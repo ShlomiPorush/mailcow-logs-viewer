@@ -1490,4 +1490,4 @@ def _humanize_timedelta(delta: timedelta) -> str:
             return i18n.tn(hours, "{0} hour", "{0} hours", hours)
         else:
             minutes = delta.seconds // 60
-            return i18n.t("{0} minutes", minutes) if minutes > 1 else i18n.t("{0} minute", minutes)
+            return i18n.tn(minutes, "{0} minute", "{0} minutes", minutes) if minutes else i18n.t("{0} minute", minutes)

@@ -179,7 +179,7 @@ def overview(db: Session, principal=None) -> Dict[str, Any]:
     users = db.query(User).order_by(User.kind, func.coalesce(User.username_norm, User.email_norm), User.id).all()
     default = read_default(db)
     return {
-        "areas": [{"id": a.id, "label": i18n.t(a.label), "view": a.view, "act": a.act} for a in access.people_areas()],
+        "areas": [{"id": a.id, "label": i18n.t(a.label), "view": i18n.t(a.view), "act": i18n.t(a.act)} for a in access.people_areas()],
         "presets": [{"id": level, "label": i18n.t(access.ACCESS_LABELS[level]),
                      "areas": access.area_choices(access.preset_scopes(level))} for level in access.ACCESS_LEVELS],
         "builtin": {"username": settings.auth_username, "basic_auth_enabled": settings.is_basic_auth_enabled},
