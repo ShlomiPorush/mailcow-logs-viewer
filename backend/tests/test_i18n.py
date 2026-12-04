@@ -25,7 +25,7 @@ def write(directory: Path, name: str, content) -> None:
 
 def test_only_valid_catalogs_with_a_language_tag_name_are_offered(tmp_path, caplog):
     write(tmp_path, "en.json", {"Messages": "Messages"})
-    write(tmp_path, "de.json", {"Messages": "Nachrichten", "messages": {"one": "Nachricht", "other": "Nachrichten"}})
+    write(tmp_path, "de.json", {"Messages": "Nachrichten", "message|messages": {"one": "Nachricht", "other": "Nachrichten"}})
     write(tmp_path, "pt-BR.json", {"Messages": "Mensagens"})
     write(tmp_path, "ru.json", '{"Messages": ')
     write(tmp_path, "fr.json", ["Messages"])

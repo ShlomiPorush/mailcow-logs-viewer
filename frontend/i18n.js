@@ -58,7 +58,8 @@ const i18n = (() => {
     }
 
     function plural(count, one, many) {
-        const value = Object.hasOwn(catalog, many) ? catalog[many] : undefined;
+        const key = `${one}|${many}`;
+        const value = Object.hasOwn(catalog, key) ? catalog[key] : undefined;
         if (typeof value === 'string' && value) return value;
         if (value && typeof value === 'object' && !Array.isArray(value)) {
             const form = value[pluralForm(count)];

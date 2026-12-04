@@ -102,7 +102,7 @@ function scanScript(file, text, keys, plurals, errors) {
             continue;
         }
         const key = add(first, literal.value, `i18n.${match[1]}`);
-        if (key) keys.add(key);
+        if (key && !keys.has(key)) keys.set(key, `${file}:${lineOf(text, first.at)}`);
     }
     if (file !== 'i18n.js' && file !== 'utils.js') {
         for (const match of text.matchAll(/\bi18n\.plural\(/g)) {
@@ -122,11 +122,11 @@ function scanScript(file, text, keys, plurals, errors) {
         const oneKey = add(args[1], one.value, name);
         const manyKey = add(args[2], many.value, name);
         if (!oneKey || !manyKey) continue;
-        const known = plurals.get(manyKey);
-        if (known && known !== oneKey) {
-            errors.push(`${file}:${lineOf(text, args[2].at)}: "${manyKey}" is the plural of both "${known}" and "${oneKey}"`);
+        if (oneKey.includes('|') || manyKey.includes('|')) {
+            errors.push(`${file}:${lineOf(text, match.index)}: ${name} text cannot contain "|"`);
+            continue;
         }
-        plurals.set(manyKey, oneKey);
+        plurals.set(`${oneKey}|${manyKey}`, { one: oneKey, other: manyKey });
     }
 }
 
@@ -157,7 +157,7 @@ function scanPage(file, html, keys) {
     const flush = () => {
         if (!skipped.length) {
             const key = normalize(decode(text));
-            if (/\p{L}/u.test(key)) keys.add(key);
+            if (/\p{L}/u.test(key) && !keys.has(key)) keys.set(key, file);
         }
         text = '';
     };
@@ -187,7 +187,7 @@ function scanPage(file, html, keys) {
         if (!skipped.length && !skip) {
             for (const attr of PAGE_ATTRIBUTES) {
                 const key = attrs.has(attr) ? normalize(attrs.get(attr)) : '';
-                if (/\p{L}/u.test(key)) keys.add(key);
+                if (/\p{L}/u.test(key) && !keys.has(key)) keys.set(key, file);
             }
         }
         if (name === 'script' || name === 'style') {
@@ -203,7 +203,7 @@ function scanPage(file, html, keys) {
 }
 
 function collect(dir = FRONTEND) {
-    const keys = new Set();
+    const keys = new Map();
     const plurals = new Map();
     const errors = [];
     const files = fs.readdirSync(dir).filter(f => f.endsWith('.js') || PAGES.includes(f)).sort();
@@ -217,8 +217,8 @@ function collect(dir = FRONTEND) {
         }
     }
     const catalog = {};
-    for (const key of [...new Set([...keys, ...plurals.keys(), ...plurals.values()])].sort()) catalog[key] = key;
-    for (const [many, one] of plurals) catalog[many] = { one, other: many };
+    for (const key of keys.keys()) catalog[key] = key;
+    for (const [key, forms] of plurals) catalog[key] = forms;
     return { catalog: Object.fromEntries(Object.entries(catalog).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))), errors };
 }
 

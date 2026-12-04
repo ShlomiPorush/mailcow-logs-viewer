@@ -92,7 +92,7 @@ test('th escapes the message and every value, and lets only markup through', () 
 });
 
 test('plural forms follow the language rules and fall back to English', () => {
-    const ru = { messages: { one: 'сообщение', few: 'сообщения', many: 'сообщений' }, domains: 'домены', users: ['x'] };
+    const ru = { 'message|messages': { one: 'сообщение', few: 'сообщения', many: 'сообщений' }, messages: 'Сообщения', 'domain|domains': 'домены', 'user|users': ['x'], users: { one: 'x', other: 'y' } };
     const { i18n } = load('ru', ru);
     assert.equal(i18n.plural(1, 'message', 'messages'), 'сообщение');
     assert.equal(i18n.plural(3, 'message', 'messages'), 'сообщения');
@@ -101,10 +101,11 @@ test('plural forms follow the language rules and fall back to English', () => {
     assert.equal(i18n.plural(2, 'domain', 'domains'), 'домены');
     assert.equal(i18n.plural(1, 'user', 'users'), 'user');
     assert.equal(i18n.plural(2, 'user', 'users'), 'users');
+    assert.equal(i18n.t('messages'), 'Сообщения', 'a label with the same text as a plural is its own key');
 });
 
 test('uiCountLabel returns plain text with a translated plural', () => {
-    const context = load('de', { domains: { one: '<i>Domäne</i>', other: 'Domänen' } }, ['utils.js']);
+    const context = load('de', { 'domain|domains': { one: '<i>Domäne</i>', other: 'Domänen' } }, ['utils.js']);
     assert.equal(context.uiCountLabel(0, 'domain', 'domains'), '0 Domänen');
     assert.equal(context.uiCountLabel(1, 'domain', 'domains'), '1 <i>Domäne</i>');
     assert.equal(load('en', undefined, ['utils.js']).uiCountLabel(2, 'domain', 'domains'), '2 domains');
@@ -150,8 +151,7 @@ test('the key list takes literal keys, plural pairs and page text', () => {
         'Search': 'Search',
         'Search...': 'Search...',
         'Shown & told': 'Shown & told',
-        'domain': 'domain',
-        'domains': { one: 'domain', other: 'domains' },
+        'domain|domains': { one: 'domain', other: 'domains' },
     });
 });
 
@@ -161,12 +161,12 @@ test('the key list refuses keys the page step could never match', () => {
             "i18n.t('Updated ');",
             'i18n.t(`Hello ${name}`);',
             "i18n.th('Two  spaces');",
-            "uiCountLabel(n, 'mouse', 'mice'); uiCountLabel(n, 'louse', 'mice');",
+            "uiCountLabel(n, 'mouse', 'mice|rats');",
         ].join('\n'),
     });
     assert.equal(errors.length, 4, errors.join('\n'));
     assert.match(errors[0], /a\.js:1: i18n\.t key must be trimmed/);
     assert.match(errors[1], /a\.js:2: a key cannot contain \$\{\.\.\.\}/);
     assert.match(errors[2], /a\.js:3: i18n\.th key must be trimmed/);
-    assert.match(errors[3], /"mice" is the plural of both "mouse" and "louse"/);
+    assert.match(errors[3], /a\.js:4: uiCountLabel text cannot contain "\|"/);
 });
