@@ -9,7 +9,7 @@ const { JSDOM } = require(path.join(modules, 'jsdom'));
 const frontend = path.join(__dirname, '../../frontend');
 const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
 const html = read('index.html');
-const CARD = html.slice(html.indexOf('<div id="entity-card"'), html.indexOf('<!-- Changelog Modal -->'));
+const CARD = html.slice(html.indexOf('<div id="entity-card"'), html.indexOf('<div id="changelog-modal"'));
 
 const STYLE = '.hidden { display: none; } .ui-dialog-backdrop { z-index: 50; }';
 

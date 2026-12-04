@@ -21,12 +21,12 @@ _PLACEHOLDER = re.compile(r"\{[A-Za-z0-9_]+\}")
 
 def _valid_value(value) -> bool:
     if isinstance(value, str):
-        return bool(value)
+        return bool(value.strip())
     return (
         isinstance(value, dict)
         and bool(value)
         and set(value) <= PLURAL_FORMS
-        and all(isinstance(form, str) and form for form in value.values())
+        and all(isinstance(form, str) and form.strip() for form in value.values())
     )
 
 
