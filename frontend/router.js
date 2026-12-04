@@ -253,9 +253,8 @@ function closeTopOverlay() {
         closeMobileMenu();
         return true;
     }
-    const button = top.querySelector('[aria-label="Close"], [id$="-cancel"], [data-cancel]')
-        || [...top.querySelectorAll('button')].find(b => /^(cancel|close)$/i.test(b.textContent.trim())
-            || /^close/i.test(b.getAttribute('onclick') || ''));
+    const button = top.querySelector('[data-dialog-x], [id$="-cancel"], [data-cancel]')
+        || [...top.querySelectorAll('button')].find(b => /^close/i.test(b.getAttribute('onclick') || ''));
     if (button) button.click();
     else {
         layerOwnEscape = true;
@@ -497,6 +496,14 @@ function getFullRoute() {
     return parseRoute();
 }
 
+let routerReloading = false;
+function routerLeaveForReload() {
+    return uiConfirmLeave().then(ok => {
+        if (ok) routerReloading = true;
+        return ok;
+    });
+}
+
 function initRouter() {
     console.log('Initializing SPA router...');
 
@@ -579,12 +586,13 @@ function initRouter() {
         routeInfo.moved ? buildPath(routeInfo.baseRoute, routeInfo.params) : window.location.pathname);
 
     window.addEventListener('beforeunload', event => {
-        if (typeof uiUnsavedCount === 'function' && uiUnsavedCount()) {
+        if (!routerReloading && typeof uiUnsavedCount === 'function' && uiUnsavedCount()) {
             event.preventDefault();
             event.returnValue = '';
         }
     });
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    i18n.menus(routerLeaveForReload);
 
     console.log('Router initialized, initial route:', routeInfo);
     return routeInfo;

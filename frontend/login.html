@@ -35,7 +35,7 @@
         <div class="ui-login-head">
             <img id="app-logo" src="" alt="" class="ui-login-logo hidden">
             <img id="default-logo" src="/static/assets/icons/app-icon.svg" alt="" class="ui-login-logo">
-            <h1 id="app-title" class="ui-h1">mailcow Logs Viewer</h1>
+            <h1 id="app-title" class="ui-h1" translate="no">mailcow Logs Viewer</h1>
             <p class="ui-muted">Please enter your credentials to continue</p>
         </div>
         
@@ -123,8 +123,10 @@
                 </span>
             </button>
         </form>
+        <div class="ui-login-lang hidden" data-lang-field><select class="ui-select" data-lang-menu aria-label="Language"></select></div>
     </div>
 
+    <script src="/static/i18n.js?v="></script>
     <script>
         function initDarkMode() {
             const theme = localStorage.getItem('theme');
@@ -138,6 +140,7 @@
         }
         
         initDarkMode();
+        i18n.menus();
 
         function safeReturnPath(value) {
             if (!value || value.length > 2048 || !value.startsWith('/') || value.startsWith('//')

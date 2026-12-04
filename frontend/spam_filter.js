@@ -184,7 +184,7 @@ async function openMapEditor(filename) {
                             <div id="regex-wizard-panel" class="hidden ui-wizard">
                                 <div class="ui-list-head">
                                     <h4 class="ui-md-h">Regex Pattern Generator</h4>
-                                    <button onclick="toggleRegexWizard()" class="ui-icon-btn ui-head-actions" title="Close" aria-label="Close">
+                                    <button onclick="toggleRegexWizard()" class="ui-icon-btn ui-head-actions" data-dialog-x title="Close" aria-label="Close">
                                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                                     </button>
                                 </div>
@@ -768,7 +768,7 @@ async function showBlockDetails(id, more) {
         blockDetailsState = { id, page: 0, events: [], total: 0, email: '' };
         const closeDetails = () => document.getElementById('block-details-modal')?.remove();
         suppressionDialog('block-details-modal', 'Block details', '<div id="block-details-body"><div class="ui-loading" role="status"><div class="loading"></div></div></div>',
-            '<button type="button" class="ui-btn" onclick="document.getElementById(\'block-details-modal\').remove()">Close</button>',
+            '<button type="button" class="ui-btn" data-cancel onclick="document.getElementById(\'block-details-modal\').remove()">Close</button>',
             { size: 'md', close: closeDetails, backdropClose: closeDetails });
     }
     const body = document.getElementById('block-details-body');
@@ -840,7 +840,7 @@ function showAddSuppressionModal(prefillEmail, queueId, { notes = 'Added from qu
             </label>
         </div>
     `, `
-        <button onclick="uiCancelDialog('add-suppression-modal')" class="ui-btn">Cancel</button>
+        <button onclick="uiCancelDialog('add-suppression-modal')" class="ui-btn" data-cancel>Cancel</button>
         <button data-acts="outbound" onclick="createSuppressionOnce(this)" class="ui-btn ui-btn-primary">Add Suppression</button>
     `);
 
@@ -998,7 +998,7 @@ function showEditSuppressionModal(s) {
             </div>
         </div>
     `, `
-        <button onclick="uiCancelDialog('edit-suppression-modal')" class="ui-btn">Cancel</button>
+        <button onclick="uiCancelDialog('edit-suppression-modal')" class="ui-btn" data-cancel>Cancel</button>
         <button data-acts="outbound" onclick="saveEditSuppressionOnce(${Number(s.id)}, this)" class="ui-btn ui-btn-primary">Save Changes</button>
     `);
     uiGuardDialog(document.getElementById('edit-suppression-modal'));

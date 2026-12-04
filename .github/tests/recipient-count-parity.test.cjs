@@ -14,6 +14,7 @@ function dialog() {
     const document = { body: { style: {} }, getElementById: element, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
     const context = vm.createContext({ document, window: { disabledFeatures: [] }, console: { log() {}, error() {} },
         renderGeoIPInfo: () => '', appTimezone: 'UTC', setTimeout: () => 0, clearTimeout: () => {} });
+    vm.runInContext(fs.readFileSync(path.join(root, 'frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.join(root, 'frontend/utils.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.join(root, 'frontend/message-details.js'), 'utf8'), context);
     return context;

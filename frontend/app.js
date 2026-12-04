@@ -2692,7 +2692,7 @@ function attnWindowOpen(bell) {
         el.id = 'attn-window';
         el.className = 'ui-dialog-backdrop ui-attn-backdrop';
         el.innerHTML = `<section class="ui-attn-win" role="dialog" aria-labelledby="attn-win-title">
-            <div class="ui-attn-win-head">${head}<button type="button" class="ui-icon-btn ui-attn-win-x" onclick="attnWindowClose()" aria-label="Close" title="Close">${UI_CLOSE_ICON}</button></div>
+            <div class="ui-attn-win-head">${head}<button type="button" class="ui-icon-btn ui-attn-win-x" onclick="attnWindowClose()" data-dialog-x aria-label="Close" title="Close">${UI_CLOSE_ICON}</button></div>
             <div id="attn-win-scroll" class="ui-attn-scroll ui-attn-win-list" data-keep-scroll tabindex="0">${list}</div>${foot}</section>`;
         el.addEventListener('click', event => { if (uiBackdropClick(event)) attnWindowClose(); });
         document.body.appendChild(el);

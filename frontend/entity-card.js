@@ -75,7 +75,7 @@ function entityCardCloseViews() {
     const views = openOverlays().filter(el => el.matches('.ui-dialog-backdrop') && el.id !== 'entity-card'
         && !el.querySelector('form, textarea, select, input:not([type="search"]):not([type="hidden"])'));
     views.reverse().forEach(el => {
-        const close = el.querySelector('.ui-dialog-head [aria-label="Close"]');
+        const close = el.querySelector('.ui-dialog-head [data-dialog-x]');
         if (close) close.click();
     });
 }
@@ -706,7 +706,7 @@ function entityAttention(data) {
     if (data.kind === 'domain' && entityOk(dns) && dns.checked) {
         const { errors, warnings } = entityDnsProblems(dns);
         if (errors || warnings) {
-            const title = [errors && uiCountLabel(errors, 'DNS error', 'DNS errors'), warnings && uiCountLabel(warnings, errors ? 'warning' : 'DNS warning', errors ? 'warnings' : 'DNS warnings')].filter(Boolean).join(' and ');
+            const title = [errors && uiCountLabel(errors, 'DNS error', 'DNS errors'), warnings && (errors ? uiCountLabel(warnings, 'warning', 'warnings') : uiCountLabel(warnings, 'DNS warning', 'DNS warnings'))].filter(Boolean).join(' and ');
             const when = dns.checked_at ? `Checked ${uiTime(dns.checked_at, formatAgo(dns.checked_at), { title: formatTime(dns.checked_at) })}.` : '';
             rows.push(entityAlertRow(errors ? 'fail' : 'warn', title, when, ['Open domain', "entityCardAct('dns', this)"]));
         }

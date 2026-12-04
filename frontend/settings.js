@@ -2789,7 +2789,7 @@ async function showGeoIPSetupModal(reloadPage = false) {
                         <p id="geoip-step-3-detail" class="ui-set-desc">Waiting...</p>
                     </div>
                 </div>`,
-        foot: `<button id="geoip-setup-close-btn" class="ui-btn" disabled>
+        foot: `<button id="geoip-setup-close-btn" class="ui-btn" data-cancel disabled>
                     Close
                 </button>`,
     });
@@ -3327,12 +3327,12 @@ async function settingsChooseFolders() {
     const { body, foot } = uiDialog({
         id: 'settings-folders-modal', title: 'Choose folders', size: 'md', close, footClass: 'ui-set-tree-foot',
         body: '<div class="ui-loading" role="status"><div class="loading"></div><p>Reading the folders on the server...</p></div>',
-        foot: '<button type="button" class="ui-btn" data-folders-close>Cancel</button>',
+        foot: '<button type="button" class="ui-btn" data-folders-close data-cancel>Cancel</button>',
     });
     foot.querySelector('[data-folders-close]').addEventListener('click', close);
     const say = text => {
         body.innerHTML = '<p class="ui-set-tree-msg" role="status">' + uiEntityAttr(text) + '</p>';
-        foot.innerHTML = '<button type="button" class="ui-btn" data-folders-close>Close</button>';
+        foot.innerHTML = '<button type="button" class="ui-btn" data-folders-close data-cancel>Close</button>';
         foot.querySelector('[data-folders-close]').addEventListener('click', close);
     };
     if (SETTINGS_IMAP_CONNECTION_KEYS.some(name => settingsFieldUnsaved(name))) {
@@ -3455,7 +3455,7 @@ function settingsFolderPicker(result, input, body, foot, close) {
         '<div class="ui-set-tree" data-folder-tree></div>' +
         (unreadable > 0 ? '<p class="ui-set-tree-note">' + uiEntityAttr(uiCountLabel(unreadable, 'folder', 'folders') + ' could not be read from the server\'s folder list.') + '</p>' : '');
     foot.innerHTML = '<span class="ui-set-tree-sum" aria-live="polite"></span>' +
-        '<button type="button" class="ui-btn" data-folders-close>Cancel</button>' +
+        '<button type="button" class="ui-btn" data-folders-close data-cancel>Cancel</button>' +
         '<button type="button" class="ui-btn ui-btn-primary" data-folders-apply>Use these folders</button>';
     const tree = body.querySelector('[data-folder-tree]');
     const sum = foot.querySelector('.ui-set-tree-sum');

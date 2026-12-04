@@ -373,9 +373,13 @@ function escapeHtml(text) {
     return cleanText.replace(/[&<>"']/g, function (m) { return map[m]; });
 }
 
+if (i18n.lang !== 'en') {
+    document.documentElement.style.setProperty('--ui-slow-text', JSON.stringify(i18n.t('This is taking longer than usual.')));
+}
+
 function uiCountLabel(n, one, many) {
     const count = Number(n) || 0;
-    return `${count.toLocaleString()} ${count === 1 ? one : many}`;
+    return `${count.toLocaleString()} ${i18n.plural(count, one, many)}`;
 }
 
 // escapeHtml is not enough here: the browser decodes &#039; before the JS runs, so a quote breaks out.
@@ -940,7 +944,7 @@ function showToast(message, type = 'info', options = {}) {
         <span class="ui-toast-icon" aria-hidden="true">${icons[kind]}</span>
         <p>${escapeHtml(message)}</p>
         ${options.action ? `<button type="button" class="ui-btn ui-btn-sm ui-toast-action"${options.action.ariaLabel ? ` aria-label="${escapeHtml(options.action.ariaLabel)}"` : ''}>${escapeHtml(options.action.label)}</button>` : ''}
-        <button type="button" onclick="this.parentElement.remove()" class="ui-icon-btn" title="Close" aria-label="Close">${UI_CLOSE_ICON}</button>
+        <button type="button" onclick="this.parentElement.remove()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close">${UI_CLOSE_ICON}</button>
     `;
     let busy = false;
     let holdNow = () => {};
@@ -1969,7 +1973,7 @@ function uiSheetShow(id, { label = '', head = '', body = '', expand = false, pro
         <div class="ui-sheet-back" onclick="uiSheetDismiss('${id}')"></div>
         <section class="ui-sheet-panel" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}">
             <span class="ui-sheet-grip" aria-hidden="true"></span>
-            <div class="ui-sheet-head">${head}<button type="button" class="ui-icon-btn ui-sheet-x" onclick="uiSheetDismiss('${id}')" aria-label="Close" title="Close">${UI_CLOSE_ICON}</button></div>
+            <div class="ui-sheet-head">${head}<button type="button" class="ui-icon-btn ui-sheet-x" onclick="uiSheetDismiss('${id}')" data-dialog-x aria-label="Close" title="Close">${UI_CLOSE_ICON}</button></div>
             <div class="ui-sheet-body">${body}</div>
         </section>`;
     const bodyEl = sheet.querySelector('.ui-sheet-body');
@@ -2661,7 +2665,7 @@ function uiDialogSheet(backdrop) {
     let startY = null, startHeight = 0, fixedPart = false, pulled = 0;
     let ignore = false;
     const closeButton = () => {
-        const button = dialog.querySelector('.ui-dialog-head [aria-label="Close"], .ui-dialog-head .ui-icon-btn')
+        const button = dialog.querySelector('.ui-dialog-head [data-dialog-x], .ui-dialog-head .ui-icon-btn')
             || dialog.querySelector(':scope > .ui-dialog-foot :is([data-cancel], [id$="-cancel"])');
         return button && !button.disabled ? button : null;
     };

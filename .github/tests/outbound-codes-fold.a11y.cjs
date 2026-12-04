@@ -19,7 +19,7 @@ function area(codes, standard) {
         script.textContent = source;
         w.document.head.appendChild(script);
     };
-    [read('utils.js'), read('app.js'), read('settings.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('app.js'), read('settings.js')].forEach(run);
     const config = { suppression_hard_bounce_excluded_codes: codes, suppression_hard_bounce_standard_codes: standard };
     w.document.getElementById('f').innerHTML = w.settingsBounceCodes('hard', config, new w.Set(), { suppression_hard_bounce_excluded_codes: '', suppression_hard_bounce_standard_codes: true });
     const box = w.document.querySelector('.ui-set-codes');

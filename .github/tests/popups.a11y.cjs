@@ -9,7 +9,7 @@ const { JSDOM } = require(path.join(modules, 'jsdom'));
 
 const frontend = path.join(__dirname, '../../frontend');
 const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
-const SCRIPTS = ['utils.js', 'router.js', 'app.js', 'settings.js', 'notifications.js', 'agents.js', 'spam_filter.js'].map(read);
+const SCRIPTS = ['i18n.js', 'utils.js', 'router.js', 'app.js', 'settings.js', 'notifications.js', 'agents.js', 'spam_filter.js'].map(read);
 const HTML = (() => {
     const dom = new JSDOM(read('index.html'));
     dom.window.document.querySelectorAll('script[src], link').forEach(el => el.remove());

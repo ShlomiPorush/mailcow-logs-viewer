@@ -54,6 +54,7 @@ test('the page loads its files with a version stamp, so an update is never serve
         '/static/api-docs.js?v=',
         '/static/assets/css/ui.css?v=',
         '/static/assets/libs/scalar-api-reference.min.js?v=',
+        '/static/i18n.js?v=',
         '/static/session-guard.js?v=',
     ]);
     const markup = withoutComments(html);

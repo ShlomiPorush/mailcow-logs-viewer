@@ -24,7 +24,7 @@ function page({ still = false } = {}) {
         script.textContent = source;
         w.document.head.appendChild(script);
     };
-    [read('utils.js'), read('router.js'), read('app.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('router.js'), read('app.js')].forEach(run);
     w.dismissed = [];
     w.fail = false;
     run(`acknowledgeSecurityAlert = async id => { window.dismissed.push(id); await null;

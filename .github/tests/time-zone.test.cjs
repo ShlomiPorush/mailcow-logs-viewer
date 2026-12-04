@@ -24,7 +24,7 @@ function load(files, zone = 'Europe/Berlin', dateFormat = 'browser', timeFormat 
         sessionStorage: stub(), navigator: stub(), location: stub(), console: { log() {}, error() {}, warn() {} },
         setTimeout() {}, setInterval() {}, clearTimeout() {}, URLSearchParams,
     });
-    for (const file of ['utils.js', 'app.js', ...files]) {
+    for (const file of ['i18n.js', 'utils.js', 'app.js', ...files]) {
         vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     }
     vm.runInContext(`appTimezone = ${JSON.stringify(zone)}; appDateFormat = ${JSON.stringify(dateFormat)}; appTimeFormat = ${JSON.stringify(timeFormat)}`, context);

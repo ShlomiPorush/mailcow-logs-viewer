@@ -288,7 +288,7 @@ function renderAlertActivity() {
         ${attentionAlertAdvice(a) ? `<p class="ui-aa-advice">${escapeHtml(attentionAlertAdvice(a))}</p>` : ''}
         <div class="ui-aa-strip">${figures.map(([label, value, bad]) => `<div><small>${escapeHtml(label)}</small><b${bad ? ' class="ui-text-fail"' : ''}>${escapeHtml(value)}</b></div>`).join('')}</div>
         <section>${alertActivityChart(data, span)}${pickedLine}</section>
-        <section><div class="ui-aa-head"><b>Around the alert</b><span class="ui-muted">${uiCountLabel(around.total, sent ? 'message' : 'failed login', sent ? 'messages' : 'failed logins')}, from ${escapeHtml(String(lead))} minutes before it to an hour after</span></div>
+        <section><div class="ui-aa-head"><b>Around the alert</b><span class="ui-muted">${sent ? uiCountLabel(around.total, 'message', 'messages') : uiCountLabel(around.total, 'failed login', 'failed logins')}, from ${escapeHtml(String(lead))} minutes before it to an hour after</span></div>
             ${around.total ? `<div class="ui-aa-two">${sent
                 ? alertActivityList('Recipient domains', around.recipient_domains, around.total) + alertActivityList('Delivery results', around.results, around.total, n => results[n] || 'muted')
                     + `<div class="ui-aa-box ui-aa-wide"><h4>Subjects</h4>${around.subjects.map(s => `<div class="ui-aa-subj"><span title="${escapeHtml(s.name)}" dir="auto">${escapeHtml(s.name)}</span><small>${uiCountLabel(s.count, 'message', 'messages')}</small></div>`).join('')}</div>`

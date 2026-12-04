@@ -393,7 +393,7 @@ function sessionGuardNotice(message) {
     toast.innerHTML = `
         <span class="ui-toast-icon" aria-hidden="true">⚠</span>
         <p></p>
-        <button type="button" class="ui-icon-btn" title="Close" aria-label="Close">${SESSION_GUARD_CLOSE_ICON}</button>`;
+        <button type="button" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close">${SESSION_GUARD_CLOSE_ICON}</button>`;
     toast.querySelector('p').textContent = message;
     toast.querySelector('button').addEventListener('click', () => toast.remove());
     document.body.appendChild(toast);

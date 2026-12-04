@@ -1084,13 +1084,15 @@ function updateDmarcControls() {
         syncContainer.classList.remove('hidden');
         if (syncBtn) {
             syncBtn.disabled = true;
+            syncBtn.dataset.needsImap = '';
             syncBtn.title = 'Fetching reports needs IMAP set up in Settings';
         }
         lastSyncInfo.innerHTML = `<span class="ui-muted">Not set up</span>
             <button data-acts="admin" type="button" onclick="navigateTo('settings', { sub: 'dmarc_imap' })" class="ui-link-row ui-link">Set up IMAP</button>`;
     } else if (dmarcImapStatus && dmarcImapStatus.enabled) {
         syncContainer.classList.remove('hidden');
-        if (syncBtn && syncBtn.title === 'Fetching reports needs IMAP set up in Settings') {
+        if (syncBtn && 'needsImap' in syncBtn.dataset) {
+            delete syncBtn.dataset.needsImap;
             syncBtn.disabled = false;
             syncBtn.title = '';
         }

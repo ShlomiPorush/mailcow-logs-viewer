@@ -201,11 +201,11 @@ async function gsSearchAddresses(q, signal) {
 }
 
 const GS_IP_ACTIVITY = [
-    ['messages', s => s.count, 'message', 'messages'],
-    ['security', s => s.events, 'security event', 'security events'],
-    ['protection', s => s.count, 'protection catch', 'protection catches'],
-    ['devices', s => s.count, 'device', 'devices'],
-    ['dmarc', s => s.messages, 'DMARC message', 'DMARC messages'],
+    ['messages', s => s.count, n => uiCountLabel(n, 'message', 'messages')],
+    ['security', s => s.events, n => uiCountLabel(n, 'security event', 'security events')],
+    ['protection', s => s.count, n => uiCountLabel(n, 'protection catch', 'protection catches')],
+    ['devices', s => s.count, n => uiCountLabel(n, 'device', 'devices')],
+    ['dmarc', s => s.messages, n => uiCountLabel(n, 'DMARC message', 'DMARC messages')],
 ];
 
 async function gsTypedIp(ip, signal) {
@@ -219,11 +219,11 @@ async function gsTypedIp(ip, signal) {
     const sources = (data && data.sources) || {};
     const value = data && entityKindOf(data.value) === 'ip' ? data.value : ip;
     const read = GS_IP_ACTIVITY.filter(([name]) => sources[name] && sources[name].state === 'ok');
-    const found = read.map(([name, n, one, many]) => [Number(n(sources[name])) || 0, one, many]).filter(([n]) => n > 0);
+    const found = read.map(([name, n, label]) => [Number(n(sources[name])) || 0, label]).filter(([n]) => n > 0);
     const range = (data && data.range) || {};
     const days = Math.round((Date.parse(range.end) - Date.parse(range.start)) / 86400000);
     const within = days > 0 ? ` in the last ${uiCountLabel(days, 'day', 'days')}` : '';
-    if (found.length) return { value, sub: found.map(([n, one, many]) => uiCountLabel(n, one, many)).join(' · ') + within };
+    if (found.length) return { value, sub: found.map(([n, label]) => label(n)).join(' · ') + within };
     const unread = GS_IP_ACTIVITY.filter(([name]) => !sources[name] || !['ok', 'disabled'].includes(sources[name].state));
     if (data && read.length && !unread.length) return { value, sub: `No activity${within}` };
     return { value, sub: 'Not in these results' };
