@@ -278,7 +278,7 @@ function securityDescribe(a) {
     const B = 'type="button" class="ui-btn ui-btn-sm"';
     const undo = `<button ${B} onclick="undoProtectionHit(${id}, this)" title="Lift the ban; the rule leaves it alone for a week">Undo</button>`;
     const dismiss = `<button ${B} onclick="dismissProtectionHit(${id})" title="Not an attack: the rule leaves it alone for a week">Dismiss</button>`;
-    const attemptsText = `${a.tries ? `${Number(a.tries).toLocaleString()} failed login${a.tries === 1 ? '' : 's'}` : uiCountLabel(a.attempts, 'attempt', 'attempts')} ${securityWindowText()}${a.services.length ? ` (${escapeHtml(a.services.join(', '))})` : ''}`;
+    const attemptsText = `${a.tries ? `${Number(a.tries).toLocaleString()} failed login${a.tries === 1 ? '' : 's'}` : escapeHtml(uiCountLabel(a.attempts, 'attempt', 'attempts'))} ${securityWindowText()}${a.services.length ? ` (${escapeHtml(a.services.join(', '))})` : ''}`;
     const listedBy = a.listedAs && securityBare(a.listedAs) !== a.ip ? `<span class="ui-sec-by">as ${escapeHtml(a.listedAs)}</span>` : '';
     if (a.state === 'allow') {
         return {
@@ -362,7 +362,7 @@ function securityDescribe(a) {
 
 function securityAttempts(a) {
     const n = a.attempts || (a.hits || []).reduce((sum, h) => sum + (h.attempts || 0), 0);
-    return n ? `<span class="ui-sec-attempts" title="Attempts ${securityWindowText()}">${uiCountLabel(n, 'attempt', 'attempts')}</span>` : '';
+    return n ? `<span class="ui-sec-attempts" title="Attempts ${securityWindowText()}">${escapeHtml(uiCountLabel(n, 'attempt', 'attempts'))}</span>` : '';
 }
 
 function securityPlaceFlag(code, country) {
@@ -619,10 +619,10 @@ function renderSecurityOverview() {
     }).join('');
     const list = page ? page.items : [];
     const rwNote = !mailcowRwConfigured && securityFilter !== 'history' && userCan('security', 'write')
-        ? `<div class="ui-list-note">${uiLocked('Ban controls are unavailable', `Changing Fail2ban from this list ${UI_RW_KEY_TEXT}`)}</div>` : '';
+        ? `<div class="ui-list-note">${uiLocked('Ban controls are unavailable', i18n.th('Changing Fail2ban from this list requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>` : '';
     const f2bDown = fail2banLoadError || (page && page.fail2ban_known === false);
     const liftable = securityFilter === 'banned' && !f2bDown && mailcowRwConfigured && userCan('security', 'write') ? fail2banLiftable().length : 0;
-    const unbanAll = liftable ? `<div class="ui-sec-bulk"><p><b>${uiCountLabel(liftable, 'ban', 'bans')} by Fail2ban.</b> Bans by the protection rules and the denylist are not changed.</p>
+    const unbanAll = liftable ? `<div class="ui-sec-bulk"><p><b>${escapeHtml(uiCountLabel(liftable, 'ban', 'bans'))} by Fail2ban.</b> Bans by the protection rules and the denylist are not changed.</p>
         <button type="button" data-acts="security" class="ui-btn ui-btn-sm" onclick="unbanAllFail2ban(this)">Unban all (${liftable.toLocaleString()})</button></div>` : '';
     const f2bNote = f2bDown && securityFilter !== 'history'
         ? `<p class="ui-sec-note ui-text-fail">mailcow did not answer about Fail2ban, so its bans are not shown and nothing can be banned from here. The next refresh tries again.</p>` : '';
@@ -809,7 +809,7 @@ function renderSecurityLists() {
             rw ? `<button data-acts="security" type="button" class="ui-btn ui-btn-sm" onclick="securityRemoveFromList('blacklist', '${escapeJsArg(entry)}', this)">Remove</button>` : '');
     }).join('');
     box.innerHTML = `
-        ${rw || !mayAct ? '' : `<div class="ui-list-note ui-flush">${uiLocked('List editing is unavailable', `Changing the allowlist and the denylist ${UI_RW_KEY_TEXT}`)}</div>`}
+        ${rw || !mayAct ? '' : `<div class="ui-list-note ui-flush">${uiLocked('List editing is unavailable', i18n.th('Changing the allowlist and the denylist requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`}
         <div class="ui-sec-lists">
             <section class="ui-panel">
                 <div class="ui-panel-head">Allowlist <span class="ui-count">${fail2banWhitelist.length}</span></div>
@@ -1230,7 +1230,7 @@ function securityCardHtml(key) {
         if (!fail2banPolicy) return securityCardShell(key, name, open, '', '', '', '<p class="ui-muted">Loading...</p>', '');
         status = uiTag('Always on', 'ok');
         sentence = securityF2bSentence(open);
-        if (open && !mailcowRwConfigured) locked = uiLocked('Fail2ban editing is unavailable', `Editing ${UI_RW_KEY_TEXT}`);
+        if (open && !mailcowRwConfigured) locked = uiLocked('Fail2ban editing is unavailable', i18n.th('Editing requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()));
     } else if (key === 'abuse') {
         const enabled = securityAbuseValue('smtp_abuse_enabled');
         const editable = securityAppSettingsEditable()

@@ -830,7 +830,7 @@ function updateLogStatusBar() {
     }
     
     if (updateEl) {
-        uiAgo(updateEl, (logsState.lastUpdateTime || new Date()).toISOString(), 'Updated ');
+        uiAgo(updateEl, (logsState.lastUpdateTime || new Date()).toISOString(), i18n.mark('Updated {0}'));
     }
 }
 

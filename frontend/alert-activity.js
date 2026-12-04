@@ -288,10 +288,10 @@ function renderAlertActivity() {
         ${attentionAlertAdvice(a) ? `<p class="ui-aa-advice">${escapeHtml(attentionAlertAdvice(a))}</p>` : ''}
         <div class="ui-aa-strip">${figures.map(([label, value, bad]) => `<div><small>${escapeHtml(label)}</small><b${bad ? ' class="ui-text-fail"' : ''}>${escapeHtml(value)}</b></div>`).join('')}</div>
         <section>${alertActivityChart(data, span)}${pickedLine}</section>
-        <section><div class="ui-aa-head"><b>Around the alert</b><span class="ui-muted">${sent ? uiCountLabel(around.total, 'message', 'messages') : uiCountLabel(around.total, 'failed login', 'failed logins')}, from ${escapeHtml(String(lead))} minutes before it to an hour after</span></div>
+        <section><div class="ui-aa-head"><b>Around the alert</b><span class="ui-muted">${sent ? escapeHtml(uiCountLabel(around.total, 'message', 'messages')) : escapeHtml(uiCountLabel(around.total, 'failed login', 'failed logins'))}, from ${escapeHtml(String(lead))} minutes before it to an hour after</span></div>
             ${around.total ? `<div class="ui-aa-two">${sent
                 ? alertActivityList('Recipient domains', around.recipient_domains, around.total) + alertActivityList('Delivery results', around.results, around.total, n => results[n] || 'muted')
-                    + `<div class="ui-aa-box ui-aa-wide"><h4>Subjects</h4>${around.subjects.map(s => `<div class="ui-aa-subj"><span title="${escapeHtml(s.name)}" dir="auto">${escapeHtml(s.name)}</span><small>${uiCountLabel(s.count, 'message', 'messages')}</small></div>`).join('')}</div>`
+                    + `<div class="ui-aa-box ui-aa-wide"><h4>Subjects</h4>${around.subjects.map(s => `<div class="ui-aa-subj"><span title="${escapeHtml(s.name)}" dir="auto">${escapeHtml(s.name)}</span><small>${escapeHtml(uiCountLabel(s.count, 'message', 'messages'))}</small></div>`).join('')}</div>`
                 : alertActivityList('Source IPs', around.addresses, around.total) + alertActivityList('Countries', around.countries, around.total) + alertActivityList('Networks', around.networks, around.total)}</div>`
             : '<p class="ui-empty">No log entries around this alert; older logs may have been deleted.</p>'}</section>
         <p class="ui-muted ui-aa-note">${sent

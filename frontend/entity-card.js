@@ -235,7 +235,7 @@ function entityCardFacts(data) {
         if (!entityRblListed(data)) facts.push(['Blocklists', entityRblTile(data)]);
         if (entityShows(data, 'dmarc')) {
             const dmarc = entitySrc(data, 'dmarc');
-            facts.push(['DMARC', entityOk(dmarc) ? `${uiCountLabel(dmarc.messages, 'message', 'messages')} in ${uiCountLabel(dmarc.reports, 'report', 'reports')}` : entityStateText(dmarc)]);
+            facts.push(['DMARC', entityOk(dmarc) ? `${escapeHtml(uiCountLabel(dmarc.messages, 'message', 'messages'))} in ${escapeHtml(uiCountLabel(dmarc.reports, 'report', 'reports'))}` : entityStateText(dmarc)]);
         }
     } else if (data.kind === 'address') {
         const mailbox = entitySrc(data, 'mailbox');
@@ -249,7 +249,7 @@ function entityCardFacts(data) {
         if (seen) facts.push(['Seen', seen]);
         if (entityShows(data, 'devices')) {
             const devices = entitySrc(data, 'devices');
-            const shown = !entityOk(devices) ? entityStateText(devices) : devices.count ? uiCountLabel(devices.count, 'device', 'devices') : `None in ${escapeHtml(entityRangeText(data))}`;
+            const shown = !entityOk(devices) ? entityStateText(devices) : devices.count ? escapeHtml(uiCountLabel(devices.count, 'device', 'devices')) : `None in ${escapeHtml(entityRangeText(data))}`;
             facts.push(['Devices', `<button type="button" class="ui-link-row ui-link" onclick="entityCardTab('devices')">${shown}</button>`]);
         }
     } else {
@@ -259,14 +259,14 @@ function entityCardFacts(data) {
         if (entityOwn(data)) {
             const boxes = entitySrc(data, 'mailboxes');
             facts.push(['Mailboxes', entityOk(boxes)
-                ? `${uiCountLabel(boxes.mailboxes, 'mailbox', 'mailboxes')}, ${entityNum(boxes.active_mailboxes)} active, ${uiCountLabel(boxes.aliases, 'alias', 'aliases')}`
+                ? `${escapeHtml(uiCountLabel(boxes.mailboxes, 'mailbox', 'mailboxes'))}, ${entityNum(boxes.active_mailboxes)} active, ${escapeHtml(uiCountLabel(boxes.aliases, 'alias', 'aliases'))}`
                 : entityStateText(boxes)]);
         }
         if (entityShows(data, 'dmarc')) {
             const dmarc = entitySrc(data, 'dmarc');
             const shown = dmarc.messages
-                ? `${Math.round((Number(dmarc.dmarc_pass) || 0) * 100 / dmarc.messages)}% of ${uiCountLabel(dmarc.messages, 'message', 'messages')} passed`
-                : `${uiCountLabel(dmarc.reports, 'report', 'reports')}, no messages`;
+                ? `${Math.round((Number(dmarc.dmarc_pass) || 0) * 100 / dmarc.messages)}% of ${escapeHtml(uiCountLabel(dmarc.messages, 'message', 'messages'))} passed`
+                : `${escapeHtml(uiCountLabel(dmarc.reports, 'report', 'reports'))}, no messages`;
             facts.push(['DMARC', entityOk(dmarc) ? `<button type="button" class="ui-link-row ui-link" onclick="entityCardTab('dmarc')">${shown}</button>` : entityStateText(dmarc)]);
         }
         const dns = entitySrc(data, 'dns');
@@ -420,7 +420,7 @@ function entityCardActionsHtml(data) {
     const items = buttons.filter(b => !b.stays).map(b => item(b.act, true)).join('');
     const more = items ? `<span class="ui-ent-more-phone">${uiMenu('More', items, { small: false })}</span>` : '';
     const locked = data.kind === 'ip' && entitySrc(data, 'lists').state !== 'disabled' && !entityRw() && userCan('security', 'write')
-        ? `<div class="ui-list-note ui-flush">${uiLocked('Ban and Allow are locked', `Banning or allowing this address from here ${UI_RW_KEY_TEXT}`,
+        ? `<div class="ui-list-note ui-flush">${uiLocked('Ban and Allow are locked', i18n.th('Banning or allowing this address from here requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()),
             '<button type="button" class="ui-btn ui-btn-sm" onclick="entityCardSettings()" data-acts="admin">Open Settings</button>')}</div>` : '';
     return `<div class="ui-ent-acts" id="entity-card-actions"><span id="entity-card-watch" hidden></span>${buttons.map(button).join('')}${more}</div>${locked}`;
 }
@@ -697,7 +697,7 @@ function entityAttention(data) {
     const rows = [];
     if (data.kind !== 'ip' && entityOk(security) && security.rule_matches > 0) {
         rows.push(entityAlertRow('warn', `${uiCountLabel(security.rule_matches, 'failed login', 'failed logins')} in ${entityRangeText(data)}`,
-            security.ips ? `From ${uiCountLabel(security.ips, 'address', 'addresses')}.` : '', ['Show events', "entityCardTab('security')"]));
+            security.ips ? `From ${escapeHtml(uiCountLabel(security.ips, 'address', 'addresses'))}.` : '', ['Show events', "entityCardTab('security')"]));
     }
     if (entityOk(protection) && protection.open > 0) {
         rows.push(entityAlertRow('warn', uiCountLabel(protection.open, 'open protection catch', 'open protection catches'), '',
@@ -982,7 +982,7 @@ function entitySecurity(data) {
     if (!entityOk(src)) return `<div class="ui-md-stack">${entitySourceState(src, 'Security events')}${catches}</div>`;
     const items = Array.isArray(src.items) ? src.items : [];
     const count = Number(src.events) || 0;
-    const parts = [uiCountLabel(src.rule_matches, 'failed login', 'failed logins'), uiCountLabel(src.bans, 'ban', 'bans')];
+    const parts = [escapeHtml(uiCountLabel(src.rule_matches, 'failed login', 'failed logins')), escapeHtml(uiCountLabel(src.bans, 'ban', 'bans'))];
     if (data.kind !== 'ip' && src.ips) parts.push(`from ${entityNum(src.ips)} ${src.ips === 1 ? 'address' : 'addresses'}`);
     if (!count) return `<div class="ui-md-stack">${entitySummary(`No security events in ${escapeHtml(entityRangeText(data))}`)}${catches}</div>`;
     return `<div class="ui-md-stack">
@@ -1029,7 +1029,7 @@ async function entityDmarcDays(data) {
     const daily = overview && Array.isArray(overview.daily_stats) ? overview.daily_stats : null;
     const chart = !daily ? '<div class="ui-empty" role="status"><b class="ui-text-fail">Could not read the reports per day</b>The details are in the container log.</div>'
         : daily.length ? dmarcChart(daily, { open: null, h: 140 }) : `<p class="ui-muted ui-ent-note">No reports in ${escapeHtml(entityRangeText(data))}.</p>`;
-    const passed = src.messages ? `<p class="ui-muted ui-ent-note">SPF passed for ${entityPct(src.spf_pass, src.messages)} and DKIM for ${entityPct(src.dkim_pass, src.messages)} of ${uiCountLabel(src.messages, 'message', 'messages')}.</p>` : '';
+    const passed = src.messages ? `<p class="ui-muted ui-ent-note">SPF passed for ${entityPct(src.spf_pass, src.messages)} and DKIM for ${entityPct(src.dkim_pass, src.messages)} of ${escapeHtml(uiCountLabel(src.messages, 'message', 'messages'))}.</p>` : '';
     box.innerHTML = `<section class="ui-ent-dmarc"><div class="ui-md-card-head"><h4 class="ui-md-h">Messages per day</h4><button type="button" class="ui-link-row ui-link ui-ent-link" data-ent-act="dmarc" onclick="entityCardAct('dmarc', this)">Open in DMARC</button></div>${chart}${passed}</section>`;
 }
 
@@ -1055,7 +1055,7 @@ function entityDmarc(data) {
     const recordRows = records.slice(0, 20).map(r => `
         <div class="ui-sec-ev">${uiTime(r.period_end, formatDay(r.period_end), { title: `Period ${formatTime(r.period_begin)} to ${formatTime(r.period_end)}` })}<span>${entityNum(r.count)} for ${entityCardValue('domain', r.domain)} <span class="ui-muted">reported by <bdi>${escapeHtml(r.org_name || '-')}</bdi>, SPF ${escapeHtml(r.spf_result || '-')}, DKIM ${escapeHtml(r.dkim_result || '-')}</span></span>${r.disposition ? uiTag(r.disposition, r.disposition === 'none' ? '' : 'warn') : ''}</div>`).join('');
     return `<div class="ui-md-stack">
-        ${entitySummary(`<b>${entityNum(src.messages)}</b> messages from this address in ${uiCountLabel(src.reports, 'DMARC report', 'DMARC reports')} for ${entityNum(src.domains)} ${src.domains === 1 ? 'domain' : 'domains'}`)}
+        ${entitySummary(`<b>${entityNum(src.messages)}</b> messages from this address in ${escapeHtml(uiCountLabel(src.reports, 'DMARC report', 'DMARC reports'))} for ${entityNum(src.domains)} ${src.domains === 1 ? 'domain' : 'domains'}`)}
         <div class="ui-panel ui-ent-flush"><div class="ui-table ui-stack ui-ent-dm" data-sort-icon="off">
             <div class="ui-tr ui-tr-head"><span>Domain</span><span>Messages</span><span>DMARC pass</span><span>SPF pass</span><span>DKIM pass</span><span>Last report</span></div>
             ${domainRows}

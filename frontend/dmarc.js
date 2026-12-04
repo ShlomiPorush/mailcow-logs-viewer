@@ -886,7 +886,7 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
             <div class="ui-dm-ttl"><div><small>Sender</small><h2>${escapeHtml(name)}</h2><p class="ui-muted">${escapeHtml([place, first.asn].filter(Boolean).join(' · ') || 'No location or network known')}</p></div>
                 <div>${sum.passPct < 50 ? dmarcTag('fail', 'Fails DMARC', true) : sum.spfPct < 50 ? dmarcTag('warn', 'Passes on DKIM only') : dmarcTag('ok', 'Passes')}</div></div>
             ${sum.passPct < 50 ? `<div class="ui-dm-card ui-dm-alert"><div class="ui-dm-body"><b class="ui-text-fail">Not set up to send as ${escapeHtml(domain)}.</b>
-                <p>Receivers ${policy === 'reject' ? 'refused' : policy === 'quarantine' ? 'sent to spam' : 'still delivered'} these ${uiCountLabel(sum.total, 'message', 'messages')}${x.record.record ? '' : ', because there is no DMARC record'}.
+                <p>Receivers ${policy === 'reject' ? 'refused' : policy === 'quarantine' ? 'sent to spam' : 'still delivered'} these ${escapeHtml(uiCountLabel(sum.total, 'message', 'messages'))}${x.record.record ? '' : ', because there is no DMARC record'}.
                 If you know this sender (a CRM, a newsletter tool, a scanner), set up SPF or DKIM for it. If you do not, someone is sending as you: ${policy === 'reject' ? 'your policy already stops it.' : x.record.record ? 'a stricter policy stops it.' : 'a DMARC record lets receivers refuse it.'}</p></div></div>` : ''}
             <div class="ui-dm-card"><header>Last 30 days</header><div class="ui-dm-strip ui-dm-strip-facts">
                 <div><small>Messages</small><b class="is-big">${dmarcNum(sum.total)}</b></div>
@@ -897,7 +897,7 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
             <div class="ui-dm-card"><header>What receivers saw <span class="ui-count">${rows.length}</span></header>
             ${rows.length ? `<div class="ui-dm-mlist">${rows.map(e => dmarcMRow({
                 title: `<b class="ui-mono">${uiEntity('ip', e.ip, { mono: true, plain: true })}</b>`,
-                count: uiCountLabel(e.volume || 0, 'message', 'messages'),
+                count: escapeHtml(uiCountLabel(e.volume || 0, 'message', 'messages')),
                 sub: `From <b>${uiEntity('domain', e.header_from || '-', { plain: true })}</b>${e.envelope_from ? ` · envelope ${uiEntity('domain', e.envelope_from, { plain: true })}` : ''}`,
                 tags: `${e.spf_aligned ? dmarcTag('ok', 'SPF aligned') : dmarcTag('fail', `SPF ${e.spf_result || 'fail'}`)}${e.dkim_aligned ? dmarcTag('ok', 'DKIM aligned') : dmarcTag('fail', `DKIM ${e.dkim_result || 'fail'}`)}`,
                 note: e.reporter ? `Reported by ${escapeHtml(e.reporter)}` : '' })).join('')}</div>
@@ -940,7 +940,7 @@ async function loadReportDetails(domain, reportDate, updateUrl = true, quiet = f
             <div class="ui-dm-card"><header>Who sent that day <span class="ui-count">${(r.sources || []).length}</span></header>
             <div class="ui-dm-mlist">${(r.sources || []).map(s => dmarcMRow({
                 title: `<button type="button" class="ui-dm-link">${escapeHtml(sender(s))}</button>`,
-                count: uiCountLabel(s.volume || 0, 'message', 'messages'),
+                count: escapeHtml(uiCountLabel(s.volume || 0, 'message', 'messages')),
                 sub: `<span class="ui-mono">${uiEntity('ip', s.source_ip, { mono: true, plain: true })}</span>${s.envelope_from ? ` · envelope ${uiEntity('domain', s.envelope_from, { plain: true })}` : ''}`,
                 tags: `${dmarcRateTag('DMARC', s.dmarc_pass_pct, s.volume)}${dmarcRateTag('SPF', s.spf_pass_pct, s.volume)}${dmarcRateTag('DKIM', s.dkim_pass_pct, s.volume)}`,
                 note: s.reporter ? `Reported by ${escapeHtml(s.reporter)}` : '',
@@ -982,7 +982,7 @@ async function loadTLSReportDetails(domain, reportDate, updateUrl = true, quiet 
             <div class="ui-dm-card"><header>Who reported <span class="ui-count">${(r.providers || []).length}</span></header>
             <div class="ui-dm-mlist">${(r.providers || []).map(p => dmarcMRow({
                 title: `<b>${escapeHtml(p.organization_name)}</b>`,
-                count: uiCountLabel(p.total_sessions || 0, 'session', 'sessions'),
+                count: escapeHtml(uiCountLabel(p.total_sessions || 0, 'session', 'sessions')),
                 sub: [p.contact_info ? escapeHtml(p.contact_info) : '', escapeHtml((p.policies || []).flatMap(q => q.mx_host || []).join(', '))].filter(Boolean).join(' · '),
                 tags: `${(p.policies || []).map(q => dmarcTag('mut', String(q.policy_type || '').toUpperCase())).join('')}${dmarcRateTag('Encrypted', p.success_rate, p.total_sessions)}${p.failed_sessions ? dmarcTag('fail', `${dmarcNum(p.failed_sessions)} failed`) : ''}`,
                 note: (p.policies || []).flatMap(q => q.failure_details || []).map(f => `${escapeHtml(f.result_type || 'Failure')}: ${dmarcNum(f.failed_session_count)} sessions${f.receiving_mx_hostname ? ` to ${escapeHtml(f.receiving_mx_hostname)}` : ''}`).join('; ') })).join('')}</div>

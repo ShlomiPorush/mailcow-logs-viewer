@@ -92,7 +92,7 @@ function renderDomainsHead(data) {
         const lastCheck = data.last_dns_check ? formatTime(data.last_dns_check) : 'Never';
         const lastChecked = document.getElementById('domains-last-checked');
         if (lastChecked) {
-            if (data.last_dns_check) uiAgo(lastChecked, data.last_dns_check, 'Updated ');
+            if (data.last_dns_check) uiAgo(lastChecked, data.last_dns_check, i18n.mark('Updated {0}'));
             else lastChecked.textContent = 'Not checked yet';
         }
     }
@@ -129,7 +129,7 @@ function renderDomains(container, data) {
             </label>
             </div>
         </section>
-        <p class="ui-list-summary"><span id="domain-count-badge" class="ui-count">${uiCountLabel(domains.length, 'domain', 'domains')}</span><button type="button" class="ui-clear-filters hidden" onclick="clearDomainFilters()">Clear filters</button></p>
+        <p class="ui-list-summary"><span id="domain-count-badge" class="ui-count">${escapeHtml(uiCountLabel(domains.length, 'domain', 'domains'))}</span><button type="button" class="ui-clear-filters hidden" onclick="clearDomainFilters()">Clear filters</button></p>
         <div id="domains-list" class="ui-table ui-stack ui-domain-table" data-sort-at="domain-search-input" data-sort-name="domains">
             ${renderDomainRows(domains)}
         </div>

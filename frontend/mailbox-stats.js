@@ -118,7 +118,7 @@ async function loadMailboxStats() {
 
         const lastUpdateEl = document.getElementById('mailbox-stats-last-update');
         if (lastUpdateEl && summary.last_update) {
-            uiAgo(lastUpdateEl, summary.last_update, 'Updated ');
+            uiAgo(lastUpdateEl, summary.last_update, i18n.mark('Updated {0}'));
         }
 
         if (loading) loading.classList.add('hidden');
@@ -177,7 +177,7 @@ async function refreshMailboxStats() {
         const last = answers[answers.length - 1];
         renderMailboxStatsSummary(summary);
         const lastUpdateEl = document.getElementById('mailbox-stats-last-update');
-        if (lastUpdateEl && summary.last_update) uiAgo(lastUpdateEl, summary.last_update, 'Updated ');
+        if (lastUpdateEl && summary.last_update) uiAgo(lastUpdateEl, summary.last_update, i18n.mark('Updated {0}'));
         if (JSON.stringify(domains) !== JSON.stringify(mailboxStatsCache.domains)) populateMailboxStatsDomainFilter(domains);
         mailboxStatsCache.summary = summary;
         mailboxStatsCache.domains = domains;
@@ -556,7 +556,7 @@ function renderMailboxStatsAccordion(mailboxes, page = 1, totalPages = 1, total 
                 <div class="ui-td ui-q-who">
                     <div><button type="button" class="ui-row-chev" aria-expanded="${isExpanded}" aria-controls="accordion-content-${index}" aria-label="Details of ${escapeHtml(email)}" onclick="event.stopPropagation(); toggleMailboxAccordion('${escapeJsArg(mb.username)}')"><svg id="accordion-icon-${index}" class="ui-domain-chevron" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"${isExpanded ? ' style="transform: rotate(90deg)"' : ''}><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg></button>${uiEntity('address', mb.username)} ${mailboxStateTags(mb)}</div>
                     ${mb.name ? `<small class="ui-ms-name">${escapeHtml(mb.name)}</small>` : ''}
-                    <small class="ui-ms-sub">${escapeHtml(mb.quota_used_formatted)} · ${uiCountLabel(mb.alias_count || 0, 'alias', 'aliases')}</small>
+                    <small class="ui-ms-sub">${escapeHtml(mb.quota_used_formatted)} · ${escapeHtml(uiCountLabel(mb.alias_count || 0, 'alias', 'aliases'))}</small>
                     ${mailboxServices(mb)}
                 </div>
                 <span class="ui-td ui-ms-spark-cell"><small class="ui-sec-unit">Activity </small>${mailboxSparkline(mb)}</span>
@@ -624,7 +624,7 @@ function renderMailboxStatsAccordion(mailboxes, page = 1, totalPages = 1, total 
         </div>`;
 
     if (page < totalPages) html += '<p id="mailbox-stats-more" class="ui-msg-more" aria-live="polite">Loading more...</p>';
-    else if (totalPages > 1) html += `<p class="ui-msg-more">All ${uiCountLabel(total || mailboxes.length, 'mailbox', 'mailboxes')} shown</p>`;
+    else if (totalPages > 1) html += `<p class="ui-msg-more">All ${escapeHtml(uiCountLabel(total || mailboxes.length, 'mailbox', 'mailboxes'))} shown</p>`;
 
     container.innerHTML = html;
     mailboxStatsWatchMore(page < totalPages);

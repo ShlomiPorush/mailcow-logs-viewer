@@ -490,7 +490,7 @@ function usersPanelHtml() {
     return `
         <section class="ui-panel ui-set-channels" aria-labelledby="users-list-h">
             <div class="ui-list-head" data-key="users-head">
-                <h4 class="ui-md-h" id="users-list-h">${uiCountLabel(count, 'user', 'users')}</h4>
+                <h4 class="ui-md-h" id="users-list-h">${escapeHtml(uiCountLabel(count, 'user', 'users'))}</h4>
                 <button type="button" onclick="editUser(null)" class="ui-btn ui-btn-sm ui-btn-primary ui-head-actions">Add user</button>
             </div>
             ${signInOff ? uiLocked('Sign-in is off', 'Turn on Basic Auth or OAuth2 in Settings > Authentication. Until then, anyone who can reach this app has full access.', '') : ''}

@@ -54,6 +54,7 @@ function harness({ allowDelete = true, confirm = true } = {}) {
         appTimezone: 'UTC',
         userCan: () => true, uiMayAct: () => true,
     });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(zoneHelpers, context);
     vm.runInContext(errorHelpers + responseErrorSource, context);
     vm.runInContext(source.slice(start, end), context);
@@ -312,6 +313,7 @@ function sorterFor(h) {
         Map, document: { addEventListener: (type, handler) => { if (type === 'click') onClick = handler; } },
         window: { sortReportsManagement: (key, dir) => h.run(`sortReportsManagement(${JSON.stringify(key)}, ${JSON.stringify(dir)})`) },
     });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(sorterSource, context);
     return label => {
         const { header } = fakeTable(h.content.innerHTML);

@@ -162,7 +162,7 @@ function renderSmtpAbusePanel() {
 
     if (locked && mayAct) {
         const note = !status.rw_key_configured
-            ? uiLocked('Outgoing spam controls are unavailable', `Stopping a mailbox and editing the allowlist ${UI_RW_KEY_TEXT}`)
+            ? uiLocked('Outgoing spam controls are unavailable', i18n.th('Stopping a mailbox and editing the allowlist requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))
             : uiLocked('Outgoing spam controls are unavailable', 'Turn on Outgoing spam above to block or re-enable sending and edit the allowlist.', '');
         panel.insertAdjacentHTML('afterbegin', `<div class="ui-list-note ui-flush">${note}</div>`);
     }

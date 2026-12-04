@@ -173,7 +173,7 @@ async function openMapEditor(filename) {
                         <p class="ui-mono ui-muted">${escapeHtml(filename)}</p>
                     </div>
                     <div class="ui-rl-tools">
-                        <span id="map-entry-count" class="ui-muted">${uiCountLabel(data.entry_count, 'entry', 'entries')}</span>
+                        <span id="map-entry-count" class="ui-muted">${escapeHtml(uiCountLabel(data.entry_count, 'entry', 'entries'))}</span>
                         <span id="map-validation-status"></span>
                     </div>
                 </div>
@@ -421,7 +421,7 @@ function updateSuppressionSyncLock() {
     const note = document.getElementById('suppression-rw-note');
     if (note) {
         note.innerHTML = locked ? `<div class="ui-list-note ui-flush">${uiLocked('Syncing to Rspamd is locked',
-            `Suppressions are kept here, but sending them to Rspamd so it rejects the mail ${UI_RW_KEY_TEXT}`)}</div>` : '';
+            i18n.th('Suppressions are kept here, but sending them to Rspamd so it rejects the mail requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>` : '';
     }
 }
 

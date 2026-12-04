@@ -68,6 +68,7 @@ test('the blocklist button reads Check all now again after a check', async () =>
 
 test('About does not call a failed version check Up to Date', () => {
     const context = vm.createContext({});
+    vm.runInContext(fs.readFileSync(path.join(root, 'frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(slice(utils, 'function uiTag(', 'function uiDirectionTag'), context);
     vm.runInContext(slice(utils, 'function escapeHtml(', '\n}\n') + '\n}', context);
     vm.runInContext(slice(settingsJs, 'function renderLatestVersionState', 'function renderUpdateNote'), context);

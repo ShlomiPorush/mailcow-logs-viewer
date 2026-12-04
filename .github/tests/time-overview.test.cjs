@@ -28,6 +28,7 @@ function fakeElement(tag = 'div') {
 
 function load(appTimezone = 'UTC') {
     const context = vm.createContext({ setTimeout, clearTimeout, Math, Number, Date, Intl, appTimezone, document: { createElement: fakeElement } });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(zoneHelpers + '\n' + code, context);
     return context;
 }

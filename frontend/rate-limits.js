@@ -159,7 +159,7 @@ const RATE_LIMIT_RESET_LOCKED = `<button type="button" class="ui-btn ui-btn-sm" 
 function renderRateLimitReadOnlyNotice() {
     const data = rateLimitConfigData || {};
     if (data.rw_key_configured !== false || !userCan('mailboxes', 'write')) return '';
-    return `<div class="ui-list-note">${uiLocked('Editing rate limits is locked', `Editing ${UI_RW_KEY_TEXT}`)}</div>`;
+    return `<div class="ui-list-note">${uiLocked('Editing rate limits is locked', i18n.th('Editing requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
 }
 
 
@@ -301,7 +301,7 @@ function renderRateLimitSendersCard() {
         senders.length === 0 || detailMode ? '' : `
             <input type="text" value="${escapeHtml(rateLimitSenderSearch)}" placeholder="Search..." aria-label="Search senders"
                 oninput="filterRateLimitSenders(this.value)" class="ui-input ui-rl-search">
-            <span class="ui-count" data-rl-sender-count>${uiCountLabel(senders.length, 'sender', 'senders')}</span>`);
+            <span class="ui-count" data-rl-sender-count>${escapeHtml(uiCountLabel(senders.length, 'sender', 'senders'))}</span>`);
 
     let body;
     if (senders.length === 0) {

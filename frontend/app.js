@@ -463,7 +463,7 @@ function showQuarantineRulesAccess() {
     if (locked) {
         locked.classList.toggle('hidden', mailcowRwConfigured);
         locked.innerHTML = mailcowRwConfigured ? ''
-            : uiLocked('Auto-Rules are locked', `Rules release or delete held messages in mailcow by themselves, so they ${UI_RW_KEY_TEXT}`);
+            : uiLocked('Auto-Rules are locked', i18n.th('Rules release or delete held messages in mailcow by themselves, so they requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()));
     }
     return mailcowRwConfigured;
 }
@@ -1682,7 +1682,7 @@ function renderNetfilterData(data) {
     }
 
     const mayBan = mailcowRwConfigured && userCan('security', 'write');
-    const lockedNote = mailcowRwConfigured || !userCan('security', 'write') ? '' : `<div class="ui-list-note">${uiLocked('Ban and Unban are locked', `Banning or unbanning an IP from this list ${UI_RW_KEY_TEXT}`)}</div>`;
+    const lockedNote = mailcowRwConfigured || !userCan('security', 'write') ? '' : `<div class="ui-list-note">${uiLocked('Ban and Unban are locked', i18n.th('Banning or unbanning an IP from this list requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
 
     const tabCount = document.getElementById('security-tab-n-events');
     if (tabCount) {
@@ -3685,7 +3685,7 @@ function drawQueueRows() {
     const mayAct = userCan('outbound', 'write');
     const canAct = mailcowRwConfigured && mayAct;
 
-    const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked('Queue actions are locked', `Retry, hold, release, delete and flush ${UI_RW_KEY_TEXT}`)}</div>`;
+    const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked('Queue actions are locked', i18n.th('Retry, hold, release, delete and flush requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
     const cols = canAct
         ? '--ui-cols: 20px minmax(200px, 1.6fr) 84px minmax(240px, 2.8fr) 70px 318px; --ui-table-min: 1000px'
         : '--ui-cols: minmax(200px, 1.6fr) 84px minmax(240px, 2.8fr) 70px 104px; --ui-table-min: 740px';
@@ -3969,7 +3969,7 @@ function drawQuarantineRows(data) {
     const canAct = mailcowRwConfigured && mayAct;
     const items = data.data;
 
-    const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked('Quarantine actions are locked', `Release, delete, spam learning and the auto-rules ${UI_RW_KEY_TEXT}`)}</div>`;
+    const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked('Quarantine actions are locked', i18n.th('Release, delete, spam learning and the auto-rules requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
     const cols = canAct
         ? '--ui-cols: 20px minmax(200px, 2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) 56px 64px 336px; --ui-table-min: 1080px'
         : '--ui-cols: minmax(200px, 2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) 56px 64px 76px; --ui-table-min: 760px';
@@ -4273,7 +4273,7 @@ function renderQuarantineDetailContent(data, itemId) {
         footer.innerHTML = '';
     } else if (footer) {
         footer.className = 'ui-dialog-foot ui-dialog-foot-note';
-        footer.innerHTML = uiLocked('Quarantine actions are locked', `Release, delete and spam learning ${UI_RW_KEY_TEXT}`);
+        footer.innerHTML = uiLocked('Quarantine actions are locked', i18n.th('Release, delete and spam learning requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()));
     }
 }
 
@@ -5216,7 +5216,7 @@ async function loadStatus() {
             loadStatusAppVersion()
         ]);
         const lastChecked = document.getElementById('status-last-checked');
-        uiAgo(lastChecked, new Date().toISOString(), 'Updated ');
+        uiAgo(lastChecked, new Date().toISOString(), i18n.mark('Updated {0}'));
         renderStatusAttention();
     } catch (error) {
         console.error('Failed to load status:', error);

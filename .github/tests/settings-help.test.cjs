@@ -25,7 +25,7 @@ function uiHelp(...args) {
     const start = utils.indexOf('let uiHelpSeq = 0;');
     const end = utils.indexOf('function uiHelpPlace(');
     const box = { escapeHtml: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
-    vm.runInNewContext(`${utils.slice(start, end)}\nthis.uiHelp = uiHelp;`, box);
+    vm.runInNewContext(`${fs.readFileSync(path.join(frontend, 'i18n.js'), 'utf8')}\n${utils.slice(start, end)}\nthis.uiHelp = uiHelp;`, box);
     return box.uiHelp(...args);
 }
 

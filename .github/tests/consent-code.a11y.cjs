@@ -21,6 +21,9 @@ function page(client, answer) {
         url: 'https://logs.example.com/oauth/consent?request=r1' });
     const w = dom.window;
     w.fetch = async () => ({ ok: true, status: 200, json: async () => answer });
+    const i18nScript = w.document.createElement('script');
+    i18nScript.textContent = fs.readFileSync(path.join(frontend, 'i18n.js'), 'utf8');
+    w.document.head.appendChild(i18nScript);
     const script = w.document.createElement('script');
     script.textContent = fs.readFileSync(path.join(frontend, 'authorize.js'), 'utf8');
     w.document.head.appendChild(script);

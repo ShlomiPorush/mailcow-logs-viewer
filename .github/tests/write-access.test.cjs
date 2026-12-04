@@ -264,6 +264,7 @@ test('the backend routes are read', () => {
 test('Take action in any one alert area is enough for the alert controls, and only then', () => {
     const vm = require('node:vm');
     const context = vm.createContext({ document: { documentElement: { classList: { toggle() {} } } } });
+    vm.runInContext(fs.readFileSync(path.join(FRONTEND, 'i18n.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.join(FRONTEND, 'utils.js'), 'utf8').split('\nfunction uiSaveBar')[0], context);
     const can = (scopes, area, kind = 'write') => vm.runInContext(
         `appAccess.admin = false; appAccess.scopes = new Set(${JSON.stringify(scopes)}); userCan(${JSON.stringify(area)}, ${JSON.stringify(kind)})`, context);
