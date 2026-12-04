@@ -293,7 +293,7 @@ const BYPASSES = {
     'a new write call nobody decided about': ['domains.js', t => t + "\nasync function forgetDomain(name) {\n    await authenticatedFetch(`/api/domains/${name}/check-dns`, { method: 'POST' });\n}\n", 'not in WRITES'],
     'a write function without its guard': ['domains.js', t => t.replace("    if (!uiMayAct('domains')) return;\n", ''), "checkAllDomainsDNS does not start"],
     'a control without data-acts': ['index.html', t => t.replace('onclick="checkAllDomainsDNS()" class="ui-btn ui-btn-primary ui-head-primary" data-acts="domains"', 'onclick="checkAllDomainsDNS()" class="ui-btn ui-btn-primary ui-head-primary"'), 'without data-acts="domains"'],
-    'a control in a template without data-acts': ['spam_filter.js', t => t.replace('title="Delete permanently" data-acts="outbound"', 'title="Delete permanently"'), 'calls deleteSuppression'],
+    'a control in a template without data-acts': ['spam_filter.js', t => t.replace(`title="\${i18n.th('Delete permanently')}" data-acts="outbound"`, `title="\${i18n.th('Delete permanently')}"`), 'calls deleteSuppression'],
 };
 
 for (const [name, [file, edit, expect]] of Object.entries(BYPASSES)) {
