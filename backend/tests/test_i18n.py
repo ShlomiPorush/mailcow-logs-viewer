@@ -34,10 +34,11 @@ def test_only_valid_catalogs_with_a_language_tag_name_are_offered(tmp_path, capl
     write(tmp_path, "nl.json", {"Messages": ""})
     write(tmp_path, "DE-at.json", {"Messages": "Nachrichten"})
     write(tmp_path, "x.json", {"Messages": "x"})
+    write(tmp_path, "sv.json", "[" * 100000)
     catalogs = i18n.load_catalogs(tmp_path)
     assert sorted(catalogs) == ["de", "pt-BR"]
     assert i18n.offered(catalogs) == ["en", "de", "pt-BR"]
-    assert caplog.text.count("is not offered") == 7
+    assert caplog.text.count("is not offered") == 8
 
 
 def test_no_catalog_folder_means_english_only(tmp_path):

@@ -52,7 +52,7 @@ def load_catalogs(directory: Path) -> dict[str, dict]:
             continue
         try:
             catalog = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, RecursionError) as error:
             logger.warning("Translation %s is not offered: %s", path.name, error)
             continue
         if not isinstance(catalog, dict) or not all(_valid_value(v) for v in catalog.values()):

@@ -164,7 +164,6 @@ const i18n = (() => {
         tn,
         page,
         menus,
-        languages,
         markup: html => new Markup(html),
         mark: text => text,
     };

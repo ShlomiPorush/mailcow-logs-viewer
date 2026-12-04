@@ -226,7 +226,7 @@ function serialize(catalog) {
     return JSON.stringify(catalog, null, 2) + '\n';
 }
 
-module.exports = { collect, serialize, normalize, KEY_FILE };
+module.exports = { collect, serialize, KEY_FILE };
 
 if (require.main === module) {
     const { catalog, errors } = collect();

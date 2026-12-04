@@ -82,7 +82,7 @@ test('a table in help text does not sort', () => {
 
 const SORTED = (attrs = '') => `<section id="list"><div class="ui-fbar-row"><label class="ui-search"><input id="q" aria-label="Search things"></label></div>
     <div class="ui-table ui-stack" data-sort-at="q" data-sort-name="things" ${attrs}>
-    <div class="ui-tr ui-tr-head"><span data-sort-kind="text">Name</span><span data-sort-kind="number">Count</span><span>Actions</span></div>
+    <div class="ui-tr ui-tr-head"><span data-sort-kind="text">Name</span><span data-sort-key="count" data-sort-kind="number">Count</span><span>Actions</span></div>
     <div class="ui-tr"><span>beta</span><span>2</span><span><button type="button">Edit</button></span></div>
     <div class="ui-tr"><span>gamma</span><span>5</span><span><button type="button">Edit</button></span></div>
     <div class="ui-tr"><span>alpha</span><span>10</span><span><button type="button">Edit</button></span></div>
@@ -142,7 +142,7 @@ test('a header and the Sort button show the same order', () => {
 });
 
 test('a list that arrives in a column\'s order shows it, offers no Default order, and stands out only when changed', () => {
-    const w = page(SORTED('data-sort-default="Count:desc"'));
+    const w = page(SORTED('data-sort-default="count:desc"'));
     w.uiRefreshTableSorts();
     const { button, panel, radio, checked } = sortParts(w);
     assert.equal(button.getAttribute('aria-label'), 'Sort: Count, High to low');
@@ -156,7 +156,7 @@ test('a list that arrives in a column\'s order shows it, offers no Default order
 });
 
 test('a list sorted on the server asks for the column and the order, and a second choice builds on the first before the answer', () => {
-    const w = page(`<section id="srv"><label class="ui-search"><input id="sq" aria-label="Search"></label><div class="ui-table ui-stack" data-sort-handler="sortServer" data-sort-at="sq" data-sort-default="Seen:desc">
+    const w = page(`<section id="srv"><label class="ui-search"><input id="sq" aria-label="Search"></label><div class="ui-table ui-stack" data-sort-handler="sortServer" data-sort-at="sq" data-sort-default="seen:desc">
         <div class="ui-tr ui-tr-head"><span data-sort-key="name" data-sort-kind="text" aria-sort="none">Name</span><span data-sort-key="seen" data-sort-kind="date" aria-sort="descending">Seen</span></div>
         <div class="ui-tr"><span>a</span><span>1</span></div></div></section>`);
     const asked = [];
@@ -275,7 +275,7 @@ test('an age written as a time ago sorts newest first when it says so', () => {
 });
 
 test('a list sorted on the server that does not come back shows the order still on screen again', async () => {
-    const w = page(`<section id="srv"><label class="ui-search"><input id="sq" aria-label="Search"></label><div class="ui-table ui-stack" data-sort-handler="sortServer" data-sort-at="sq" data-sort-default="Sent:desc">
+    const w = page(`<section id="srv"><label class="ui-search"><input id="sq" aria-label="Search"></label><div class="ui-table ui-stack" data-sort-handler="sortServer" data-sort-at="sq" data-sort-default="sent:desc">
         <div class="ui-tr ui-tr-head"><span data-sort-key="name" data-sort-kind="text" aria-sort="none">Name</span><span data-sort-key="sent" data-sort-kind="number" aria-sort="descending">Sent</span></div>
         <div class="ui-tr"><span>a</span><span>1</span></div></div></section>`);
     w.eval('uiSortWait = 30');
@@ -290,8 +290,8 @@ test('a list sorted on the server that does not come back shows the order still 
 });
 
 test('the order a list arrives in comes back exactly, also where its column holds equal values', () => {
-    const w = page(`<section id="q"><p id="qh"></p><div class="ui-table ui-stack" data-sort-at="qh" data-sort-default="Held:desc">
-        <div class="ui-tr ui-tr-head"><span data-sort-kind="text">Message</span><span data-sort-kind="number">Score</span><span data-sort-kind="date">Held</span></div>
+    const w = page(`<section id="q"><p id="qh"></p><div class="ui-table ui-stack" data-sort-at="qh" data-sort-default="held:desc">
+        <div class="ui-tr ui-tr-head"><span data-sort-kind="text">Message</span><span data-sort-kind="number">Score</span><span data-sort-key="held" data-sort-kind="date">Held</span></div>
         <div class="ui-tr"><span>a</span><span data-sort="3">3</span><span data-sort="100">x</span></div>
         <div class="ui-tr"><span>b</span><span data-sort="9">9</span><span data-sort="100">x</span></div>
         <div class="ui-tr"><span>c</span><span data-sort="5">5</span><span data-sort="50">x</span></div></div></section>`);
@@ -318,7 +318,7 @@ test('a row drawn again on its own keeps its place in the list\'s own order', ()
 });
 
 test('two server sorts in a row that both fail go back to the order the rows show', async () => {
-    const w = page(`<section id="srv"><label class="ui-search"><input id="sq" aria-label="Search"></label><div class="ui-table ui-stack" data-sort-handler="sortServer" data-sort-at="sq" data-sort-default="Sent:desc">
+    const w = page(`<section id="srv"><label class="ui-search"><input id="sq" aria-label="Search"></label><div class="ui-table ui-stack" data-sort-handler="sortServer" data-sort-at="sq" data-sort-default="sent:desc">
         <div class="ui-tr ui-tr-head"><span data-sort-key="name" data-sort-kind="text" aria-sort="none">Name</span><span data-sort-key="sent" data-sort-kind="number" aria-sort="descending">Sent</span></div>
         <div class="ui-tr"><span>a</span><span>1</span></div></div></section>`);
     w.eval('uiSortWait = 30');

@@ -1733,7 +1733,7 @@ function uiSortTableFor(key) {
 }
 function uiSortDefault(table, heads) {
     const [label, order] = (table.dataset.sortDefault || '').split(':');
-    const cell = label ? heads.find(h => h.dataset.sortKey === label) || heads.find(h => uiSortLabel(h) === label || uiSortLabel(h) === i18n.t(label)) : null;
+    const cell = label ? heads.find(h => h.dataset.sortKey === label) : null;
     return cell ? { cell, dir: order === 'asc' ? 1 : -1 } : null;
 }
 function uiSortCurrent(table, heads) {

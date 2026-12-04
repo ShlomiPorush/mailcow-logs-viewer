@@ -1037,7 +1037,7 @@ async function loadMailcowVersionStatus() {
         if (data.update_available) {
             window.mailcowUpdateVersion = data.latest_version;
             window.mailcowUpdateName = data.name || '';
-            window.mailcowUpdateChangelog = data.changelog || i18n.t('No changelog available');
+            window.mailcowUpdateChangelog = data.changelog || '';
             if (footerUpdateBadge) footerUpdateBadge.textContent = i18n.t('mailcow {0} available', data.latest_version);
 
             const handleClick = (e) => {
@@ -2598,7 +2598,7 @@ function attentionCheckItems(key, data) {
         if (!data.update_available) return [];
         window.mailcowUpdateVersion = data.latest_version;
         window.mailcowUpdateName = data.name || '';
-        window.mailcowUpdateChangelog = data.changelog || i18n.t('No changelog available');
+        window.mailcowUpdateChangelog = data.changelog || '';
         return [{ tone: 'info', title: i18n.t('mailcow {0} is available', data.latest_version),
             detail: i18n.t('You are running {0}.', data.current_version), action: i18n.t('Read changes'), onclick: 'showMailcowUpdateModal()', popup: true }];
     }
@@ -4001,7 +4001,7 @@ function drawQuarantineRows(data) {
 
     container.innerHTML = `
         ${lockedNote}
-        <div class="ui-table ui-stack" data-sort-at="quarantine-list-summary" data-sort-name="${i18n.th('quarantined messages')}" data-sort-default="Held:desc" style="${cols}">
+        <div class="ui-table ui-stack" data-sort-at="quarantine-list-summary" data-sort-name="${i18n.th('quarantined messages')}" data-sort-default="held:desc" style="${cols}">
         ${!canAct ? '' : `
             <div class="ui-toolbar ui-table-tools">
                 <button onclick="quarantineSelectAll()" id="quarantine-select-all-btn" class="ui-btn ui-btn-sm">${i18n.th('Select All')}</button>
@@ -4015,7 +4015,7 @@ function drawQuarantineRows(data) {
                 <button onclick="quarantineDeleteAll()" id="quarantine-delete-all-btn" class="ui-btn ui-btn-sm ui-btn-danger-solid">${i18n.th('Delete All')}</button>
             </div>
         `}
-            <div class="ui-tr ui-tr-head">${canAct ? '<span></span>' : ''}<span data-sort-kind="text">${i18n.th('Message')}</span><span data-sort-kind="text">${i18n.th('For')}</span><span data-sort-kind="text">${i18n.th('Why')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Score')}</span><span data-sort-kind="date">${i18n.th('Held')}</span><span class="ui-td-end">${i18n.th('Actions')}</span></div>
+            <div class="ui-tr ui-tr-head">${canAct ? '<span></span>' : ''}<span data-sort-kind="text">${i18n.th('Message')}</span><span data-sort-kind="text">${i18n.th('For')}</span><span data-sort-kind="text">${i18n.th('Why')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Score')}</span><span data-sort-key="held" data-sort-kind="date">${i18n.th('Held')}</span><span class="ui-td-end">${i18n.th('Actions')}</span></div>
             ${items.map(item => {
                 const itemId = item.id !== undefined ? item.id : '';
                 const idArg = escapeJsArg(String(itemId));
@@ -5377,7 +5377,7 @@ async function loadStatusSystem() {
         if (versionData && versionData.current_version) {
             window.mailcowUpdateVersion = versionData.latest_version;
             window.mailcowUpdateName = versionData.name || '';
-            window.mailcowUpdateChangelog = versionData.changelog || i18n.t('No changelog available');
+            window.mailcowUpdateChangelog = versionData.changelog || '';
 
             const updateBadge = versionData.update_available
                 ? ` <button onclick="showMailcowUpdateModal()" class="ui-tag ui-tag-info ui-tag-btn">${i18n.th('Update Available')}</button>`
@@ -5401,12 +5401,12 @@ async function loadStatusSystem() {
 }
 
 function showMailcowUpdateModal() {
-    if (window.mailcowUpdateVersion && window.mailcowUpdateChangelog) {
+    if (window.mailcowUpdateVersion) {
         const title = window.mailcowUpdateName
             ? i18n.t('Update Available: {0}', window.mailcowUpdateName)
             : i18n.t('mailcow Update: {0}', window.mailcowUpdateVersion);
 
-        showMarkdownModal(title, window.mailcowUpdateChangelog);
+        showMarkdownModal(title, window.mailcowUpdateChangelog, i18n.t('No changelog available'));
     }
 }
 
