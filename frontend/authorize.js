@@ -210,7 +210,7 @@ async function consentAnswer(allow) {
         const response = await fetch(`/api/agents/consent/${encodeURIComponent(consentRequestId)}`, {
             method: 'POST',
             credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-UI-Language': i18n.lang },
             body: JSON.stringify(payload),
         });
         if (response.status === 401) {
@@ -257,7 +257,7 @@ async function consentLoad() {
         return;
     }
     try {
-        const response = await fetch(`/api/agents/consent/${encodeURIComponent(consentRequestId)}`, { credentials: 'same-origin' });
+        const response = await fetch(`/api/agents/consent/${encodeURIComponent(consentRequestId)}`, { credentials: 'same-origin', headers: { 'X-UI-Language': i18n.lang } });
         if (response.status === 401) {
             await consentToLogin(response);
             return;

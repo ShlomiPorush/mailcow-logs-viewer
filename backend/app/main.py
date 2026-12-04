@@ -359,6 +359,8 @@ app.add_middleware(SameOriginGuardMiddleware)
 
 app.add_middleware(StartupGateMiddleware)
 
+app.add_middleware(i18n.LanguageMiddleware)
+
 
 def configure_cors(application: FastAPI) -> None:
     origins = settings.cors_allowed_origins_list
@@ -608,7 +610,7 @@ async def session_ended_handler(request: Request, exc: user_access.SessionEnded)
 async def not_permitted_handler(request: Request, exc: user_access.NotPermitted):
     if request.url.path.startswith("/api/"):
         return JSONResponse(status_code=403, content={"detail": user_access.NOT_PERMITTED})
-    return agent_oauth.error_page("No permission", "Only an admin can connect agents to this app.", 403)
+    return agent_oauth.error_page(request, i18n.mark("No permission"), i18n.mark("Only an admin can connect agents to this app."), 403)
 
 
 @app.exception_handler(MailcowAPIError)

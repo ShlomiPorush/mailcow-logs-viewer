@@ -253,7 +253,7 @@ function gsJobOff(job) {
 }
 
 function gsJobEvery(text) {
-    if (!/^\d/.test(text)) return text;
+    if (i18n.lang !== 'en' || !/^\d/.test(text)) return text;
     return i18n.t('Every {0}', text.replace(/^1 (second|minute|hour|day)\b/, '$1'));
 }
 
@@ -615,10 +615,13 @@ function gsJobEffect(description) {
 
 async function gsRunJob(job) {
     if (!job || job.off || job.running) return;
-    const effect = gsJobEffect(job.description);
+    const english = i18n.lang === 'en';
+    const effect = english ? gsJobEffect(job.description) : String(job.description || '').trim().replace(/\.$/, '');
     const ok = await showConfirmModal({
         title: i18n.t('Run {0}', job.name),
-        message: effect ? i18n.t('{0} runs once now, outside its schedule, and {1}.', job.name, effect) : i18n.t('{0} runs once now, outside its schedule.', job.name),
+        message: !effect ? i18n.t('{0} runs once now, outside its schedule.', job.name)
+            : english ? i18n.t('{0} runs once now, outside its schedule, and {1}.', job.name, effect)
+            : i18n.t('{0} runs once now, outside its schedule. {1}.', job.name, effect),
         confirmText: i18n.t('Run'),
         focusCancel: true
     });

@@ -7,7 +7,7 @@ from typing import Dict, List, Optional, Set, Any
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from . import leader
+from . import i18n, leader
 from .app_time import UTC, app_tz
 from .config import settings
 from .database import get_db_context
@@ -73,16 +73,16 @@ def load_catchup_state() -> None:
         logger.warning(f"[RAW LOGS] Could not load catch-up state, starting fresh: {e}")
 
 SERVICE_METADATA = {
-    "acme":          {"name": "ACME",         "icon": "lock",     "description": "SSL certificate logs"},
-    "api":           {"name": "API",          "icon": "code",     "description": "API access logs"},
-    "autodiscover":  {"name": "Autodiscover", "icon": "search",   "description": "Auto-configuration logs"},
-    "dovecot":       {"name": "Dovecot",      "icon": "inbox",    "description": "IMAP/POP3 server logs"},
-    "netfilter":     {"name": "Netfilter",    "icon": "shield",   "description": "Firewall/Fail2Ban logs"},
-    "postfix":       {"name": "Postfix",      "icon": "mail",     "description": "Mail transfer agent logs", "has_smart_filters": True},
-    "ratelimited":   {"name": "Ratelimited",  "icon": "clock",    "description": "Rate limiting logs"},
-    "rspamd-history":{"name": "Rspamd",       "icon": "filter",   "description": "Spam filter history"},
-    "sogo":          {"name": "SOGo",         "icon": "calendar",  "description": "Groupware logs"},
-    "watchdog":      {"name": "Watchdog",     "icon": "eye",      "description": "Container monitoring logs"},
+    "acme":          {"name": i18n.mark("ACME"),         "icon": "lock",     "description": i18n.mark("SSL certificate logs")},
+    "api":           {"name": i18n.mark("API"),          "icon": "code",     "description": i18n.mark("API access logs")},
+    "autodiscover":  {"name": i18n.mark("Autodiscover"), "icon": "search",   "description": i18n.mark("Auto-configuration logs")},
+    "dovecot":       {"name": i18n.mark("Dovecot"),      "icon": "inbox",    "description": i18n.mark("IMAP/POP3 server logs")},
+    "netfilter":     {"name": i18n.mark("Netfilter"),    "icon": "shield",   "description": i18n.mark("Firewall/Fail2Ban logs")},
+    "postfix":       {"name": i18n.mark("Postfix"),      "icon": "mail",     "description": i18n.mark("Mail transfer agent logs"), "has_smart_filters": True},
+    "ratelimited":   {"name": i18n.mark("Ratelimited"),  "icon": "clock",    "description": i18n.mark("Rate limiting logs")},
+    "rspamd-history":{"name": i18n.mark("Rspamd"),       "icon": "filter",   "description": i18n.mark("Spam filter history")},
+    "sogo":          {"name": i18n.mark("SOGo"),         "icon": "calendar",  "description": i18n.mark("Groupware logs")},
+    "watchdog":      {"name": i18n.mark("Watchdog"),     "icon": "eye",      "description": i18n.mark("Container monitoring logs")},
 }
 
 raw_logs_job_status = {

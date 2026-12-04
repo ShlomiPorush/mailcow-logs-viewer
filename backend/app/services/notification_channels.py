@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from .. import i18n
 from ..database import get_db_context
 from ..models import NotificationChannel
 
@@ -29,23 +30,23 @@ _MAX_MESSAGE_CHARS = 1900
 ALERT_TYPES: List[Dict] = [
     {
         "id": "security",
-        "label": "Security",
-        "description": "Unusual sending, login attacks, and blocked mailbox sending.",
+        "label": i18n.mark("Security"),
+        "description": i18n.mark("Unusual sending, login attacks, and blocked mailbox sending."),
     },
     {
         "id": "blacklist",
-        "label": "Blocklists",
-        "description": "Sending IPs added to or removed from blocklists.",
+        "label": i18n.mark("Blocklists"),
+        "description": i18n.mark("Sending IPs added to or removed from blocklists."),
     },
     {
         "id": "dns_changes",
-        "label": "DNS record changes",
-        "description": "Changed DNS records, failed DNSSEC validation, or TLSA certificate mismatches.",
+        "label": i18n.mark("DNS record changes"),
+        "description": i18n.mark("Changed DNS records, failed DNSSEC validation, or TLSA certificate mismatches."),
     },
     {
         "id": "dmarc_errors",
-        "label": "Report import errors",
-        "description": "DMARC or TLS reports that could not be imported.",
+        "label": i18n.mark("Report import errors"),
+        "description": i18n.mark("DMARC or TLS reports that could not be imported."),
     },
 ]
 
@@ -63,63 +64,63 @@ def channel_wants(channel_alert_types, alert_type: Optional[str]) -> bool:
 CHANNEL_TYPES: Dict[str, Dict] = {
     "slack": {
         "label": "Slack",
-        "help": "Paste an incoming webhook URL from your Slack workspace.",
+        "help": i18n.mark("Paste an incoming webhook URL from your Slack workspace."),
         "fields": [
-            {"key": "webhook_url", "label": "Incoming webhook URL", "type": "url", "required": True,
+            {"key": "webhook_url", "label": i18n.mark("Incoming webhook URL"), "type": "url", "required": True,
              "secret": True, "placeholder": "https://hooks.slack.com/services/T000/B000/XXXX"},
         ],
     },
     "discord": {
         "label": "Discord",
-        "help": "Paste a webhook URL from Discord > Edit Channel > Integrations > Webhooks.",
+        "help": i18n.mark("Paste a webhook URL from Discord > Edit Channel > Integrations > Webhooks."),
         "fields": [
-            {"key": "webhook_url", "label": "Webhook URL", "type": "url", "required": True,
+            {"key": "webhook_url", "label": i18n.mark("Webhook URL"), "type": "url", "required": True,
              "secret": True, "placeholder": "https://discord.com/api/webhooks/..."},
         ],
     },
     "telegram": {
         "label": "Telegram",
-        "help": "Enter your bot token and the chat ID that should receive alerts. For a direct chat, message your bot first. For a group topic, enter its Topic ID.",
+        "help": i18n.mark("Enter your bot token and the chat ID that should receive alerts. For a direct chat, message your bot first. For a group topic, enter its Topic ID."),
         "fields": [
-            {"key": "bot_token", "label": "Bot token", "type": "text", "required": True,
+            {"key": "bot_token", "label": i18n.mark("Bot token"), "type": "text", "required": True,
              "secret": True, "placeholder": "123456789:AAExample-Token"},
-            {"key": "chat_id", "label": "Chat ID", "type": "text", "required": True,
-             "placeholder": "123456789 or -100123456789 for a group"},
-            {"key": "message_thread_id", "label": "Topic ID", "type": "text", "required": False,
+            {"key": "chat_id", "label": i18n.mark("Chat ID"), "type": "text", "required": True,
+             "placeholder": i18n.mark("123456789 or -100123456789 for a group")},
+            {"key": "message_thread_id", "label": i18n.mark("Topic ID"), "type": "text", "required": False,
              "integer": True, "placeholder": "42",
-             "hint": "Copy the topic link in Telegram and use its last number, for example 42 in t.me/c/1234567890/42."},
+             "hint": i18n.mark("Copy the topic link in Telegram and use its last number, for example 42 in t.me/c/1234567890/42.")},
         ],
     },
     "ntfy": {
         "label": "ntfy",
-        "help": "Use a topic you subscribe to in ntfy.",
+        "help": i18n.mark("Use a topic you subscribe to in ntfy."),
         "fields": [
-            {"key": "server_url", "label": "Server URL", "type": "url", "required": False,
+            {"key": "server_url", "label": i18n.mark("Server URL"), "type": "url", "required": False,
              "default": "https://ntfy.sh", "placeholder": "https://ntfy.sh"},
-            {"key": "topic", "label": "Topic", "type": "text", "required": True,
+            {"key": "topic", "label": i18n.mark("Topic"), "type": "text", "required": True,
              "placeholder": "mailcow-alerts"},
-            {"key": "token", "label": "Access token", "type": "text", "required": False,
-             "secret": True, "placeholder": "Only for protected topics"},
+            {"key": "token", "label": i18n.mark("Access token"), "type": "text", "required": False,
+             "secret": True, "placeholder": i18n.mark("Only for protected topics")},
         ],
     },
     "gotify": {
         "label": "Gotify",
-        "help": "Create an application in your Gotify server and copy its token.",
+        "help": i18n.mark("Create an application in your Gotify server and copy its token."),
         "fields": [
-            {"key": "server_url", "label": "Server URL", "type": "url", "required": True,
+            {"key": "server_url", "label": i18n.mark("Server URL"), "type": "url", "required": True,
              "placeholder": "https://gotify.example.com"},
-            {"key": "app_token", "label": "Application token", "type": "text", "required": True,
+            {"key": "app_token", "label": i18n.mark("Application token"), "type": "text", "required": True,
              "secret": True, "placeholder": "AXxxxxxxxxxxxxx"},
         ],
     },
     "webhook": {
-        "label": "Custom webhook (JSON)",
-        "help": "Use an endpoint that accepts JSON POST requests.",
+        "label": i18n.mark("Custom webhook (JSON)"),
+        "help": i18n.mark("Use an endpoint that accepts JSON POST requests."),
         "fields": [
-            {"key": "url", "label": "Endpoint URL", "type": "url", "required": True,
+            {"key": "url", "label": i18n.mark("Endpoint URL"), "type": "url", "required": True,
              "placeholder": "https://example.com/hook"},
-            {"key": "auth_header", "label": "Authorization header", "type": "text", "required": False,
-             "secret": True, "placeholder": "Bearer <token> (optional)"},
+            {"key": "auth_header", "label": i18n.mark("Authorization header"), "type": "text", "required": False,
+             "secret": True, "placeholder": i18n.mark("Bearer <token> (optional)")},
         ],
     },
 }
@@ -145,18 +146,25 @@ def _readable_url(value: str) -> bool:
     return parsed.scheme.lower() in ("http", "https") and bool(parsed.hostname)
 
 
-def validate_config(channel_type: str, config: Dict) -> Tuple[bool, str]:
-    spec = CHANNEL_TYPES.get(channel_type)
-    if not spec:
-        return False, f"Unknown destination service: {channel_type}. Select a service from the list."
-    for field in spec["fields"]:
+def config_problem(channel_type: str, config: Dict) -> Optional[Tuple[str, str]]:
+    for field in CHANNEL_TYPES[channel_type]["fields"]:
         if field.get("required") and not str(config.get(field["key"], "")).strip():
-            return False, f"Enter {field['label']}."
+            return i18n.mark("Enter {0}."), field["label"]
         value = str(config.get(field["key"]) or "").strip()
         if field.get("type") == "url" and value and not _readable_url(value):
-            return False, f"{field['label']} is not a valid URL. Enter the full address, starting with https://"
+            return i18n.mark("{0} is not a valid URL. Enter the full address, starting with https://"), field["label"]
         if field.get("integer") and value and not (value.isascii() and value.isdigit()):
-            return False, f"{field['label']} must be a whole number, such as 42"
+            return i18n.mark("{0} must be a whole number, such as 42"), field["label"]
+    return None
+
+
+def validate_config(channel_type: str, config: Dict) -> Tuple[bool, str]:
+    if channel_type not in CHANNEL_TYPES:
+        return False, f"Unknown destination service: {channel_type}. Select a service from the list."
+    problem = config_problem(channel_type, config)
+    if problem:
+        message, label = problem
+        return False, message.format(label)
     return True, ""
 
 
@@ -414,8 +422,14 @@ def mask_config(channel_type: str, config: Dict) -> Dict:
     }
 
 
+SECRET_MOVED = i18n.mark("You changed the {0}. Enter the {1} again: "
+                         "a stored secret is only sent to the server it was entered for.")
+
+
 class SecretEndpointChanged(ValueError):
-    pass
+    def __init__(self, endpoint_label: str, secret_label: str):
+        super().__init__(SECRET_MOVED.format(endpoint_label, secret_label))
+        self.labels = (endpoint_label, secret_label)
 
 
 def _endpoint(channel_type: str, key: str, config: Dict) -> str:
@@ -438,8 +452,6 @@ def merge_config(channel_type: str, existing: Dict, incoming: Dict) -> Dict:
         stored = existing.get(key, "")
         if moved and str(stored or "").strip():
             label = next(f["label"] for f in CHANNEL_TYPES[channel_type]["fields"] if f["key"] == key)
-            raise SecretEndpointChanged(
-                f"You changed the {moved[0]['label']}. Enter the {label} again: "
-                f"a stored secret is only sent to the server it was entered for.")
+            raise SecretEndpointChanged(moved[0]['label'], label)
         merged[key] = stored
     return merged

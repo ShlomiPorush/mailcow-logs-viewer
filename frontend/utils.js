@@ -1303,11 +1303,12 @@ function uiConfirmLeave(target, { keep = false } = {}) {
     return uiUnsavedAsking;
 }
 
+const UI_CLOCK_WEEKDAYS = [i18n.mark('Monday'), i18n.mark('Sunday')];
 function jobRunsText(job) {
     return [
         job.interval,
         job.clock ? (job.clock.weekday
-            ? i18n.t('Weekly, {0} at {1} ({2})', job.clock.weekday, formatClockAt(job.clock.hour, job.clock.minute), job.clock.zone)
+            ? i18n.t('Weekly, {0} at {1} ({2})', UI_CLOCK_WEEKDAYS.includes(job.clock.weekday) ? i18n.t(job.clock.weekday) : job.clock.weekday, formatClockAt(job.clock.hour, job.clock.minute), job.clock.zone)
             : i18n.t('Daily at {0} ({1})', formatClockAt(job.clock.hour, job.clock.minute), job.clock.zone)) : job.schedule,
         job.retention ? i18n.t('keeps {0}', job.retention) : '',
         job.max_age ? i18n.t('Max: {0}', job.max_age) : '',

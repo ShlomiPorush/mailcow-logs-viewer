@@ -7,6 +7,8 @@ import threading
 from pathlib import Path
 from typing import FrozenSet, Optional
 
+from .. import i18n
+
 N = 2 ** 15
 R = 8
 P = 1
@@ -15,9 +17,9 @@ SALT_BYTES = 16
 MAXMEM = 64 * 1024 * 1024
 MIN_LENGTH = 8
 MAX_LENGTH = 256
-SHORT_PROBLEM = "Use at least 8 characters."
-LONG_PROBLEM = "Use at most 256 characters."
-COMMON_PROBLEM = "This password is too common. Choose another one."
+SHORT_PROBLEM = i18n.mark("Use at least 8 characters.")
+LONG_PROBLEM = i18n.mark("Use at most 256 characters.")
+COMMON_PROBLEM = i18n.mark("This password is too common. Choose another one.")
 COMMON_FILE = Path(__file__).resolve().parent.parent / "resources" / "ncsc_100k_passwords.txt"
 
 _dummy: Optional[str] = None

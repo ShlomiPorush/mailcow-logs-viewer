@@ -3,6 +3,7 @@ from fastapi.responses import PlainTextResponse
 import httpx
 import logging
 
+from .. import i18n
 from ..api_models import documented
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ ALLOWED_DOCS = {
             responses=documented(None, description="The help page, in Markdown", errors={404: None, 503: None}))
 async def get_documentation(doc_name: str):
     if doc_name not in ALLOWED_DOCS:
-        raise HTTPException(status_code=404, detail="Documentation not found")
+        raise HTTPException(status_code=404, detail=i18n.t("Documentation not found"))
     
     filename = ALLOWED_DOCS[doc_name]
     url = f"{GITHUB_DOCS_BASE_URL}/{filename}"
@@ -47,7 +48,7 @@ async def get_documentation(doc_name: str):
             return response.text
     except httpx.HTTPStatusError as e:
         logger.error(f"Failed to fetch documentation {doc_name}: HTTP {e.response.status_code}")
-        raise HTTPException(status_code=404, detail="Documentation not found")
+        raise HTTPException(status_code=404, detail=i18n.t("Documentation not found"))
     except httpx.RequestError as e:
         logger.error(f"Failed to fetch documentation {doc_name}: {e}")
-        raise HTTPException(status_code=503, detail="Failed to fetch documentation")
+        raise HTTPException(status_code=503, detail=i18n.t("Failed to fetch documentation"))
