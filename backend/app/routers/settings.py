@@ -1231,7 +1231,7 @@ def oauth2_test_result(test_id: str):
     """The outcome of a sign-in test started with POST /api/settings/test/oauth2."""
     test = sign_in_tests.find(test_id)
     if test is None:
-        raise HTTPException(status_code=404, detail=i18n.t("This sign-in test has ended. Start it again."))
+        raise HTTPException(status_code=404, detail="This sign-in test has ended. Start it again.")
     if test.result is None:
         return {"done": False}
     return {"done": True, **{k: v for k, v in test.result.items() if k != "email"}}

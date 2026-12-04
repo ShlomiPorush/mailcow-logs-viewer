@@ -209,6 +209,8 @@ test('the key list refuses Python keys it cannot read exactly', () => {
             'i18n.mark(("Grouped"))',
             'i18n.t(key="Named")',
             'i18n.t ((f"{x}"))',
+            'i18n.t("Total: {0}", (a + b))',
+            'i18n.tn((a + b), "{0} item", "{0} items", a + b)',
         ].join('\n'),
     });
     assert.equal(errors.length, 9, errors.join('\n'));

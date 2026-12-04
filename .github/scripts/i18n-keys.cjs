@@ -186,7 +186,7 @@ function scanPython(file, text, keys, plurals, errors) {
     for (const match of text.matchAll(/\bi18n\.(t|tn|mark)\s*\(/g)) {
         const name = `i18n.${match[1]}`;
         const args = pyCallArguments(text, match.index + match[0].length - 1);
-        const hidden = args.find(arg => /^\(|^\w+\s*=(?!=)/.test(arg.text));
+        const hidden = (match[1] === 'tn' ? args.slice(1, 3) : args.slice(0, 1)).find(arg => /^\(|^\w+\s*=(?!=)/.test(arg.text));
         if (hidden) {
             errors.push(`${file}:${lineOf(text, hidden.at)}: ${name} takes its texts as plain positional arguments, not in brackets or by name`);
             continue;

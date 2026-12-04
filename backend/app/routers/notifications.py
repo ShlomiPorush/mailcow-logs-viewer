@@ -99,7 +99,6 @@ def create_channel(request: ChannelRequest, db: Session = Depends(get_db)):
     """Add a channel."""
     if request.channel_type not in nc.CHANNEL_TYPES:
         raise HTTPException(status_code=422, detail=i18n.t("Unknown destination service: {0}. Select a service from the list.", request.channel_type))
-    # Storing the literal mask would save it as the secret.
     config = {k: ("" if v == nc.MASK else v) for k, v in (request.config or {}).items()}
     _check_config(request.channel_type, config)
     alert_types = _clean_alert_types(request.alert_types)
