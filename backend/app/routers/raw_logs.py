@@ -12,7 +12,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from starlette.concurrency import run_in_threadpool
 
-from .. import user_access
+from .. import i18n, user_access
 from ..agent_access.scopes import READ
 from ..database import get_db_context
 from ..config import settings
@@ -222,7 +222,7 @@ async def get_ws_token(request: Request):
     _cleanup_expired_tokens()
     authority = _admitted_authority(request)
     if authority is None:
-        raise HTTPException(status_code=401, detail="Sign in again to open Live Logs")
+        raise HTTPException(status_code=401, detail=i18n.t("Sign in again to open Live Logs"))
     token = secrets.token_urlsafe(32)
     _ws_tokens[token] = (time.time() + _WS_TOKEN_TTL, authority)
     return {"token": token, "ttl": _WS_TOKEN_TTL}
@@ -334,9 +334,9 @@ def get_services():
         meta = SERVICE_METADATA.get(service_id, {})
         services.append({
             "id": service_id,
-            "name": meta.get("name", service_id.title()),
+            "name": i18n.t(meta["name"]) if "name" in meta else service_id.title(),
             "icon": meta.get("icon", "file"),
-            "description": meta.get("description", ""),
+            "description": i18n.t(meta.get("description", "")),
             "has_smart_filters": meta.get("has_smart_filters", False),
             "log_count": service_counts.get(service_id, 0),
         })
@@ -396,7 +396,7 @@ def get_raw_logs(
     """
     enabled = settings.raw_logs_services_list
     if service not in enabled and service not in ALL_SERVICES:
-        raise HTTPException(status_code=404, detail=f"Service '{service}' not found")
+        raise HTTPException(status_code=404, detail=i18n.t("Service '{0}' not found", service))
 
     try:
         with get_db_context() as db:
@@ -488,67 +488,67 @@ def get_smart_filters(
         "filters": [
             {
                 "id": "postscreen",
-                "label": "Postscreen",
+                "label": i18n.t("Postscreen"),
                 "pattern": "postfix/postscreen",
                 "field": "program",
                 "color": "red",
-                "description": "Postscreen connection filtering"
+                "description": i18n.t("Postscreen connection filtering")
             },
             {
                 "id": "noqueue_reject",
-                "label": "NOQUEUE Reject",
+                "label": i18n.t("NOQUEUE Reject"),
                 "pattern": "NOQUEUE: reject",
                 "field": "message",
                 "color": "orange",
-                "description": "Pre-queue rejections"
+                "description": i18n.t("Pre-queue rejections")
             },
             {
                 "id": "dnsbl",
-                "label": "DNSBL Block",
+                "label": i18n.t("DNSBL Block"),
                 "pattern": "blocked using",
                 "field": "message",
                 "color": "red",
-                "description": "DNS blacklist blocks"
+                "description": i18n.t("DNS blacklist blocks")
             },
             {
                 "id": "pregreet",
-                "label": "Pregreet",
+                "label": i18n.t("Pregreet"),
                 "pattern": "PREGREET",
                 "field": "message",
                 "color": "yellow",
-                "description": "Pregreet protocol violations"
+                "description": i18n.t("Pregreet protocol violations")
             },
             {
                 "id": "sender_restrict",
-                "label": "Sender Restriction",
+                "label": i18n.t("Sender Restriction"),
                 "pattern": "Sender address rejected",
                 "field": "message",
                 "color": "orange",
-                "description": "Sender address restrictions"
+                "description": i18n.t("Sender address restrictions")
             },
             {
                 "id": "recipient_restrict",
-                "label": "Recipient Restriction",
+                "label": i18n.t("Recipient Restriction"),
                 "pattern": "Recipient address rejected",
                 "field": "message",
                 "color": "orange",
-                "description": "Recipient address restrictions"
+                "description": i18n.t("Recipient address restrictions")
             },
             {
                 "id": "relay_restrict",
-                "label": "Relay Denied",
+                "label": i18n.t("Relay Denied"),
                 "pattern": "Relay access denied",
                 "field": "message",
                 "color": "red",
-                "description": "Relay access denied"
+                "description": i18n.t("Relay access denied")
             },
             {
                 "id": "connections",
-                "label": "Connections",
+                "label": i18n.t("Connections"),
                 "pattern": "CONNECT",
                 "field": "message",
                 "color": "blue",
-                "description": "Connection events"
+                "description": i18n.t("Connection events")
             },
         ]
     }

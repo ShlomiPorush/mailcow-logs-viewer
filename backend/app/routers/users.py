@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from .. import i18n
 from ..api_models import Invalid, documented
 from ..api_models import users as m
 from ..database import get_db
@@ -79,7 +80,7 @@ def check_password(body: PasswordCheck):
     """Whether a local user's password would be accepted as it is, by the same rule as adding a
     user or setting a new password, so the dialog can say why before Save. Nothing is stored."""
     problem = passwords.password_problem(body.password)
-    return {"ok": problem is None, "problem": problem}
+    return {"ok": problem is None, "problem": i18n.t(problem) if problem else problem}
 
 
 @router.put("/oauth2-default", responses=documented(m.OAuth2DefaultSaved, errors={409: None, 422: Invalid, 500: None}))

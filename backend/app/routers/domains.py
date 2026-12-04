@@ -21,6 +21,7 @@ from app.utils import format_datetime_for_api
 from app.config import settings
 from app.mailcow_api import mailcow_api
 from app.services.dmarc_parser import is_valid_domain_name
+from .. import i18n
 from ..utils import internal_error
 from app.api_models import documented
 from app.api_models import domains as m
@@ -1802,7 +1803,7 @@ async def get_all_domains_with_dns():
 
 def _require_domain_name(domain: str) -> None:
     if not is_valid_domain_name(domain):
-        raise HTTPException(status_code=400, detail="Invalid domain name")
+        raise HTTPException(status_code=400, detail=i18n.t("Invalid domain name"))
 
 
 def _record_value(check: Optional[Dict[str, Any]]) -> Optional[str]:
@@ -2049,7 +2050,7 @@ async def check_all_domains_dns_manual():
                 checked_count += 1
             except Exception as e:
                 logger.error("DNS check failed for %s: %s", domain_name, e)
-                errors.append(f"{domain_name}: DNS check failed. Check the application logs.")
+                errors.append(i18n.t("{0}: DNS check failed. Check the application logs.", domain_name))
         
         status = 'success' if checked_count == len(names) else 'partial'
         

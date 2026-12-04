@@ -16,8 +16,8 @@ const value = name => vm.runInContext(name, context);
 const server = fs.readFileSync(path.join(root, 'backend/app/services/passwords.py'), 'utf8');
 
 test('the dialog uses the server\'s words and limits', () => {
-    assert.equal(value('USERS_PASSWORD_SHORT'), server.match(/^SHORT_PROBLEM = "([^"]+)"/m)[1]);
-    assert.equal(value('USERS_PASSWORD_LONG'), server.match(/^LONG_PROBLEM = "([^"]+)"/m)[1]);
+    assert.equal(value('USERS_PASSWORD_SHORT'), server.match(/^SHORT_PROBLEM = i18n\.mark\("([^"]+)"\)/m)[1]);
+    assert.equal(value('USERS_PASSWORD_LONG'), server.match(/^LONG_PROBLEM = i18n\.mark\("([^"]+)"\)/m)[1]);
     assert.equal(value('USERS_PASSWORD_SHORT'), 'Use at least 8 characters.');
     assert.match(server, /^MIN_LENGTH = 8$/m);
     assert.match(server, /^MAX_LENGTH = 256$/m);
@@ -80,7 +80,7 @@ test('the username and email: only missing or too long is stopped here, the serv
     for (const ok of ['alice', 'Alice', 'groß', 'ﬁona', 'al ice', 'x'.repeat(64), '\u{1F600}'.repeat(64), ' bob ']) assert.equal(name(ok), '', ok);
     assert.equal(name('x'.repeat(65)), value('USERS_USERNAME_RULE'));
     const store = fs.readFileSync(path.join(root, 'backend/app/services/users_store.py'), 'utf8');
-    assert.ok(store.includes(`return "${value('USERS_USERNAME_RULE')}"`), 'the server\'s words');
+    assert.ok(store.includes(`return i18n.mark("${value('USERS_USERNAME_RULE')}")`), 'the server\'s words');
     assert.equal(email(''), 'Enter the email address.');
     assert.equal(email('  '), 'Enter the email address.');
     assert.equal(email('carol'), '');

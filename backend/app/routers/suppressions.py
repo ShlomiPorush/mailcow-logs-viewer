@@ -6,7 +6,7 @@ import re
 import logging
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Depends, Query, Request, UploadFile, File
-from .. import leader
+from .. import i18n, leader
 from pydantic import BaseModel, field_validator
 from typing import Optional, List, Union
 from sqlalchemy.orm import Session, load_only
@@ -41,12 +41,12 @@ DENYLIST_MAP = "global_rcpt_blacklist.map"
 AUTOMATIC_SOURCES = frozenset({'auto'})
 
 
-SYNC_OFF_TEXT = "Sync with Rspamd is off. Turn it on in Settings to manage suppressions."
+SYNC_OFF_TEXT = i18n.mark("Sync with Rspamd is off. Turn it on in Settings to manage suppressions.")
 
 
 def refuse_while_sync_off() -> None:
     if not rspamd_sync_on():
-        raise HTTPException(status_code=409, detail={"code": "sync_off", "message": SYNC_OFF_TEXT})
+        raise HTTPException(status_code=409, detail={"code": "sync_off", "message": i18n.t(SYNC_OFF_TEXT)})
 
 
 def suppression_allows_regex(source: Optional[str]) -> bool:
@@ -460,7 +460,7 @@ def _create_suppression_worker(body: SuppressionCreateRequest, queued: Optional[
 
         if existing:
             if existing.active:
-                raise HTTPException(status_code=409, detail=f"Address '{body.email}' is already suppressed")
+                raise HTTPException(status_code=409, detail=i18n.t("Address '{0}' is already suppressed", body.email))
             else:
                 existing.active = True
                 existing.reason = body.reason
@@ -482,7 +482,7 @@ def _create_suppression_worker(body: SuppressionCreateRequest, queued: Optional[
                 try:
                     expires_at_val = utc_naive(datetime.fromisoformat(body.expires_at.replace('Z', '+00:00')))
                 except ValueError:
-                    raise HTTPException(status_code=400, detail="Invalid date format for expires_at")
+                    raise HTTPException(status_code=400, detail=i18n.t("Invalid date format for expires_at"))
             else:
                 expires_at_val = datetime.utcnow() + timedelta(days=settings.suppression_base_expiry_days)
 
@@ -515,7 +515,7 @@ def update_suppression(suppression_id: int, body: SuppressionUpdateRequest, db: 
     refuse_while_sync_off()
     suppression = db.query(SpamSuppression).filter(SpamSuppression.id == suppression_id).first()
     if not suppression:
-        raise HTTPException(status_code=404, detail="Suppression not found")
+        raise HTTPException(status_code=404, detail=i18n.t("Suppression not found"))
     
     was = (suppression.active, suppression.notes, suppression.expires_at)
     if body.active is not None:
@@ -532,7 +532,7 @@ def update_suppression(suppression_id: int, body: SuppressionUpdateRequest, db: 
             try:
                 suppression.expires_at = utc_naive(datetime.fromisoformat(body.expires_at.replace('Z', '+00:00')))
             except ValueError:
-                raise HTTPException(status_code=400, detail="Invalid date format for expires_at")
+                raise HTTPException(status_code=400, detail=i18n.t("Invalid date format for expires_at"))
     
     if suppression.active != was[0]:
         add_event(db, suppression, kind='enabled' if suppression.active else 'disabled', outcome='changed',
@@ -564,7 +564,7 @@ def get_suppression_events(suppression_id: int, page: int = Query(1, ge=1), requ
     with_messages = caller_may(request, "messages", READ)
     suppression = db.query(SpamSuppression).filter(SpamSuppression.id == suppression_id).first()
     if not suppression:
-        raise HTTPException(status_code=404, detail="Suppression not found")
+        raise HTTPException(status_code=404, detail=i18n.t("Suppression not found"))
     query = db.query(SuppressionEvent).filter(SuppressionEvent.suppression_id == suppression_id)
     total = query.count()
     events = query.order_by(SuppressionEvent.recorded_at.desc(), SuppressionEvent.id.desc())         .offset((page - 1) * EVENTS_PAGE).limit(EVENTS_PAGE).all()
@@ -606,7 +606,7 @@ def delete_suppression(suppression_id: int, db: Session = Depends(get_db)):
     refuse_while_sync_off()
     suppression = db.query(SpamSuppression).filter(SpamSuppression.id == suppression_id).first()
     if not suppression:
-        raise HTTPException(status_code=404, detail="Suppression not found")
+        raise HTTPException(status_code=404, detail=i18n.t("Suppression not found"))
     
     email = suppression.email
     was_active = suppression.active
@@ -629,7 +629,7 @@ async def import_suppressions(file: UploadFile = File(...)):
     CSV format: email, type (optional), reason (optional), notes (optional)
     """
     if not file.filename.endswith('.csv'):
-        raise HTTPException(status_code=400, detail="File must be a CSV")
+        raise HTTPException(status_code=400, detail=i18n.t("File must be a CSV"))
     
     content = await file.read()
     return await asyncio.to_thread(_import_suppressions_worker, content)
@@ -640,7 +640,7 @@ def _import_suppressions_worker(content: bytes):
         text = content.decode('utf-8-sig')
     except UnicodeDecodeError:
         raise HTTPException(status_code=400,
-                            detail="The file is not UTF-8 text. Save it as CSV UTF-8 and import it again.")
+                            detail=i18n.t("The file is not UTF-8 text. Save it as CSV UTF-8 and import it again."))
     with SessionLocal() as db:
         lock_suppression_rows(db)
         refuse_while_sync_off()
@@ -673,7 +673,7 @@ def _import_suppressions_worker(content: bytes):
                             raise ValueError("Invalid CSV escape metadata")
                         values[field] = restore_csv_text(values.get(field, ''))
                 except ValueError:
-                    errors_list.append(f"Row {row_num}: invalid CSV escape metadata")
+                    errors_list.append(i18n.t("Row {0}: invalid CSV escape metadata", row_num))
                     continue
             email = values.get('email', '').strip().lower()
             entry_type = values.get('type', '').strip()
@@ -687,7 +687,7 @@ def _import_suppressions_worker(content: bytes):
                 notes = notes.strip()
 
             if not email:
-                errors_list.append(f"Row {row_num}: empty email")
+                errors_list.append(i18n.t("Row {0}: empty email", row_num))
                 continue
 
             if email in accepted_emails:
@@ -721,7 +721,7 @@ def _import_suppressions_worker(content: bytes):
                 imported += 1
             except Exception as e:
                 logger.error("Suppression import failed on row %s: %s", row_num, e)
-                errors_list.append(f"Row {row_num}: Import failed. Check the application logs.")
+                errors_list.append(i18n.t("Row {0}: Import failed. Check the application logs.", row_num))
 
         db.commit()
 
@@ -774,9 +774,9 @@ async def manual_sync_to_rspamd(after_change: bool = False):
     if after_change and not rspamd_sync_on():
         return {"success": True, "written": False, "skipped_off": True}
     if not settings.is_rspamd_configured:
-        raise HTTPException(status_code=400, detail="Rspamd password not configured")
+        raise HTTPException(status_code=400, detail=i18n.t("Rspamd password not configured"))
     if not after_change and not mailcow_api.has_rw_key:
-        raise HTTPException(status_code=403, detail="Read-Write API key not configured")
+        raise HTTPException(status_code=403, detail=i18n.t("Read-Write API key not configured"))
 
     try:
         return await asyncio.to_thread(sync_suppressions_worker, after_change)
@@ -825,27 +825,37 @@ def _pull_counts(pulled: dict) -> dict:
 
 class MapUnavailable(Exception):
     REASONS = {
-        "no_rw_key": "Add a read-write API key in Settings > mailcow > Connection.",
-        "no_password": "Add the Rspamd password in Settings > mailcow > Rspamd.",
-        "no_rw_key_and_password": "Add a read-write API key and the Rspamd password in Settings > mailcow.",
-        "read_failed": "The app could not read the block list in Rspamd. Check the connection and try again.",
-        "map_not_found": "The app could not find the address block list in Rspamd. Check the maps in Rspamd.",
-        "feature_off": "Suppressions are off in Settings > Features.",
-        "import_failed": "Could not load this app's Rspamd blocks. Check the Rspamd connection and try again.",
-        "section_missing": "This app's part of the Rspamd block list is missing. No blocks were changed.",
-        "section_unclear": ("The lines that mark this app's part of the Rspamd block list are missing or repeated. "
-                            "Fix those lines in mailcow before trying again."),
-        "map_changed": "The block list in Rspamd changed during sync. Try again.",
-        "connection_changed": "The mailcow or Rspamd connection changed while syncing. Try again.",
-        "sync_off": "Sync with Rspamd is off. Nothing was read from or written to Rspamd.",
-        "sync_on": "Sync with Rspamd is on again. Nothing was removed from Rspamd.",
-        "transition_changed": "Sync with Rspamd changed in another save. No blocks were removed from Rspamd.",
+        "no_rw_key": i18n.mark("Add a read-write API key in Settings > mailcow > Connection."),
+        "no_password": i18n.mark("Add the Rspamd password in Settings > mailcow > Rspamd."),
+        "no_rw_key_and_password": i18n.mark("Add a read-write API key and the Rspamd password in Settings > mailcow."),
+        "read_failed": i18n.mark("The app could not read the block list in Rspamd. Check the connection and try again."),
+        "map_not_found": i18n.mark("The app could not find the address block list in Rspamd. Check the maps in Rspamd."),
+        "feature_off": i18n.mark("Suppressions are off in Settings > Features."),
+        "import_failed": i18n.mark("Could not load this app's Rspamd blocks. Check the Rspamd connection and try again."),
+        "section_missing": i18n.mark("This app's part of the Rspamd block list is missing. No blocks were changed."),
+        "section_unclear": i18n.mark("The lines that mark this app's part of the Rspamd block list are missing or repeated. "
+                                     "Fix those lines in mailcow before trying again."),
+        "map_changed": i18n.mark("The block list in Rspamd changed during sync. Try again."),
+        "connection_changed": i18n.mark("The mailcow or Rspamd connection changed while syncing. Try again."),
+        "sync_off": i18n.mark("Sync with Rspamd is off. Nothing was read from or written to Rspamd."),
+        "sync_on": i18n.mark("Sync with Rspamd is on again. Nothing was removed from Rspamd."),
+        "transition_changed": i18n.mark("Sync with Rspamd changed in another save. No blocks were removed from Rspamd."),
     }
 
-    def __init__(self, code: str, detail: str = ""):
+    def __init__(self, code: str, detail: str = "", *values):
         self.code = code
         self.list_changed = None
-        super().__init__(self.REASONS.get(code, detail) if not detail else detail)
+        self.text = self.REASONS.get(code, detail) if not detail else detail
+        self.values = values
+        super().__init__(self.text.format(*values))
+
+    def shown(self) -> str:
+        return i18n.t(self.text, *self.values)
+
+
+def _reason_text(code: Optional[str]) -> Optional[str]:
+    text = MapUnavailable.REASONS.get(code)
+    return i18n.t(text) if text else text
 
 
 def _missing_credentials() -> Optional[str]:
@@ -1011,9 +1021,9 @@ async def _pull_from_rspamd(db: Session, snapshot: dict) -> dict:
             try:
                 value, kind, literal = managed_line_entry(line)
             except ValueError as e:
-                raise MapUnavailable("import_failed", f"A line of the app's Rspamd section cannot be kept as a block: {e}")
+                raise MapUnavailable("import_failed", i18n.mark("A line of the app's Rspamd section cannot be kept as a block: {0}"), e)
             if literal and value.startswith('/'):
-                raise MapUnavailable("import_failed", f"A line of the app's Rspamd section cannot be kept as a block: {line[:60]}")
+                raise MapUnavailable("import_failed", i18n.mark("A line of the app's Rspamd section cannot be kept as a block: {0}"), line[:60])
             key = value if value.startswith('/') else value.lower()
             owner = by_email.get(value) or (by_address.get(key) if not value.startswith('/') else None)
             if owner is None and key in planned:
@@ -1362,14 +1372,14 @@ def _map_error(e: Exception) -> HTTPException:
     changed = getattr(e, 'list_changed', None)
     extra = {"list_changed": changed} if changed else {}
     if isinstance(e, MapUnavailable):
-        return HTTPException(status_code=409, detail={"code": e.code, "message": str(e), **extra})
+        return HTTPException(status_code=409, detail={"code": e.code, "message": e.shown(), **extra})
     if isinstance(e, MapBusyError):
-        return HTTPException(status_code=409, detail={"code": "busy", "message": str(e)})
+        return HTTPException(status_code=409, detail={"code": "busy", "message": i18n.t(str(e))})
     if isinstance(e, MailcowRwKeyError):
-        return HTTPException(status_code=502, detail={"code": "rejected_rw_key", "message": str(e), **extra})
+        return HTTPException(status_code=502, detail={"code": "rejected_rw_key", "message": i18n.t(str(e)), **extra})
     logger.error(f"[SUPPRESSION] Rspamd map change not confirmed: {e}")
     return HTTPException(status_code=502, detail={
-        "code": "not_confirmed", "message": "mailcow did not confirm the change. Check Rspamd before trying again.", **extra})
+        "code": "not_confirmed", "message": i18n.t("mailcow did not confirm the change. Check Rspamd before trying again."), **extra})
 
 
 @router.get("/suppressions/rspamd/state", responses=documented(m.SuppressionRspamdState, errors={422: Invalid, 500: None}))
@@ -1389,7 +1399,7 @@ async def rspamd_state(check_map: bool = False):
     missing = _missing_credentials()
     state = {"sync_on": rspamd_sync_on(), "active_count": active, "list_count": rows, "pending_count": pending,
              "writable": missing is None, "readable": False, "managed_count": None, "reason": missing,
-             "reason_text": MapUnavailable.REASONS.get(missing)}
+             "reason_text": _reason_text(missing)}
     if not settings.is_rspamd_configured or not (state["sync_on"] or check_map):
         return state
     try:
@@ -1399,7 +1409,7 @@ async def rspamd_state(check_map: bool = False):
     except MapUnavailable as e:
         if not missing or e.code == "section_unclear":
             state["reason"] = e.code
-            state["reason_text"] = MapUnavailable.REASONS.get(e.code, MapUnavailable.REASONS["read_failed"])
+            state["reason_text"] = _reason_text(e.code) or _reason_text("read_failed")
     return state
 
 
@@ -1471,13 +1481,13 @@ def _humanize_timedelta(delta: timedelta) -> str:
     days = delta.days
     if days >= 30:
         months = days // 30
-        return f"{months} month{'s' if months > 1 else ''}"
+        return i18n.tn(months, "{0} month", "{0} months", months)
     elif days >= 1:
-        return f"{days} day{'s' if days > 1 else ''}"
+        return i18n.tn(days, "{0} day", "{0} days", days)
     else:
         hours = delta.seconds // 3600
         if hours >= 1:
-            return f"{hours} hour{'s' if hours > 1 else ''}"
+            return i18n.tn(hours, "{0} hour", "{0} hours", hours)
         else:
             minutes = delta.seconds // 60
-            return f"{minutes} minute{'s' if minutes > 1 else ''}"
+            return i18n.t("{0} minutes", minutes) if minutes > 1 else i18n.t("{0} minute", minutes)

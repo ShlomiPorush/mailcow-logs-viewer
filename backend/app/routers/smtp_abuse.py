@@ -6,6 +6,7 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
+from .. import i18n
 from ..config import settings
 from ..mailcow_api import mailcow_api
 from ..services import smtp_abuse_service as svc
@@ -47,9 +48,9 @@ class WhitelistBulkRequest(BaseModel):
 
 def require_control_access() -> None:
     if not settings.smtp_abuse_enabled:
-        raise HTTPException(status_code=403, detail="Outgoing spam is off. Enable it in Security > Settings > Outgoing spam.")
+        raise HTTPException(status_code=403, detail=i18n.t("Outgoing spam is off. Enable it in Security > Settings > Outgoing spam."))
     if not mailcow_api.has_rw_key:
-        raise HTTPException(status_code=503, detail="Add a read-write API key in Settings > mailcow > Connection.")
+        raise HTTPException(status_code=503, detail=i18n.t("Add a read-write API key in Settings > mailcow > Connection."))
 
 
 @router.get("/status", responses=documented(m.AbuseStatusResponse, errors={422: Invalid, 500: None}))
@@ -143,7 +144,7 @@ def replace_whitelist(request: WhitelistBulkRequest):
     if len(request.emails) > _MAX_WHITELIST_ENTRIES:
         raise HTTPException(
             status_code=422,
-            detail=f"The allowlist holds at most {_MAX_WHITELIST_ENTRIES} addresses. Remove extra entries and try again.",
+            detail=i18n.t("The allowlist holds at most {0} addresses. Remove extra entries and try again.", _MAX_WHITELIST_ENTRIES),
         )
     emails = []
     for value in request.emails:
@@ -151,7 +152,7 @@ def replace_whitelist(request: WhitelistBulkRequest):
         if not email:
             continue
         if not is_valid_email(email):
-            raise HTTPException(status_code=422, detail=f"Invalid mailbox address: {value}. Enter a full address, such as user@example.com.")
+            raise HTTPException(status_code=422, detail=i18n.t("Invalid mailbox address: {0}. Enter a full address, such as user@example.com.", value))
         emails.append(email)
     try:
         active = svc.set_whitelist(emails)
@@ -167,7 +168,7 @@ def remove_whitelist(email: str):
     require_control_access()
     try:
         if not svc.deactivate_whitelist_entry(email):
-            raise HTTPException(status_code=404, detail="This mailbox is no longer on the allowlist. Reload the list.")
+            raise HTTPException(status_code=404, detail=i18n.t("This mailbox is no longer on the allowlist. Reload the list."))
         return {"email": svc.normalize(email), "active": False}
     except HTTPException:
         raise

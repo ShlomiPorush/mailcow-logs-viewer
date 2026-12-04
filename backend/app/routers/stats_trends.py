@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from .. import i18n
 from ..database import get_db
 from ..models import MetricSnapshot
 from ..services.figures import METRICS, metric_on
@@ -32,10 +33,10 @@ def get_trends(
     oldest first, a missing hour left out (a gap). A trend of a feature that is off is not served."""
     wanted = list(dict.fromkeys(n.strip() for n in names.split(",") if n.strip()))
     if not wanted or len(wanted) > MAX_NAMES:
-        raise HTTPException(status_code=422, detail=f"Give 1 to {MAX_NAMES} trend names")
+        raise HTTPException(status_code=422, detail=i18n.t("Give 1 to {0} trend names", MAX_NAMES))
     unknown = [n for n in wanted if n not in METRICS]
     if unknown:
-        raise HTTPException(status_code=422, detail=f"Unknown trend: {unknown[0][:40]}")
+        raise HTTPException(status_code=422, detail=i18n.t("Unknown trend: {0}", unknown[0][:40]))
     served = [n for n in wanted if metric_on(n)]
     try:
         since = datetime.utcnow() - timedelta(days=days)
