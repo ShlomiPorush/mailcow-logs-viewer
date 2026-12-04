@@ -20,6 +20,7 @@ function load() {
         dmarcTone: pct => (pct >= 95 ? 'ok' : pct >= 80 ? 'warn' : 'fail'),
         document: { getElementById: () => null },
     });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(source.slice(start, end), context);
     return context;
 }

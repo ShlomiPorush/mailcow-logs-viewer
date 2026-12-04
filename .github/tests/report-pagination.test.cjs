@@ -226,7 +226,7 @@ test('a search with no matches says so', async () => {
     await debounce();
     h.resolve(1, 1, 200, 0);
     await tick();
-    assert.match(h.content.innerHTML, /No reports match "nothing"/);
+    assert.match(h.content.innerHTML, /No reports match &quot;nothing&quot;/);
     assert.match(h.element('dmarc-reports-total').innerHTML, />0<\/span> matching reports/);
 });
 
@@ -265,7 +265,7 @@ test('a late answer for an earlier search cannot replace the newer one', async (
     await tick();
     h.resolve(1, 1, 200, 5);
     await tick();
-    assert.match(h.content.innerHTML, /No reports match "second"/);
+    assert.match(h.content.innerHTML, /No reports match &quot;second&quot;/);
 });
 
 test('reopening the dialog clears the search', async () => {

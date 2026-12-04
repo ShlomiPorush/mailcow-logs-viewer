@@ -32,7 +32,7 @@ function load(answers) {
         escapeHtml: text => text, uiCountLabel: count => `${count} mailboxes`, responseError: async () => new Error('http'),
         uiKeepRowInView: (list, row, key, draw) => draw(), uiKeepFocus: (list, key, draw) => draw(),
     });
-    vm.runInContext(fs.readFileSync(path.join(frontend, 'mailbox-stats.js'), 'utf8'), context);
+    for (const file of ['i18n.js', 'mailbox-stats.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     context.renderMailboxStatsAccordion = mailboxes => drawn.push(mailboxes);
     context.authenticatedFetch = async url => {
         const key = Object.keys(answers).find(name => url.startsWith(`/api/mailbox-stats/${name}`));

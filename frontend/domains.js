@@ -1,9 +1,9 @@
 const DNS_CHECKS = [['SPF', 'spf'], ['DKIM', 'dkim'], ['DMARC', 'dmarc'], ['DNSSEC', 'dnssec'], ['DANE', 'tlsa'], ['MTA-STS', 'mta_sts']];
 const domainTabs = {};
 const DNS_TAG = {
-    success: ['OK', 'ok'],
-    warning: ['Warning', 'warn'],
-    error: ['Error', 'fail'],
+    success: [i18n.t('OK'), 'ok'],
+    warning: [i18n.t('Warning'), 'warn'],
+    error: [i18n.t('Error'), 'fail'],
 };
 
 let domainsShownJson = null;
@@ -46,9 +46,9 @@ async function loadDomainsNow() {
         console.error('Failed to load domains:', error);
         loading.innerHTML = `
             <div class="ui-empty ui-panel">
-                <p class="ui-text-fail">Failed to load domains</p>
+                <p class="ui-text-fail">${i18n.th('Failed to load domains')}</p>
                 <p>${escapeHtml(uiErrorText(error))}</p>
-                <p><button type="button" class="ui-btn ui-btn-sm" onclick="loadDomains()">Try again</button></p>
+                <p><button type="button" class="ui-btn ui-btn-sm" onclick="loadDomains()">${i18n.th('Try again')}</button></p>
             </div>
         `;
         return false;
@@ -89,11 +89,11 @@ function renderDomainsHead(data) {
     const domains = data.domains || [];
     const dnsCheckInfo = document.getElementById('dns-check-info');
     if (dnsCheckInfo) {
-        const lastCheck = data.last_dns_check ? formatTime(data.last_dns_check) : 'Never';
+        const lastCheck = data.last_dns_check ? formatTime(data.last_dns_check) : i18n.t('Never');
         const lastChecked = document.getElementById('domains-last-checked');
         if (lastChecked) {
             if (data.last_dns_check) uiAgo(lastChecked, data.last_dns_check, i18n.mark('Updated {0}'));
-            else lastChecked.textContent = 'Not checked yet';
+            else lastChecked.textContent = i18n.t('Not checked yet');
         }
     }
 
@@ -102,7 +102,11 @@ function renderDomainsHead(data) {
         const total = data.total || domains.length;
         const inactive = (data.total || 0) - (data.active || 0);
         const issues = domains.filter(domainHasIssues).length;
-        summary.textContent = `${total} ${total === 1 ? 'domain' : 'domains'}${inactive > 0 ? `, ${inactive} inactive` : ''}. ${issues ? `${issues} ${issues === 1 ? 'needs' : 'need'} a DNS change.` : 'DNS looks right.'}`;
+        const counted = inactive > 0
+            ? i18n.tn(total, '{0} domain, {1} inactive.', '{0} domains, {1} inactive.', total, inactive)
+            : i18n.tn(total, '{0} domain.', '{0} domains.', total);
+        const dnsState = issues ? i18n.tn(issues, '{0} needs a DNS change.', '{0} need a DNS change.', issues) : i18n.t('DNS looks right.');
+        summary.textContent = `${counted} ${dnsState}`;
     }
 }
 
@@ -111,7 +115,7 @@ function renderDomains(container, data) {
     renderDomainsHead(data);
 
     if (domains.length === 0) {
-        container.innerHTML = '<p class="ui-empty ui-panel">The domains set up in mailcow show up here.</p>';
+        container.innerHTML = `<p class="ui-empty ui-panel">${i18n.th('The domains set up in mailcow show up here.')}</p>`;
         return;
     }
 
@@ -121,15 +125,15 @@ function renderDomains(container, data) {
             <div class="ui-fbar-row">
             <label class="ui-search">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                <input type="text" id="domain-search-input" placeholder="Search domains..." aria-label="Search domains" oninput="filterDomains()">
+                <input type="text" id="domain-search-input" placeholder="${i18n.th('Search domains...')}" aria-label="${i18n.th('Search domains')}" oninput="filterDomains()">
             </label>
             <label class="ui-check-label">
                 <input type="checkbox" id="filter-issues-only" class="ui-check" onchange="filterDomains()">
-                Show only domains with issues
+                ${i18n.th('Show only domains with issues')}
             </label>
             </div>
         </section>
-        <p class="ui-list-summary"><span id="domain-count-badge" class="ui-count">${escapeHtml(uiCountLabel(domains.length, 'domain', 'domains'))}</span><button type="button" class="ui-clear-filters hidden" onclick="clearDomainFilters()">Clear filters</button></p>
+        <p class="ui-list-summary"><span id="domain-count-badge" class="ui-count">${escapeHtml(uiCountLabel(domains.length, 'domain', 'domains'))}</span><button type="button" class="ui-clear-filters hidden" onclick="clearDomainFilters()">${i18n.th('Clear filters')}</button></p>
         <div id="domains-list" class="ui-table ui-stack ui-domain-table" data-sort-at="domain-search-input" data-sort-name="domains">
             ${renderDomainRows(domains)}
         </div>
@@ -150,7 +154,7 @@ function clearDomainFilters() {
 
 function renderDomainRows(domains, open = new Set()) {
     return `
-        <div class="ui-tr ui-tr-head"><span data-sort-kind="text">Domain</span>${DNS_CHECKS.map(([label]) => `<span data-sort-kind="text">${label}</span>`).join('')}<span class="ui-td-end" data-sort-kind="number">Storage</span></div>
+        <div class="ui-tr ui-tr-head"><span data-sort-kind="text">${i18n.th('Domain')}</span>${DNS_CHECKS.map(([label]) => `<span data-sort-kind="text">${label}</span>`).join('')}<span class="ui-td-end" data-sort-kind="number">${i18n.th('Storage')}</span></div>
         ${domains.map(domain => renderDomainAccordionRow(domain, open.has(domainRowId(domain.domain_name)))).join('')}`;
 }
 
@@ -191,12 +195,12 @@ function filterDomains() {
 
     if (filteredDomains.length === 0) {
         const noResultsMessage = showIssuesOnly && searchTerm === ''
-            ? 'No domains with DNS issues found'
-            : `No domains found matching "${escapeHtml(searchTerm)}"`;
+            ? i18n.th('No domains with DNS issues found')
+            : i18n.th('No domains found matching "{0}"', searchTerm);
         domainsList.innerHTML = `
             <div class="ui-empty">
                 <p><b>${noResultsMessage}</b></p>
-                <p><button onclick="clearDomainFilters()" class="ui-btn ui-btn-sm">Clear filters</button></p>
+                <p><button onclick="clearDomainFilters()" class="ui-btn ui-btn-sm">${i18n.th('Clear filters')}</button></p>
             </div>`;
     } else {
         const opened = domainsOpened(domainsList);
@@ -214,29 +218,29 @@ const DNS_ICON = {
 };
 
 function dnsStatusTag(label, check) {
-    const [text, tone] = DNS_TAG[check.status] || ['Not checked', ''];
+    const [text, tone] = DNS_TAG[check.status] || [i18n.t('Not checked'), ''];
     const result = tone
-        ? `${uiTag(text, tone)}<span class="ui-dns-icon ui-tag-${tone}" role="img" aria-label="${escapeHtml(`${label}: ${text}`)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DNS_ICON[tone]}</svg></span>`
-        : `<span class="ui-muted" role="img" aria-label="${escapeHtml(`${label}: ${text}`)}">-</span>`;
-    return `<span class="ui-td ui-dns-cell" title="${escapeHtml(`${label}: ${check.message || 'Not checked'}`)}"><small class="ui-sec-unit" aria-hidden="true">${label} </small>${result}</span>`;
+        ? `${uiTag(text, tone)}<span class="ui-dns-icon ui-tag-${tone}" role="img" aria-label="${escapeHtml(i18n.t('{0}: {1}', label, text))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DNS_ICON[tone]}</svg></span>`
+        : `<span class="ui-muted" role="img" aria-label="${escapeHtml(i18n.t('{0}: {1}', label, text))}">-</span>`;
+    return `<span class="ui-td ui-dns-cell" title="${escapeHtml(i18n.t('{0}: {1}', label, check.message || i18n.t('Not checked')))}"><small class="ui-sec-unit" aria-hidden="true">${label} </small>${result}</span>`;
 }
 
 function renderDomainDnsSection(domain) {
     const dns = domain.dns_checks || {};
-    const checks = DNS_CHECKS.map(([label, key]) => renderDNSCheck(label, dns[key] || { status: 'unknown', message: 'Not checked' })).join('');
+    const checks = DNS_CHECKS.map(([label, key]) => renderDNSCheck(label, dns[key] || { status: 'unknown', message: i18n.t('Not checked') })).join('');
     return `
         <div class="ui-list-head">
-            <h4 class="ui-md-h">DNS Security Records</h4>
-            <span class="ui-muted ui-head-actions" title="${dns.checked_at ? escapeHtml(formatTime(dns.checked_at)) : ''}">${dns.checked_at ? `Updated ${formatAgo(dns.checked_at)}` : 'Not checked yet'}</span>
+            <h4 class="ui-md-h">${i18n.th('DNS Security Records')}</h4>
+            <span class="ui-muted ui-head-actions" title="${dns.checked_at ? escapeHtml(formatTime(dns.checked_at)) : ''}">${dns.checked_at ? i18n.th('Updated {0}', formatAgo(dns.checked_at)) : i18n.th('Not checked yet')}</span>
             <button data-domain="${escapeHtml(domain.domain_name)}" data-acts="domains"
                 onclick="event.stopPropagation(); checkSingleDomainDNS(this.dataset.domain)"
-                class="ui-btn ui-btn-sm" title="Check DNS for this domain">Check</button>
+                class="ui-btn ui-btn-sm" title="${i18n.th('Check DNS for this domain')}">${i18n.th('Check')}</button>
         </div>
         <div class="ui-dns-grid">${checks}</div>
         ${(domain.alias_domains || []).length ? `
             <div class="ui-subsection">
-                <h4 class="ui-md-h">Alias domains</h4>
-                <p class="ui-muted ui-dns-note">These domains deliver to the same mailboxes and send with their own DNS records</p>
+                <h4 class="ui-md-h">${i18n.th('Alias domains')}</h4>
+                <p class="ui-muted ui-dns-note">${i18n.th('These domains deliver to the same mailboxes and send with their own DNS records')}</p>
                 ${domain.alias_domains.map(ad => renderAliasDomain(ad)).join('')}
             </div>
         ` : ''}`;
@@ -252,27 +256,27 @@ function renderDomainAccordionRow(domain, open = false) {
         <div class="ui-tr ui-domain-row" data-domain-row="${escapeHtml(domain.domain_name)}" data-sort-id="${escapeHtml(domain.domain_name)}" onclick="if (!uiRowHeld(event)) toggleDomainDetails('${escapeJsArg(domainId)}')">
             <div class="ui-td ui-q-who">
                 <div>
-                    <button type="button" class="ui-row-chev" aria-expanded="${open}" aria-controls="${domainId}-details" aria-label="Details of ${escapeHtml(domain.domain_name)}" onclick="event.stopPropagation(); toggleDomainDetails('${escapeJsArg(domainId)}')"><svg id="${domainId}-icon-desktop" class="ui-domain-chevron" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"${open ? ' style="transform: rotate(90deg)"' : ''}><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg></button>
+                    <button type="button" class="ui-row-chev" aria-expanded="${open}" aria-controls="${domainId}-details" aria-label="${i18n.th('Details of {0}', domain.domain_name)}" onclick="event.stopPropagation(); toggleDomainDetails('${escapeJsArg(domainId)}')"><svg id="${domainId}-icon-desktop" class="ui-domain-chevron" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"${open ? ' style="transform: rotate(90deg)"' : ''}><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg></button>
                     ${uiEntity('domain', domain.domain_name)}
-                    ${domain.active ? '' : uiTag('Inactive', '')}
+                    ${domain.active ? '' : uiTag(i18n.t('Inactive'), '')}
                 </div>
-                <small>${escapeHtml(String(domain.mboxes_in_domain))} mailboxes, ${escapeHtml(String(domain.aliases_in_domain))} aliases${issues ? ', needs a DNS change' : ''}</small>
+                <small>${issues ? i18n.th('{0} mailboxes, {1} aliases, needs a DNS change', domain.mboxes_in_domain, domain.aliases_in_domain) : i18n.th('{0} mailboxes, {1} aliases', domain.mboxes_in_domain, domain.aliases_in_domain)}</small>
             </div>
             ${DNS_CHECKS.map(([label, key]) => dnsStatusTag(label, dns[key] || { status: 'unknown' })).join('')}
-            <span class="ui-td ui-td-end ui-domain-storage"><small class="ui-sec-unit">Storage </small>${formatBytes(domain.bytes_total)}</span>
+            <span class="ui-td ui-td-end ui-domain-storage"><small class="ui-sec-unit">${i18n.th('Storage')} </small>${formatBytes(domain.bytes_total)}</span>
             <div id="${domainId}-details" class="ui-domain-details${open ? '' : ' hidden'}" data-tab="${domainTabs[domainId] || 'dns'}" onclick="event.stopPropagation()">
-                <div class="ui-tabs ui-domain-tabs" role="tablist" aria-label="Domain">
-                    ${[['dns', 'DNS checks'], ['info', 'Details']].map(([tab, label]) => `<button type="button" class="modal-tab${(domainTabs[domainId] || 'dns') === tab ? ' active' : ''}" role="tab" aria-selected="${(domainTabs[domainId] || 'dns') === tab}" onclick="domainShowTab('${escapeJsArg(domainId)}', '${tab}')">${label}</button>`).join('')}
+                <div class="ui-tabs ui-domain-tabs" role="tablist" aria-label="${i18n.th('Domain')}">
+                    ${[['dns', i18n.th('DNS checks')], ['info', i18n.th('Details')]].map(([tab, label]) => `<button type="button" class="modal-tab${(domainTabs[domainId] || 'dns') === tab ? ' active' : ''}" role="tab" aria-selected="${(domainTabs[domainId] || 'dns') === tab}" onclick="domainShowTab('${escapeJsArg(domainId)}', '${tab}')">${label}</button>`).join('')}
                 </div>
                 <div class="ui-md-ids">
-                    ${fact('Mailboxes', `${domain.mboxes_in_domain} / ${domain.max_num_mboxes_for_domain}`, `${domain.mboxes_left} available`)}
-                    ${fact('Aliases', `${domain.aliases_in_domain} / ${domain.max_num_aliases_for_domain}`, `${domain.aliases_left} available`)}
-                    ${fact('Storage Used', formatBytes(domain.bytes_total), domain.max_quota_for_domain > 0 ? `${formatBytes(domain.max_quota_for_domain)} max` : 'Unlimited')}
-                    ${fact('Total Messages', Number(domain.msgs_total || 0).toLocaleString())}
-                    ${fact('Created Date', domain.created ? formatDate(domain.created) : 'N/A')}
-                    ${fact('Backup MX', domain.backupmx == 1 ? 'Yes' : 'No')}
-                    ${fact('Relay All Recipients', domain.relay_all_recipients == 1 ? 'Yes' : 'No')}
-                    ${fact('Relay Unknown Only', domain.relay_unknown_only == 1 ? 'Yes' : 'No')}
+                    ${fact(i18n.th('Mailboxes'), `${domain.mboxes_in_domain} / ${domain.max_num_mboxes_for_domain}`, i18n.t('{0} available', domain.mboxes_left))}
+                    ${fact(i18n.th('Aliases'), `${domain.aliases_in_domain} / ${domain.max_num_aliases_for_domain}`, i18n.t('{0} available', domain.aliases_left))}
+                    ${fact(i18n.th('Storage Used'), formatBytes(domain.bytes_total), domain.max_quota_for_domain > 0 ? i18n.t('{0} max', formatBytes(domain.max_quota_for_domain)) : i18n.t('Unlimited'))}
+                    ${fact(i18n.th('Total Messages'), Number(domain.msgs_total || 0).toLocaleString())}
+                    ${fact(i18n.th('Created Date'), domain.created ? formatDate(domain.created) : i18n.t('N/A'))}
+                    ${fact(i18n.th('Backup MX'), domain.backupmx == 1 ? i18n.t('Yes') : i18n.t('No'))}
+                    ${fact(i18n.th('Relay All Recipients'), domain.relay_all_recipients == 1 ? i18n.t('Yes') : i18n.t('No'))}
+                    ${fact(i18n.th('Relay Unknown Only'), domain.relay_unknown_only == 1 ? i18n.t('Yes') : i18n.t('No'))}
                 </div>
                 <div class="ui-dns-section">${renderDomainDnsSection(domain)}</div>
             </div>
@@ -303,12 +307,12 @@ function toggleDomainDetails(domainId) {
 }
 
 function spfIpSourceLabel(source) {
-    if (source === 'configured') return 'Configured';
-    if (source === 'auto-detected') return 'Auto-detected WAN';
-    if (source === 'transport') return 'Transport';
-    if (source === 'relayhost') return 'Relay host';
-    if (source === 'dmarc-history') return 'DMARC history';
-    return source || 'Unknown';
+    if (source === 'configured') return i18n.t('Configured');
+    if (source === 'auto-detected') return i18n.t('Auto-detected WAN');
+    if (source === 'transport') return i18n.t('Transport');
+    if (source === 'relayhost') return i18n.t('Relay host');
+    if (source === 'dmarc-history') return i18n.t('DMARC history');
+    return source || i18n.t('Unknown');
 }
 
 function renderSpfCheckedIps(check) {
@@ -321,13 +325,13 @@ function renderSpfCheckedIps(check) {
                 <code>${uiEntity('ip', entry.ip || '', { mono: true })}</code>
                 <small class="ui-muted">${escapeHtml(spfIpSourceLabel(entry.source))}</small>
             </div>
-            ${entry.authorized ? uiTag('Authorized', 'ok') : uiTag('Not authorized', 'fail')}
+            ${entry.authorized ? uiTag(i18n.t('Authorized'), 'ok') : uiTag(i18n.t('Not authorized'), 'fail')}
         </div>
     `).join('');
 
     return `
         <details class="ui-dns-more" data-testid="spf-checked-ips">
-            <summary>Checked IPs (${checkedIps.length})</summary>
+            <summary>${i18n.th('Checked IPs ({0})', checkedIps.length)}</summary>
             <div class="ui-dns-ips">${rows}</div>
         </details>
     `;
@@ -336,12 +340,12 @@ function renderSpfCheckedIps(check) {
 function renderAliasDomain(aliasDomain) {
     const dns = aliasDomain.dns_checks || {};
     const detailsId = `alias-domain-${aliasDomain.domain_name.replace(/[^a-z0-9]/gi, '-')}`;
-    const checks = DNS_CHECKS.map(([label, key]) => [label, dns[key] || { status: 'unknown', message: 'Not checked yet' }]);
+    const checks = DNS_CHECKS.map(([label, key]) => [label, dns[key] || { status: 'unknown', message: i18n.t('Not checked yet') }]);
 
     return `
         <div class="ui-alias-domain">
             <button type="button" class="ui-alias-head" onclick="document.getElementById('${detailsId}').classList.toggle('hidden')">
-                <span><b>${copyableText(aliasDomain.domain_name)}</b> ${uiTag('alias', 'info')}</span>
+                <span><b>${copyableText(aliasDomain.domain_name)}</b> ${uiTag(i18n.t('alias'), 'info')}</span>
                 <span class="ui-alias-checks">${checks.map(([label, check]) => `<span>${label} ${getAliasStatusIcon(check.status)}</span>`).join('')}</span>
             </button>
             <div id="${detailsId}" class="hidden ui-dns-grid">
@@ -358,18 +362,18 @@ function getAliasStatusIcon(status) {
 
 function renderDNSCheck(type, check) {
     const status = check.status || 'unknown';
-    const [text, tone] = DNS_TAG[status] || ['Not checked', ''];
+    const [text, tone] = DNS_TAG[status] || [i18n.t('Not checked'), ''];
 
     return `
         <div class="ui-dns-card${tone ? ` ui-dns-${tone}` : ''}">
             <div class="ui-dns-card-head"><b>${type}</b>${uiTag(text, tone)}</div>
-            <p class="ui-dns-message">${escapeHtml(check.message || 'No information')}</p>
+            <p class="ui-dns-message">${escapeHtml(check.message || i18n.t('No information'))}</p>
 
             ${check.record || check.actual_record ? `
                 <details class="ui-dns-more">
-                    <summary>View Record</summary>
+                    <summary>${i18n.th('View Record')}</summary>
                     <div class="ui-dns-code">
-                        ${check.dkim_domain ? `<p><span class="ui-muted">Record Name:</span> <code>${copyableText(check.dkim_domain, 'ui-copy-wrap')}</code></p>` : ''}
+                        ${check.dkim_domain ? `<p><span class="ui-muted">${i18n.th('Record Name:')}</span> <code>${copyableText(check.dkim_domain, 'ui-copy-wrap')}</code></p>` : ''}
                         <code>${copyableText(check.record || check.actual_record, 'ui-copy-wrap')}</code>
                     </div>
                 </details>
@@ -391,7 +395,7 @@ function renderDNSCheck(type, check) {
 
             ${check.status === 'error' && check.expected_record ? `
                 <details class="ui-dns-more">
-                    <summary>Expected Value</summary>
+                    <summary>${i18n.th('Expected Value')}</summary>
                     <div class="ui-dns-code"><code>${copyableText(check.expected_record, 'ui-copy-wrap')}</code></div>
                 </details>
             ` : ''}
@@ -404,7 +408,7 @@ let dnsCheckInProgress = false;
 async function checkAllDomainsDNS() {
     if (!uiMayAct('domains')) return;
     if (dnsCheckInProgress) {
-        showToast('DNS check already in progress', 'warning');
+        showToast(i18n.t('DNS check already in progress'), 'warning');
         return;
     }
 
@@ -424,15 +428,15 @@ async function checkAllDomainsDNS() {
         const result = await response.json();
 
         if (result.status === 'success') {
-            showToast(`Checked ${result.domains_checked} domains`, 'success');
+            showToast(i18n.t('Checked {0} domains', result.domains_checked), 'success');
             setTimeout(() => loadDomains(), 1000);
         } else {
-            const why = (result.errors || []).join(' ') || uiApiErrorText(result, result.message || 'No reason was given');
-            showToast(`Not every domain was checked: ${why}`, 'error');
+            const why = (result.errors || []).join(' ') || uiApiErrorText(result, result.message || i18n.t('No reason was given'));
+            showToast(i18n.t('Not every domain was checked: {0}', why), 'error');
         }
     } catch (error) {
         console.error('Failed:', error);
-        showToast(`Failed to check DNS: ${uiErrorText(error)}`, 'error');
+        showToast(i18n.t('Failed to check DNS: {0}', uiErrorText(error)), 'error');
     } finally {
         dnsCheckInProgress = false;
         if (button) {
@@ -444,12 +448,12 @@ async function checkAllDomainsDNS() {
 async function checkSingleDomainDNS(domainName) {
     if (!uiMayAct('domains')) return;
     if (dnsCheckInProgress) {
-        showToast('DNS check already in progress', 'warning');
+        showToast(i18n.t('DNS check already in progress'), 'warning');
         return;
     }
 
     dnsCheckInProgress = true;
-    showToast(`Checking DNS for ${domainName}...`, 'info');
+    showToast(i18n.t('Checking DNS for {0}...', domainName), 'info');
 
     try {
         const response = await authenticatedFetch(`/api/domains/${encodeURIComponent(domainName)}/check-dns`, {
@@ -460,7 +464,7 @@ async function checkSingleDomainDNS(domainName) {
         const result = await response.json();
 
         if (result.status === 'success') {
-            showToast(`DNS checked for ${domainName}`, 'success');
+            showToast(i18n.t('DNS checked for {0}', domainName), 'success');
 
             const domainsResponse = await authenticatedFetch('/api/domains/all');
             const domainsData = domainsResponse.ok ? await domainsResponse.json() : {};
@@ -474,11 +478,11 @@ async function checkSingleDomainDNS(domainName) {
                 if (row) row.outerHTML = renderDomainAccordionRow(updatedDomain, true);
             }
         } else {
-            showToast(`Failed to check DNS for ${domainName}: ${uiApiErrorText(result, result.message || 'No reason was given')}`, 'error');
+            showToast(i18n.t('Failed to check DNS for {0}: {1}', domainName, uiApiErrorText(result, result.message || i18n.t('No reason was given'))), 'error');
         }
     } catch (error) {
         console.error('Failed:', error);
-        showToast(`Failed to check DNS for ${domainName}: ${uiErrorText(error)}`, 'error');
+        showToast(i18n.t('Failed to check DNS for {0}: {1}', domainName, uiErrorText(error)), 'error');
     } finally {
         dnsCheckInProgress = false;
     }
