@@ -121,7 +121,7 @@ function actionErrorText(response, result) {
     if (!response.ok) return uiHttpErrorText(response.status, result);
     const msg = result && result.msg;
     if (mailcowWords(msg)) return msg;
-    return msg ? `mailcow refused it (${[].concat(msg)[0]})` : uiApiErrorText(result, 'No reason was given');
+    return msg ? i18n.t('mailcow refused it ({0})', [].concat(msg)[0]) : uiApiErrorText(result, i18n.t('No reason was given'));
 }
 function mailcowWords(msg) {
     return typeof msg === 'string' && /\s/.test(msg.trim()) ? msg : '';
@@ -132,7 +132,7 @@ async function handleLogout() {
     try {
         const response = await authenticatedFetch('/api/auth/logout', { method: 'POST' });
         if (!response.ok) {
-            showToast('Could not sign out. Try again in a moment.', 'error');
+            showToast(i18n.t('Could not sign out. Try again in a moment.'), 'error');
             return;
         }
     } catch (e) {
@@ -199,18 +199,18 @@ let rwStatusReady = Promise.resolve();
 window.disabledFeatures = [];
 
 const TOGGLEABLE_FEATURES = [
-    { id: 'netfilter', label: 'Security', description: 'Review login attempts, bans, and protection rules.' },
-    { id: 'queue', label: 'Queue', description: 'Outbound > Queue: mail waiting in the Postfix queue' },
-    { id: 'suppressions', label: 'Suppressions', description: 'Outbound > Suppressions: recipients blocked after failed delivery' },
-    { id: 'quarantine', label: 'Quarantine', description: 'Review quarantined messages and manage Auto-Rules.' },
-    { id: 'rspamd', label: 'Rspamd', description: 'The Rspamd maps that allow or block mail, incoming and outgoing' },
-    { id: 'domains', label: 'Domains', description: 'Domain DNS analysis and transports' },
-    { id: 'dmarc', label: 'DMARC & TLS', description: 'Review DMARC and TLS reports.' },
-    { id: 'mailbox-stats', label: 'Mailbox Stats', description: 'Mailbox and alias statistics' },
-    { id: 'rate-limits', label: 'Rate Limits', description: 'Sender rate limit hits and the configured limits' },
-    { id: 'devices', label: 'Devices', description: 'Review devices that sync through ActiveSync.' },
-    { id: 'logs', label: 'Logs', description: 'Raw service log viewer' },
-    { id: 'blacklist', label: 'Blocklists', description: 'Check whether sending IPs are on blocklists.' },
+    { id: 'netfilter', label: i18n.t('Security'), description: i18n.t('Review login attempts, bans, and protection rules.') },
+    { id: 'queue', label: i18n.t('Queue'), description: i18n.t('Outbound > Queue: mail waiting in the Postfix queue') },
+    { id: 'suppressions', label: i18n.t('Suppressions'), description: i18n.t('Outbound > Suppressions: recipients blocked after failed delivery') },
+    { id: 'quarantine', label: i18n.t('Quarantine'), description: i18n.t('Review quarantined messages and manage Auto-Rules.') },
+    { id: 'rspamd', label: 'Rspamd', description: i18n.t('The Rspamd maps that allow or block mail, incoming and outgoing') },
+    { id: 'domains', label: i18n.t('Domains'), description: i18n.t('Domain DNS analysis and transports') },
+    { id: 'dmarc', label: i18n.t('DMARC & TLS'), description: i18n.t('Review DMARC and TLS reports.') },
+    { id: 'mailbox-stats', label: i18n.t('Mailbox Stats'), description: i18n.t('Mailbox and alias statistics') },
+    { id: 'rate-limits', label: i18n.t('Rate Limits'), description: i18n.t('Sender rate limit hits and the configured limits') },
+    { id: 'devices', label: i18n.t('Devices'), description: i18n.t('Review devices that sync through ActiveSync.') },
+    { id: 'logs', label: i18n.t('Logs'), description: i18n.t('Raw service log viewer') },
+    { id: 'blacklist', label: i18n.t('Blocklists'), description: i18n.t('Check whether sending IPs are on blocklists.') },
 ];
 
 function isFeatureDisabled(featureId) {
@@ -281,7 +281,7 @@ function applyPageAccess() {
         line.classList.toggle('hidden', !appAccess.name);
     }
     const logout = document.getElementById('logout-btn');
-    if (logout) logout.title = appAccess.name ? `Logout (${appAccess.name})` : 'Logout';
+    if (logout) logout.title = appAccess.name ? i18n.t('Logout ({0})', appAccess.name) : i18n.t('Logout');
 }
 
 let accessRefreshAt = 0;
@@ -385,7 +385,7 @@ function applyFeatureToggles() {
         if (viewSwitcher) viewSwitcher.style.display = '';
     }
 
-    const mailboxTabLabel = mailboxStatsOff && !rateLimitsOff ? 'Rate Limits' : 'Mailbox Stats';
+    const mailboxTabLabel = mailboxStatsOff && !rateLimitsOff ? i18n.t('Rate Limits') : i18n.t('Mailbox Stats');
     for (const tabId of ['tab-mailbox-stats', 'mobile-tab-mailbox-stats']) {
         const tab = document.getElementById(tabId);
         if (!tab) continue;
@@ -463,7 +463,7 @@ function showQuarantineRulesAccess() {
     if (locked) {
         locked.classList.toggle('hidden', mailcowRwConfigured);
         locked.innerHTML = mailcowRwConfigured ? ''
-            : uiLocked('Auto-Rules are locked', i18n.th('Rules release or delete held messages in mailcow by themselves, so they requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()));
+            : uiLocked(i18n.t('Auto-Rules are locked'), i18n.th('Rules release or delete held messages in mailcow by themselves, so they requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()));
     }
     return mailcowRwConfigured;
 }
@@ -676,7 +676,7 @@ function placeTopbar(route = topbarRoute) {
     topbarMove(document.getElementById('ui-nav-toggle'), brandSlot);
     const crumbs = document.createElement('nav');
     crumbs.className = 'ui-crumbs ui-page-crumbs';
-    crumbs.setAttribute('aria-label', 'You are here');
+    crumbs.setAttribute('aria-label', i18n.t('You are here'));
     title.before(crumbs);
     topbarMove(title, document.getElementById('ui-topbar-title'));
     [...head.children].filter(el => el !== intro).forEach(el => topbarMove(el, document.getElementById('ui-topbar-actions')));
@@ -841,19 +841,19 @@ async function loadNavCounters() {
 
     if (dashboard !== READ_FAILED) {
         const failedLogins = dashboard ? dashboard.failed_logins || 0 : 0;
-        setNavCount('netfilter', failedLogins, false, `${failedLogins} failed logins in the last 24 hours`);
+        setNavCount('netfilter', failedLogins, false, i18n.t('{0} failed logins in the last 24 hours', failedLogins));
     }
     if (queue !== READ_FAILED) {
         const queued = queue && Array.isArray(queue.data) ? queue.data.length : 0;
-        setNavCount('outbound', queued, false, `${queued} messages in the queue`);
+        setNavCount('outbound', queued, false, i18n.t('{0} messages in the queue', queued));
     }
     if (quarantine !== READ_FAILED) {
         const held = quarantine ? (quarantine.total || (quarantine.data || []).length) : 0;
-        setNavCount('quarantine', held, false, `${held} quarantined messages`);
+        setNavCount('quarantine', held, false, i18n.t('{0} quarantined messages', held));
     }
     if (insights !== READ_FAILED) {
         const dmarcActions = serverCheckFound('dmarc', insights).length;
-        setNavCount('dmarc', dmarcActions, false, `${dmarcActions} DMARC insights`);
+        setNavCount('dmarc', dmarcActions, false, i18n.t('{0} DMARC insights', dmarcActions));
     }
 
     const found = {
@@ -862,15 +862,15 @@ async function loadNavCounters() {
         blocklist: serverCheckFound('blocklist', blacklist),
     };
     const problems = [];
-    if (found.connection && found.connection.length) problems.push('not connected to mailcow');
+    if (found.connection && found.connection.length) problems.push(i18n.t('not connected to mailcow'));
     const stopped = found.containers && found.containers.length ? found.containers[0].stopped : 0;
-    if (stopped > 0) problems.push(`${stopped} container${stopped === 1 ? '' : 's'} stopped`);
-    if (found.blocklist && found.blocklist.length) problems.push('listed on a blocklist');
+    if (stopped > 0) problems.push(i18n.tn(stopped, '{0} container stopped', '{0} containers stopped', stopped));
+    if (found.blocklist && found.blocklist.length) problems.push(i18n.t('listed on a blocklist'));
     const unchecked = Object.values(found).includes(null);
     if (problems.length || !unchecked) setNavCount('status', problems.length, true, problems.join(', '));
 
-    const label = problems.length ? `${problems.length} problem${problems.length === 1 ? '' : 's'}`
-        : unchecked ? 'Could not check' : 'No problems';
+    const label = problems.length ? uiCountLabel(problems.length, 'problem', 'problems')
+        : unchecked ? i18n.t('Could not check') : i18n.t('No problems');
     const small = document.getElementById('ui-server-problems');
     if (small) {
         small.textContent = label;
@@ -905,7 +905,7 @@ async function loadMailcowConnectionStatus() {
             if (data.connected) {
                 indicator.classList.remove('text-red-500', 'text-gray-400');
                 indicator.classList.add('text-green-500');
-                indicator.title = 'Connected to mailcow';
+                indicator.title = i18n.t('Connected to mailcow');
                 const svg = indicator.querySelector('svg');
                 if (svg) {
                     svg.innerHTML = '<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>';
@@ -913,7 +913,7 @@ async function loadMailcowConnectionStatus() {
             } else {
                 indicator.classList.remove('text-green-500', 'text-gray-400');
                 indicator.classList.add('text-red-500');
-                indicator.title = 'Not connected to mailcow';
+                indicator.title = i18n.t('Not connected to mailcow');
                 const svg = indicator.querySelector('svg');
                 if (svg) {
                     svg.innerHTML = '<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path>';
@@ -928,7 +928,7 @@ async function loadMailcowConnectionStatus() {
             indicator.classList.remove('hidden');
             indicator.classList.remove('text-green-500', 'text-red-500');
             indicator.classList.add('text-gray-400');
-            indicator.title = 'Connection status unknown';
+            indicator.title = i18n.t('Connection status unknown');
         }
     }
 }
@@ -949,8 +949,8 @@ async function loadAppVersionStatus() {
 
         if (updateBadge && data.update_available) {
             updateBadge.classList.remove('hidden');
-            updateBadge.title = `Update available: v${data.latest_version}`;
-            updateBadge.textContent = `v${data.latest_version} available`;
+            updateBadge.title = i18n.t('Update available: v{0}', data.latest_version);
+            updateBadge.textContent = i18n.t('v{0} available', data.latest_version);
 
             appUpdateInfo = data;
             updateBadge.onclick = (e) => {
@@ -970,7 +970,7 @@ let appUpdateInfo = null;
 
 function showAppUpdateModal() {
     if (!appUpdateInfo) return;
-    showMarkdownModal(`Update: v${appUpdateInfo.latest_version}`, appUpdateInfo.changelog || 'No changelog available');
+    showMarkdownModal(i18n.t('Update: v{0}', appUpdateInfo.latest_version), appUpdateInfo.changelog || i18n.t('No changelog available'));
 }
 
 function showMarkdownModal(title, markdownContent) {
@@ -1037,8 +1037,8 @@ async function loadMailcowVersionStatus() {
         if (data.update_available) {
             window.mailcowUpdateVersion = data.latest_version;
             window.mailcowUpdateName = data.name || '';
-            window.mailcowUpdateChangelog = data.changelog || 'No changelog available';
-            if (footerUpdateBadge) footerUpdateBadge.textContent = `mailcow ${data.latest_version} available`;
+            window.mailcowUpdateChangelog = data.changelog || i18n.t('No changelog available');
+            if (footerUpdateBadge) footerUpdateBadge.textContent = i18n.t('mailcow {0} available', data.latest_version);
 
             const handleClick = (e) => {
                 e.preventDefault();
@@ -1048,13 +1048,13 @@ async function loadMailcowVersionStatus() {
 
             if (updateIcon) {
                 updateIcon.classList.remove('hidden');
-                updateIcon.title = `Update available: ${data.latest_version}`;
+                updateIcon.title = i18n.t('Update available: {0}', data.latest_version);
                 updateIcon.onclick = handleClick;
             }
 
             if (footerUpdateBadge) {
                 footerUpdateBadge.classList.remove('hidden');
-                footerUpdateBadge.title = `Update available: ${data.latest_version}`;
+                footerUpdateBadge.title = i18n.t('Update available: {0}', data.latest_version);
                 footerUpdateBadge.onclick = handleClick;
             }
         } else {
@@ -1300,7 +1300,7 @@ function renderMessagesNew() {
         if (top) list.before(wrap); else list.after(wrap);
     }
     wrap.querySelector('path').setAttribute('d', top ? 'M5 15l7-7 7 7' : 'M19 9l-7 7-7-7');
-    wrap.querySelector('span').textContent = `${count.toLocaleString()} new ${count === 1 ? 'message' : 'messages'}`;
+    wrap.querySelector('span').textContent = i18n.tn(count, '{0} new message', '{0} new messages', count.toLocaleString());
     wrap.hidden = false;
 }
 
@@ -1329,18 +1329,18 @@ function renderMessageRow(msg) {
         <div class="ui-msg-item${tone ? ` ui-msg-${tone}` : ''}" data-key="${escapeHtml(msg.correlation_key || '')}"${msg.message_id ? ` data-mid="${encodeURIComponent(msg.message_id)}"` : ''} onclick="if (!uiRowHeld(event)) viewMessageDetails('${escapeJsArg(msg.correlation_key)}')">
             <div class="ui-msg-l1">
                 <b class="ui-msg-from ui-fit" title="${escapeHtml(msg.sender || '')}">${messageRowAddress(msg.sender)}</b>
-                <button type="button" class="ui-row-open ui-msg-at" aria-label="${msg.first_seen ? `${escapeHtml(formatListTime(msg.first_seen))}, open` : 'Open'} the message: ${escapeHtml(msg.subject || 'No subject')}">${uiTime(msg.first_seen, formatListTime(msg.first_seen), { title: formatTime(msg.first_seen) })}</button>
+                <button type="button" class="ui-row-open ui-msg-at" aria-label="${msg.first_seen ? i18n.th('{0}, open the message: {1}', formatListTime(msg.first_seen), msg.subject || i18n.t('No subject')) : i18n.th('Open the message: {0}', msg.subject || i18n.t('No subject'))}">${uiTime(msg.first_seen, formatListTime(msg.first_seen), { title: formatTime(msg.first_seen) })}</button>
             </div>
-            <div class="ui-msg-to ui-fit" title="${escapeHtml(msg.recipient || '')}"><span class="ui-msg-to-word">to</span> ${messageRowAddress(msg.recipient)}${renderRecipientMore(msg)}</div>
+            <div class="ui-msg-to ui-fit" title="${escapeHtml(msg.recipient || '')}"><span class="ui-msg-to-word">${i18n.th('to')}</span> ${messageRowAddress(msg.recipient)}${renderRecipientMore(msg)}</div>
             <div class="ui-msg-l3">
-                <p class="ui-msg-sub" dir="auto" title="${escapeHtml(msg.subject || 'No subject')}">${escapeHtml(msg.subject || 'No subject')}</p>
-                <span class="ui-msg-tags">${uiCorrelationTag(msg, { folder: true })}${msg.direction ? uiDirectionTag(msg.direction, { short: true }) : ''}${msg.is_spam ? '<span class="ui-tag ui-tag-spam">SPAM</span>' : ''}</span>
+                <p class="ui-msg-sub" dir="auto" title="${escapeHtml(msg.subject || i18n.t('No subject'))}">${escapeHtml(msg.subject || i18n.t('No subject'))}</p>
+                <span class="ui-msg-tags">${uiCorrelationTag(msg, { folder: true })}${msg.direction ? uiDirectionTag(msg.direction, { short: true }) : ''}${msg.is_spam ? `<span class="ui-tag ui-tag-spam">${i18n.th('SPAM')}</span>` : ''}</span>
             </div>
         </div>`;
 }
 
 function messageRowAddress(value) {
-    const html = value ? uiEntity('address', value, { plain: true, fit: true }) : 'Unknown';
+    const html = value ? uiEntity('address', value, { plain: true, fit: true }) : i18n.th('Unknown');
     return html.startsWith('<span class="ui-ent') ? html : `<span class="ui-fit-text">${html}</span>`;
 }
 
@@ -1370,9 +1370,9 @@ function showMessagesFirstPage(container, data) {
     if (!rows.length) {
         container.innerHTML = messagesFiltersOn() ? `
             <div class="ui-empty">
-                <p><b>No messages match these filters</b></p>
-                <p><button onclick="clearMessagesFilters()" class="ui-btn ui-btn-sm">Clear filters</button></p>
-            </div>` : '<p class="ui-empty">No messages yet. Mail that mailcow sends and receives shows up here.</p>';
+                <p><b>${i18n.th('No messages match these filters')}</b></p>
+                <p><button onclick="clearMessagesFilters()" class="ui-btn ui-btn-sm">${i18n.th('Clear filters')}</button></p>
+            </div>` : `<p class="ui-empty">${i18n.th('No messages yet. Mail that mailcow sends and receives shows up here.')}</p>`;
         return;
     }
     renderMessagesList(container, data);
@@ -1431,9 +1431,9 @@ function messagesWithExact(fields) {
 
 function messagesExactParts(x) {
     const parts = [];
-    if (x.address) parts.push(['From or to', x.address]);
-    if (x.domain) parts.push(['From or to', `@${x.domain}`]);
-    if (x.ip) parts.push(['IP', x.ip]);
+    if (x.address) parts.push([i18n.t('From or to'), x.address]);
+    if (x.domain) parts.push([i18n.t('From or to'), `@${x.domain}`]);
+    if (x.ip) parts.push([i18n.t('IP'), x.ip]);
     return parts;
 }
 
@@ -1488,8 +1488,8 @@ function renderMessagesNoId() {
     const link = document.getElementById('messages-noid');
     if (!link) return;
     const n = messagesNoIdCount;
-    link.textContent = messagesNoId ? 'Back to main list' : `+ ${uiCountLabel(n, 'unlinked message', 'unlinked messages')}`;
-    link.title = messagesNoId ? '' : 'Messages without a usable Message-ID could not be linked to their spam scan and are not in this list. Show them';
+    link.textContent = messagesNoId ? i18n.t('Back to main list') : i18n.t('+ {0}', uiCountLabel(n, 'unlinked message', 'unlinked messages'));
+    link.title = messagesNoId ? '' : i18n.t('Messages without a usable Message-ID could not be linked to their spam scan and are not in this list. Show them');
     link.classList.toggle('hidden', !messagesNoId && !n);
 }
 
@@ -1551,8 +1551,8 @@ function renderMessagesSort() {
     }
     const asc = messagesOrder === 'asc';
     button.innerHTML = MESSAGES_ORDER_ICONS[asc ? 'asc' : 'desc'];
-    button.setAttribute('aria-label', `Sort: ${asc ? 'Oldest first' : 'Newest first'}`);
-    button.title = asc ? 'Oldest first. Click for newest first' : 'Newest first. Click for oldest first';
+    button.setAttribute('aria-label', asc ? i18n.t('Sort: Oldest first') : i18n.t('Sort: Newest first'));
+    button.title = asc ? i18n.t('Oldest first. Click for newest first') : i18n.t('Newest first. Click for oldest first');
     button.classList.toggle('is-set', asc);
 }
 document.addEventListener('DOMContentLoaded', renderMessagesSort);
@@ -1563,14 +1563,14 @@ function setMessagesOrder(order) {
 }
 
 function messagesMoreText() {
-    if (messagesPaging.cursor) return 'Loading more...';
-    return messagesPaging.total ? `All ${messagesPaging.total} messages shown` : '';
+    if (messagesPaging.cursor) return i18n.t('Loading more...');
+    return messagesPaging.total ? i18n.t('All {0} messages shown', messagesPaging.total) : '';
 }
 
 function renderMessagesList(container, data) {
     container.innerHTML = `
         <div class="ui-msg-list">${data.data.map(renderMessageRow).join('')}</div>
-        <p id="messages-more" class="ui-msg-more" aria-live="polite">${messagesMoreText()}</p>
+        <p id="messages-more" class="ui-msg-more" aria-live="polite">${escapeHtml(messagesMoreText())}</p>
     `;
     watchMessagesEnd(container);
 }
@@ -1615,7 +1615,7 @@ async function loadMoreMessages(retry = false) {
         if (gen !== messagesGen) return;
         messagesPaging.failed = true;
         const more = document.getElementById('messages-more');
-        if (more) more.innerHTML = `Could not load more messages. <button type="button" class="ui-link-row ui-link" onclick="loadMoreMessages(true)">Try again</button>`;
+        if (more) more.innerHTML = `${i18n.th('Could not load more messages.')} <button type="button" class="ui-link-row ui-link" onclick="loadMoreMessages(true)">${i18n.th('Try again')}</button>`;
     } finally {
         if (gen === messagesGen) messagesPaging.loading = false;
     }
@@ -1654,9 +1654,9 @@ function renderNetfilterData(data) {
     if (!data.data || data.data.length === 0) {
         container.innerHTML = Object.values(currentFilters.netfilter || {}).some(Boolean) ? `
             <div class="ui-empty">
-                <p><b>No events match these filters</b></p>
-                <p><button onclick="clearNetfilterFilters()" class="ui-btn ui-btn-sm">Clear filters</button></p>
-            </div>` : '<p class="ui-empty">No events yet. Fail2ban bans, unbans and warnings show up here.</p>';
+                <p><b>${i18n.th('No events match these filters')}</b></p>
+                <p><button onclick="clearNetfilterFilters()" class="ui-btn ui-btn-sm">${i18n.th('Clear filters')}</button></p>
+            </div>` : `<p class="ui-empty">${i18n.th('No events yet. Fail2ban bans, unbans and warnings show up here.')}</p>`;
         const emptyCount = document.getElementById('security-count');
         if (emptyCount) emptyCount.textContent = uiCountLabel(0, 'event', 'events');
         return;
@@ -1682,7 +1682,7 @@ function renderNetfilterData(data) {
     }
 
     const mayBan = mailcowRwConfigured && userCan('security', 'write');
-    const lockedNote = mailcowRwConfigured || !userCan('security', 'write') ? '' : `<div class="ui-list-note">${uiLocked('Ban and Unban are locked', i18n.th('Banning or unbanning an IP from this list requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
+    const lockedNote = mailcowRwConfigured || !userCan('security', 'write') ? '' : `<div class="ui-list-note">${uiLocked(i18n.t('Ban and Unban are locked'), i18n.th('Banning or unbanning an IP from this list requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
 
     const tabCount = document.getElementById('security-tab-n-events');
     if (tabCount) {
@@ -1693,7 +1693,7 @@ function renderNetfilterData(data) {
     container.innerHTML = `
         ${lockedNote}
         <div class="ui-ev-list">
-            <div class="ui-ev-row ui-ev-head"><span>When</span><span>Address</span><span>Account</span><span>Description</span><span>Action</span><span></span></div>
+            <div class="ui-ev-row ui-ev-head"><span>${i18n.th('When')}</span><span>${i18n.th('Address')}</span><span>${i18n.th('Account')}</span><span>${i18n.th('Description')}</span><span>${i18n.th('Action')}</span><span></span></div>
             ${uniqueLogs.map((log, index) => {
                 const isBan = log.action === 'ban' || log.action === 'banned';
                 const isWarningOrUnban = log.action === 'warning' || log.action === 'unban';
@@ -1711,9 +1711,9 @@ function renderNetfilterData(data) {
                     <span class="ui-ev-desc" title="${escapeHtml(log.message || '')}">${escapeHtml(log.description || log.message || '-')}</span>
                     <span>${uiActionTag(log.action)}</span>
                     <span class="ui-st-acts">
-                        ${showUnban ? `<button data-acts="security" onclick="unbanIP('${escapeJsArg(log.ip)}', this)" class="ui-btn ui-btn-sm" title="Unban ${escapeHtml(log.ip)}">Unban</button>` : ''}
-                        ${showBan ? `<button data-acts="security" onclick="banIP('${escapeJsArg(log.ip)}', this)" class="ui-btn ui-btn-sm ui-btn-danger" title="Put ${escapeHtml(fail2banEntry(log.ip))} on the denylist; it stays until removed">Ban permanently</button>` : ''}
-                        <button type="button" class="ui-icon-btn ui-icon-btn-sm ui-ev-toggle" aria-expanded="false" aria-controls="ev-detail-${index}" title="Show the log line" onclick="toggleEventDetail(this)"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg></button>
+                        ${showUnban ? `<button data-acts="security" onclick="unbanIP('${escapeJsArg(log.ip)}', this)" class="ui-btn ui-btn-sm" title="${i18n.th('Unban {0}', log.ip)}">${i18n.th('Unban')}</button>` : ''}
+                        ${showBan ? `<button data-acts="security" onclick="banIP('${escapeJsArg(log.ip)}', this)" class="ui-btn ui-btn-sm ui-btn-danger" title="${i18n.th('Put {0} on the denylist; it stays until removed', fail2banEntry(log.ip))}">${i18n.th('Ban permanently')}</button>` : ''}
+                        <button type="button" class="ui-icon-btn ui-icon-btn-sm ui-ev-toggle" aria-expanded="false" aria-controls="ev-detail-${index}" title="${i18n.th('Show the log line')}" onclick="toggleEventDetail(this)"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg></button>
                     </span>
                     <div class="ui-ev-detail" id="ev-detail-${index}" hidden>
                         <p class="ui-mono">${escapeHtml(log.message || '-')}</p>
@@ -1746,11 +1746,11 @@ async function unbanIP(ip, btnEl) {
     if (!uiMayAct('security')) return;
     const label = btnEl ? btnEl.textContent : '';
     const ipWithMask = fail2banEntry(ip);
-    if (!await showConfirmModal({ title: 'Unban IP', message: 'Unban ' + ip + '? If it is part of a network ban, the whole network is unbanned.', confirmText: 'Unban', focusCancel: true })) return;
+    if (!await showConfirmModal({ title: i18n.t('Unban IP'), message: i18n.t('Unban {0}? If it is part of a network ban, the whole network is unbanned.', ip), confirmText: i18n.t('Unban'), focusCancel: true })) return;
     try {
         if (btnEl) {
             btnEl.disabled = true;
-            btnEl.textContent = 'Unbanning...';
+            btnEl.textContent = i18n.t('Unbanning...');
         }
         const res = await authenticatedFetch('/api/fail2ban/unban', {
             method: 'POST',
@@ -1760,21 +1760,21 @@ async function unbanIP(ip, btnEl) {
         const result = await uiReadJson(res);
         if (res.ok && result && result.status === 'success') {
             const lifted = result.networks || [ipWithMask];
-            showToast(lifted.map(fail2banBare).join(', ') + ' queued for unbanning', 'success');
+            showToast(i18n.t('{0} queued for unbanning', lifted.map(fail2banBare).join(', ')), 'success');
             if (fail2banActiveBans) fail2banActiveBans = fail2banActiveBans.filter(b => !lifted.includes(b.network) && fail2banBare(b.ip || b.network) !== fail2banBare(ip));
             renderSecurityOverview();
             refreshSecurityAddresses();
             setTimeout(() => { fail2banSettingsLoaded = false; loadFail2BanSettings(); }, 5000);
             smartRefreshNetfilter();
         } else {
-            showToast('Could not unban the IP: ' + actionErrorText(res, result), 'error');
+            showToast(i18n.t('Could not unban the IP: {0}', actionErrorText(res, result)), 'error');
             if (btnEl) {
                 btnEl.disabled = false;
                 btnEl.textContent = label;
             }
         }
     } catch (err) {
-        showToast('Could not unban the IP: ' + uiErrorText(err), 'error');
+        showToast(i18n.t('Could not unban the IP: {0}', uiErrorText(err)), 'error');
         if (btnEl) {
             btnEl.disabled = false;
             btnEl.textContent = label;
@@ -1794,16 +1794,15 @@ async function unbanAllFail2ban(btnEl) {
     if (!uiMayAct('security')) return;
     const n = fail2banLiftable().length;
     if (!n) return;
-    const bans = `${n.toLocaleString()} ban${n === 1 ? '' : 's'}`;
     if (!await showConfirmModal({
-        title: 'Unban all?',
-        message: `Fail2ban lifts its ${bans}, and those addresses can try to sign in again.\nBans by the protection rules and the denylist stay.`,
-        confirmText: `Unban ${n.toLocaleString()}`, isDangerous: true, focusCancel: true,
+        title: i18n.t('Unban all?'),
+        message: `${i18n.tn(n, 'Fail2ban lifts its {0} ban, and those addresses can try to sign in again.', 'Fail2ban lifts its {0} bans, and those addresses can try to sign in again.', n.toLocaleString())}\n${i18n.t('Bans by the protection rules and the denylist stay.')}`,
+        confirmText: i18n.t('Unban {0}', n.toLocaleString()), isDangerous: true, focusCancel: true,
     })) return;
     const label = btnEl ? btnEl.textContent : '';
     if (btnEl) {
         btnEl.disabled = true;
-        btnEl.textContent = 'Unbanning...';
+        btnEl.textContent = i18n.t('Unbanning...');
     }
     let result = {};
     try {
@@ -1815,7 +1814,7 @@ async function unbanAllFail2ban(btnEl) {
     }
     const lifted = result.networks || [];
     if (result.status === 'success') showToast(result.msg, 'success');
-    else showToast('Unban all: ' + result.msg, 'error');
+    else showToast(i18n.t('Unban all: {0}', result.msg), 'error');
     if (lifted.length && fail2banActiveBans) fail2banActiveBans = fail2banActiveBans.filter(b => !lifted.includes(b.network));
     if (btnEl && document.body.contains(btnEl)) {
         btnEl.disabled = false;
@@ -1831,11 +1830,11 @@ async function banIP(ip, btnEl) {
     if (!uiMayAct('security')) return;
     const label = btnEl ? btnEl.textContent : '';
     const ipWithMask = fail2banEntry(ip);
-    if (!await showConfirmModal({ title: 'Ban IP', message: `Add ${ipWithMask} to the Fail2ban denylist? It stays banned until removed.`, confirmText: 'Ban', isDangerous: true, focusCancel: true })) return;
+    if (!await showConfirmModal({ title: i18n.t('Ban IP'), message: i18n.t('Add {0} to the Fail2ban denylist? It stays banned until removed.', ipWithMask), confirmText: i18n.t('Ban'), isDangerous: true, focusCancel: true })) return;
 
     if (btnEl) {
         btnEl.disabled = true;
-        btnEl.innerHTML = '<span class="loading-spinner-sm"></span>Banning...';
+        btnEl.innerHTML = `<span class="loading-spinner-sm"></span>${i18n.th('Banning...')}`;
     }
 
     try {
@@ -1848,21 +1847,21 @@ async function banIP(ip, btnEl) {
         const result = await uiReadJson(response);
 
         if (response.ok && result && result.status === 'success') {
-            showToast(result.already ? result.msg : `IP ${ip} added to the denylist`, 'success');
+            showToast(result.already ? result.msg : i18n.t('IP {0} added to the denylist', ip), 'success');
             fail2banSettingsLoaded = false;
             fail2banActiveBans = null;
             loadFail2BanSettings();
             smartRefreshNetfilter();
             return true;
         } else {
-            showToast('Could not ban the IP: ' + actionErrorText(response, result), 'error');
+            showToast(i18n.t('Could not ban the IP: {0}', actionErrorText(response, result)), 'error');
             if (btnEl) {
                 btnEl.disabled = false;
                 btnEl.textContent = label;
             }
         }
     } catch (err) {
-        showToast('Could not ban the IP: ' + uiErrorText(err), 'error');
+        showToast(i18n.t('Could not ban the IP: {0}', uiErrorText(err)), 'error');
         if (btnEl) {
             btnEl.disabled = false;
             btnEl.textContent = label;
@@ -1874,10 +1873,10 @@ async function allowIP(ip, btnEl) {
     if (!uiMayAct('security')) return;
     const label = btnEl ? btnEl.textContent : '';
     const ipWithMask = fail2banEntry(ip);
-    if (!await showConfirmModal({ title: 'Allow IP', message: `Add ${ipWithMask} to the Fail2ban allowlist? It is exempt from bans unless also on the denylist.`, confirmText: 'Allow', focusCancel: true })) return;
+    if (!await showConfirmModal({ title: i18n.t('Allow IP'), message: i18n.t('Add {0} to the Fail2ban allowlist? It is exempt from bans unless also on the denylist.', ipWithMask), confirmText: i18n.t('Allow'), focusCancel: true })) return;
     if (btnEl) {
         btnEl.disabled = true;
-        btnEl.textContent = 'Allowing...';
+        btnEl.textContent = i18n.t('Allowing...');
     }
     try {
         const res = await authenticatedFetch('/api/fail2ban/allow', {
@@ -1887,15 +1886,15 @@ async function allowIP(ip, btnEl) {
         });
         const result = await uiReadJson(res);
         if (res.ok && result && result.status === 'success') {
-            showToast(result.already ? result.msg : `IP ${ip} added to the allowlist`, 'success');
+            showToast(result.already ? result.msg : i18n.t('IP {0} added to the allowlist', ip), 'success');
             fail2banSettingsLoaded = false;
             fail2banActiveBans = null;
             loadFail2BanSettings();
             return true;
         }
-        showToast('Could not add the IP to the allowlist: ' + actionErrorText(res, result), 'error');
+        showToast(i18n.t('Could not add the IP to the allowlist: {0}', actionErrorText(res, result)), 'error');
     } catch (err) {
-        showToast('Could not add the IP to the allowlist: ' + uiErrorText(err), 'error');
+        showToast(i18n.t('Could not add the IP to the allowlist: {0}', uiErrorText(err)), 'error');
     }
     if (btnEl) {
         btnEl.disabled = false;
@@ -1915,7 +1914,7 @@ async function loadNetfilterCountries() {
         
         const currentValue = select.value;
         
-        select.innerHTML = '<option value="" data-short="All">All Countries</option>';
+        select.innerHTML = `<option value="" data-short="${i18n.th('All')}">${i18n.th('All Countries')}</option>`;
         
         for (const c of countries) {
             const opt = document.createElement('option');
@@ -2079,8 +2078,8 @@ function switchTab(tab, params = {}) {
             tabContent.classList.remove('hidden');
             tabContent.innerHTML = `
                 <div class="ui-disabled-page">
-                    ${uiLocked(`${featureLabel} is disabled`, 'This feature has been turned off by the administrator in Settings → Features.',
-                        `<button onclick="navigateTo('dashboard')" class="ui-btn ui-btn-primary">Go to Dashboard</button>`)}
+                    ${uiLocked(i18n.t('{0} is disabled', featureLabel), i18n.th('This feature has been turned off by the administrator in Settings → Features.'),
+                        `<button onclick="navigateTo('dashboard')" class="ui-btn ui-btn-primary">${i18n.th('Go to Dashboard')}</button>`)}
                 </div>`;
         }
 
@@ -2210,10 +2209,10 @@ function showNoAccessPage(tab) {
     if (page) {
         const landing = landingPage();
         const go = landing && landing !== tab
-            ? `<button type="button" onclick="navigateTo('${landing}')" class="ui-btn ui-btn-primary">Go to ${escapeHtml(TAB_LABELS[landing] || landing)}</button>` : '';
+            ? `<button type="button" onclick="navigateTo('${landing}')" class="ui-btn ui-btn-primary">${i18n.th('Go to {0}', TAB_LABELS[landing] || landing)}</button>` : '';
         page.innerHTML = `
             <div class="ui-disabled-page">
-                ${uiLocked('You do not have permission to view this page.', 'Ask an administrator if you need it.', go)}
+                ${uiLocked(i18n.t('You do not have permission to view this page.'), i18n.th('Ask an administrator if you need it.'), go)}
             </div>`;
         page.classList.remove('hidden');
     }
@@ -2257,8 +2256,8 @@ const ALERT_TYPE_AREAS = {
 };
 const ALERT_ACTIVITY_TYPES = ['volume_spike', 'auth_failure_burst', 'smtp_abuse_block'];
 const ALERT_OPEN_LABELS = {
-    dns_change: 'Open domain', dmarc_import_failed: 'Open fetch history',
-    protection_breach: 'Open Security', protection_ban_failed: 'Open Security',
+    dns_change: i18n.t('Open domain'), dmarc_import_failed: i18n.t('Open fetch history'),
+    protection_breach: i18n.t('Open Security'), protection_ban_failed: i18n.t('Open Security'),
 };
 
 function alertArea(alert) {
@@ -2315,9 +2314,9 @@ function loadDashboardSecurityAlerts({ force = true } = {}) {
 function renderDismissAll(button) {
     if (!button) return;
     const count = dashboardWritableAlertIds.length, n = count.toLocaleString();
-    const words = count === 1 ? ['Dismiss 1', 'alert'] : [`Dismiss all ${n}`, 'alerts'];
-    button.innerHTML = `${words[0]}<span class="ui-attn-wide">&nbsp;${words[1]}</span>`;
-    button.setAttribute('aria-label', words.join(' '));
+    const open = i18n.markup('<span class="ui-attn-wide">&nbsp;'), close = i18n.markup('</span>');
+    button.innerHTML = count === 1 ? i18n.th('Dismiss 1{0}alert{1}', open, close) : i18n.th('Dismiss all {0}{1}alerts{2}', n, open, close);
+    button.setAttribute('aria-label', count === 1 ? i18n.t('Dismiss 1 alert') : i18n.t('Dismiss all {0} alerts', n));
     button.classList.toggle('is-off', !attention.alerts.list.length || !count);
 }
 
@@ -2330,21 +2329,26 @@ function attentionAlertLine(a) {
     const found = detail.match(a.alert_type === 'smtp_abuse_block' ? /\bin (\d+) minutes?\b/ : /\bin the last (\d+) minutes?\b/);
     const minutes = found && Number(found[1]) > 0 ? Number(found[1]) : null;
     const n = value => value.toLocaleString();
-    const period = minutes ? ` in ${n(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}` : '';
-    const messages = c => `${n(c)} ${c === 1 ? 'message' : 'messages'}`;
+    const period = minutes ? uiCountLabel(minutes, 'minute', 'minutes') : '';
     if (a.alert_type === 'volume_spike') {
-        if (count === null) return 'Unusual sending was detected.';
+        if (count === null) return i18n.t('Unusual sending was detected.');
         const usual = num(a.baseline_value);
         const ratio = minutes && Number.isFinite(usual) && usual > 0 ? Math.round((raw * 60 / minutes) / usual) : NaN;
-        return `Sent ${messages(count)}${period}${Number.isFinite(ratio) && ratio > 1 ? `, about ${n(ratio)} times usual` : ''}.`;
+        if (!period) return i18n.tn(count, 'Sent {0} message.', 'Sent {0} messages.', n(count));
+        if (Number.isFinite(ratio) && ratio > 1) {
+            return i18n.tn(count, 'Sent {0} message in {1}, about {2} times usual.', 'Sent {0} messages in {1}, about {2} times usual.', n(count), period, n(ratio));
+        }
+        return i18n.tn(count, 'Sent {0} message in {1}.', 'Sent {0} messages in {1}.', n(count), period);
     }
     if (a.alert_type === 'auth_failure_burst') {
-        if (count === null) return 'Repeated sign-in failures were detected.';
-        return `${n(count)} failed ${count === 1 ? 'sign-in' : 'sign-ins'}${period}.`;
+        if (count === null) return i18n.t('Repeated sign-in failures were detected.');
+        return period ? i18n.tn(count, '{0} failed sign-in in {1}.', '{0} failed sign-ins in {1}.', n(count), period)
+            : i18n.tn(count, '{0} failed sign-in.', '{0} failed sign-ins.', n(count));
     }
     if (a.alert_type === 'smtp_abuse_block') {
-        if (count === null) return 'Sending was stopped by abuse protection.';
-        return `Sending stopped after ${messages(count)}${period}.`;
+        if (count === null) return i18n.t('Sending was stopped by abuse protection.');
+        return period ? i18n.tn(count, 'Sending stopped after {0} message in {1}.', 'Sending stopped after {0} messages in {1}.', n(count), period)
+            : i18n.tn(count, 'Sending stopped after {0} message.', 'Sending stopped after {0} messages.', n(count));
     }
     return '';
 }
@@ -2359,7 +2363,7 @@ function attentionAlertRows(where) {
         const activity = !label && ALERT_ACTIVITY_TYPES.includes(a.alert_type);
         const action = label ? `openStoredAlert(${id}, '${place}')` : activity ? `${first} openAlertActivity(${id})` : '';
         const button = label ? `<button type="button" onclick="openStoredAlert(${id}, '${place}')" class="ui-btn ui-btn-sm">${escapeHtml(label)}</button>`
-            : activity ? `<button type="button" onclick="${first} openAlertActivity(${id})" class="ui-btn ui-btn-sm" title="What happened before and around this alert">Show activity</button>` : '';
+            : activity ? `<button type="button" onclick="${first} openAlertActivity(${id})" class="ui-btn ui-btn-sm" title="${i18n.th('What happened before and around this alert')}">${i18n.th('Show activity')}</button>` : '';
         return `
             <div class="ui-alert${action ? ' ui-alert-go' : ''} ${critical ? 'ui-alert-fail' : 'ui-alert-warn'}" data-key="alert-${id}" data-swipe${action ? ` onclick="if (uiAlertRowClick(event)) { ${action} }"` : ''}>
                 <div class="ui-alert-text">
@@ -2371,7 +2375,7 @@ function attentionAlertRows(where) {
                     <p class="ui-muted">${escapeHtml(formatTime(a.created_at))}</p>
                 </div>
                 ${button && where !== 'bell' ? `<div class="ui-alert-acts">${button}</div>` : ''}
-                <button type="button" onclick="acknowledgeSecurityAlertOnce(${id}, this)" class="ui-icon-btn ui-icon-btn-sm ui-alert-x" title="Dismiss alert" aria-label="Dismiss alert" data-acts="alerts ${alertArea(a)}">${UI_CLOSE_ICON}</button>
+                <button type="button" onclick="acknowledgeSecurityAlertOnce(${id}, this)" class="ui-icon-btn ui-icon-btn-sm ui-alert-x" title="${i18n.th('Dismiss alert')}" aria-label="${i18n.th('Dismiss alert')}" data-acts="alerts ${alertArea(a)}">${UI_CLOSE_ICON}</button>
             </div>`;
     }).join('');
 }
@@ -2401,7 +2405,7 @@ async function showAlertDomain(name) {
     const id = domainRowId(name);
     const details = document.getElementById(`${id}-details`);
     if (!details) {
-        showToast(`${name} is not in the domain list any more.`, 'info');
+        showToast(i18n.t('{0} is not in the domain list any more.', name), 'info');
         return;
     }
     if (details.classList.contains('hidden')) toggleDomainDetails(id);
@@ -2435,8 +2439,8 @@ function attentionStatus() {
 function renderAttentionNote(el, status) {
     if (!el) return;
     const html = status.failed
-        ? 'Some checks could not run. <button type="button" class="ui-link-row ui-link" onclick="attentionRetry()">Try again</button>'
-        : !status.loading && status.total === 0 ? 'Nothing needs attention right now.' : '';
+        ? `${i18n.th('Some checks could not run.')} <button type="button" class="ui-link-row ui-link" onclick="attentionRetry()">${i18n.th('Try again')}</button>`
+        : !status.loading && status.total === 0 ? i18n.th('Nothing needs attention right now.') : '';
     if (el.dataset.shown !== html) {
         el.innerHTML = html;
         el.dataset.shown = html;
@@ -2467,7 +2471,7 @@ function updateAttentionState() {
         const more = document.getElementById('dashboard-attention-more');
         if (!more) return;
         more.classList.toggle('is-off', !overflows);
-        more.textContent = overflows ? `${uiCountLabel(status.total, 'item', 'items')}. Scroll the list for the rest` : ' ';
+        more.textContent = overflows ? i18n.t('{0}. Scroll the list for the rest', uiCountLabel(status.total, 'item', 'items')) :' ';
     });
     updateAttentionBell(status);
 }
@@ -2479,8 +2483,8 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 }
 
 function updateAttentionBell(status = attentionStatus()) {
-    const label = status.total ? `Needs attention, ${uiCountLabel(status.total, 'item', 'items')}`
-        : status.failed ? 'Needs attention, some checks could not run' : 'Needs attention';
+    const label = status.total ? i18n.t('Needs attention, {0}', uiCountLabel(status.total, 'item', 'items'))
+        : status.failed ? i18n.t('Needs attention, some checks could not run') : i18n.t('Needs attention');
     document.querySelectorAll('.ui-bell').forEach(bell => {
         bell.setAttribute('aria-label', label);
         const badge = bell.querySelector('.ui-bell-n');
@@ -2519,15 +2523,15 @@ function attentionDmarcLine(insight, domains) {
     const types = (insight.recommendations || []).map(r => r.type);
     const sources = (insight.new_sources || []).length;
     const rate = insight.pass_rate === null || insight.pass_rate === undefined || insight.pass_rate === '' ? NaN : Number(insight.pass_rate);
-    const fallback = 'Review mail identity checks and protection settings.';
+    const fallback = i18n.t('Review mail identity checks and protection settings.');
     let line;
     if (types.includes('low_pass_rate')) {
         if (!(Number.isFinite(rate) && rate >= 0 && rate <= 100)) return fallback;
-        line = `Only ${Math.round(rate)}% passed mail identity checks.`;
+        line = i18n.t('Only {0}% passed mail identity checks.', Math.round(rate));
     } else if (sources) {
-        line = sources === 1 ? 'Mail from a new source failed identity checks.' : 'Mail from new sources failed identity checks.';
+        line = sources === 1 ? i18n.t('Mail from a new source failed identity checks.') : i18n.t('Mail from new sources failed identity checks.');
     } else if (types.includes('tighten_policy')) {
-        line = 'Reports suggest stronger protection is safe.';
+        line = i18n.t('Reports suggest stronger protection is safe.');
     } else {
         return fallback;
     }
@@ -2540,60 +2544,63 @@ function attentionCheckItems(key, data) {
     const found = serverCheckFound(key, data);
     if (!found || !found.length) return [];
     if (key === 'connection') {
-        const item = { tone: 'fail', title: 'mailcow is not reachable', detail: 'Logs and server data may be out of date.' };
-        return [userIsAdmin() ? { ...item, action: 'Open settings', onclick: "navigateTo('settings')", go: ['settings'] }
-            : { ...item, action: 'Open status', onclick: "navigateTo('status')", go: ['status'] }];
+        const item = { tone: 'fail', title: i18n.t('mailcow is not reachable'), detail: i18n.t('Logs and server data may be out of date.') };
+        return [userIsAdmin() ? { ...item, action: i18n.t('Open settings'), onclick: "navigateTo('settings')", go: ['settings'] }
+            : { ...item, action: i18n.t('Open status'), onclick: "navigateTo('status')", go: ['status'] }];
     }
     if (key === 'blocklist') {
         const listedHosts = (data.hosts || []).filter(h => h.status === 'listed');
         const first = listedHosts[0];
         const title = listedHosts.length > 1
-            ? `${listedHosts.length} of your addresses are on a blocklist`
-            : `${first ? first.hostname : (data.server_ip || 'Your server')} is on a blocklist`;
+            ? i18n.t('{0} of your addresses are on a blocklist', listedHosts.length)
+            : first ? i18n.t('{0} is on a blocklist', first.hostname)
+            : data.server_ip ? i18n.t('{0} is on a blocklist', data.server_ip) : i18n.t('Your server is on a blocklist');
         const whole = v => (v === null || v === undefined || v === '' ? NaN : Number(v));
         const listed = whole(first ? first.listed_count : data.listed_count);
         const checked = whole(first && first.total_blacklists ? first.total_blacklists : data.total_blacklists);
         const counted = listedHosts.length <= 1 && Number.isInteger(listed) && listed >= 0 && Number.isInteger(checked) && checked > 0 && checked >= listed;
-        const detail = counted ? `On ${listed} of ${checked} ${checked === 1 ? 'list' : 'lists'}; some mail may bounce.` : 'Mail to some providers may bounce.';
-        return [{ tone: 'fail', title, detail, action: 'Check listing', onclick: "navigateTo('status')", go: ['status'] }];
+        const detail = counted ? i18n.tn(checked, 'On {0} of {1} list; some mail may bounce.', 'On {0} of {1} lists; some mail may bounce.', listed, checked) : i18n.t('Mail to some providers may bounce.');
+        return [{ tone: 'fail', title, detail, action: i18n.t('Check listing'), onclick: "navigateTo('status')", go: ['status'] }];
     }
     if (key === 'containers') {
         const containers = found[0];
-        return [{ tone: 'fail', title: containers.stopped === 1 ? 'A mailcow container is stopped' : `${containers.stopped} mailcow containers are stopped`,
-            detail: `${containers.running || 0} of ${containers.total || 0} containers are running.`, action: 'Open status', onclick: "navigateTo('status')", go: ['status'] }];
+        return [{ tone: 'fail', title: containers.stopped === 1 ? i18n.t('A mailcow container is stopped') : i18n.t('{0} mailcow containers are stopped', containers.stopped),
+            detail: i18n.t('{0} of {1} containers are running.', containers.running || 0, containers.total || 0), action: i18n.t('Open status'), onclick: "navigateTo('status')", go: ['status'] }];
     }
     if (key === 'fail2ban') {
         const legacy = data.legacy_entries || [];
         if (!legacy.length) return [];
         const first = legacy[0];
         return [{ tone: 'warn',
-            title: legacy.length === 1 ? `A Fail2ban entry ${first.list === 'whitelist' ? 'exempts' : 'blocks'} the whole ${first.network} network` : `${legacy.length} Fail2ban entries cover whole /32 networks`,
-            detail: legacy.length === 1 ? 'Repair this entry in Security > Lists.' : 'Repair these entries in Security > Lists.',
-            action: 'Open lists', onclick: "navigateTo('netfilter', { sub: 'lists' })", go: ['netfilter', { sub: 'lists' }] }];
+            title: legacy.length !== 1 ? i18n.t('{0} Fail2ban entries cover whole /32 networks', legacy.length)
+                : first.list === 'whitelist' ? i18n.t('A Fail2ban entry exempts the whole {0} network', first.network)
+                : i18n.t('A Fail2ban entry blocks the whole {0} network', first.network),
+            detail: legacy.length === 1 ? i18n.t('Repair this entry in Security > Lists.') : i18n.t('Repair these entries in Security > Lists.'),
+            action: i18n.t('Open lists'), onclick: "navigateTo('netfilter', { sub: 'lists' })", go: ['netfilter', { sub: 'lists' }] }];
     }
     if (key === 'suppressions') {
-        const item = { tone: 'warn', title: 'The suppression list is not synced with Rspamd', detail: 'Its changes do not reach Rspamd. Turn on Sync with Rspamd.' };
-        return [userIsAdmin() ? { ...item, action: 'Open settings', onclick: "navigateTo('settings', { sub: 'outbound' })", go: ['settings', { sub: 'outbound' }] }
-            : { ...item, action: 'Open list', onclick: "navigateTo('outbound', { sub: 'suppressions' })", go: ['outbound', { sub: 'suppressions' }] }];
+        const item = { tone: 'warn', title: i18n.t('The suppression list is not synced with Rspamd'), detail: i18n.t('Its changes do not reach Rspamd. Turn on Sync with Rspamd.') };
+        return [userIsAdmin() ? { ...item, action: i18n.t('Open settings'), onclick: "navigateTo('settings', { sub: 'outbound' })", go: ['settings', { sub: 'outbound' }] }
+            : { ...item, action: i18n.t('Open list'), onclick: "navigateTo('outbound', { sub: 'suppressions' })", go: ['outbound', { sub: 'suppressions' }] }];
     }
     if (key === 'dmarc') {
         const dmarc = found;
-        return [{ tone: 'warn', title: dmarc.length === 1 ? `DMARC needs attention for ${dmarc[0].domain}` : `DMARC needs attention for ${dmarc.length} domains`,
-            detail: attentionDmarcLine(dmarc[0], dmarc.length), action: 'Open DMARC', onclick: "navigateTo('dmarc')", go: ['dmarc'] }];
+        return [{ tone: 'warn', title: dmarc.length === 1 ? i18n.t('DMARC needs attention for {0}', dmarc[0].domain) : i18n.t('DMARC needs attention for {0} domains', dmarc.length),
+            detail: attentionDmarcLine(dmarc[0], dmarc.length), action: i18n.t('Open DMARC'), onclick: "navigateTo('dmarc')", go: ['dmarc'] }];
     }
     if (key === 'appVersion') {
         if (!data.update_available) return [];
         appUpdateInfo = data;
-        return [{ tone: 'info', title: `Version ${data.latest_version} is available`,
-            detail: `You are running ${data.current_version}. See what changed before updating.`, action: 'Read changes', onclick: 'showAppUpdateModal()', popup: true }];
+        return [{ tone: 'info', title: i18n.t('Version {0} is available', data.latest_version),
+            detail: i18n.t('You are running {0}. See what changed before updating.', data.current_version), action: i18n.t('Read changes'), onclick: 'showAppUpdateModal()', popup: true }];
     }
     if (key === 'mailcowVersion') {
         if (!data.update_available) return [];
         window.mailcowUpdateVersion = data.latest_version;
         window.mailcowUpdateName = data.name || '';
-        window.mailcowUpdateChangelog = data.changelog || 'No changelog available';
-        return [{ tone: 'info', title: `mailcow ${data.latest_version} is available`,
-            detail: `You are running ${data.current_version}.`, action: 'Read changes', onclick: 'showMailcowUpdateModal()', popup: true }];
+        window.mailcowUpdateChangelog = data.changelog || i18n.t('No changelog available');
+        return [{ tone: 'info', title: i18n.t('mailcow {0} is available', data.latest_version),
+            detail: i18n.t('You are running {0}.', data.current_version), action: i18n.t('Read changes'), onclick: 'showMailcowUpdateModal()', popup: true }];
     }
     return [];
 }
@@ -2676,14 +2683,14 @@ function attnWindowOpen(bell) {
     if (attnWindow && attnWindow.el.isConnected) { attnWindowClose(); return; }
     attnWindow = null;
     const phone = window.matchMedia('(max-width: 760px)').matches;
-    const head = `<h2 id="attn-win-title" class="ui-attn-win-title">Needs attention <span id="attn-win-count" class="ui-count"></span></h2>
+    const head = `<h2 id="attn-win-title" class="ui-attn-win-title">${i18n.th('Needs attention')} <span id="attn-win-count" class="ui-count"></span></h2>
         <button type="button" id="attn-win-dismiss-all" class="ui-btn ui-btn-sm is-off" onclick="acknowledgeAllSecurityAlertsOnce(this)" data-acts="alerts"></button>`;
     const list = `<div id="attn-win-checks"></div><div id="attn-win-alerts" class="hidden"></div><p id="attn-win-state" class="ui-dash-clear hidden"></p>`;
-    const foot = `<div class="ui-attn-win-foot"><button type="button" class="ui-link-row ui-attn-win-go" onclick="attnBellGo(['dashboard'])">Open the Dashboard</button></div>`;
+    const foot = `<div class="ui-attn-win-foot"><button type="button" class="ui-link-row ui-attn-win-go" onclick="attnBellGo(['dashboard'])">${i18n.th('Open the Dashboard')}</button></div>`;
     uiLayerOpener(bell);
     let el;
     if (phone) {
-        el = uiSheetShow('attn-sheet', { label: 'Needs attention', head, body: list + foot, onClose: () => attnWindowClose() });
+        el = uiSheetShow('attn-sheet', { label: i18n.t('Needs attention'), head, body: list + foot, onClose: () => attnWindowClose() });
         const body = el.querySelector('.ui-sheet-body');
         body.dataset.keepScroll = '';
         body.tabIndex = -1;
@@ -2692,7 +2699,7 @@ function attnWindowOpen(bell) {
         el.id = 'attn-window';
         el.className = 'ui-dialog-backdrop ui-attn-backdrop';
         el.innerHTML = `<section class="ui-attn-win" role="dialog" aria-labelledby="attn-win-title">
-            <div class="ui-attn-win-head">${head}<button type="button" class="ui-icon-btn ui-attn-win-x" onclick="attnWindowClose()" data-dialog-x aria-label="Close" title="Close">${UI_CLOSE_ICON}</button></div>
+            <div class="ui-attn-win-head">${head}<button type="button" class="ui-icon-btn ui-attn-win-x" onclick="attnWindowClose()" data-dialog-x aria-label="${i18n.th('Close')}" title="${i18n.th('Close')}">${UI_CLOSE_ICON}</button></div>
             <div id="attn-win-scroll" class="ui-attn-scroll ui-attn-win-list" data-keep-scroll tabindex="0">${list}</div>${foot}</section>`;
         el.addEventListener('click', event => { if (uiBackdropClick(event)) attnWindowClose(); });
         document.body.appendChild(el);
@@ -2736,9 +2743,9 @@ function attnBellOpen() {
 }
 
 const DASH_PERIODS = {
-    '24h': { name: '24 hours', last: 'last 24 hours', all: 'All 24 hours' },
-    '7d': { name: '7 days', last: 'last 7 days', all: 'All 7 days' },
-    '30d': { name: '30 days', last: 'last 30 days', all: 'All 30 days' },
+    '24h': { total: i18n.mark('24 hours: {0}'), flow: i18n.mark('Mail flow, last 24 hours'), all: 'All 24 hours' },
+    '7d': { total: i18n.mark('7 days: {0}'), flow: i18n.mark('Mail flow, last 7 days'), all: 'All 7 days' },
+    '30d': { total: i18n.mark('30 days: {0}'), flow: i18n.mark('Mail flow, last 30 days'), all: 'All 30 days' },
 };
 const dashFlow = {
     period: '24h',
@@ -2763,9 +2770,9 @@ function mailFlowHour(t) {
 function mailFlowSpan(from, to, day = formatDay) {
     const end = to - 1;
     const sameDay = zonedDateString(from) === zonedDateString(end);
-    if (isZonedMidnight(from) && isZonedMidnight(to)) return sameDay ? day(from) : `${day(from)} to ${day(end)}`;
-    if (sameDay) return `${day(from)}, ${mailFlowHour(from)} to ${mailFlowHour(to)}`;
-    return `${day(from)}, ${mailFlowHour(from)} to ${day(end)}, ${mailFlowHour(to)}`;
+    if (isZonedMidnight(from) && isZonedMidnight(to)) return sameDay ? day(from) : i18n.t('{0} to {1}', day(from), day(end));
+    if (sameDay) return i18n.t('{0}, {1} to {2}', day(from), mailFlowHour(from), mailFlowHour(to));
+    return i18n.t('{0}, {1} to {2}, {3}', day(from), mailFlowHour(from), day(end), mailFlowHour(to));
 }
 
 function mailFlowBucketFor(len) {
@@ -2851,7 +2858,7 @@ function mailFlowFailed() {
     const chart = document.getElementById('dashboard-flow-chart');
     if (!chart) return;
     dashFlow.failed = true;
-    const failed = '<p class="ui-empty ui-text-fail ui-flow-failed">Could not load the mail flow. It tries again on the next refresh.</p>';
+    const failed = `<p class="ui-empty ui-text-fail ui-flow-failed">${i18n.th('Could not load the mail flow. It tries again on the next refresh.')}</p>`;
     if (dashFlow.zoomer) { dashFlow.zoomer.destroy(); dashFlow.zoomer = null; }
     dashFlow.previewing = false;
     const view = chart.querySelector('.ui-flow-view');
@@ -2872,7 +2879,7 @@ function mailFlowFiguresUnknown() {
     const figure = document.getElementById('dashboard-flow-messages');
     if (figure) figure.disabled = true;
     const long = document.querySelector('#dashboard-flow-title .ui-flow-long');
-    if (long) long.textContent = `Mail flow, ${DASH_PERIODS[dashFlow.period].last}`;
+    if (long) long.textContent = i18n.t(DASH_PERIODS[dashFlow.period].flow);
 }
 
 function loadMailFlowChart() {
@@ -2880,7 +2887,7 @@ function loadMailFlowChart() {
     if (!chart) return;
     if (mailFlowBusy()) return;
     dashFlow.stale = false;
-    if (!chart.querySelector('.ui-flow-view')) chart.innerHTML = mailFlowFrame('<p class="ui-empty ui-flow-failed" role="status">Loading...</p>');
+    if (!chart.querySelector('.ui-flow-view')) chart.innerHTML = mailFlowFrame(`<p class="ui-empty ui-flow-failed" role="status">${i18n.th('Loading...')}</p>`);
     if (dashFlow.zoom && dashFlow.full) loadMailFlowZoom();
     else loadMailFlowPeriod();
 }
@@ -2977,7 +2984,7 @@ function renderMailFlowOverview(alone = false) {
             snap: uiNearestLocalHour,
             step: (t, dir, isBig) => (isBig ? t + dir * big
                 : dir > 0 ? (edges.find(e => e > t + 1) ?? l.to) : ([...edges].reverse().find(e => e < t - 1) ?? l.from)),
-            label: t => `${formatDay(t)}, ${mailFlowHour(t)}`,
+            label: t => i18n.t('{0}, {1}', formatDay(t), mailFlowHour(t)),
             change: span => dashFlowZoom(span),
             idle: mailFlowSettle,
         });
@@ -2991,17 +2998,17 @@ function mailFlowFoot(can) {
     const figure = document.getElementById('dashboard-flow-messages');
     if (figure) figure.disabled = !can.view;
     return `<div class="ui-flow-foot">
-            <div class="ui-flow-legend"><span><i class="ui-flow-clean"></i>Clean</span><span><i class="ui-flow-spam"></i>Spam</span></div>
-            <div class="ui-flow-zoom" role="group" aria-label="Zoom the chart">
-                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="dashFlowStep('earlier')" aria-label="Earlier" title="Earlier"${off(can.earlier)}>&lsaquo;</button>
-                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="dashFlowStep('out')" aria-label="Zoom out" title="Zoom out"${off(can.out)}>&minus;</button>
-                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="dashFlowStep('in')" aria-label="Zoom in" title="Zoom in (or pinch, drag across bars, Ctrl+wheel)"${off(can.in)}>+</button>
-                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="dashFlowStep('later')" aria-label="Later" title="Later"${off(can.later)}>&rsaquo;</button>
-                <button type="button" class="ui-icon-btn ui-icon-btn-sm${can.zoomed ? '' : ' is-off'}" onclick="dashFlowStep('reset')" aria-label="Reset zoom" title="Reset zoom"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+            <div class="ui-flow-legend"><span><i class="ui-flow-clean"></i>${i18n.th('Clean')}</span><span><i class="ui-flow-spam"></i>${i18n.th('Spam')}</span></div>
+            <div class="ui-flow-zoom" role="group" aria-label="${i18n.th('Zoom the chart')}">
+                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="dashFlowStep('earlier')" aria-label="${i18n.th('Earlier')}" title="${i18n.th('Earlier')}"${off(can.earlier)}>&lsaquo;</button>
+                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="dashFlowStep('out')" aria-label="${i18n.th('Zoom out')}" title="${i18n.th('Zoom out')}"${off(can.out)}>&minus;</button>
+                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="dashFlowStep('in')" aria-label="${i18n.th('Zoom in')}" title="${i18n.th('Zoom in (or pinch, drag across bars, Ctrl+wheel)')}"${off(can.in)}>+</button>
+                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="dashFlowStep('later')" aria-label="${i18n.th('Later')}" title="${i18n.th('Later')}"${off(can.later)}>&rsaquo;</button>
+                <button type="button" class="ui-icon-btn ui-icon-btn-sm${can.zoomed ? '' : ' is-off'}" onclick="dashFlowStep('reset')" aria-label="${i18n.th('Reset zoom')}" title="${i18n.th('Reset zoom')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
             </div>
             <span class="ui-flow-actions">
-                <button type="button" id="dashboard-flow-view" class="ui-btn ui-btn-sm" onclick="openMailFlowHourMessages()"${off(can.view)}>View these messages</button>
-                <button type="button" id="dashboard-flow-reset" class="ui-more is-off" onclick="pickMailFlowHour(null)">Clear</button>
+                <button type="button" id="dashboard-flow-view" class="ui-btn ui-btn-sm" onclick="openMailFlowHourMessages()"${off(can.view)}>${i18n.th('View these messages')}</button>
+                <button type="button" id="dashboard-flow-reset" class="ui-more is-off" onclick="pickMailFlowHour(null)">${i18n.th('Clear')}</button>
             </span>
         </div>`;
 }
@@ -3019,7 +3026,7 @@ function renderMailFlowChart() {
     const n = bars.length;
     const label = (b, i) => {
         const p = zonedParts(b.s);
-        if (i === n - 1 && b.partial) return '<span class="is-major">Now</span>';
+        if (i === n - 1 && b.partial) return `<span class="is-major">${i18n.th('Now')}</span>`;
         if (d.bucket === 'hour') return p.hour % 6 === 0 ? `<span class="is-major">${formatClock(b.s, { compact: true })}</span>` : p.hour % 3 === 0 ? `<span class="is-minor">${formatClock(b.s, { compact: true })}</span>` : '<span></span>';
         if (d.bucket === '6h') return p.hour < 6 ? `<span class="is-major">${escapeHtml(formatDayMonth(b.s))}</span>` : '<span></span>';
         return (n <= 10 || (i % 5 === 0 && i < n - 5)) ? `<span class="is-major">${escapeHtml(formatDayMonth(b.s))}</span>` : '<span></span>';
@@ -3036,17 +3043,19 @@ function renderMailFlowChart() {
     if (dashFlow.zoomer) { dashFlow.zoomer.destroy(); dashFlow.zoomer = null; }
     uiRedrawKeepingFocus(chart, () => { chart.innerHTML = `
         <div class="ui-flow-view">
-            <div class="ui-flow-bars" role="group" aria-label="Messages per ${d.bucket === 'day' ? 'day' : d.bucket === '6h' ? 'six hours' : 'hour'}" data-zoom>${bars.map(b => `
+            <div class="ui-flow-bars" role="group" aria-label="${d.bucket === 'day' ? i18n.th('Messages per day') : d.bucket === '6h' ? i18n.th('Messages per six hours') : i18n.th('Messages per hour')}" data-zoom>${bars.map(b => `
                 <button type="button" class="ui-flow-bar${b.partial ? ' is-partial' : ''}" data-t="${b.s}" data-start="${b.s}" data-end="${b.e}" aria-pressed="false" onclick="pickMailFlowHour(${b.s})"
-                    title="${escapeHtml(mailFlowSpan(b.s, b.e))}: ${Number(b.messages).toLocaleString()} messages, ${Number(b.clean).toLocaleString()} clean, ${Number(b.spam).toLocaleString()} spam${b.partial ? ', so far' : ''}. Click for its numbers">
+                    title="${b.partial
+                        ? i18n.th('{0}: {1} messages, {2} clean, {3} spam, so far. Click for its numbers', mailFlowSpan(b.s, b.e), Number(b.messages).toLocaleString(), Number(b.clean).toLocaleString(), Number(b.spam).toLocaleString())
+                        : i18n.th('{0}: {1} messages, {2} clean, {3} spam. Click for its numbers', mailFlowSpan(b.s, b.e), Number(b.messages).toLocaleString(), Number(b.clean).toLocaleString(), Number(b.spam).toLocaleString())}">
                     <i class="ui-flow-spam" style="height: ${(b.spam / max) * 100}%"></i>
                     <i class="ui-flow-clean" style="height: ${(b.clean / max) * 100}%"></i>
                 </button>`).join('')}</div>
-            ${gone ? `<div class="ui-flow-gone" style="width:${gone * 100}%" title="Logs older than the retention days are cleaned up">${gone > .2 ? '<span>Logs cleaned up</span>' : ''}</div>` : ''}
+            ${gone ? `<div class="ui-flow-gone" style="width:${gone * 100}%" title="${i18n.th('Logs older than the retention days are cleaned up')}">${gone > .2 ? `<span>${i18n.th('Logs cleaned up')}</span>` : ''}</div>` : ''}
             <div class="ui-flow-band hidden" aria-hidden="true"></div>
         </div>
         <div class="ui-flow-axis" aria-hidden="true">${bars.map(label).join('')}</div>
-        <div class="ui-ov" data-zoom role="group" aria-label="The whole period, with the span shown"></div>
+        <div class="ui-ov" data-zoom role="group" aria-label="${i18n.th('The whole period, with the span shown')}"></div>
         ${mailFlowFoot({ zoomed, earlier: zoomed && shown.from > dashFlow.limits.from, out: zoomed, in: shown.to - shown.from > dashFlow.limits.min, later: zoomed && shown.to < dashFlow.limits.to, view: true })}`;
         renderMailFlowOverview(); });
     const box = chart.querySelector('.ui-flow-bars');
@@ -3101,13 +3110,13 @@ function renderMailFlowStats() {
     set('stat-auth-failures-24h', n(src.auth_failures));
     const p = dashFlow.prev && dashFlow.prev.totals;
     const before = key => {
-        if (bar) return `${dashFlow.zoom ? 'Shown' : period.name}: ${n(d.totals[key])}`;
+        if (bar) return dashFlow.zoom ? i18n.t('Shown: {0}', n(d.totals[key])) : i18n.t(period.total, n(d.totals[key]));
         if (dashFlow.zoom || !p) return '';
-        return `Previous: ${n(p[key])}${dashFlow.prev.older_may_be_gone ? ' (partial)' : ''}`;
+        return dashFlow.prev.older_may_be_gone ? i18n.t('Previous: {0} (partial)', n(p[key])) : i18n.t('Previous: {0}', n(p[key]));
     };
     const note = document.getElementById('stat-messages-note');
     if (note) {
-        const lines = [`${n(src.deliveries)} deliveries`, before('messages')];
+        const lines = [i18n.t('{0} deliveries', n(src.deliveries)), before('messages')];
         note.innerHTML = lines.map(line => `<span>${escapeHtml(line) || '&nbsp;'}</span>`).join('');
         note.title = lines.filter(Boolean).join(', ');
     }
@@ -3115,11 +3124,17 @@ function renderMailFlowStats() {
     set('stat-deferred-note', before('deferred'));
     set('stat-auth-failures-note', before('auth_failures'));
     const shown = bar ? [Date.parse(bar.start), Date.parse(bar.end)] : dashFlow.zoom ? [Date.parse(d.from), Date.parse(d.to)] : null;
-    const soFar = bar && bar.partial ? ', so far' : '';
+    const soFar = !!(bar && bar.partial);
     const long = document.querySelector('#dashboard-flow-title .ui-flow-long');
     const short = document.querySelector('#dashboard-flow-title .ui-flow-short');
-    if (long) long.textContent = `Mail flow, ${shown ? mailFlowSpan(...shown) : period.last}${soFar}`;
-    if (short) short.textContent = shown ? `${mailFlowSpan(...shown, formatDayMonth)}${soFar}` : 'Mail flow';
+    if (long) {
+        long.textContent = !shown ? i18n.t(period.flow)
+            : soFar ? i18n.t('Mail flow, {0}, so far', mailFlowSpan(...shown)) : i18n.t('Mail flow, {0}', mailFlowSpan(...shown));
+    }
+    if (short) {
+        short.textContent = !shown ? i18n.t('Mail flow')
+            : soFar ? i18n.t('{0}, so far', mailFlowSpan(...shown, formatDayMonth)) : mailFlowSpan(...shown, formatDayMonth);
+    }
     document.getElementById('dashboard-flow-reset')?.classList.toggle('is-off', !bar);
     document.getElementById('dashboard-flow-clear')?.classList.toggle('hidden', !bar);
     const bars = document.querySelector('#dashboard-flow-chart .ui-flow-bars');
@@ -3171,21 +3186,21 @@ async function acknowledgeSecurityAlert(alertId) {
     const alert =dashboardAlerts.get(Number(alertId)) || (typeof alertActivity !== 'undefined' && alertActivity && Number(alertActivity.alert.id) === Number(alertId) ? alertActivity.alert : null);
     const area = alert ? alertArea(alert) : null;
     if (area && !uiMayAct(area)) return;
-    const name = !alert ? 'the alert' : alert.subject && !String(alert.title).includes(alert.subject) ? `${alert.title}: ${alert.subject}` : alert.title;
+    const name = !alert ? '' : alert.subject && !String(alert.title).includes(alert.subject) ? `${alert.title}: ${alert.subject}` : alert.title;
     try {
         const res = await authenticatedFetch(`/api/security-alerts/${alertId}/acknowledge`, { method: 'POST' });
         if (!res.ok) throw await responseError(res);
         const done = await res.json();
         loadDashboardSecurityAlerts();
-        if (!done.receipt) { showToast('Already dismissed', 'info'); return; }
-        offerAlertUndo(done.receipt, 'Alert dismissed', `Undo dismissing ${name}`, area ? [area] : ALERT_AREAS);
+        if (!done.receipt) { showToast(i18n.t('Already dismissed'), 'info'); return; }
+        offerAlertUndo(done.receipt, i18n.t('Alert dismissed'), name ? i18n.t('Undo dismissing {0}', name) : i18n.t('Undo dismissing the alert'), area ? [area] : ALERT_AREAS);
     } catch (e) {
-        showToast(`Could not dismiss the alert: ${uiSentence(uiErrorText(e))}`, 'error');
+        showToast(i18n.t('Could not dismiss the alert: {0}', uiSentence(uiErrorText(e))), 'error');
     }
 }
 
 function acknowledgeAllSecurityAlertsOnce(button) {
-    return uiOnce('alert-ack-all', acknowledgeAllSecurityAlerts, button, 'Dismissing...');
+    return uiOnce('alert-ack-all', acknowledgeAllSecurityAlerts, button, i18n.t('Dismissing...'));
 }
 async function acknowledgeAllSecurityAlerts() {
     if (!uiMayAct('alerts')) return;
@@ -3199,22 +3214,22 @@ async function acknowledgeAllSecurityAlerts() {
         if (!res.ok) throw await responseError(res);
         const done = await res.json();
         loadDashboardSecurityAlerts();
-        if (!done.receipt) { showToast('Already dismissed', 'info'); return; }
-        const words = `${uiCountLabel(done.acknowledged, 'alert', 'alerts')} dismissed`;
-        offerAlertUndo(done.receipt, words, `Undo dismissing ${uiCountLabel(done.acknowledged, 'alert', 'alerts')}`, areas);
+        if (!done.receipt) { showToast(i18n.t('Already dismissed'), 'info'); return; }
+        const words = i18n.t('{0} dismissed', uiCountLabel(done.acknowledged, 'alert', 'alerts'));
+        offerAlertUndo(done.receipt, words, i18n.t('Undo dismissing {0}', uiCountLabel(done.acknowledged, 'alert', 'alerts')), areas);
     } catch (e) {
-        showToast(`Could not dismiss the alerts: ${uiSentence(uiErrorText(e))}`, 'error');
+        showToast(i18n.t('Could not dismiss the alerts: {0}', uiSentence(uiErrorText(e))), 'error');
     }
 }
 
 function offerAlertUndo(receipt, message, undoName, areas) {
-    showToast(message, 'success', { duration: 10000, action: { label: 'Undo', ariaLabel: undoName, onAction: () => undoAlertDismissal(receipt, undoName, areas) } });
+    showToast(message, 'success', { duration: 10000, action: { label: i18n.t('Undo'), ariaLabel: undoName, onAction: () => undoAlertDismissal(receipt, undoName, areas) } });
 }
 
 function offerAlertsRefresh(message) {
-    showToast(message, 'warning', { duration: Infinity, action: { label: 'Refresh', ariaLabel: 'Refresh Needs attention', onAction: async () => {
-        if (!(await loadDashboardSecurityAlerts())) offerAlertsRefresh('Needs attention could not be refreshed. Try again.');
-        else showToast('Needs attention is up to date', 'success');
+    showToast(message, 'warning', { duration: Infinity, action: { label: i18n.t('Refresh'), ariaLabel: i18n.t('Refresh Needs attention'), onAction: async () => {
+        if (!(await loadDashboardSecurityAlerts())) offerAlertsRefresh(i18n.t('Needs attention could not be refreshed. Try again.'));
+        else showToast(i18n.t('Needs attention is up to date'), 'success');
     } } });
 }
 
@@ -3226,9 +3241,9 @@ async function undoAlertDismissal(receipt, undoName, areas = ALERT_AREAS) {
         if (!res.ok) throw await responseError(res);
         const done = await res.json();
         const shown = await loadDashboardSecurityAlerts();
-        const back = done.restored ? `${uiCountLabel(done.restored, 'alert', 'alerts')} back` : '';
+        const back = done.restored ? uiCountLabel(done.restored, 'alert', 'alerts') : '';
         if (!shown) {
-            offerAlertsRefresh(back ? `${back}, but Needs attention could not be refreshed.` : 'Needs attention could not be refreshed.');
+            offerAlertsRefresh(back ? i18n.t('{0} back, but Needs attention could not be refreshed.', back) : i18n.t('Needs attention could not be refreshed.'));
             return;
         }
         const place = attnWindow ? ['#attn-win-alerts', attnWindow.phone ? '#attn-sheet .ui-sheet-body' : '#attn-win-scroll']
@@ -3238,16 +3253,16 @@ async function undoAlertDismissal(receipt, undoName, areas = ALERT_AREAS) {
             const target = row ? row.querySelector('.ui-alert-x') : document.querySelector(place[1]);
             if (target) target.focus({ preventScroll: false });
         }
-        showToast(back ? `${back} in Needs attention` : 'Nothing to undo: dismissed again, or your access changed', back ? 'success' : 'info');
+        showToast(back ? i18n.t('{0} back in Needs attention', back) : i18n.t('Nothing to undo: dismissed again, or your access changed'), back ? 'success' : 'info');
     } catch (e) {
-        showToast(`Could not undo: ${uiSentence(uiErrorText(e))}`, 'error', { duration: Infinity, action: { label: 'Retry', ariaLabel: `Retry: ${undoName}`, onAction: () => undoAlertDismissal(receipt, undoName, areas) } });
+        showToast(i18n.t('Could not undo: {0}', uiSentence(uiErrorText(e))), 'error', { duration: Infinity, action: { label: i18n.t('Retry'), ariaLabel: i18n.t('Retry: {0}', undoName), onAction: () => undoAlertDismissal(receipt, undoName, areas) } });
     }
 }
 
 const DASH_TRENDS = {
-    storage_used: { label: 'Mail storage used', format: v => `${Math.round(v)}%` },
-    security_review: { label: 'Addresses to review', format: v => `${Math.round(v)}`, feature: 'netfilter' },
-    security_banned: { label: 'Addresses banned', format: v => `${Math.round(v)}`, feature: 'netfilter' },
+    storage_used: { label: i18n.t('Mail storage used'), format: v => `${Math.round(v)}%` },
+    security_review: { label: i18n.t('Addresses to review'), format: v => `${Math.round(v)}`, feature: 'netfilter' },
+    security_banned: { label: i18n.t('Addresses banned'), format: v => `${Math.round(v)}`, feature: 'netfilter' },
 };
 let dashboardTrends = null;
 let dashboardTrendsAt = 0;
@@ -3283,13 +3298,13 @@ function dashKpiFailed(...ids) {
     for (const id of ids) {
         const el = document.getElementById(id);
         const noteEl = document.getElementById(`${id}-note`);
-        if (noteEl) noteEl.textContent = !el || el.textContent === '-' ? 'Could not load' : 'Could not update';
+        if (noteEl) noteEl.textContent = !el || el.textContent === '-' ? i18n.t('Could not load') : i18n.t('Could not update');
     }
 }
 function dashKpiUnknown(id) {
     const shown = document.getElementById(id)?.textContent;
-    if (shown && shown !== '-' && shown !== 'Unknown') dashKpiFailed(id);
-    else setDashKpi(id, 'Unknown', '', 'mailcow did not answer');
+    if (shown && shown !== '-' && shown !== i18n.t('Unknown')) dashKpiFailed(id);
+    else setDashKpi(id, i18n.t('Unknown'), '', i18n.t('mailcow did not answer'));
 }
 
 async function loadDashboardSecurity() {
@@ -3334,18 +3349,18 @@ function renderDashboardSecurity(page = dashboardSecurityPage) {
     if (!box) return;
     const known = !page || page.fail2ban_known !== false;
     const counts = page && known ? page.all_counts : null;
-    const n = key => counts ? Number(counts[key]).toLocaleString() : page ? 'Unknown' : '-';
+    const n = key => counts ? Number(counts[key]).toLocaleString() : page ? i18n.th('Unknown') : '-';
     const protections = securityProtectionItems();
     const on = protections.filter(securityProtectionOn);
     const lineState = on.some(p => p.state === 'on') ? 'on' : on.length ? 'watch' : 'off';
     box.innerHTML = `
         <div class="ui-stats ui-dash-sec-stats">
-            <button type="button" class="ui-stat" onclick="openSecurityList('review')"><span>To review</span><b>${n('review')}</b><small>${!page ? 'Could not load' : known ? 'Not banned' : 'Fail2ban did not answer'}</small><span class="ui-spark" data-trend="security_review"></span></button>
-            <button type="button" class="ui-stat" onclick="openSecurityList('banned')"><span>Banned now</span><b${counts && counts.banned ? ' class="ui-text-fail"' : ''}>${n('banned')}</b><small>${!page ? 'Could not load' : known ? 'By Fail2ban and the rules' : 'Fail2ban did not answer'}</small><span class="ui-spark" data-trend="security_banned"></span></button>
+            <button type="button" class="ui-stat" onclick="openSecurityList('review')"><span>${i18n.th('To review')}</span><b>${n('review')}</b><small>${!page ? i18n.th('Could not load') : known ? i18n.th('Not banned') : i18n.th('Fail2ban did not answer')}</small><span class="ui-spark" data-trend="security_review"></span></button>
+            <button type="button" class="ui-stat" onclick="openSecurityList('banned')"><span>${i18n.th('Banned now')}</span><b${counts && counts.banned ? ' class="ui-text-fail"' : ''}>${n('banned')}</b><small>${!page ? i18n.th('Could not load') : known ? i18n.th('By Fail2ban and the rules') : i18n.th('Fail2ban did not answer')}</small><span class="ui-spark" data-trend="security_banned"></span></button>
         </div>
         <button type="button" class="ui-dash-sec-prot is-${lineState}" aria-expanded="${dashboardProtectionsOpen}" aria-controls="dashboard-protections"
             onclick="dashboardProtectionsOpen = !dashboardProtectionsOpen; renderDashboardSecurity()">
-            <span class="ui-prot-mark" aria-hidden="true">${securityProtectionMark(lineState)}</span><b>Protection ${on.length} of ${protections.length} on</b><span class="ui-dash-sec-chev" aria-hidden="true"></span>
+            <span class="ui-prot-mark" aria-hidden="true">${securityProtectionMark(lineState)}</span><b>${i18n.th('Protection {0} of {1} on', on.length, protections.length)}</b><span class="ui-dash-sec-chev" aria-hidden="true"></span>
             ${on.length && !dashboardProtectionsOpen ? `<span class="ui-dash-sec-on">${on.map(p => escapeHtml(p.name)).join(' · ')}</span>` : ''}
         </button>
         ${dashboardProtectionsOpen ? `<div id="dashboard-protections" class="ui-dash-sec-list">${protections.map(p => securityProtectionButton(p, 'openSecurityProtection')).join('')}</div>` : ''}`;
@@ -3358,18 +3373,18 @@ async function loadDashboardHealth() {
         if (infoRes.ok) {
             const info = await infoRes.json();
             const jobs = summarizeJobs(info.background_jobs || {});
-            setDashKpi('dash-kpi-jobs', `${jobs.healthy} of ${jobs.running} healthy`, jobs.failed.length ? 'fail' : '',
-                jobs.failed.length ? `${jobs.failed.map(([name]) => name).join(', ')} failed` : (jobs.off ? `${jobs.off} off with their feature` : 'None failed'));
+            setDashKpi('dash-kpi-jobs', i18n.t('{0} of {1} healthy', jobs.healthy, jobs.running), jobs.failed.length ? 'fail' : '',
+                jobs.failed.length ? i18n.t('{0} failed', jobs.failed.map(([name]) => name).join(', ')) : (jobs.off ? i18n.t('{0} off with their feature', jobs.off) : i18n.t('None failed')));
             const c = info.correlation_status || {};
-            if (c.known === false || !info.correlation_status) setDashKpi('dash-kpi-linking', 'Unknown', '', 'Could not count');
+            if (c.known === false || !info.correlation_status) setDashKpi('dash-kpi-linking', i18n.t('Unknown'), '', i18n.t('Could not count'));
             else setDashKpi('dash-kpi-linking', `${c.completion_rate || 0}%`, c.incomplete ? 'warn' : '',
-                `${(c.complete || 0).toLocaleString()} of ${(c.total || 0).toLocaleString()} complete`);
+                i18n.t('{0} of {1} complete', (c.complete || 0).toLocaleString(), (c.total || 0).toLocaleString()));
         }
         else dashKpiFailed('dash-kpi-jobs', 'dash-kpi-linking');
         if (versionRes.ok) {
             const v = await versionRes.json();
-            setDashKpi('dash-kpi-version', v.current_version || '-', '', v.update_available ? `${v.latest_version} available`
-                : v.latest_version === 'unknown' ? 'Update check failed' : 'Up to date');
+            setDashKpi('dash-kpi-version', v.current_version || '-', '', v.update_available ? i18n.t('{0} available', v.latest_version)
+                : v.latest_version === 'unknown' ? i18n.t('Update check failed') : i18n.t('Up to date'));
         }
         else dashKpiFailed('dash-kpi-version');
     } catch (error) {
@@ -3392,32 +3407,32 @@ async function loadDashboardStatusSummary() {
 
         const containers = data.containers || {};
         if (data.containers_known === false) dashKpiUnknown('dash-kpi-containers');
-        else setDashKpi('dash-kpi-containers', `${containers.running || 0} of ${containers.total || 0} running`, containers.stopped > 0 ? 'fail' : '',
-            [containers.stopped ? `${containers.stopped} stopped` : 'All running', containers.ignored ? `${containers.ignored} ignored` : ''].filter(Boolean).join(', '));
+        else setDashKpi('dash-kpi-containers', i18n.t('{0} of {1} running', containers.running || 0, containers.total || 0), containers.stopped > 0 ? 'fail' : '',
+            [containers.stopped ? i18n.t('{0} stopped', containers.stopped) : i18n.t('All running'), containers.ignored ? i18n.t('{0} ignored', containers.ignored) : ''].filter(Boolean).join(', '));
 
         const storage = data.storage || {};
         const usedPercent = parseInt(storage.used_percent) || 0;
         const storageLevel = usedPercent > 90 ? 'fail' : usedPercent > 75 ? 'warn' : '';
         if (storage.known === false) dashKpiUnknown('dash-kpi-storage');
-        else setDashKpi('dash-kpi-storage', `${storage.used_percent || '0%'} used`, storageLevel, `${storage.used || '0'} of ${storage.total || '0'}`);
+        else setDashKpi('dash-kpi-storage', i18n.t('{0} used', storage.used_percent || '0%'), storageLevel, i18n.t('{0} of {1}', storage.used || '0', storage.total || '0'));
 
         const systemDiv = document.getElementById('dashboard-system-summary');
         const system = data.system || {};
         if (system.known === false) {
-            if (!systemDiv.querySelector('.ui-kv')) systemDiv.innerHTML = '<p class="ui-empty ui-text-fail">Could not load: mailcow did not answer</p>';
+            if (!systemDiv.querySelector('.ui-kv')) systemDiv.innerHTML = `<p class="ui-empty ui-text-fail">${i18n.th('Could not load: mailcow did not answer')}</p>`;
             return;
         }
         systemDiv.innerHTML = `
-            <div class="ui-kv"><span>Domains</span><b>${Number(system.domains || 0).toLocaleString()}</b></div>
-            <div class="ui-kv"><span>Mailboxes</span><b>${Number(system.mailboxes || 0).toLocaleString()}</b></div>
-            <div class="ui-kv"><span>Aliases</span><b>${Number(system.aliases || 0).toLocaleString()}</b></div>
+            <div class="ui-kv"><span>${i18n.th('Domains')}</span><b>${Number(system.domains || 0).toLocaleString()}</b></div>
+            <div class="ui-kv"><span>${i18n.th('Mailboxes')}</span><b>${Number(system.mailboxes || 0).toLocaleString()}</b></div>
+            <div class="ui-kv"><span>${i18n.th('Aliases')}</span><b>${Number(system.aliases || 0).toLocaleString()}</b></div>
         `;
     } catch (error) {
         console.error('Failed to load status summary:', error);
         dashKpiFailed('dash-kpi-containers', 'dash-kpi-storage');
         const systemDiv = document.getElementById('dashboard-system-summary');
         if (systemDiv && systemDiv.querySelector('.ui-loading')) {
-            systemDiv.innerHTML = `<p class="ui-empty ui-text-fail">Could not load: ${escapeHtml(uiErrorText(error))}</p>`;
+            systemDiv.innerHTML = `<p class="ui-empty ui-text-fail">${i18n.th('Could not load: {0}', uiErrorText(error))}</p>`;
         }
     }
 }
@@ -3453,8 +3468,8 @@ function renderNetfilterExact() {
     const slot = document.getElementById('netfilter-exact');
     if (!slot) return;
     const x = netfilterExact;
-    const what = !x ? '' : x.ip ? ['IP', x.ip] : x.username ? ['Account', x.username] : x.domain ? ['Accounts on', x.domain] : '';
-    slot.innerHTML = what ? `<span class="ui-sec-filter" title="Matched whole, not as a part of a longer value"><span>${escapeHtml(what[0])} <bdi>${escapeHtml(what[1])}</bdi>${x.period ? `, ${escapeHtml(x.period)}` : ''}</span><button type="button" onclick="clearNetfilterExact()" aria-label="Remove this filter" title="Remove this filter">&times;</button></span>` : '';
+    const what = !x ? '' : x.ip ? [i18n.t('IP'), x.ip] : x.username ? [i18n.t('Account'), x.username] : x.domain ? [i18n.t('Accounts on'), x.domain] : '';
+    slot.innerHTML = what ? `<span class="ui-sec-filter" title="${i18n.th('Matched whole, not as a part of a longer value')}"><span>${escapeHtml(what[0])} <bdi>${escapeHtml(what[1])}</bdi>${x.period ? `, ${escapeHtml(x.period)}` : ''}</span><button type="button" onclick="clearNetfilterExact()" aria-label="${i18n.th('Remove this filter')}" title="${i18n.th('Remove this filter')}">&times;</button></span>` : '';
 }
 
 function clearNetfilterExact() {
@@ -3488,7 +3503,7 @@ async function loadNetfilterLogs(page = 1) {
     renderNetfilterExact();
 
     try {
-        container.innerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>';
+        container.innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`;
 
         const filters = currentFilters.netfilter || {};
         const params = new URLSearchParams({
@@ -3514,7 +3529,7 @@ async function loadNetfilterLogs(page = 1) {
         currentPage.netfilter = page;
     } catch (error) {
         console.error('Failed to load Netfilter logs:', error);
-        document.getElementById('netfilter-logs').innerHTML = `<p class="ui-empty ui-text-fail">Failed to load logs: ${escapeHtml(uiSentence(uiErrorText(error)))}${uiRetryButton(`loadNetfilterLogs(${Number(page) || 1})`)}</p>`;
+        document.getElementById('netfilter-logs').innerHTML = `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load logs: {0}', uiSentence(uiErrorText(error)))}${uiRetryButton(`loadNetfilterLogs(${Number(page) || 1})`)}</p>`;
         const countEl = document.getElementById('security-count');
         if (countEl) countEl.textContent = '';
     }
@@ -3584,7 +3599,7 @@ async function loadQueue() {
     const id = ++queueAsked;
 
     try {
-        container.innerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>';
+        container.innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`;
         queueLoading = true;
 
         console.log('Loading Queue...');
@@ -3610,7 +3625,7 @@ async function loadQueue() {
         if (!queueTakeTurn(id)) return;
         queueLoading = false;
         console.error('Failed to load queue:', error);
-        document.getElementById('queue-logs').innerHTML = `<p class="ui-empty ui-text-fail">Failed to load queue: ${escapeHtml(uiSentence(uiErrorText(error)))}${uiRetryButton('loadQueue()')}</p>`;
+        document.getElementById('queue-logs').innerHTML = `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load queue: {0}', uiSentence(uiErrorText(error)))}${uiRetryButton('loadQueue()')}</p>`;
         const countEl = document.getElementById('queue-count');
         if (countEl) countEl.textContent = '';
     }
@@ -3620,17 +3635,17 @@ function updateQueueSummary() {
     const el = document.getElementById('queue-summary');
     if (!el) return;
     if (!allQueueData.length) {
-        el.textContent = 'The queue is empty.';
+        el.textContent = i18n.t('The queue is empty.');
         return;
     }
     const count = name => allQueueData.filter(i => (i.queue_name || '').toLowerCase() === name).length;
     const parts = [];
-    if (count('deferred')) parts.push(`${count('deferred')} waiting to retry`);
-    if (count('hold')) parts.push(`${count('hold')} on hold`);
-    if (count('active')) parts.push(`${count('active')} being delivered`);
+    if (count('deferred')) parts.push(i18n.t('{0} waiting to retry', count('deferred')));
+    if (count('hold')) parts.push(i18n.t('{0} on hold', count('hold')));
+    if (count('active')) parts.push(i18n.t('{0} being delivered', count('active')));
     const other = allQueueData.length - count('deferred') - count('hold') - count('active');
-    if (other) parts.push(`${other} other`);
-    el.textContent = `${allQueueData.length} ${allQueueData.length === 1 ? 'message' : 'messages'}: ${parts.join(', ')}. Postfix retries deferred mail on its own.`;
+    if (other) parts.push(i18n.t('{0} other', other));
+    el.textContent = i18n.tn(allQueueData.length, '{0} message: {1}. Postfix retries deferred mail on its own.', '{0} messages: {1}. Postfix retries deferred mail on its own.', allQueueData.length, parts.join(', '));
 }
 
 function keepCheckedRows(selector, draw, update) {
@@ -3676,44 +3691,44 @@ function drawQueueRows() {
     if (filteredData.length === 0) {
         container.innerHTML = searchTerm || queueId ? `
             <div class="ui-empty">
-                <p><b>No queued messages match these filters</b></p>
-                <p><button onclick="clearQueueFilters()" class="ui-btn ui-btn-sm">Clear filters</button></p>
-            </div>` : '<p class="ui-empty">Mail waiting to be delivered or retried shows up here.</p>';
+                <p><b>${i18n.th('No queued messages match these filters')}</b></p>
+                <p><button onclick="clearQueueFilters()" class="ui-btn ui-btn-sm">${i18n.th('Clear filters')}</button></p>
+            </div>` : `<p class="ui-empty">${i18n.th('Mail waiting to be delivered or retried shows up here.')}</p>`;
         return;
     }
 
     const mayAct = userCan('outbound', 'write');
     const canAct = mailcowRwConfigured && mayAct;
 
-    const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked('Queue actions are locked', i18n.th('Retry, hold, release, delete and flush requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
+    const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked(i18n.t('Queue actions are locked'), i18n.th('Retry, hold, release, delete and flush requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
     const cols = canAct
         ? '--ui-cols: 20px minmax(200px, 1.6fr) 84px minmax(240px, 2.8fr) 70px 318px; --ui-table-min: 1000px'
         : '--ui-cols: minmax(200px, 1.6fr) 84px minmax(240px, 2.8fr) 70px 104px; --ui-table-min: 740px';
 
     container.innerHTML = `
         ${lockedNote}
-        <div class="ui-table ui-stack" data-sort-at="queue-filter-search" data-sort-name="mail queue" style="${cols}">
+        <div class="ui-table ui-stack" data-sort-at="queue-filter-search" data-sort-name="${i18n.th('mail queue')}" style="${cols}">
         ${canAct ? `
             <div class="ui-toolbar ui-table-tools">
-                <button onclick="queueSelectAll()" id="queue-select-all-btn" class="ui-btn ui-btn-sm">Select All</button>
-                <button onclick="queueBulkRetry()" id="queue-bulk-retry-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">Retry Selected</button>
-                <button onclick="queueBulkDelete()" id="queue-bulk-delete-btn" class="hidden ui-btn ui-btn-sm ui-btn-danger-solid">Delete Selected</button>
+                <button onclick="queueSelectAll()" id="queue-select-all-btn" class="ui-btn ui-btn-sm">${i18n.th('Select All')}</button>
+                <button onclick="queueBulkRetry()" id="queue-bulk-retry-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Retry Selected')}</button>
+                <button onclick="queueBulkDelete()" id="queue-bulk-delete-btn" class="hidden ui-btn ui-btn-sm ui-btn-danger-solid">${i18n.th('Delete Selected')}</button>
                 <span id="queue-selection-count" class="hidden ui-muted"></span>
                 <span class="ui-toolbar-gap"></span>
-                <button onclick="queueFlushAll()" id="queue-flush-all-btn" class="ui-btn ui-btn-sm ui-btn-primary" title="Retry delivery of every message in the queue">
+                <button onclick="queueFlushAll()" id="queue-flush-all-btn" class="ui-btn ui-btn-sm ui-btn-primary" title="${i18n.th('Retry delivery of every message in the queue')}">
                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                    Flush All
+                    ${i18n.th('Flush All')}
                 </button>
-                <button onclick="queueDeleteAll()" id="queue-delete-all-btn" class="ui-btn ui-btn-sm ui-btn-danger-solid">Delete All</button>
+                <button onclick="queueDeleteAll()" id="queue-delete-all-btn" class="ui-btn ui-btn-sm ui-btn-danger-solid">${i18n.th('Delete All')}</button>
             </div>
         ` : ''}
-            <div class="ui-tr ui-tr-head">${canAct ? '<span></span>' : ''}<span data-sort-kind="text">Recipient</span><span data-sort-kind="text">State</span><span data-sort-kind="text">Last response</span><span class="ui-td-end" data-sort-kind="number">Size</span><span class="ui-td-end">Actions</span></div>
+            <div class="ui-tr ui-tr-head">${canAct ? '<span></span>' : ''}<span data-sort-kind="text">${i18n.th('Recipient')}</span><span data-sort-kind="text">${i18n.th('State')}</span><span data-sort-kind="text">${i18n.th('Last response')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Size')}</span><span class="ui-td-end">${i18n.th('Actions')}</span></div>
             ${filteredData.map(item => {
                 const qid = item.queue_id || '';
                 const queueName = (item.queue_name || '').toLowerCase();
                 const isHold = queueName === 'hold';
                 const queueTone = { hold: '', deferred: 'warn', active: 'ok', incoming: 'info', bounce: 'fail', corrupt: 'fail' }[queueName] || '';
-                const stateText = isHold ? 'On hold' : (item.queue_name || 'unknown').replace(/^./, c => c.toUpperCase());
+                const stateText = isHold ? i18n.t('On hold') : (item.queue_name || 'unknown').replace(/^./, c => c.toUpperCase());
                 const recipients = item.recipients.map(r => {
                     const email = r.split(' ')[0].replace(/[<>]/g, '').trim();
                     const rest = r.includes(' ') ? r.substring(r.indexOf(' ')).trim().replace(/^\((.*)\)$/, '$1') : '';
@@ -3722,27 +3737,27 @@ function drawQueueRows() {
                 const responses = recipients.filter(r => r.response);
                 const queued = new Date(item.arrival_time * 1000).toISOString();
                 const suppress = !queueSuppressOn || !mayAct ? '' : recipients.length === 1
-                    ? `<button onclick="showAddSuppressionModal('${escapeJsArg(recipients[0].email)}', '${escapeJsArg(qid)}')" title="Suppress ${escapeHtml(recipients[0].email)}" class="ui-btn ui-btn-sm">Suppress</button>`
-                    : uiMenu('Suppress', recipients.map(r => `<button type="button" role="menuitem" onclick="showAddSuppressionModal('${escapeJsArg(r.email)}', '${escapeJsArg(qid)}')">${escapeHtml(r.email)}</button>`).join(''));
+                    ? `<button onclick="showAddSuppressionModal('${escapeJsArg(recipients[0].email)}', '${escapeJsArg(qid)}')" title="${i18n.th('Suppress {0}', recipients[0].email)}" class="ui-btn ui-btn-sm">${i18n.th('Suppress')}</button>`
+                    : uiMenu(i18n.t('Suppress'), recipients.map(r => `<button type="button" role="menuitem" onclick="showAddSuppressionModal('${escapeJsArg(r.email)}', '${escapeJsArg(qid)}')">${escapeHtml(r.email)}</button>`).join(''));
                 return `
                 <div class="ui-tr ui-q-row" data-queue-id="${escapeHtml(qid)}">
-                    ${canAct ? `<input type="checkbox" class="queue-checkbox ui-check" value="${escapeHtml(qid)}" onchange="queueUpdateSelection()" aria-label="Select ${escapeHtml(qid)}" />` : ''}
+                    ${canAct ? `<input type="checkbox" class="queue-checkbox ui-check" value="${escapeHtml(qid)}" onchange="queueUpdateSelection()" aria-label="${i18n.th('Select {0}', qid)}" />` : ''}
                     <div class="ui-td ui-q-who">
                         <div>${recipients.map(r => uiEntity('address', r.email)).join(', ')}</div>
-                        <small>From ${uiEntity('address', item.sender)}, queued <span title="${escapeHtml(formatTime(queued))}">${formatAgo(queued)}</span>, ID ${copyableText(qid)}</small>
+                        <small>${i18n.th('From {0}, queued {1}, ID {2}', i18n.markup(uiEntity('address', item.sender)), i18n.markup(`<span title="${escapeHtml(formatTime(queued))}">${escapeHtml(formatAgo(queued))}</span>`), i18n.markup(copyableText(qid)))}</small>
                     </div>
                     <span class="ui-td">${uiTag(stateText, queueTone)}</span>
                     <div class="ui-td ui-td-wrap ui-mono ui-q-resp">${responses.length
                         ? responses.map(r => `<div>${recipients.length > 1 ? `<span class="ui-muted">${escapeHtml(r.email)}:</span> ` : ''}${escapeHtml(r.response)}</div>`).join('')
-                        : `<span class="ui-muted">${isHold ? 'Put on hold' : '-'}</span>`}</div>
+                        : `<span class="ui-muted">${isHold ? i18n.th('Put on hold') : '-'}</span>`}</div>
                     <span class="ui-td ui-td-end">${formatSize(item.message_size)}</span>
                     <span class="ui-td ui-td-end ui-row-actions">
                     ${canAct ? `
-                        <button onclick="queueRetry('${escapeJsArg(qid)}')" title="Retry delivery" class="queue-action-btn ui-btn ui-btn-sm">Retry</button>
+                        <button onclick="queueRetry('${escapeJsArg(qid)}')" title="${i18n.th('Retry delivery')}" class="queue-action-btn ui-btn ui-btn-sm">${i18n.th('Retry')}</button>
                         ${isHold
-                            ? `<button onclick="queueUnhold('${escapeJsArg(qid)}')" title="Release from hold" class="queue-action-btn ui-btn ui-btn-sm">Unhold</button>`
-                            : `<button onclick="queueHold('${escapeJsArg(qid)}')" title="Hold message" class="queue-action-btn ui-btn ui-btn-sm">Hold</button>`}
-                        <button onclick="queueDeleteItem('${escapeJsArg(qid)}')" title="Delete from queue" class="queue-action-btn ui-btn ui-btn-sm ui-btn-danger">Delete</button>` : ''}
+                            ? `<button onclick="queueUnhold('${escapeJsArg(qid)}')" title="${i18n.th('Release from hold')}" class="queue-action-btn ui-btn ui-btn-sm">${i18n.th('Unhold')}</button>`
+                            : `<button onclick="queueHold('${escapeJsArg(qid)}')" title="${i18n.th('Hold message')}" class="queue-action-btn ui-btn ui-btn-sm">${i18n.th('Hold')}</button>`}
+                        <button onclick="queueDeleteItem('${escapeJsArg(qid)}')" title="${i18n.th('Delete from queue')}" class="queue-action-btn ui-btn ui-btn-sm ui-btn-danger">${i18n.th('Delete')}</button>` : ''}
                         ${suppress}
                     </span>
                 </div>`;
@@ -3766,12 +3781,12 @@ function queueUpdateSelection() {
     const countLabel = document.getElementById('queue-selection-count');
     const selectAll = document.getElementById('queue-select-all-btn');
     const rows = document.querySelectorAll('.queue-checkbox').length;
-    if (selectAll) selectAll.textContent = rows && checked.length === rows ? 'Deselect All' : 'Select All';
+    if (selectAll) selectAll.textContent = rows && checked.length === rows ? i18n.t('Deselect All') : i18n.t('Select All');
 
     if (checked.length > 0) {
         if (bulkRetry) { bulkRetry.classList.remove('hidden'); bulkRetry.classList.add('inline-flex'); }
         if (bulkDelete) { bulkDelete.classList.remove('hidden'); bulkDelete.classList.add('inline-flex'); }
-        if (countLabel) { countLabel.classList.remove('hidden'); countLabel.textContent = `${checked.length} selected`; }
+        if (countLabel) { countLabel.classList.remove('hidden'); countLabel.textContent = i18n.t('{0} selected', checked.length); }
     } else {
         if (bulkRetry) { bulkRetry.classList.add('hidden'); bulkRetry.classList.remove('inline-flex'); }
         if (bulkDelete) { bulkDelete.classList.add('hidden'); bulkDelete.classList.remove('inline-flex'); }
@@ -3784,7 +3799,7 @@ function queueSelectAll() {
     const allChecked = Array.from(checkboxes).every(cb => cb.checked);
     checkboxes.forEach(cb => { cb.checked = !allChecked; });
     const btn = document.getElementById('queue-select-all-btn');
-    if (btn) btn.textContent = allChecked ? 'Select All' : 'Deselect All';
+    if (btn) btn.textContent = allChecked ? i18n.t('Select All') : i18n.t('Deselect All');
     queueUpdateSelection();
 }
 
@@ -3795,14 +3810,14 @@ function queueGetSelectedIds() {
 async function queueBulkRetry() {
     const ids = queueGetSelectedIds();
     if (ids.length === 0) return;
-    if (!await showConfirmModal({ title: 'Retry delivery', message: `Retry delivery of ${ids.length} message(s)?`, confirmText: 'Retry' })) return;
+    if (!await showConfirmModal({ title: i18n.t('Retry delivery'), message: i18n.t('Retry delivery of {0} message(s)?', ids.length), confirmText: i18n.t('Retry') })) return;
     await queueAction('deliver', ids);
 }
 
 async function queueBulkDelete() {
     const ids = queueGetSelectedIds();
     if (ids.length === 0) return;
-    if (!await showConfirmModal({ title: 'Delete messages', message: `Permanently delete ${ids.length} message(s) from the queue? This cannot be undone.`, confirmText: 'Delete', isDangerous: true })) return;
+    if (!await showConfirmModal({ title: i18n.t('Delete messages'), message: i18n.t('Permanently delete {0} message(s) from the queue? This cannot be undone.', ids.length), confirmText: i18n.t('Delete'), isDangerous: true })) return;
     await queueDeleteRequest(ids);
 }
 
@@ -3819,17 +3834,17 @@ async function queueUnhold(qid) {
 }
 
 async function queueDeleteItem(qid) {
-    if (!await showConfirmModal({ title: 'Delete message', message: 'Delete this message from the queue? This cannot be undone.', confirmText: 'Delete', isDangerous: true })) return;
+    if (!await showConfirmModal({ title: i18n.t('Delete message'), message: i18n.t('Delete this message from the queue? This cannot be undone.'), confirmText: i18n.t('Delete'), isDangerous: true })) return;
     await queueDeleteRequest([String(qid)]);
 }
 
 async function queueFlushAll() {
-    if (!await showConfirmModal({ title: 'Flush queue', message: 'Flush (retry delivery of) ALL messages in the queue?', confirmText: 'Flush all' })) return;
+    if (!await showConfirmModal({ title: i18n.t('Flush queue'), message: i18n.t('Flush (retry delivery of) ALL messages in the queue?'), confirmText: i18n.t('Flush all') })) return;
     await queueAction('flush', ['mailqitems-all']);
 }
 
 async function queueDeleteAll() {
-    if (!await showConfirmModal({ title: 'Delete all', message: 'Permanently delete ALL messages from the queue? This cannot be undone.', confirmText: 'Delete all', isDangerous: true })) return;
+    if (!await showConfirmModal({ title: i18n.t('Delete all'), message: i18n.t('Permanently delete ALL messages from the queue? This cannot be undone.'), confirmText: i18n.t('Delete all'), isDangerous: true })) return;
     await queueAction('super_delete', ['mailqitems-all']);
 }
 
@@ -3848,15 +3863,15 @@ async function queueAction(action, itemIds) {
 
         const result = await uiReadJson(res);
         if (res.ok && result && result.status === 'success') {
-            const labels = { deliver: 'Retry delivery', hold: 'Hold', unhold: 'Unhold', flush: 'Flush all', super_delete: 'Delete all' };
-            showToast(mailcowWords(result.msg) || `${labels[action] || action} completed`, 'success');
+            const done = { deliver: i18n.t('Retry delivery completed'), hold: i18n.t('Hold completed'), unhold: i18n.t('Unhold completed'), flush: i18n.t('Flush all completed'), super_delete: i18n.t('Delete all completed') };
+            showToast(mailcowWords(result.msg) || done[action] || i18n.t('{0} completed', action), 'success');
             lastDataCache.queue = null;
             await loadQueue();
         } else {
-            showToast(`Queue action failed: ` + actionErrorText(res, result), 'error');
+            showToast(i18n.t('Queue action failed: {0}', actionErrorText(res, result)), 'error');
         }
     } catch (err) {
-        showToast(`Queue action failed: ` + uiErrorText(err), 'error');
+        showToast(i18n.t('Queue action failed: {0}', uiErrorText(err)), 'error');
     } finally {
         queueActing--;
         document.querySelectorAll('.queue-action-btn, .queue-checkbox, #queue-flush-all-btn, #queue-delete-all-btn, #queue-select-all-btn, #queue-bulk-retry-btn, #queue-bulk-delete-btn')
@@ -3879,14 +3894,14 @@ async function queueDeleteRequest(itemIds) {
 
         const result = await uiReadJson(res);
         if (res.ok && result && result.status === 'success') {
-            showToast(mailcowWords(result.msg) || 'Message deleted from queue', 'success');
+            showToast(mailcowWords(result.msg) || i18n.t('Message deleted from queue'), 'success');
             lastDataCache.queue = null;
             await loadQueue();
         } else {
-            showToast('Failed to delete from queue: ' + actionErrorText(res, result), 'error');
+            showToast(i18n.t('Failed to delete from queue: {0}', actionErrorText(res, result)), 'error');
         }
     } catch (err) {
-        showToast('Failed to delete from queue: ' + uiErrorText(err), 'error');
+        showToast(i18n.t('Failed to delete from queue: {0}', uiErrorText(err)), 'error');
     } finally {
         queueActing--;
         document.querySelectorAll('.queue-action-btn, .queue-checkbox, #queue-flush-all-btn, #queue-delete-all-btn, #queue-select-all-btn, #queue-bulk-retry-btn, #queue-bulk-delete-btn')
@@ -3898,6 +3913,16 @@ let quarantineLastData = null;
 
 function quarantineActionTone(action) {
     return ['reject', 'discard'].includes(String(action || '').toLowerCase()) ? 'fail' : 'warn';
+}
+
+function formatAgoShort(isoString) {
+    if (!isoString) return '-';
+    const minutes = Math.max(0, Math.round((Date.now() - new Date(isoString).getTime()) / 60000));
+    if (minutes < 1) return i18n.t('just now');
+    if (minutes < 60) return i18n.t('{0} min', minutes);
+    const hours = Math.round(minutes / 60);
+    if (hours < 48) return i18n.t('{0} h', hours);
+    return i18n.t('{0} d', Math.round(hours / 24));
 }
 
 
@@ -3917,7 +3942,7 @@ async function loadQuarantine() {
     const id = ++quarantineAsked;
 
     try {
-        container.innerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>';
+        container.innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`;
 
         console.log('Loading Quarantine...');
 
@@ -3937,7 +3962,7 @@ async function loadQuarantine() {
         if (!quarantineTakeTurn(id)) return;
         lastDataCache.quarantine = null;
         console.error('Failed to load quarantine:', error);
-        document.getElementById('quarantine-logs').innerHTML = `<p class="ui-empty ui-text-fail">Failed to load quarantine: ${escapeHtml(uiSentence(uiErrorText(error)))}${uiRetryButton('loadQuarantine()')}</p>`;
+        document.getElementById('quarantine-logs').innerHTML = `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load quarantine: {0}', uiSentence(uiErrorText(error)))}${uiRetryButton('loadQuarantine()')}</p>`;
     }
 }
 
@@ -3956,12 +3981,12 @@ function drawQuarantineRows(data) {
     if (summary) {
         const total = data.total || (data.data || []).length;
         summary.textContent = total
-            ? `${total.toLocaleString()} ${total === 1 ? 'message' : 'messages'} held as likely spam. Releasing one delivers it to the recipient.`
-            : 'Nothing is held right now.';
+            ? i18n.tn(total, '{0} message held as likely spam. Releasing one delivers it to the recipient.', '{0} messages held as likely spam. Releasing one delivers it to the recipient.', total.toLocaleString())
+            : i18n.t('Nothing is held right now.');
     }
 
     if (!data.data || data.data.length === 0) {
-        container.innerHTML = '<p class="ui-empty">Messages that mailcow holds as likely spam show up here.</p>';
+        container.innerHTML = `<p class="ui-empty">${i18n.th('Messages that mailcow holds as likely spam show up here.')}</p>`;
         return;
     }
 
@@ -3969,51 +3994,51 @@ function drawQuarantineRows(data) {
     const canAct = mailcowRwConfigured && mayAct;
     const items = data.data;
 
-    const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked('Quarantine actions are locked', i18n.th('Release, delete, spam learning and the auto-rules requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
+    const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked(i18n.t('Quarantine actions are locked'), i18n.th('Release, delete, spam learning and the auto-rules requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
     const cols = canAct
         ? '--ui-cols: 20px minmax(200px, 2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) 56px 64px 336px; --ui-table-min: 1080px'
         : '--ui-cols: minmax(200px, 2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) 56px 64px 76px; --ui-table-min: 760px';
 
     container.innerHTML = `
         ${lockedNote}
-        <div class="ui-table ui-stack" data-sort-at="quarantine-list-summary" data-sort-name="quarantined messages" data-sort-default="Held:desc" style="${cols}">
+        <div class="ui-table ui-stack" data-sort-at="quarantine-list-summary" data-sort-name="${i18n.th('quarantined messages')}" data-sort-default="Held:desc" style="${cols}">
         ${!canAct ? '' : `
             <div class="ui-toolbar ui-table-tools">
-                <button onclick="quarantineSelectAll()" id="quarantine-select-all-btn" class="ui-btn ui-btn-sm">Select All</button>
-                <button onclick="quarantineBulkRelease()" id="quarantine-bulk-release-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">Release Selected</button>
-                <button onclick="quarantineBulkDelete()" id="quarantine-bulk-delete-btn" class="hidden ui-btn ui-btn-sm ui-btn-danger-solid">Delete Selected</button>
-                <button onclick="quarantineBulkLearnHam()" id="quarantine-bulk-learnham-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">Not Spam</button>
-                <button onclick="quarantineBulkLearnSpam()" id="quarantine-bulk-learnspam-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">Learn Spam</button>
+                <button onclick="quarantineSelectAll()" id="quarantine-select-all-btn" class="ui-btn ui-btn-sm">${i18n.th('Select All')}</button>
+                <button onclick="quarantineBulkRelease()" id="quarantine-bulk-release-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Release Selected')}</button>
+                <button onclick="quarantineBulkDelete()" id="quarantine-bulk-delete-btn" class="hidden ui-btn ui-btn-sm ui-btn-danger-solid">${i18n.th('Delete Selected')}</button>
+                <button onclick="quarantineBulkLearnHam()" id="quarantine-bulk-learnham-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Not Spam')}</button>
+                <button onclick="quarantineBulkLearnSpam()" id="quarantine-bulk-learnspam-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Learn Spam')}</button>
                 <span id="quarantine-selection-count" class="hidden ui-muted"></span>
                 <span class="ui-toolbar-gap"></span>
-                <button onclick="quarantineReleaseAll()" id="quarantine-release-all-btn" class="ui-btn ui-btn-sm ui-btn-primary">Release All</button>
-                <button onclick="quarantineDeleteAll()" id="quarantine-delete-all-btn" class="ui-btn ui-btn-sm ui-btn-danger-solid">Delete All</button>
+                <button onclick="quarantineReleaseAll()" id="quarantine-release-all-btn" class="ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Release All')}</button>
+                <button onclick="quarantineDeleteAll()" id="quarantine-delete-all-btn" class="ui-btn ui-btn-sm ui-btn-danger-solid">${i18n.th('Delete All')}</button>
             </div>
         `}
-            <div class="ui-tr ui-tr-head">${canAct ? '<span></span>' : ''}<span data-sort-kind="text">Message</span><span data-sort-kind="text">For</span><span data-sort-kind="text">Why</span><span class="ui-td-end" data-sort-kind="number">Score</span><span data-sort-kind="date">Held</span><span class="ui-td-end">Actions</span></div>
+            <div class="ui-tr ui-tr-head">${canAct ? '<span></span>' : ''}<span data-sort-kind="text">${i18n.th('Message')}</span><span data-sort-kind="text">${i18n.th('For')}</span><span data-sort-kind="text">${i18n.th('Why')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Score')}</span><span data-sort-kind="date">${i18n.th('Held')}</span><span class="ui-td-end">${i18n.th('Actions')}</span></div>
             ${items.map(item => {
                 const itemId = item.id !== undefined ? item.id : '';
                 const idArg = escapeJsArg(String(itemId));
                 const hasScore = item.score !== undefined && item.score !== null;
                 return `
                 <div class="ui-tr ui-q-row" data-quarantine-id="${escapeHtml(String(itemId))}" onclick="quarantineRowClick(event, '${idArg}')">
-                    ${canAct ? `<input type="checkbox" class="quarantine-checkbox ui-check" value="${escapeHtml(String(itemId))}" onchange="quarantineUpdateSelection()" aria-label="Select message" />` : ''}
+                    ${canAct ? `<input type="checkbox" class="quarantine-checkbox ui-check" value="${escapeHtml(String(itemId))}" onchange="quarantineUpdateSelection()" aria-label="${i18n.th('Select message')}" />` : ''}
                     <div class="ui-td ui-q-who">
-                        <button type="button" class="ui-link-row" dir="auto" title="View details" onclick="showQuarantineDetails('${idArg}')">${escapeHtml(item.subject || 'No subject')}</button>
-                        <small>${item.sender ? uiEntity('address', item.sender, { plain: true }) : 'Unknown'}${item.qid ? `, ID ${escapeHtml(item.qid)}` : ''}</small>
+                        <button type="button" class="ui-link-row" dir="auto" title="${i18n.th('View details')}" onclick="showQuarantineDetails('${idArg}')">${escapeHtml(item.subject || i18n.t('No subject'))}</button>
+                        <small>${item.sender ? uiEntity('address', item.sender, { plain: true }) : i18n.th('Unknown')}${item.qid ? `, ${i18n.th('ID {0}', item.qid)}` : ''}</small>
                     </div>
-                    <span class="ui-td">${item.rcpt ? uiEntity('address', item.rcpt, { plain: true }) : 'Unknown'}</span>
-                    <span class="ui-td ui-td-wrap">${uiTag(item.action || 'Quarantined', quarantineActionTone(item.action))}${item.virus_flag ? ` ${uiTag('Virus', 'spam')}` : ''}</span>
-                    <span class="ui-td ui-td-end${hasScore && item.score >= 15 ? ' ui-text-fail' : ''}"${hasScore && isFinite(Number(item.score)) ? ` data-sort="${Number(item.score)}"` : ''}><small class="ui-sec-unit">Score </small>${hasScore ? item.score.toFixed(1) : '-'}</span>
-                    <time class="ui-td" title="${escapeHtml(formatTime(item.created))}"${isFinite(Date.parse(item.created)) ? ` data-sort="${Date.parse(item.created)}"` : ''}><small class="ui-sec-unit">Held </small>${formatAgo(item.created).replace(' ago', '')}</time>
+                    <span class="ui-td">${item.rcpt ? uiEntity('address', item.rcpt, { plain: true }) : i18n.th('Unknown')}</span>
+                    <span class="ui-td ui-td-wrap">${uiTag(item.action || i18n.t('Quarantined'), quarantineActionTone(item.action))}${item.virus_flag ? ` ${uiTag(i18n.t('Virus'), 'spam')}` : ''}</span>
+                    <span class="ui-td ui-td-end${hasScore && item.score >= 15 ? ' ui-text-fail' : ''}"${hasScore && isFinite(Number(item.score)) ? ` data-sort="${Number(item.score)}"` : ''}><small class="ui-sec-unit">${i18n.th('Score')} </small>${hasScore ? item.score.toFixed(1) : '-'}</span>
+                    <time class="ui-td" title="${escapeHtml(formatTime(item.created))}"${isFinite(Date.parse(item.created)) ? ` data-sort="${Date.parse(item.created)}"` : ''}><small class="ui-sec-unit">${i18n.th('Held')} </small>${escapeHtml(formatAgoShort(item.created))}</time>
                     <span class="ui-td ui-td-end ui-row-actions">
                         ${canAct ? `
-                            <button onclick="quarantineRelease('${idArg}')" title="Release message" class="quarantine-action-btn ui-btn ui-btn-sm">Release</button>
-                            <button onclick="quarantineLearnHam('${idArg}')" title="Release and train as not spam" class="quarantine-action-btn ui-btn ui-btn-sm">Not spam</button>
-                            <button onclick="quarantineLearnSpam('${idArg}')" title="Delete and train as spam" class="quarantine-action-btn ui-btn ui-btn-sm">Spam</button>
-                            <button onclick="showAddRuleFromQuarantine('${escapeJsArg(item.sender || '')}', '${escapeJsArg(item.rcpt || '')}', '${escapeJsArg(item.subject || '')}')" title="Create an auto-rule from this message" class="quarantine-action-btn ui-btn ui-btn-sm">Rule</button>
-                            <button onclick="quarantineDelete('${idArg}')" title="Delete message" class="quarantine-action-btn ui-btn ui-btn-sm ui-btn-danger">Delete</button>
-                        ` : `<button onclick="showQuarantineDetails('${idArg}')" title="View details" class="quarantine-action-btn ui-btn ui-btn-sm">Details</button>`}
+                            <button onclick="quarantineRelease('${idArg}')" title="${i18n.th('Release message')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Release')}</button>
+                            <button onclick="quarantineLearnHam('${idArg}')" title="${i18n.th('Release and train as not spam')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Not spam')}</button>
+                            <button onclick="quarantineLearnSpam('${idArg}')" title="${i18n.th('Delete and train as spam')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Spam')}</button>
+                            <button onclick="showAddRuleFromQuarantine('${escapeJsArg(item.sender || '')}', '${escapeJsArg(item.rcpt || '')}', '${escapeJsArg(item.subject || '')}')" title="${i18n.th('Create an auto-rule from this message')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Rule')}</button>
+                            <button onclick="quarantineDelete('${idArg}')" title="${i18n.th('Delete message')}" class="quarantine-action-btn ui-btn ui-btn-sm ui-btn-danger">${i18n.th('Delete')}</button>
+                        ` : `<button onclick="showQuarantineDetails('${idArg}')" title="${i18n.th('View details')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Details')}</button>`}
                     </span>
                 </div>`;
             }).join('')}
@@ -4032,12 +4057,12 @@ function quarantineUpdateSelection() {
     const countLabel = document.getElementById('quarantine-selection-count');
     const selectAll = document.getElementById('quarantine-select-all-btn');
     const rows = document.querySelectorAll('.quarantine-checkbox').length;
-    if (selectAll) selectAll.textContent = rows && checked.length === rows ? 'Deselect All' : 'Select All';
+    if (selectAll) selectAll.textContent = rows && checked.length === rows ? i18n.t('Deselect All') : i18n.t('Select All');
 
     ['quarantine-release-all-btn', 'quarantine-delete-all-btn'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', checked.length > 0); });
     if (checked.length > 0) {
         bulkBtns.forEach(id => { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.classList.add('inline-flex'); } });
-        if (countLabel) { countLabel.classList.remove('hidden'); countLabel.textContent = `${checked.length} selected`; }
+        if (countLabel) { countLabel.classList.remove('hidden'); countLabel.textContent = i18n.t('{0} selected', checked.length); }
     } else {
         bulkBtns.forEach(id => { const el = document.getElementById(id); if (el) { el.classList.add('hidden'); el.classList.remove('inline-flex'); } });
         if (countLabel) { countLabel.classList.add('hidden'); countLabel.textContent = ''; }
@@ -4049,7 +4074,7 @@ function quarantineSelectAll() {
     const allChecked = Array.from(checkboxes).every(cb => cb.checked);
     checkboxes.forEach(cb => { cb.checked = !allChecked; });
     const btn = document.getElementById('quarantine-select-all-btn');
-    if (btn) btn.textContent = allChecked ? 'Select All' : 'Deselect All';
+    if (btn) btn.textContent = allChecked ? i18n.t('Select All') : i18n.t('Deselect All');
     quarantineUpdateSelection();
 }
 
@@ -4062,59 +4087,59 @@ async function quarantineRelease(itemId) {
 }
 
 async function quarantineDelete(itemId) {
-    if (!await showConfirmModal({ title: 'Delete message', message: 'Delete this quarantined message permanently? This cannot be undone.', confirmText: 'Delete', isDangerous: true })) return;
+    if (!await showConfirmModal({ title: i18n.t('Delete message'), message: i18n.t('Delete this quarantined message permanently? This cannot be undone.'), confirmText: i18n.t('Delete'), isDangerous: true })) return;
     await quarantineAction('delete', [String(itemId)]);
 }
 
 async function quarantineLearnHam(itemId) {
-    if (!await showConfirmModal({ title: 'Not spam', message: 'Release this message and train Rspamd that it is not spam?', confirmText: 'Not spam' })) return;
+    if (!await showConfirmModal({ title: i18n.t('Not spam'), message: i18n.t('Release this message and train Rspamd that it is not spam?'), confirmText: i18n.t('Not spam') })) return;
     await quarantineAction('learnham', [String(itemId)]);
 }
 
 async function quarantineLearnSpam(itemId) {
-    if (!await showConfirmModal({ title: 'Mark as spam', message: 'Delete this message and train Rspamd that it is spam? This cannot be undone.', confirmText: 'Mark as spam', isDangerous: true })) return;
+    if (!await showConfirmModal({ title: i18n.t('Mark as spam'), message: i18n.t('Delete this message and train Rspamd that it is spam? This cannot be undone.'), confirmText: i18n.t('Mark as spam'), isDangerous: true })) return;
     await quarantineAction('learnspam', [String(itemId)]);
 }
 
 async function quarantineBulkRelease() {
     const ids = quarantineGetSelectedIds();
     if (ids.length === 0) return;
-    if (!await showConfirmModal({ title: 'Release messages', message: `Release ${ids.length} quarantined message(s)?`, confirmText: 'Release' })) return;
+    if (!await showConfirmModal({ title: i18n.t('Release messages'), message: i18n.t('Release {0} quarantined message(s)?', ids.length), confirmText: i18n.t('Release') })) return;
     await quarantineAction('release', ids);
 }
 
 async function quarantineBulkDelete() {
     const ids = quarantineGetSelectedIds();
     if (ids.length === 0) return;
-    if (!await showConfirmModal({ title: 'Delete messages', message: `Permanently delete ${ids.length} quarantined message(s)? This cannot be undone.`, confirmText: 'Delete', isDangerous: true })) return;
+    if (!await showConfirmModal({ title: i18n.t('Delete messages'), message: i18n.t('Permanently delete {0} quarantined message(s)? This cannot be undone.', ids.length), confirmText: i18n.t('Delete'), isDangerous: true })) return;
     await quarantineAction('delete', ids);
 }
 
 async function quarantineBulkLearnHam() {
     const ids = quarantineGetSelectedIds();
     if (ids.length === 0) return;
-    if (!await showConfirmModal({ title: 'Not spam', message: `Release ${ids.length} message(s) and train Rspamd as not spam?`, confirmText: 'Not spam' })) return;
+    if (!await showConfirmModal({ title: i18n.t('Not spam'), message: i18n.t('Release {0} message(s) and train Rspamd as not spam?', ids.length), confirmText: i18n.t('Not spam') })) return;
     await quarantineAction('learnham', ids);
 }
 
 async function quarantineBulkLearnSpam() {
     const ids = quarantineGetSelectedIds();
     if (ids.length === 0) return;
-    if (!await showConfirmModal({ title: 'Mark as spam', message: `Delete ${ids.length} message(s) and train Rspamd as spam? This cannot be undone.`, confirmText: 'Mark as spam', isDangerous: true })) return;
+    if (!await showConfirmModal({ title: i18n.t('Mark as spam'), message: i18n.t('Delete {0} message(s) and train Rspamd as spam? This cannot be undone.', ids.length), confirmText: i18n.t('Mark as spam'), isDangerous: true })) return;
     await quarantineAction('learnspam', ids);
 }
 
 async function quarantineReleaseAll() {
     const allIds = Array.from(document.querySelectorAll('.quarantine-checkbox')).map(cb => cb.value).filter(Boolean);
     if (allIds.length === 0) return;
-    if (!await showConfirmModal({ title: 'Release all', message: `Release ALL ${allIds.length} quarantined message(s)?`, confirmText: 'Release all' })) return;
+    if (!await showConfirmModal({ title: i18n.t('Release all'), message: i18n.t('Release ALL {0} quarantined message(s)?', allIds.length), confirmText: i18n.t('Release all') })) return;
     await quarantineAction('release', allIds);
 }
 
 async function quarantineDeleteAll() {
     const allIds = Array.from(document.querySelectorAll('.quarantine-checkbox')).map(cb => cb.value).filter(Boolean);
     if (allIds.length === 0) return;
-    if (!await showConfirmModal({ title: 'Delete all', message: `Permanently delete ALL ${allIds.length} quarantined message(s)? This cannot be undone.`, confirmText: 'Delete all', isDangerous: true })) return;
+    if (!await showConfirmModal({ title: i18n.t('Delete all'), message: i18n.t('Permanently delete ALL {0} quarantined message(s)? This cannot be undone.', allIds.length), confirmText: i18n.t('Delete all'), isDangerous: true })) return;
     await quarantineAction('delete', allIds);
 }
 
@@ -4139,16 +4164,19 @@ async function quarantineAction(action, itemIds) {
         });
 
         const result = await uiReadJson(res);
-        const actionLabels = { release: 'released', delete: 'deleted', learnham: 'released & marked as not spam', learnspam: 'deleted & marked as spam' };
+        const actionDone = {
+            release: i18n.t('Message(s) released successfully'), delete: i18n.t('Message(s) deleted successfully'),
+            learnham: i18n.t('Message(s) released & marked as not spam successfully'), learnspam: i18n.t('Message(s) deleted & marked as spam successfully'),
+        };
         if (res.ok && result && result.status === 'success') {
-            showToast(mailcowWords(result.msg) || `Message(s) ${actionLabels[action] || action} successfully`, 'success');
+            showToast(mailcowWords(result.msg) || actionDone[action] || i18n.t('Message(s) {0} successfully', action), 'success');
             lastDataCache.quarantine = null;
             await loadQuarantine();
         } else {
-            showToast(`Failed to ${action} message(s): ` + actionErrorText(res, result), 'error');
+            showToast(i18n.t('Failed to {0} message(s): {1}', action, actionErrorText(res, result)), 'error');
         }
     } catch (err) {
-        showToast(`Failed to ${action} message(s): ` + uiErrorText(err), 'error');
+        showToast(i18n.t('Failed to {0} message(s): {1}', action, uiErrorText(err)), 'error');
     } finally {
         quarantineActing--;
         document.querySelectorAll(allBtns).forEach(el => { el.disabled = false; el.style.opacity = ''; });
@@ -4160,10 +4188,10 @@ async function showQuarantineDetails(itemId) {
     if (existing) existing.remove();
 
     uiDialog({
-        id: 'quarantine-detail-modal', title: 'Quarantine Item Details', size: 'wide',
+        id: 'quarantine-detail-modal', title: i18n.t('Quarantine Item Details'), size: 'wide',
         close: closeQuarantineDetails, backdropClose: closeQuarantineDetails,
         bodyId: 'quarantine-detail-content',
-        body: '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading details...</p></div>',
+        body: `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading details...')}</p></div>`,
         footId: 'quarantine-detail-footer', footHidden: true,
     });
     document.body.style.overflow = 'hidden';
@@ -4176,7 +4204,7 @@ async function showQuarantineDetails(itemId) {
     } catch (err) {
         document.getElementById('quarantine-detail-content').innerHTML = `
             <div class="ui-empty">
-                <p class="ui-text-fail">Could not load the details: ${escapeHtml(uiErrorText(err))}</p>
+                <p class="ui-text-fail">${i18n.th('Could not load the details: {0}', uiErrorText(err))}</p>
             </div>`;
     }
 }
@@ -4216,7 +4244,7 @@ function renderQuarantineDetailContent(data, itemId) {
     }).join('');
 
     const symbolTable = rows => `<div class="ui-dtable-scroll"><table class="ui-dtable"><thead><tr>
-        <th>Symbol</th><th>Group</th><th class="ui-td-end">Score</th><th>Details</th>
+        <th>${i18n.th('Symbol')}</th><th>${i18n.th('Group')}</th><th class="ui-td-end">${i18n.th('Score')}</th><th>${i18n.th('Details')}</th>
     </tr></thead><tbody>${rows}</tbody></table></div>`;
 
     const plainText = (data.text_plain || '').trim();
@@ -4227,33 +4255,33 @@ function renderQuarantineDetailContent(data, itemId) {
     content.innerHTML = `
         <div class="ui-qd">
             <div class="ui-md-ids ui-qd-facts">
-                <div class="ui-md-fact ui-qd-wide"><span>Subject</span><div dir="auto">${copyableText(data.subject || '-')}</div></div>
-                <div class="ui-md-fact"><span>From (Header)</span><div>${uiEntity('address', data.header_from || '-')}</div></div>
-                <div class="ui-md-fact"><span>Envelope From</span><div class="ui-mono">${uiEntity('address', data.env_from || '-', { mono: true })}</div></div>
-                <div class="ui-md-fact ui-qd-wide"><span>Recipients</span><div class="ui-chip-row">${recipientsHtml || '<span class="ui-muted">-</span>'}</div></div>
-                <div class="ui-md-fact"><span>Score</span><div class="ui-text-${scoreTone}"><b>${score.toFixed(2)}</b></div></div>
-                <div class="ui-md-fact"><span>Action</span><div>${uiTag(data.action || '-', quarantineActionTone(data.action))}</div></div>
+                <div class="ui-md-fact ui-qd-wide"><span>${i18n.th('Subject')}</span><div dir="auto">${copyableText(data.subject || '-')}</div></div>
+                <div class="ui-md-fact"><span>${i18n.th('From (Header)')}</span><div>${uiEntity('address', data.header_from || '-')}</div></div>
+                <div class="ui-md-fact"><span>${i18n.th('Envelope From')}</span><div class="ui-mono">${uiEntity('address', data.env_from || '-', { mono: true })}</div></div>
+                <div class="ui-md-fact ui-qd-wide"><span>${i18n.th('Recipients')}</span><div class="ui-chip-row">${recipientsHtml || '<span class="ui-muted">-</span>'}</div></div>
+                <div class="ui-md-fact"><span>${i18n.th('Score')}</span><div class="ui-text-${scoreTone}"><b>${score.toFixed(2)}</b></div></div>
+                <div class="ui-md-fact"><span>${i18n.th('Action')}</span><div>${uiTag(data.action || '-', quarantineActionTone(data.action))}</div></div>
             </div>
 
             <div>
-                <h4 class="ui-md-h">Rspamd Symbols</h4>
-                ${activeSymbols.length > 0 ? symbolTable(buildSymbolRows(activeSymbols)) : '<p class="ui-muted">No active symbols</p>'}
+                <h4 class="ui-md-h">${i18n.th('Rspamd Symbols')}</h4>
+                ${activeSymbols.length > 0 ? symbolTable(buildSymbolRows(activeSymbols)) : `<p class="ui-muted">${i18n.th('No active symbols')}</p>`}
                 ${zeroSymbols.length > 0 ? `
                 <details class="ui-dns-more">
-                    <summary>Informational symbols (score 0) - ${zeroSymbols.length} items</summary>
+                    <summary>${i18n.th('Informational symbols (score 0) - {0} items', zeroSymbols.length)}</summary>
                     ${symbolTable(buildSymbolRows(zeroSymbols))}
                 </details>` : ''}
             </div>
 
             ${textContent ? `
             <div>
-                <h4 class="ui-md-h">Email Content</h4>
+                <h4 class="ui-md-h">${i18n.th('Email Content')}</h4>
                 <pre class="ui-qd-text" dir="auto">${escapeHtml(textContent)}</pre>
             </div>` : ''}
 
             ${data.fuzzy_hashes && data.fuzzy_hashes.length > 0 ? `
             <div>
-                <h4 class="ui-md-h">Fuzzy Hashes</h4>
+                <h4 class="ui-md-h">${i18n.th('Fuzzy Hashes')}</h4>
                 <div class="ui-qd-text">${data.fuzzy_hashes.map(h => escapeHtml(JSON.stringify(h))).join('<br>')}</div>
             </div>` : ''}
         </div>
@@ -4262,18 +4290,18 @@ function renderQuarantineDetailContent(data, itemId) {
     if (footer && canAct) {
         footer.className = 'ui-dialog-foot';
         footer.innerHTML = `
-            <button onclick="closeQuarantineDetails(); quarantineLearnSpam('${escapeJsArg(itemId)}')" class="ui-btn" title="Delete & train as Spam">Spam</button>
-            <button onclick="closeQuarantineDetails(); quarantineLearnHam('${escapeJsArg(itemId)}')" class="ui-btn" title="Release & train as Not Spam">Not Spam</button>
+            <button onclick="closeQuarantineDetails(); quarantineLearnSpam('${escapeJsArg(itemId)}')" class="ui-btn" title="${i18n.th('Delete & train as Spam')}">${i18n.th('Spam')}</button>
+            <button onclick="closeQuarantineDetails(); quarantineLearnHam('${escapeJsArg(itemId)}')" class="ui-btn" title="${i18n.th('Release & train as Not Spam')}">${i18n.th('Not Spam')}</button>
             <span class="ui-toolbar-gap"></span>
-            <button onclick="closeQuarantineDetails(); quarantineDelete('${escapeJsArg(itemId)}')" class="ui-btn ui-btn-danger">Delete</button>
-            <button onclick="closeQuarantineDetails(); quarantineRelease('${escapeJsArg(itemId)}')" class="ui-btn ui-btn-primary">Release</button>
+            <button onclick="closeQuarantineDetails(); quarantineDelete('${escapeJsArg(itemId)}')" class="ui-btn ui-btn-danger">${i18n.th('Delete')}</button>
+            <button onclick="closeQuarantineDetails(); quarantineRelease('${escapeJsArg(itemId)}')" class="ui-btn ui-btn-primary">${i18n.th('Release')}</button>
         `;
     } else if (footer && !mayAct) {
         footer.className = 'hidden';
         footer.innerHTML = '';
     } else if (footer) {
         footer.className = 'ui-dialog-foot ui-dialog-foot-note';
-        footer.innerHTML = uiLocked('Quarantine actions are locked', i18n.th('Release, delete and spam learning requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()));
+        footer.innerHTML = uiLocked(i18n.t('Quarantine actions are locked'), i18n.th('Release, delete and spam learning requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()));
     }
 }
 
@@ -4355,37 +4383,37 @@ async function loadQuarantineRules({ quiet = false } = {}) {
         if (tabCount) { tabCount.textContent = activeCount || ''; tabCount.classList.toggle('hidden', !activeCount); }
         
         if (!data.data || data.data.length === 0) {
-            uiReplaceKeepingFocus(container, '<p class="ui-empty">No rules configured. Click "Add Rule" to create one.</p>');
+            uiReplaceKeepingFocus(container, `<p class="ui-empty">${i18n.th('No rules configured. Click "Add Rule" to create one.')}</p>`);
             return;
         }
         
         uiReplaceKeepingFocus(container, `<div class="ui-table ui-stack ui-qr-table">${data.data.map(rule => {
-            const matchLabels = { sender: 'Sender', sender_domain: 'Sender Domain', recipient: 'Recipient', subject: 'Subject' };
-            const actionLabel = rule.action === 'delete' ? 'Delete' : 'Release';
+            const matchLabels = { sender: i18n.t('Sender'), sender_domain: i18n.t('Sender Domain'), recipient: i18n.t('Recipient'), subject: i18n.t('Subject') };
+            const actionLabel = rule.action === 'delete' ? i18n.t('Delete') : i18n.t('Release');
             const repair = quarantineRuleRepair(rule);
 
             return `
             <div class="ui-tr${rule.enabled ? '' : ' ui-row-off'}" data-key="rule-${Number(rule.id)}">
                 <div class="ui-td ui-q-who">
                     <div><b dir="auto">${escapeHtml(rule.name)}</b> ${uiTag(actionLabel, rule.action === 'delete' ? 'fail' : 'ok')}
-                        ${rule.is_regex ? uiTag('Regex', 'info') : ''} ${!rule.enabled ? uiTag('Disabled', '') : ''} ${repair ? uiTag('Check', 'warn') : ''}</div>
+                        ${rule.is_regex ? uiTag(i18n.t('Regex'), 'info') : ''} ${!rule.enabled ? uiTag(i18n.t('Disabled'), '') : ''} ${repair ? uiTag(i18n.t('Check'), 'warn') : ''}</div>
                     <small>${escapeHtml(matchLabels[rule.match_type] || rule.match_type)}: <code class="ui-mono" dir="auto">${escapeHtml(rule.match_value)}</code></small>
-                    ${repair ? '<small class="ui-text-warn">Looks for a backslash. An earlier version may have changed this rule when it was edited.</small>' : ''}
-                    <small>Hits: ${escapeHtml(String(rule.hit_count))}${rule.last_hit_at ? ' · Last: ' + formatTime(rule.last_hit_at) : ''}${rule.notes ? ' · ' + escapeHtml(rule.notes) : ''}</small>
+                    ${repair ? `<small class="ui-text-warn">${i18n.th('Looks for a backslash. An earlier version may have changed this rule when it was edited.')}</small>` : ''}
+                    <small>${i18n.th('Hits: {0}', String(rule.hit_count))}${rule.last_hit_at ? ` · ${i18n.th('Last: {0}', formatTime(rule.last_hit_at))}` : ''}${rule.notes ? ' · ' + escapeHtml(rule.notes) : ''}</small>
                 </div>
                 <span class="ui-td ui-td-end ui-row-actions">
-                    ${repair ? `<button onclick="repairQuarantineRule(${Number(rule.id)})" title="${escapeHtml(`Look for "${repair.text}" instead`)}" class="ui-btn ui-btn-sm" data-acts="quarantine">Repair</button>` : ''}
-                    <button onclick="toggleQuarantineRuleOnce(${Number(rule.id)}, this)" title="${rule.enabled ? 'Click to disable this rule' : 'Click to enable this rule'}"
-                        class="ui-btn ui-btn-sm${rule.enabled ? ' ui-btn-on' : ''}" data-acts="quarantine">${rule.enabled ? 'Enabled' : 'Disabled'}</button>
-                    <button onclick="showEditQuarantineRuleModal(${Number(rule.id)})" title="Edit" class="ui-btn ui-btn-sm" data-acts="quarantine">Edit</button>
-                    <button onclick="deleteQuarantineRule(${Number(rule.id)}, '${escapeJsArg(rule.name)}')" title="Delete" class="ui-btn ui-btn-sm ui-btn-danger" data-acts="quarantine">Delete</button>
+                    ${repair ? `<button onclick="repairQuarantineRule(${Number(rule.id)})" title="${i18n.th('Look for "{0}" instead', repair.text)}" class="ui-btn ui-btn-sm" data-acts="quarantine">${i18n.th('Repair')}</button>` : ''}
+                    <button onclick="toggleQuarantineRuleOnce(${Number(rule.id)}, this)" title="${rule.enabled ? i18n.th('Click to disable this rule') : i18n.th('Click to enable this rule')}"
+                        class="ui-btn ui-btn-sm${rule.enabled ? ' ui-btn-on' : ''}" data-acts="quarantine">${rule.enabled ? i18n.th('Enabled') : i18n.th('Disabled')}</button>
+                    <button onclick="showEditQuarantineRuleModal(${Number(rule.id)})" title="${i18n.th('Edit')}" class="ui-btn ui-btn-sm" data-acts="quarantine">${i18n.th('Edit')}</button>
+                    <button onclick="deleteQuarantineRule(${Number(rule.id)}, '${escapeJsArg(rule.name)}')" title="${i18n.th('Delete')}" class="ui-btn ui-btn-sm ui-btn-danger" data-acts="quarantine">${i18n.th('Delete')}</button>
                 </span>
             </div>`;
         }).join('')}</div>`);
     } catch (err) {
         console.error('Failed to load quarantine rules:', err);
         if (quiet && _quarantineRulesCache) return;
-        uiReplaceKeepingFocus(container, `<p class="ui-empty ui-text-fail">Failed to load rules: ${escapeHtml(uiSentence(uiErrorText(err)))}${uiRetryButton('loadQuarantineRules()')}</p>`);
+        uiReplaceKeepingFocus(container, `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load rules: {0}', uiSentence(uiErrorText(err)))}${uiRetryButton('loadQuarantineRules()')}</p>`);
     }
 }
 
@@ -4395,7 +4423,7 @@ function showAddQuarantineRuleModal() {
 
 function showEditQuarantineRuleModal(ruleId) {
     const rule = _quarantineRulesCache?.data?.find(r => r.id === ruleId);
-    if (!rule) { showToast('Rule not found', 'error'); return; }
+    if (!rule) { showToast(i18n.t('Rule not found'), 'error'); return; }
     _showQuarantineRuleModal(rule, null);
 }
 
@@ -4431,10 +4459,10 @@ function quarantineRuleRepair(rule) {
 
 function _showQuarantineRuleModal(rule, prefill) {
     const isEdit = !!rule;
-    const title = isEdit ? 'Edit Rule' : 'Add Quarantine Rule';
+    const title = isEdit ? i18n.t('Edit Rule') : i18n.t('Add Quarantine Rule');
     const ruleMode = isEdit ? quarantineRuleMatchMode(rule) : { mode: 'exact', value: '' };
 
-    const defaultName = isEdit ? escapeHtml(rule.name) : (prefill ? escapeHtml(`Rule for ${prefill.sender}`) : '');
+    const defaultName = isEdit ? escapeHtml(rule.name) : (prefill ? escapeHtml(i18n.t('Rule for {0}', prefill.sender)) : '');
     const defaultMatchType = isEdit ? rule.match_type : (prefill ? 'sender' : 'sender');
     const defaultMatchValue = isEdit ? escapeHtml(ruleMode.value) : (prefill ? escapeHtml(prefill.sender) : '');
     const defaultAction = isEdit ? rule.action : 'release';
@@ -4442,58 +4470,58 @@ function _showQuarantineRuleModal(rule, prefill) {
     
     const prefillButtons = prefill ? `
         <div class="ui-qr-prefill">
-            <span class="ui-label">Quick fill from email:</span>
+            <span class="ui-label">${i18n.th('Quick fill from email:')}</span>
             <div class="ui-chip-row">
-                <button type="button" onclick="qrulePrefill('sender', '${escapeJsArg(prefill.sender)}')" class="ui-chip">Sender: ${escapeHtml(prefill.sender)}</button>
-                ${prefill.senderDomain ? `<button type="button" onclick="qrulePrefill('sender_domain', '${escapeJsArg(prefill.senderDomain)}')" class="ui-chip">Domain: ${escapeHtml(prefill.senderDomain)}</button>` : ''}
-                <button type="button" onclick="qrulePrefill('recipient', '${escapeJsArg(prefill.recipient)}')" class="ui-chip">Recipient: ${escapeHtml(prefill.recipient)}</button>
+                <button type="button" onclick="qrulePrefill('sender', '${escapeJsArg(prefill.sender)}')" class="ui-chip">${i18n.th('Sender: {0}', prefill.sender)}</button>
+                ${prefill.senderDomain ? `<button type="button" onclick="qrulePrefill('sender_domain', '${escapeJsArg(prefill.senderDomain)}')" class="ui-chip">${i18n.th('Domain: {0}', prefill.senderDomain)}</button>` : ''}
+                <button type="button" onclick="qrulePrefill('recipient', '${escapeJsArg(prefill.recipient)}')" class="ui-chip">${i18n.th('Recipient: {0}', prefill.recipient)}</button>
             </div>
         </div>
     ` : '';
 
     const body = `
                 ${prefillButtons}
-                <label><span class="ui-label">Rule Name <span class="ui-text-fail">*</span></span>
-                    <input type="text" id="qrule-name" value="${defaultName}" class="ui-input" placeholder="e.g., Allow notifications from service X">
+                <label><span class="ui-label">${i18n.th('Rule Name')} <span class="ui-text-fail">*</span></span>
+                    <input type="text" id="qrule-name" value="${defaultName}"${prefill && !isEdit ? ` data-auto-name="${defaultName}"` : ''} class="ui-input" placeholder="${i18n.th('e.g., Allow notifications from service X')}">
                 </label>
                 <div class="ui-qr-pair">
-                    <label><span class="ui-label">Match Type</span>
+                    <label><span class="ui-label">${i18n.th('Match Type')}</span>
                         <select id="qrule-match-type" class="ui-select">
-                            <option value="sender" ${defaultMatchType === 'sender' ? 'selected' : ''}>Sender</option>
-                            <option value="sender_domain" ${defaultMatchType === 'sender_domain' ? 'selected' : ''}>Sender Domain</option>
-                            <option value="recipient" ${defaultMatchType === 'recipient' ? 'selected' : ''}>Recipient</option>
-                            <option value="subject" ${defaultMatchType === 'subject' ? 'selected' : ''}>Subject</option>
+                            <option value="sender" ${defaultMatchType === 'sender' ? 'selected' : ''}>${i18n.th('Sender')}</option>
+                            <option value="sender_domain" ${defaultMatchType === 'sender_domain' ? 'selected' : ''}>${i18n.th('Sender Domain')}</option>
+                            <option value="recipient" ${defaultMatchType === 'recipient' ? 'selected' : ''}>${i18n.th('Recipient')}</option>
+                            <option value="subject" ${defaultMatchType === 'subject' ? 'selected' : ''}>${i18n.th('Subject')}</option>
                         </select>
                     </label>
-                    <label><span class="ui-label">Action</span>
+                    <label><span class="ui-label">${i18n.th('Action')}</span>
                         <select id="qrule-action" class="ui-select">
-                            <option value="release" ${defaultAction === 'release' ? 'selected' : ''}>Release</option>
-                            <option value="delete" ${defaultAction === 'delete' ? 'selected' : ''}>Delete</option>
+                            <option value="release" ${defaultAction === 'release' ? 'selected' : ''}>${i18n.th('Release')}</option>
+                            <option value="delete" ${defaultAction === 'delete' ? 'selected' : ''}>${i18n.th('Delete')}</option>
                         </select>
                     </label>
                 </div>
-                <label><span class="ui-label">Match Value <span class="ui-text-fail">*</span></span>
-                    <input type="text" id="qrule-match-value" value="${defaultMatchValue}" class="ui-input ui-mono" placeholder="e.g., noreply@example.com">
+                <label><span class="ui-label">${i18n.th('Match Value')} <span class="ui-text-fail">*</span></span>
+                    <input type="text" id="qrule-match-value" value="${defaultMatchValue}" class="ui-input ui-mono" placeholder="${i18n.th('e.g., noreply@example.com')}">
                 </label>
-                <label><span class="ui-label">Match Mode</span>
+                <label><span class="ui-label">${i18n.th('Match Mode')}</span>
                     <select id="qrule-match-mode" onchange="updateQRuleMatchHelp()" class="ui-select">
-                        <option value="exact" ${ruleMode.mode === 'exact' ? 'selected' : ''}>Exact Match - matches the full value exactly</option>
-                        <option value="contains" ${ruleMode.mode === 'contains' ? 'selected' : ''}>Contains - matches if value appears anywhere</option>
-                        <option value="regex" ${ruleMode.mode === 'regex' ? 'selected' : ''}>Regex (advanced) - custom regular expression</option>
+                        <option value="exact" ${ruleMode.mode === 'exact' ? 'selected' : ''}>${i18n.th('Exact Match - matches the full value exactly')}</option>
+                        <option value="contains" ${ruleMode.mode === 'contains' ? 'selected' : ''}>${i18n.th('Contains - matches if value appears anywhere')}</option>
+                        <option value="regex" ${ruleMode.mode === 'regex' ? 'selected' : ''}>${i18n.th('Regex (advanced) - custom regular expression')}</option>
                     </select>
                     <small id="qrule-match-help" class="ui-muted"></small>
                 </label>
-                <label><span class="ui-label">Notes (optional)</span>
-                    <textarea id="qrule-notes" rows="2" class="ui-textarea" placeholder="Why this rule exists...">${defaultNotes}</textarea>
+                <label><span class="ui-label">${i18n.th('Notes (optional)')}</span>
+                    <textarea id="qrule-notes" rows="2" class="ui-textarea" placeholder="${i18n.th('Why this rule exists...')}">${defaultNotes}</textarea>
                 </label>
                 <div class="ui-alert ui-alert-warn ui-qr-note">
-                    <div class="ui-alert-text"><p><b>Priority:</b> Delete rules always take priority over Release rules. If both match, the email will be deleted.</p></div>
+                    <div class="ui-alert-text"><p>${i18n.th('{0}Priority:{1} Delete rules always take priority over Release rules. If both match, the email will be deleted.', i18n.markup('<b>'), i18n.markup('</b>'))}</p></div>
                 </div>`;
 
     uiDialog({
         id: 'quarantine-rule-modal-overlay', title, size: 'sm', close: closeQuarantineRuleModal, bodyClass: 'ui-form', body,
-        foot: `<button onclick="closeQuarantineRuleModal()" class="ui-btn">Cancel</button>
-            <button onclick="saveQuarantineRuleOnce(${isEdit ? Number(rule.id) : 'null'}, this)" class="ui-btn ui-btn-primary">${isEdit ? 'Save Changes' : 'Create Rule'}</button>`,
+        foot: `<button onclick="closeQuarantineRuleModal()" class="ui-btn">${i18n.th('Cancel')}</button>
+            <button onclick="saveQuarantineRuleOnce(${isEdit ? Number(rule.id) : 'null'}, this)" class="ui-btn ui-btn-primary">${isEdit ? i18n.th('Save Changes') : i18n.th('Create Rule')}</button>`,
     });
     updateQRuleMatchHelp();
     uiGuardDialog(document.getElementById('quarantine-rule-modal-overlay'));
@@ -4505,9 +4533,9 @@ function qrulePrefill(matchType, value) {
     const nameEl = document.getElementById('qrule-name');
     if (typeEl) typeEl.value = matchType;
     if (valueEl) valueEl.value = value;
-    if (nameEl && nameEl.value.startsWith('Rule for ')) {
-        const labels = { sender: 'Sender', sender_domain: 'Domain', recipient: 'Recipient' };
-        nameEl.value = `${labels[matchType] || matchType}: ${value}`;
+    if (nameEl && nameEl.dataset.autoName !== undefined && nameEl.value === nameEl.dataset.autoName) {
+        const names = { sender: i18n.mark('Sender: {0}'), sender_domain: i18n.mark('Domain: {0}'), recipient: i18n.mark('Recipient: {0}') };
+        nameEl.value = names[matchType] ? i18n.t(names[matchType], value) : `${matchType}: ${value}`;
     }
 }
 
@@ -4516,9 +4544,9 @@ function updateQRuleMatchHelp() {
     const helpEl = document.getElementById('qrule-match-help');
     if (!helpEl) return;
     const hints = {
-        exact: 'Example: noreply@example.com - will only match this exact address',
-        contains: 'Example: example.com - will match any value containing "example.com"',
-        regex: 'Example: ^.*@(spam|junk)\\.com$ - advanced pattern matching'
+        exact: i18n.t('Example: noreply@example.com - will only match this exact address'),
+        contains: i18n.t('Example: example.com - will match any value containing "example.com"'),
+        regex: i18n.t('Example: ^.*@(spam|junk)\\.com$ - advanced pattern matching')
     };
     helpEl.textContent = hints[mode] || '';
 }
@@ -4533,7 +4561,7 @@ function closeQuarantineRuleModal(saved = false) {
 }
 
 function saveQuarantineRuleOnce(ruleId, button) {
-    return uiOnce(button || 'quarantine-rule', () => saveQuarantineRule(ruleId), button, ruleId === null ? 'Creating...' : 'Saving...');
+    return uiOnce(button || 'quarantine-rule', () => saveQuarantineRule(ruleId), button, ruleId === null ? i18n.t('Creating...') : i18n.t('Saving...'));
 }
 async function saveQuarantineRule(ruleId) {
     const name = document.getElementById('qrule-name')?.value?.trim();
@@ -4543,8 +4571,8 @@ async function saveQuarantineRule(ruleId) {
     const action = document.getElementById('qrule-action')?.value;
     const notes = document.getElementById('qrule-notes')?.value?.trim() || null;
     
-    if (!name) { uiFieldProblem(document.getElementById('qrule-name'), 'Enter a name for the rule.'); return; }
-    if (!matchValue) { uiFieldProblem(document.getElementById('qrule-match-value'), 'Enter the value to match.'); return; }
+    if (!name) { uiFieldProblem(document.getElementById('qrule-name'), i18n.t('Enter a name for the rule.')); return; }
+    if (!matchValue) { uiFieldProblem(document.getElementById('qrule-match-value'), i18n.t('Enter the value to match.')); return; }
     
     let isRegex = false;
     if (matchMode === 'contains') {
@@ -4575,35 +4603,35 @@ async function _submitQuarantineRule(ruleId, body, doneMessage) {
         if (!res.ok) throw await responseError(res);
         
         closeQuarantineRuleModal(true);
-        showToast(doneMessage || (isEdit ? 'Rule updated' : 'Rule created'), 'success');
+        showToast(doneMessage || (isEdit ? i18n.t('Rule updated') : i18n.t('Rule created')), 'success');
         await loadQuarantineRules();
     } catch (err) {
-        showToast('Failed to save rule: ' + uiErrorText(err), 'error');
+        showToast(i18n.t('Failed to save rule: {0}', uiErrorText(err)), 'error');
     }
 }
 
 async function repairQuarantineRule(ruleId) {
     const rule = _quarantineRulesCache?.data?.find(r => r.id === ruleId);
     const repair = rule && quarantineRuleRepair(rule);
-    if (!repair) { showToast('Rule not found', 'error'); return; }
+    if (!repair) { showToast(i18n.t('Rule not found'), 'error'); return; }
     await _submitQuarantineRule(ruleId, {
         name: rule.name, match_type: rule.match_type, match_value: repair.pattern,
         is_regex: true, action: rule.action, notes: rule.notes || null,
-    }, 'Rule repaired');
+    }, i18n.t('Rule repaired'));
 }
 
 async function deleteQuarantineRule(ruleId, ruleName) {
     if (!uiMayAct('quarantine')) return;
-    if (!await showConfirmModal({ title: 'Delete rule', message: `Delete rule "${ruleName}"? This cannot be undone.`, confirmText: 'Delete', isDangerous: true })) return;
-    
+    if (!await showConfirmModal({ title: i18n.t('Delete rule'), message: i18n.t('Delete rule "{0}"? This cannot be undone.', ruleName), confirmText: i18n.t('Delete'), isDangerous: true })) return;
+
     try {
         const res = await authenticatedFetch(`/api/quarantine/rules/${ruleId}`, { method: 'DELETE' });
         if (!res.ok) throw await responseError(res);
-        
-        showToast('Rule deleted', 'success');
+
+        showToast(i18n.t('Rule deleted'), 'success');
         await loadQuarantineRules();
     } catch (err) {
-        showToast('Failed to delete rule: ' + uiErrorText(err), 'error');
+        showToast(i18n.t('Failed to delete rule: {0}', uiErrorText(err)), 'error');
     }
 }
 
@@ -4617,27 +4645,27 @@ async function toggleQuarantineRule(ruleId) {
         if (!res.ok) throw await responseError(res);
         
         const rule = await res.json();
-        showToast(`Rule ${rule.enabled ? 'enabled' : 'disabled'}`, 'success');
+        showToast(rule.enabled ? i18n.t('Rule enabled') : i18n.t('Rule disabled'), 'success');
         await loadQuarantineRules();
     } catch (err) {
-        showToast('Failed to toggle rule: ' + uiErrorText(err), 'error');
+        showToast(i18n.t('Failed to toggle rule: {0}', uiErrorText(err)), 'error');
     }
 }
 
 function testQuarantineRulesOnce(button) {
-    return uiOnce('quarantine-rules-test', testQuarantineRules, button, 'Testing...');
+    return uiOnce('quarantine-rules-test', testQuarantineRules, button, i18n.t('Testing...'));
 }
 async function testQuarantineRules() {
     const opener = layerLastAction || document.activeElement;
     try {
-        showToast('Testing rules against quarantine...', 'info');
+        showToast(i18n.t('Testing rules against quarantine...'), 'info');
         const res = await authenticatedFetch('/api/quarantine/rules/test', { method: 'POST' });
         if (!res.ok) throw await responseError(res);
-        
+
         const data = await res.json();
-        
+
         if (data.total_matches === 0) {
-            showToast(`No matches found (${data.total_quarantine} quarantine items checked)`, 'info');
+            showToast(i18n.t('No matches found ({0} quarantine items checked)', data.total_quarantine), 'info');
             return;
         }
         
@@ -4655,7 +4683,7 @@ async function testQuarantineRules() {
             const itemsHtml = group.items.map(m => `
                 <div class="ui-qt-item${group.rule_enabled ? ` ui-qt-${tone}` : ''}">
                     <div>${uiEntity('address', m.sender || '?', { plain: true })} → ${uiEntity('address', m.recipient || '?', { plain: true })}</div>
-                    <small class="ui-muted" dir="auto" title="${escapeHtml(m.subject || '')}">${escapeHtml((m.subject || 'No subject').substring(0, 80))}</small>
+                    <small class="ui-muted" dir="auto" title="${escapeHtml(m.subject || '')}">${escapeHtml((m.subject || i18n.t('No subject')).substring(0, 80))}</small>
                 </div>
             `).join('');
 
@@ -4663,8 +4691,8 @@ async function testQuarantineRules() {
             <div class="ui-qt-group${!group.rule_enabled ? ' ui-row-off' : ''}">
                 <div class="ui-list-head">
                     <b dir="auto">${escapeHtml(group.rule_name)}</b> ${uiTag(group.action, tone)}
-                    ${!group.rule_enabled ? uiTag('Disabled - will not execute', '') : ''}
-                    <span class="ui-muted ui-head-actions">${group.items.length} match${group.items.length !== 1 ? 'es' : ''}</span>
+                    ${!group.rule_enabled ? uiTag(i18n.t('Disabled - will not execute'), '') : ''}
+                    <span class="ui-muted ui-head-actions">${escapeHtml(i18n.tn(group.items.length, '{0} match', '{0} matches', group.items.length))}</span>
                 </div>
                 <div class="ui-qt-items">${itemsHtml}</div>
             </div>`;
@@ -4678,18 +4706,18 @@ async function testQuarantineRules() {
         uiLayerOpener(opener);
         const closeTest = () => document.getElementById('qrule-test-modal')?.remove();
         uiDialog({
-            id: 'qrule-test-modal', title: 'Test Results', size: 'sm', close: closeTest, backdropClose: closeTest, bodyClass: 'ui-form',
+            id: 'qrule-test-modal', title: i18n.t('Test Results'), size: 'sm', close: closeTest, backdropClose: closeTest, bodyClass: 'ui-form',
             body: `
                     <div class="ui-kpis">
-                        <div class="ui-kpi"><b>${escapeHtml(String(data.total_matches))}</b>matched</div>
-                        <div class="ui-kpi"><b class="ui-muted">${escapeHtml(String(data.total_quarantine))}</b>total</div>
+                        <div class="ui-kpi"><b>${escapeHtml(String(data.total_matches))}</b>${i18n.th('matched')}</div>
+                        <div class="ui-kpi"><b class="ui-muted">${escapeHtml(String(data.total_quarantine))}</b>${i18n.th('total')}</div>
                     </div>
-                    ${disabledCount > 0 ? `<p class="ui-text-warn">${disabledCount} from disabled rules</p>` : ''}
-                    ${noMatches ? '<p class="ui-empty">No quarantine items matched any rules.</p>' : groupsHtml}
-                    <p class="ui-kv-note ui-list-foot">This is a dry-run preview. No actions were taken.</p>`,
+                    ${disabledCount > 0 ? `<p class="ui-text-warn">${i18n.th('{0} from disabled rules', disabledCount)}</p>` : ''}
+                    ${noMatches ? `<p class="ui-empty">${i18n.th('No quarantine items matched any rules.')}</p>` : groupsHtml}
+                    <p class="ui-kv-note ui-list-foot">${i18n.th('This is a dry-run preview. No actions were taken.')}</p>`,
         });
     } catch (err) {
-        showToast('Test failed: ' + uiErrorText(err), 'error');
+        showToast(i18n.t('Test failed: {0}', uiErrorText(err)), 'error');
     }
 }
 
@@ -4709,7 +4737,7 @@ async function loadQuarantineRuleHistory({ quiet = false } = {}) {
     const container = document.getElementById('quarantine-rules-history-list');
     if (!container) return;
     
-    if (!quiet) uiReplaceKeepingFocus(container, '<p class="ui-empty">Loading...</p>');
+    if (!quiet) uiReplaceKeepingFocus(container, `<p class="ui-empty">${i18n.th('Loading...')}</p>`);
 
     try {
         const res = await authenticatedFetch('/api/quarantine/rules/logs?limit=20', quiet ? { timeout: PAGE_REFRESH_TIMEOUT } : {});
@@ -4717,7 +4745,7 @@ async function loadQuarantineRuleHistory({ quiet = false } = {}) {
         const data = await res.json();
 
         if (!data.data || data.data.length === 0) {
-            uiReplaceKeepingFocus(container, '<p class="ui-empty">No actions recorded yet</p>');
+            uiReplaceKeepingFocus(container, `<p class="ui-empty">${i18n.th('No actions recorded yet')}</p>`);
             return;
         }
 
@@ -4725,12 +4753,12 @@ async function loadQuarantineRuleHistory({ quiet = false } = {}) {
             <div class="ui-qt-hrow">
                 ${uiTag(log.action, log.action === 'delete' ? 'fail' : 'ok')}
                 <span class="ui-q-who" title="${escapeHtml(log.sender || '')} → ${escapeHtml(log.recipient || '')}">${uiEntity('address', log.sender || '?', { plain: true })} → ${uiEntity('address', log.recipient || '?', { plain: true })}</span>
-                ${uiTime(log.created_at, formatTime(log.created_at), { title: `Rule: ${log.rule_name || ''}`, cls: 'ui-muted' })}
+                ${uiTime(log.created_at, formatTime(log.created_at), { title: i18n.t('Rule: {0}', log.rule_name || ''), cls: 'ui-muted' })}
             </div>
         `).join('')}</div>`);
     } catch (err) {
         if (quiet) return;
-        uiReplaceKeepingFocus(container, `<p class="ui-empty ui-text-fail">Failed: ${escapeHtml(uiErrorText(err))}</p>`);
+        uiReplaceKeepingFocus(container, `<p class="ui-empty ui-text-fail">${i18n.th('Failed: {0}', uiErrorText(err))}</p>`);
     }
 }
 
@@ -4782,14 +4810,14 @@ function updateMessagesFilterState() {
     const badge = document.getElementById('messages-filters-n');
     if (badge) { badge.textContent = advanced || ''; badge.classList.toggle('hidden', !advanced); }
     const button = document.getElementById('messages-filters-btn');
-    if (button) button.setAttribute('aria-label', advanced ? `Filters, ${advanced} in use` : 'Filters');
+    if (button) button.setAttribute('aria-label', advanced ? i18n.t('Filters, {0} in use', advanced) : i18n.t('Filters'));
     const clear = document.getElementById('messages-clear-filters');
     if (clear) clear.classList.toggle('hidden', !any);
     const chips = document.getElementById('messages-exact');
     if (chips) {
         const parts = messagesExact ? messagesExactParts(messagesExact) : [];
-        chips.innerHTML = parts.length ? `<span class="ui-sec-filter" title="Matched whole, not as a part of a longer value"><span>${parts.map(([label, value]) =>
-            `${escapeHtml(label)} <bdi>${escapeHtml(value)}</bdi>`).join(', ')}</span><button type="button" onclick="clearMessagesExact()" aria-label="Remove this filter" title="Remove this filter">&times;</button></span>` : '';
+        chips.innerHTML = parts.length ? `<span class="ui-sec-filter" title="${i18n.th('Matched whole, not as a part of a longer value')}"><span>${parts.map(([label, value]) =>
+            `${escapeHtml(label)} <bdi>${escapeHtml(value)}</bdi>`).join(', ')}</span><button type="button" onclick="clearMessagesExact()" aria-label="${i18n.th('Remove this filter')}" title="${i18n.th('Remove this filter')}">&times;</button></span>` : '';
     }
 }
 
@@ -4806,7 +4834,7 @@ function clearMessagesFilters() {
     document.getElementById('messages-end-date').value = '';
     document.getElementById('messages-date-range-start').value = '';
     document.getElementById('messages-date-range-end').value = '';
-    document.getElementById('messages-date-range-label').textContent = 'All Time';
+    document.getElementById('messages-date-range-label').textContent = i18n.t('All Time');
     setMessagesDatePresetActive('');
     setMessagesFilters({});
     currentPage.messages = 1;
@@ -4868,8 +4896,8 @@ function messagesRangeFilters(filters, now = new Date()) {
 }
 
 function messagesShowDatePreset(preset, now = new Date()) {
-    const labels = { '': 'All Time', 'today': 'Today', '7days': 'Last 7 Days', '30days': 'Last 30 Days', '90days': 'Last 90 Days' };
-    document.getElementById('messages-date-range-label').textContent = labels[preset] || 'All Time';
+    const labels = { '': i18n.t('All Time'), 'today': i18n.t('Today'), '7days': i18n.t('Last 7 Days'), '30days': i18n.t('Last 30 Days'), '90days': i18n.t('Last 90 Days') };
+    document.getElementById('messages-date-range-label').textContent = labels[preset] || i18n.t('All Time');
     document.getElementById('messages-date-range').value = preset;
 
     const startDate = messagesPresetStart(preset, now);
@@ -4893,7 +4921,7 @@ function applyMessagesCustomDateRange() {
     const endInput = document.getElementById('messages-date-range-end').value;
 
     if (!startInput || !endInput) {
-        showToast('Please select both start and end dates', 'warning');
+        showToast(i18n.t('Please select both start and end dates'), 'warning');
         return;
     }
 
@@ -4901,7 +4929,7 @@ function applyMessagesCustomDateRange() {
     const endDate = new Date(zonedDayStart(addDaysToDateString(endInput, 1)).getTime() - 1);
 
     if (startDate > endDate) {
-        showToast('Start date must be before end date', 'warning');
+        showToast(i18n.t('Start date must be before end date'), 'warning');
         return;
     }
 
@@ -4932,9 +4960,9 @@ document.addEventListener('click', function(e) {
     }
 });
 
-const MESSAGE_STATUS_FACETS = [['', 'All messages'], ['delivered', 'Delivered'], ['deferred', 'Deferred'], ['bounced', 'Bounced'],
-    ['rejected', 'Rejected'], ['spam', 'Spam'], ['discarded', 'Discarded (Sieve)']];
-const MESSAGE_DIRECTION_FACETS = [['', 'Any direction'], ['inbound', 'Inbound'], ['outbound', 'Outbound'], ['internal', 'Internal']];
+const MESSAGE_STATUS_FACETS = [['', i18n.t('All messages')], ['delivered', i18n.t('Delivered')], ['deferred', i18n.t('Deferred')], ['bounced', i18n.t('Bounced')],
+    ['rejected', i18n.t('Rejected')], ['spam', i18n.t('Spam')], ['discarded', i18n.t('Discarded (Sieve)')]];
+const MESSAGE_DIRECTION_FACETS = [['', i18n.t('Any direction')], ['inbound', i18n.t('Inbound')], ['outbound', i18n.t('Outbound')], ['internal', i18n.t('Internal')]];
 
 function messagesFilterParams(filters) {
     filters = messagesRangeFilters(filters);
@@ -4995,8 +5023,8 @@ async function loadMessageFacets(filters, gen = messagesGen) {
         if (valueLabel) valueLabel.textContent = current && chosen ? chosen[1] : anyLabel;
         if (button) button.classList.toggle('is-set', !!current);
     };
-    pick('status', MESSAGE_STATUS_FACETS, data && data.status, status, 'All');
-    pick('direction', MESSAGE_DIRECTION_FACETS, data && data.direction, direction, 'Any');
+    pick('status', MESSAGE_STATUS_FACETS, data && data.status, status, i18n.t('All'));
+    pick('direction', MESSAGE_DIRECTION_FACETS, data && data.direction, direction, i18n.t('Any'));
     uiPickerRefocus();
     const timeButton = document.getElementById('messages-time-pick');
     if (timeButton) timeButton.classList.toggle('is-set', !!(filters.start_date || filters.end_date));
@@ -5039,7 +5067,7 @@ async function loadMessages({ quiet = false, rows = 50, toEnd = false, applyIf =
     renderMessagesSort();
     const gen = messagesNewGeneration();
     messagesFullLoad = true;
-    if (!quiet) container.innerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>';
+    if (!quiet) container.innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`;
     const filters = currentFilters.messages || {};
     if (messagesNoId) messagesNoIdFacets(filters, gen);
     else loadMessageFacets(filters, gen);
@@ -5081,7 +5109,7 @@ async function loadMessages({ quiet = false, rows = 50, toEnd = false, applyIf =
         if (gen !== messagesGen) return;
         if (quiet) return;
         console.error('Failed to load messages:', error);
-        container.innerHTML = `<p class="ui-empty ui-text-fail">Failed to load messages: ${escapeHtml(uiSentence(uiErrorText(error)))} <button type="button" class="ui-link-row ui-link" onclick="loadMessages()">Try again</button></p>`;
+        container.innerHTML = `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load messages: {0}', uiSentence(uiErrorText(error)))} <button type="button" class="ui-link-row ui-link" onclick="loadMessages()">${i18n.th('Try again')}</button></p>`;
         setMessagesCount(null);
         messagesPaging.page = 1;
         messagesPaging.cursor = null;
@@ -5156,7 +5184,7 @@ function statusJobFilter(filter) {
 
 function blocklistLookupLink(r, label) {
     if (!/^https:\/\//.test(r.info_url || '')) return '';
-    return `<a href="${escapeHtml(r.info_url)}" target="_blank" rel="noopener noreferrer" class="ui-btn ui-btn-sm" title="Look up on ${escapeHtml(r.name)}">${label}</a>`;
+    return `<a href="${escapeHtml(r.info_url)}" target="_blank" rel="noopener noreferrer" class="ui-btn ui-btn-sm" title="${i18n.th('Look up on {0}', r.name)}">${label}</a>`;
 }
 
 function renderStatusAttention() {
@@ -5166,27 +5194,27 @@ function renderStatusAttention() {
     const items = [];
     for (const c of statusState.containers || []) {
         if (c.ignored || c.running) continue;
-        items.push({ tone: 'fail', title: `${c.name} is stopped`, detail: `State: ${c.state}. It is not running, so what it does is off until it starts again.`,
-            actions: `<button type="button" class="ui-btn ui-btn-sm" onclick="setContainerIgnored('${escapeJsArg(c.container)}', true)" title="Stop counting and alerting on ${escapeHtml(c.name)}" data-acts="status">Ignore</button>` });
+        items.push({ tone: 'fail', title: i18n.t('{0} is stopped', c.name), detail: i18n.t('State: {0}. It is not running, so what it does is off until it starts again.', c.state),
+            actions: `<button type="button" class="ui-btn ui-btn-sm" onclick="setContainerIgnored('${escapeJsArg(c.container)}', true)" title="${i18n.th('Stop counting and alerting on {0}', c.name)}" data-acts="status">${i18n.th('Ignore')}</button>` });
     }
     const blOff = (window.disabledFeatures || []).includes('blacklist');
     for (const host of blOff ? [] : (statusState.blocklists || [])) {
         for (const r of (host.results || []).filter(x => x.listed && !x.ignored)) {
-            items.push({ tone: 'fail', title: `${host.hostname} is on ${r.name}`,
-                detail: `${host.source || 'system'}, listed on ${host.listed_count || 1} of ${host.total_blacklists || '?'} lists. Mail to some providers may bounce.`,
-                actions: `${blocklistLookupLink(r, 'Look up')}<button type="button" class="ui-btn ui-btn-sm" onclick="setBlocklistIgnored('${escapeJsArg(r.zone)}', true)" title="Keep checking ${escapeHtml(r.name)} but never count or alert on it" data-acts="status">Ignore this list</button>` });
+            items.push({ tone: 'fail', title: i18n.t('{0} is on {1}', host.hostname, r.name),
+                detail: i18n.t('{0}, listed on {1} of {2} lists. Mail to some providers may bounce.', host.source || 'system', host.listed_count || 1, host.total_blacklists || '?'),
+                actions: `${blocklistLookupLink(r, i18n.th('Look up'))}<button type="button" class="ui-btn ui-btn-sm" onclick="setBlocklistIgnored('${escapeJsArg(r.zone)}', true)" title="${i18n.th('Keep checking {0} but never count or alert on it', r.name)}" data-acts="status">${i18n.th('Ignore this list')}</button>` });
         }
     }
     for (const job of statusState.jobs || []) {
         if (!job.failed) continue;
-        items.push({ tone: 'warn', title: `${job.name} failed`, detail: job.error || 'The last run did not finish.',
-            actions: `<button type="button" class="ui-btn ui-btn-sm" onclick="triggerBackgroundJob('${escapeJsArg(job.key)}', this, '${escapeJsArg(job.name)}')" data-acts="admin">Run now</button>` });
+        items.push({ tone: 'warn', title: i18n.t('{0} failed', job.name), detail: job.error || i18n.t('The last run did not finish.'),
+            actions: `<button type="button" class="ui-btn ui-btn-sm" onclick="triggerBackgroundJob('${escapeJsArg(job.key)}', this, '${escapeJsArg(job.name)}')" data-acts="admin">${i18n.th('Run now')}</button>` });
     }
     const loaded = statusState.containers && statusState.jobs;
     if (count) count.textContent = items.length ? String(items.length) : '';
     if (!items.length) {
-        box.innerHTML = loaded ? '<p class="ui-st-allgood">Everything is running. Nothing needs you right now.</p>'
-            : '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>';
+        box.innerHTML = loaded ? `<p class="ui-st-allgood">${i18n.th('Everything is running. Nothing needs you right now.')}</p>`
+            : `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`;
         return;
     }
     box.innerHTML = items.map(item => `
@@ -5239,12 +5267,12 @@ async function loadStatusAppVersion() {
         setStatusKpi('status-kpi-version', data.current_version || '-');
         if (note) {
             note.innerHTML = data.update_available
-                ? `<button data-acts="admin" type="button" class="ui-link-row ui-text-info" onclick="navigateTo('settings')">Update ${escapeHtml(data.latest_version)} available</button>`
-                : 'Up to date';
+                ? `<button data-acts="admin" type="button" class="ui-link-row ui-text-info" onclick="navigateTo('settings')">${i18n.th('Update {0} available', data.latest_version)}</button>`
+                : i18n.th('Up to date');
         }
     } catch (error) {
         setStatusKpi('status-kpi-version', '-');
-        if (note) note.textContent = 'Version';
+        if (note) note.textContent = i18n.t('Version');
     }
 }
 
@@ -5255,11 +5283,11 @@ async function setContainerIgnored(container, ignored) {
             method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ignored })
         });
         if (!res.ok) throw await responseError(res);
-        showToast(ignored ? `${container.replace('-mailcow', '')} is ignored. It no longer counts or alerts.` : `${container.replace('-mailcow', '')} counts again.`, 'success');
+        showToast(ignored ? i18n.t('{0} is ignored. It no longer counts or alerts.', container.replace('-mailcow', '')) : i18n.t('{0} counts again.', container.replace('-mailcow', '')), 'success');
         loadStatusContainers();
         loadNavCounters();
     } catch (e) {
-        showToast(`Could not change the container: ${uiErrorText(e)}`, 'error');
+        showToast(i18n.t('Could not change the container: {0}', uiErrorText(e)), 'error');
     }
 }
 
@@ -5286,8 +5314,8 @@ async function loadStatusContainers() {
             const running = counted.filter(isRunning).length;
             const stopped = counted.length - running;
             const ignoredCount = containersList.length - counted.length;
-            setStatusKpi('status-kpi-containers', `${running} of ${counted.length} running`, stopped > 0 ? 'fail' : '');
-            const summaryText = [stopped ? `${stopped} stopped` : 'All running', ignoredCount ? `${ignoredCount} ignored` : ''].filter(Boolean).join(', ');
+            setStatusKpi('status-kpi-containers', i18n.t('{0} of {1} running', running, counted.length), stopped > 0 ? 'fail' : '');
+            const summaryText = [stopped ? i18n.t('{0} stopped', stopped) : i18n.t('All running'), ignoredCount ? i18n.t('{0} ignored', ignoredCount) : ''].filter(Boolean).join(', ');
             if (note) note.textContent = summaryText;
             const summary = document.getElementById('status-containers-summary');
             if (summary) summary.textContent = summaryText;
@@ -5298,14 +5326,14 @@ async function loadStatusContainers() {
             const ordered = [...containersList].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
             if (!statusHold(container)) container.innerHTML = `<div class="ui-ctrs">${ordered.map(c => {
                 const up = isRunning(c);
-                const since = c.started_at ? formatAgo(c.started_at).replace(' ago', '') : '';
+                const since = c.started_at ? formatAgoShort(c.started_at) : '';
                 const arg = escapeJsArg(c.container);
                 const action = c.ignored
-                    ? `<button type="button" class="ui-btn ui-btn-sm" onclick="setContainerIgnored('${arg}', false)" data-acts="status">Stop ignoring</button>`
-                    : (up ? '' : `<button type="button" class="ui-btn ui-btn-sm" onclick="setContainerIgnored('${arg}', true)" title="Stop counting and alerting on ${escapeHtml(c.name)}" data-acts="status">Ignore</button>`);
-                const state = c.ignored ? 'ignored' : (up ? (since ? `up ${since}` : 'running') : String(c.state || 'unknown'));
+                    ? `<button type="button" class="ui-btn ui-btn-sm" onclick="setContainerIgnored('${arg}', false)" data-acts="status">${i18n.th('Stop ignoring')}</button>`
+                    : (up ? '' : `<button type="button" class="ui-btn ui-btn-sm" onclick="setContainerIgnored('${arg}', true)" title="${i18n.th('Stop counting and alerting on {0}', c.name)}" data-acts="status">${i18n.th('Ignore')}</button>`);
+                const state = c.ignored ? i18n.t('ignored') : (up ? (since ? i18n.t('up {0}', since) : i18n.t('running')) : String(c.state || 'unknown'));
                 return `
-                <div class="ui-ctr${c.ignored ? ' is-ignored' : (up ? '' : ' is-down')}" title="${escapeHtml(c.ignored ? 'Ignored: shown here but never counted or alerted' : (c.started_at ? `Started ${formatTime(c.started_at)}` : 'Start time unknown'))}">
+                <div class="ui-ctr${c.ignored ? ' is-ignored' : (up ? '' : ' is-down')}" title="${escapeHtml(c.ignored ? i18n.t('Ignored: shown here but never counted or alerted') : (c.started_at ? i18n.t('Started {0}', formatTime(c.started_at)) : i18n.t('Start time unknown')))}">
                     <i class="ui-mdot${c.ignored ? '' : (up ? ' ui-mdot-ok' : ' ui-mdot-fail')}"></i>
                     <b>${escapeHtml(c.name)}</b>
                     <small>${escapeHtml(state)}</small>${action ? `<span class="ui-ctr-act">${action}</span>` : ''}
@@ -5316,12 +5344,12 @@ async function loadStatusContainers() {
         } else {
             setStatusKpi('status-kpi-containers', '-');
             if (note) note.textContent = '';
-            if (!statusHold(container)) container.innerHTML = '<p class="ui-empty ui-panel">No container information available</p>';
+            if (!statusHold(container)) container.innerHTML = `<p class="ui-empty ui-panel">${i18n.th('No container information available')}</p>`;
         }
     } catch (error) {
         console.error('Failed to load containers status:', error);
         setStatusKpi('status-kpi-containers', '-');
-        statusFailed(document.getElementById('status-containers'), `<p class="ui-empty ui-panel ui-text-fail">Failed to load containers: ${escapeHtml(uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusContainers()')}</p>`);
+        statusFailed(document.getElementById('status-containers'), `<p class="ui-empty ui-panel ui-text-fail">${i18n.th('Failed to load containers: {0}', uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusContainers()')}</p>`);
     }
 }
 
@@ -5349,34 +5377,34 @@ async function loadStatusSystem() {
         if (versionData && versionData.current_version) {
             window.mailcowUpdateVersion = versionData.latest_version;
             window.mailcowUpdateName = versionData.name || '';
-            window.mailcowUpdateChangelog = versionData.changelog || 'No changelog available';
+            window.mailcowUpdateChangelog = versionData.changelog || i18n.t('No changelog available');
 
             const updateBadge = versionData.update_available
-                ? ` <button onclick="showMailcowUpdateModal()" class="ui-tag ui-tag-info ui-tag-btn">Update Available</button>`
+                ? ` <button onclick="showMailcowUpdateModal()" class="ui-tag ui-tag-info ui-tag-btn">${i18n.th('Update Available')}</button>`
                 : '';
             versionHtml = `v${escapeHtml(versionData.current_version)}${updateBadge}`;
         }
 
-        const row = (label, part) => `<dt>${label}</dt><dd>${Number(part.total || 0).toLocaleString()} <small>${Number(part.active || 0).toLocaleString()} active</small></dd>`;
+        const row = (label, part) => `<dt>${label}</dt><dd>${Number(part.total || 0).toLocaleString()} <small>${i18n.th('{0} active', Number(part.active || 0).toLocaleString())}</small></dd>`;
         if (!statusHold(container)) container.innerHTML = `
             <div class="ui-srv-big">${versionHtml || 'mailcow'}</div>
             <dl class="ui-srv-dl">
-                ${row('Domains', data.domains || {})}
-                ${row('Mailboxes', data.mailboxes || {})}
-                ${row('Aliases', data.aliases || {})}
+                ${row(i18n.th('Domains'), data.domains || {})}
+                ${row(i18n.th('Mailboxes'), data.mailboxes || {})}
+                ${row(i18n.th('Aliases'), data.aliases || {})}
             </dl>
         `;
     } catch (error) {
         console.error('Failed to load system info:', error);
-        statusFailed(document.getElementById('status-system'), `<p class="ui-empty ui-text-fail">Failed to load system info: ${escapeHtml(uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusSystem()')}</p>`);
+        statusFailed(document.getElementById('status-system'), `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load system info: {0}', uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusSystem()')}</p>`);
     }
 }
 
 function showMailcowUpdateModal() {
     if (window.mailcowUpdateVersion && window.mailcowUpdateChangelog) {
         const title = window.mailcowUpdateName
-            ? `Update Available: ${window.mailcowUpdateName}`
-            : `mailcow Update: ${window.mailcowUpdateVersion}`;
+            ? i18n.t('Update Available: {0}', window.mailcowUpdateName)
+            : i18n.t('mailcow Update: {0}', window.mailcowUpdateVersion);
 
         showMarkdownModal(title, window.mailcowUpdateChangelog);
     }
@@ -5400,20 +5428,22 @@ async function loadStatusStorage() {
 
         const usedPercent = parseInt(data.used_percent) || 0;
         const level = usedPercent > 90 ? 'fail' : usedPercent > 75 ? 'warn' : 'ok';
-        setStatusKpi('status-kpi-storage', `${data.used_percent || `${usedPercent}%`} used`, level === 'ok' ? '' : level);
+        setStatusKpi('status-kpi-storage', i18n.t('{0} used', data.used_percent || `${usedPercent}%`), level === 'ok' ? '' : level);
         const storageNote = document.getElementById('status-kpi-storage-note');
-        if (storageNote) storageNote.textContent = [data.used && data.total ? `${data.used} of ${data.total}` : '', data.disk || ''].filter(Boolean).join(', ');
+        if (storageNote) storageNote.textContent = [data.used && data.total ? i18n.t('{0} of {1}', data.used, data.total) : '', data.disk || ''].filter(Boolean).join(', ');
 
-        const size = [data.used && data.total ? `${data.used} of ${data.total}` : '', data.disk ? `on ${data.disk}` : ''].filter(Boolean).join(' ');
+        const size = data.used && data.total
+            ? (data.disk ? i18n.t('{0} of {1} on {2}', data.used, data.total, data.disk) : i18n.t('{0} of {1}', data.used, data.total))
+            : (data.disk ? i18n.t('on {0}', data.disk) : '');
         if (!statusHold(container)) container.innerHTML = `
-            <div class="ui-srv-big${level === 'ok' ? '' : ` ui-text-${level}`}">${escapeHtml(String(data.used_percent || '0%'))} used</div>
+            <div class="ui-srv-big${level === 'ok' ? '' : ` ui-text-${level}`}">${i18n.th('{0} used', String(data.used_percent || '0%'))}</div>
             <div class="ui-meter ui-${level}"><i style="width: ${usedPercent}%"></i></div>
             ${size ? `<small>${escapeHtml(size)}</small>` : ''}
         `;
     } catch (error) {
         console.error('Failed to load storage info:', error);
         setStatusKpi('status-kpi-storage', '-');
-        statusFailed(document.getElementById('status-storage'), `<p class="ui-empty ui-text-fail">Failed to load storage info: ${escapeHtml(uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusStorage()')}</p>`);
+        statusFailed(document.getElementById('status-storage'), `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load storage info: {0}', uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusStorage()')}</p>`);
     }
 }
 
@@ -5437,9 +5467,9 @@ async function loadStatusExtended() {
 
     } catch (error) {
         console.error('Failed to load extended status:', error);
-        statusFailed(document.getElementById('status-import'), `<p class="ui-empty ui-text-fail">Failed to load: ${escapeHtml(uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusExtended()')}</p>`);
-        statusFailed(document.getElementById('status-correlation'), `<p class="ui-empty ui-text-fail">Failed to load: ${escapeHtml(uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusExtended()')}</p>`);
-        statusFailed(document.getElementById('status-jobs'), `<p class="ui-empty ui-text-fail">Failed to load: ${escapeHtml(uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusExtended()')}</p>`);
+        statusFailed(document.getElementById('status-import'), `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load: {0}', uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusExtended()')}</p>`);
+        statusFailed(document.getElementById('status-correlation'), `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load: {0}', uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusExtended()')}</p>`);
+        statusFailed(document.getElementById('status-jobs'), `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load: {0}', uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusExtended()')}</p>`);
     }
 }
 
@@ -5462,11 +5492,11 @@ async function checkBlacklists(force = false, host = null) {
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
-            Running...
+            ${i18n.th('Running...')}
         `;
     }
 
-    showToast('Starting blacklist check...', 'info');
+    showToast(i18n.t('Starting blacklist check...'), 'info');
 
     if (container) {
         const existing = document.getElementById('blacklist-temp-progress');
@@ -5480,9 +5510,9 @@ async function checkBlacklists(force = false, host = null) {
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
-                        Running Scan...
+                        ${i18n.th('Running Scan...')}
                     </span>
-                    <span id="blacklist-progress-text" class="ui-muted">Initializing...</span>
+                    <span id="blacklist-progress-text" class="ui-muted">${i18n.th('Initializing...')}</span>
                 </div>
                 <div class="ui-meter ui-meter-info"><i id="blacklist-progress-bar" style="width: 0%"></i></div>
             </div>
@@ -5502,12 +5532,14 @@ async function checkBlacklists(force = false, host = null) {
                     progressBar.style.width = `${progress.percent}%`;
                 }
                 if (progressText) {
-                    progressText.textContent = `${progress.current}/${progress.total} scanned${progress.current_blacklist ? ` - ${progress.current_blacklist}` : ''}`;
+                    progressText.textContent = progress.current_blacklist
+                        ? i18n.t('{0}/{1} scanned - {2}', progress.current, progress.total, progress.current_blacklist)
+                        : i18n.t('{0}/{1} scanned', progress.current, progress.total);
                 }
 
                 if (!progress.in_progress && progress.current >= progress.total) {
                     clearInterval(progressInterval);
-                    showToast('Blacklist check completed', 'success');
+                    showToast(i18n.t('Blacklist check completed'), 'success');
                     const temp = document.getElementById('blacklist-temp-progress');
                     if (temp) temp.remove();
 
@@ -5529,7 +5561,7 @@ async function checkBlacklists(force = false, host = null) {
         }
         const body = await response.json().catch(() => null);
         if (body && body.status === 'busy') {
-            showToast(body.message || 'A blocklist check is already running. Try again when it is done.', 'warning');
+            showToast(body.message || i18n.t('A blocklist check is already running. Try again when it is done.'), 'warning');
             if (host) {
                 clearInterval(progressInterval);
                 const temp = document.getElementById('blacklist-temp-progress');
@@ -5541,7 +5573,7 @@ async function checkBlacklists(force = false, host = null) {
             clearInterval(progressInterval);
             const temp = document.getElementById('blacklist-temp-progress');
             if (temp) temp.remove();
-            showToast(`Check completed for ${host}`, 'success');
+            showToast(i18n.t('Check completed for {0}', host), 'success');
             await loadBlacklistStatus();
         }
     } catch (error) {
@@ -5550,7 +5582,7 @@ async function checkBlacklists(force = false, host = null) {
         if (temp) temp.remove();
 
         console.error('Failed to check blacklists:', error);
-        showToast(`Failed to check: ${uiErrorText(error)}`, 'error');
+        showToast(i18n.t('Failed to check: {0}', uiErrorText(error)), 'error');
     } finally {
         if (btn) {
             btn.disabled = false;
@@ -5573,7 +5605,7 @@ async function loadBlacklistStatus() {
         renderBlacklistStatus(data);
     } catch (error) {
         console.error('Failed to load blacklist status:', error);
-        statusFailed(container, `<p class="ui-empty ui-text-fail">Failed to load: ${escapeHtml(uiSentence(uiErrorText(error)))}${uiRetryButton('loadBlacklistStatus()')}</p>`);
+        statusFailed(container, `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load: {0}', uiSentence(uiErrorText(error)))}${uiRetryButton('loadBlacklistStatus()')}</p>`);
     }
 }
 
@@ -5585,22 +5617,22 @@ async function loadDashboardBlacklistSummary() {
         if (!response.ok) throw await responseError(response);
         const data = await response.json();
         if (!data.has_data) {
-            setDashKpi('dash-kpi-blocklists', '-', '', 'No check yet; the first one runs by itself');
+            setDashKpi('dash-kpi-blocklists', '-', '', i18n.t('No check yet; the first one runs by itself'));
             return;
         }
         const hosts = data.hosts || [];
         const listedHosts = hosts.filter(h => h.status === 'listed');
-        const checked = data.checked_at ? `checked ${formatAgo(data.checked_at)}` : '';
+        const checked = data.checked_at ? i18n.t('checked {0}', formatAgo(data.checked_at)) : '';
         const fig = data.figure && data.figure.valid ? data.figure : null;
         if (data.status === 'listed') {
-            setDashKpi('dash-kpi-blocklists', fig ? `${fig.value} of ${fig.of} listed` : `${listedHosts.length || data.hosts_listed || 1} of ${hosts.length || 1} listed`, 'fail',
-                listedHosts.map(h => `${h.hostname} on ${h.listed_count} of ${h.total_blacklists || '?'}`).join(', '));
+            setDashKpi('dash-kpi-blocklists', fig ? i18n.t('{0} of {1} listed', fig.value, fig.of) : i18n.t('{0} of {1} listed', listedHosts.length || data.hosts_listed || 1, hosts.length || 1), 'fail',
+                listedHosts.map(h => i18n.t('{0} on {1} of {2}', h.hostname, h.listed_count, h.total_blacklists || '?')).join(', '));
         } else if (data.status === 'error') {
-            setDashKpi('dash-kpi-blocklists', 'Check error', 'warn', checked);
+            setDashKpi('dash-kpi-blocklists', i18n.t('Check error'), 'warn', checked);
         } else if (data.status === 'clean') {
-            setDashKpi('dash-kpi-blocklists', `${hosts.length || 1} clean`, '', [`${hosts.length} address${hosts.length === 1 ? '' : 'es'}`, checked].filter(Boolean).join(', '));
+            setDashKpi('dash-kpi-blocklists', i18n.t('{0} clean', hosts.length || 1), '', [uiCountLabel(hosts.length, 'address', 'addresses'), checked].filter(Boolean).join(', '));
         } else {
-            setDashKpi('dash-kpi-blocklists', 'Unknown', '', checked);
+            setDashKpi('dash-kpi-blocklists', i18n.t('Unknown'), '', checked);
         }
     } catch (error) {
         console.error('Failed to load blacklist summary:', error);
@@ -5617,8 +5649,8 @@ function renderBlacklistStatus(data) {
         setStatusKpi('status-kpi-blocklists', '-');
         if (!statusHold(container)) container.innerHTML = `
             <div class="ui-empty ui-panel">
-                <b>No Monitored Hosts</b>
-                <p>Syncing monitoring targets...</p>
+                <b>${i18n.th('No Monitored Hosts')}</b>
+                <p>${i18n.th('Syncing monitoring targets...')}</p>
             </div>
         `;
         return;
@@ -5626,16 +5658,16 @@ function renderBlacklistStatus(data) {
 
     const withData = data.hosts.filter(host => host.has_data);
     const listed = withData.filter(host => (host.listed_count || 0) > 0).length;
-    setStatusKpi('status-kpi-blocklists', withData.length ? `${listed} of ${withData.length} listed` : '-', listed > 0 ? 'fail' : '');
+    setStatusKpi('status-kpi-blocklists', withData.length ? i18n.t('{0} of {1} listed', listed, withData.length) : '-', listed > 0 ? 'fail' : '');
     setStatusTabCount('blocklists', listed, true);
     statusState.blocklists = data.hosts;
 
     const ignoredLists = new Map();
     data.hosts.forEach(host => (host.results || []).forEach(r => { if (r.ignored && r.zone) ignoredLists.set(r.zone, r.name); }));
     const blNote = document.getElementById('status-kpi-blocklists-note');
-    if (blNote) blNote.textContent = ignoredLists.size ? `${ignoredLists.size} list${ignoredLists.size === 1 ? '' : 's'} ignored for every address` : 'Addresses on a blocklist';
+    if (blNote) blNote.textContent = ignoredLists.size ? i18n.tn(ignoredLists.size, '{0} list ignored for every address', '{0} lists ignored for every address', ignoredLists.size) : i18n.t('Addresses on a blocklist');
     const blSummary = document.getElementById('status-blacklist-summary');
-    if (blSummary) blSummary.textContent = `${data.hosts.length} address${data.hosts.length === 1 ? '' : 'es'}${listed ? `, ${listed} listed` : ''}`;
+    if (blSummary) blSummary.textContent = listed ? i18n.t('{0}, {1} listed', uiCountLabel(data.hosts.length, 'address', 'addresses'), listed) : uiCountLabel(data.hosts.length, 'address', 'addresses');
 
     const progress = document.getElementById('blacklist-temp-progress');
     const openStates = {};
@@ -5646,10 +5678,10 @@ function renderBlacklistStatus(data) {
     const RESULT_TONE = { clean: 'ok', listed: 'fail', error: 'warn', timeout: 'warn' };
     const detail = r => r.response ? `${r.name}: ${r.response}` : r.name;
     const lookupIcon = r => /^https:\/\//.test(r.info_url || '')
-        ? `<a href="${escapeHtml(r.info_url)}" target="_blank" rel="noopener noreferrer" class="ui-bl-link" title="Look up on ${escapeHtml(r.name)}" aria-label="Look up on ${escapeHtml(r.name)}"><svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg></a>`
+        ? `<a href="${escapeHtml(r.info_url)}" target="_blank" rel="noopener noreferrer" class="ui-bl-link" title="${i18n.th('Look up on {0}', r.name)}" aria-label="${i18n.th('Look up on {0}', r.name)}"><svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg></a>`
         : '';
     const ignoreToggle = r => r.zone && r.zone !== 'unknown'
-        ? `<button type="button" class="ui-bl-ign" data-acts="status" onclick="setBlocklistIgnored('${escapeJsArg(r.zone)}', ${!r.ignored})" title="${r.ignored ? 'Count and alert on this list again' : 'Keep checking this list but never count or alert on it'}">${r.ignored ? 'Stop ignoring' : 'Ignore'}</button>`
+        ? `<button type="button" class="ui-bl-ign" data-acts="status" onclick="setBlocklistIgnored('${escapeJsArg(r.zone)}', ${!r.ignored})" title="${r.ignored ? i18n.th('Count and alert on this list again') : i18n.th('Keep checking this list but never count or alert on it')}">${r.ignored ? i18n.th('Stop ignoring') : i18n.th('Ignore')}</button>`
         : '';
 
     if (!statusHold(container)) container.innerHTML = `
@@ -5660,11 +5692,11 @@ function renderBlacklistStatus(data) {
             const listedOn = results.filter(r => r.listed && !r.ignored);
             const others = results.filter(r => !(r.listed && !r.ignored));
             const total = host.total_blacklists || 0;
-            const result = !host.has_data ? uiTag('Not checked yet', '')
-                : host.status === 'listed' ? uiTag(`Listed on ${host.listed_count || 0} of ${total}`, 'fail')
-                : host.status === 'error' ? uiTag('Check error', 'warn')
-                : host.status === 'clean' ? uiTag(`Clean on ${total}`, 'ok')
-                : uiTag('Unknown', '');
+            const result = !host.has_data ? uiTag(i18n.t('Not checked yet'), '')
+                : host.status === 'listed' ? uiTag(i18n.t('Listed on {0} of {1}', host.listed_count || 0, total), 'fail')
+                : host.status === 'error' ? uiTag(i18n.t('Check error'), 'warn')
+                : host.status === 'clean' ? uiTag(i18n.t('Clean on {0}', total), 'ok')
+                : uiTag(i18n.t('Unknown'), '');
             return `
             <section class="ui-panel ui-bl-row">
                 <div class="ui-st-host-head">
@@ -5672,22 +5704,22 @@ function renderBlacklistStatus(data) {
                     <span class="ui-tag ui-tag-line">${escapeHtml(host.source || 'system')}</span>
                     ${result}
                     <span class="ui-st-host-tools">
-                        ${host.checked_at ? uiTime(host.checked_at, `checked ${formatAgo(host.checked_at)}`, { title: formatTime(host.checked_at), cls: 'ui-muted' }) : '<span class="ui-muted">never checked</span>'}
-                        <button onclick="checkHost('${escapeJsArg(host.hostname)}')" class="ui-btn ui-btn-sm" title="Run Check for this Host" data-acts="status">Check now</button>
+                        ${host.checked_at ? uiTime(host.checked_at, i18n.t('checked {0}', formatAgo(host.checked_at)), { title: formatTime(host.checked_at), cls: 'ui-muted' }) : `<span class="ui-muted">${i18n.th('never checked')}</span>`}
+                        <button onclick="checkHost('${escapeJsArg(host.hostname)}')" class="ui-btn ui-btn-sm" title="${i18n.th('Run Check for this Host')}" data-acts="status">${i18n.th('Check now')}</button>
                     </span>
                 </div>
                 ${listedOn.map(r => `
                 <div class="ui-st-listing">
-                    <div><b>${escapeHtml(r.name)}</b><small>${escapeHtml(r.response ? `Answer ${r.response}` : 'Listed')}</small></div>
-                    <span class="ui-st-acts">${blocklistLookupLink(r, 'Look up')}<button type="button" class="ui-btn ui-btn-sm" onclick="setBlocklistIgnored('${escapeJsArg(r.zone)}', true)" data-acts="status">Ignore list</button></span>
+                    <div><b>${escapeHtml(r.name)}</b><small>${escapeHtml(r.response ? i18n.t('Answer {0}', r.response) : i18n.t('Listed'))}</small></div>
+                    <span class="ui-st-acts">${blocklistLookupLink(r, i18n.th('Look up'))}<button type="button" class="ui-btn ui-btn-sm" onclick="setBlocklistIgnored('${escapeJsArg(r.zone)}', true)" data-acts="status">${i18n.th('Ignore list')}</button></span>
                 </div>`).join('')}
                 ${host.has_data && others.length ? `
                 <details id="${hostId}" class="ui-bl-all"${openStates[hostId] ? ' open' : ''}>
-                    <summary>${listedOn.length ? `${others.length} other lists` : `All ${others.length} lists`}</summary>
+                    <summary>${listedOn.length ? i18n.th('{0} other lists', others.length) : i18n.th('All {0} lists', others.length)}</summary>
                     <div class="ui-bl-grid">
                         ${others.map(r => {
                             const tone = r.ignored ? '' : (RESULT_TONE[r.status] || '');
-                            const state = r.listed ? 'listed, ignored' : (r.ignored ? 'ignored' : (r.status || 'unknown'));
+                            const state = r.listed ? i18n.t('listed, ignored') : (r.ignored ? i18n.t('ignored') : (r.status || 'unknown'));
                             return `<span class="ui-bl-item${tone ? ` ui-bl-${tone}` : ''}${r.ignored ? ' is-ignored' : ''}" title="${escapeHtml(detail(r))}"><i class="ui-mdot${tone ? ` ui-mdot-${tone}` : ''}"></i>${escapeHtml(r.name)}${lookupIcon(r)}<small>${escapeHtml(state)}</small>${ignoreToggle(r)}</span>`;
                         }).join('')}
                     </div>
@@ -5696,11 +5728,11 @@ function renderBlacklistStatus(data) {
         }).join('')}
         ${ignoredLists.size ? `
             <section class="ui-panel">
-                <div class="ui-panel-head">Ignored lists <span class="ui-count">${ignoredLists.size}</span></div>
+                <div class="ui-panel-head">${i18n.th('Ignored lists')} <span class="ui-count">${ignoredLists.size}</span></div>
                 ${[...ignoredLists].map(([zone, name]) => `
                 <div class="ui-st-listing">
-                    <div><b>${escapeHtml(name)}</b><small>Checked and shown, never counted or alerted, for every address</small></div>
-                    <span class="ui-st-acts"><button type="button" class="ui-btn ui-btn-sm" onclick="setBlocklistIgnored('${escapeJsArg(zone)}', false)" data-acts="status">Stop ignoring</button></span>
+                    <div><b>${escapeHtml(name)}</b><small>${i18n.th('Checked and shown, never counted or alerted, for every address')}</small></div>
+                    <span class="ui-st-acts"><button type="button" class="ui-btn ui-btn-sm" onclick="setBlocklistIgnored('${escapeJsArg(zone)}', false)" data-acts="status">${i18n.th('Stop ignoring')}</button></span>
                 </div>`).join('')}
             </section>` : ''}
         </div>
@@ -5717,11 +5749,11 @@ async function setBlocklistIgnored(zone, ignored) {
         });
         if (!res.ok) throw await responseError(res);
         const data = await res.json();
-        showToast(ignored ? `${data.name} is ignored for every address.` : `${data.name} counts again.`, 'success');
+        showToast(ignored ? i18n.t('{0} is ignored for every address.', data.name) : i18n.t('{0} counts again.', data.name), 'success');
         loadBlacklistStatus();
         loadNavCounters();
     } catch (e) {
-        showToast(`Could not change the blocklist: ${uiErrorText(e)}`, 'error');
+        showToast(i18n.t('Could not change the blocklist: {0}', uiErrorText(e)), 'error');
     }
 }
 
@@ -5731,18 +5763,18 @@ function renderStatusImport(imports) {
         <div class="ui-tr">
             <b class="ui-td">${title}</b>
             ${d ? `
-            <span class="ui-td"><small class="ui-sec-unit">Last Fetch Run </small>${d.last_fetch_run ? uiTime(d.last_fetch_run, formatAgo(d.last_fetch_run), { title: formatTime(d.last_fetch_run) }) : 'Never'}</span>
-            <span class="ui-td"><small class="ui-sec-unit">Last Import </small>${d.last_import ? uiTime(d.last_import, formatAgo(d.last_import), { title: formatTime(d.last_import) }) : 'Never'}</span>
-            <span class="ui-td ui-td-end"><small class="ui-sec-unit">Total Entries </small>${Number(d.total_entries || 0).toLocaleString()}</span>
-            <span class="ui-td"><small class="ui-sec-unit">Oldest Entry </small>${d.oldest_entry ? uiTime(d.oldest_entry, formatTime(d.oldest_entry)) : '-'}</span>
-            ` : '<span class="ui-td ui-muted">No data</span><span></span><span></span><span></span>'}
+            <span class="ui-td"><small class="ui-sec-unit">${i18n.th('Last Fetch Run')} </small>${d.last_fetch_run ? uiTime(d.last_fetch_run, formatAgo(d.last_fetch_run), { title: formatTime(d.last_fetch_run) }) : i18n.th('Never')}</span>
+            <span class="ui-td"><small class="ui-sec-unit">${i18n.th('Last Import')} </small>${d.last_import ? uiTime(d.last_import, formatAgo(d.last_import), { title: formatTime(d.last_import) }) : i18n.th('Never')}</span>
+            <span class="ui-td ui-td-end"><small class="ui-sec-unit">${i18n.th('Total Entries')} </small>${Number(d.total_entries || 0).toLocaleString()}</span>
+            <span class="ui-td"><small class="ui-sec-unit">${i18n.th('Oldest Entry')} </small>${d.oldest_entry ? uiTime(d.oldest_entry, formatTime(d.oldest_entry)) : '-'}</span>
+            ` : `<span class="ui-td ui-muted">${i18n.th('No data')}</span><span></span><span></span><span></span>`}
         </div>`;
     if (!statusHold(container)) container.innerHTML = `
         <div class="ui-table ui-stack" data-nosort style="--ui-cols: minmax(130px, 1fr) minmax(110px, 1fr) minmax(110px, 1fr) 110px minmax(150px, 1.2fr); --ui-table-min: 660px">
-            <div class="ui-tr ui-tr-head"><span>Source</span><span>Last Fetch Run</span><span>Last Import</span><span class="ui-td-end">Total Entries</span><span>Oldest Entry</span></div>
-            ${row('Postfix Logs', imports.postfix)}
-            ${row('Rspamd Logs', imports.rspamd)}
-            ${row('Netfilter Logs', imports.netfilter)}
+            <div class="ui-tr ui-tr-head"><span>${i18n.th('Source')}</span><span>${i18n.th('Last Fetch Run')}</span><span>${i18n.th('Last Import')}</span><span class="ui-td-end">${i18n.th('Total Entries')}</span><span>${i18n.th('Oldest Entry')}</span></div>
+            ${row(i18n.th('Postfix Logs'), imports.postfix)}
+            ${row(i18n.th('Rspamd Logs'), imports.rspamd)}
+            ${row(i18n.th('Netfilter Logs'), imports.netfilter)}
         </div>
     `;
 }
@@ -5751,26 +5783,26 @@ function renderStatusCorrelation(correlation, incompleteList, maxAgeMinutes) {
     const container = document.getElementById('status-correlation');
     setStatusKpi('status-kpi-linking', `${correlation.completion_rate || 0}%`, correlation.incomplete ? 'warn' : '');
     const linkingNote = document.getElementById('status-kpi-linking-note');
-    if (linkingNote) linkingNote.textContent = `${(correlation.complete || 0).toLocaleString()} of ${(correlation.total || 0).toLocaleString()} complete, ${(correlation.incomplete || 0).toLocaleString()} waiting`;
+    if (linkingNote) linkingNote.textContent = i18n.t('{0} of {1} complete, {2} waiting', (correlation.complete || 0).toLocaleString(), (correlation.total || 0).toLocaleString(), (correlation.incomplete || 0).toLocaleString());
     if (!statusHold(container)) container.innerHTML = `
         <div class="ui-srv-big${correlation.incomplete ? ' ui-text-warn' : ''}">${escapeHtml(String(correlation.completion_rate || 0))}%</div>
-        <small>${Number(correlation.complete || 0).toLocaleString()} of ${Number(correlation.total || 0).toLocaleString()} complete, ${Number(correlation.incomplete || 0).toLocaleString()} incomplete, ${Number(correlation.expired || 0).toLocaleString()} expired</small>
-        ${correlation.last_update ? `<small title="${escapeHtml(formatTime(correlation.last_update))}">Updated ${formatAgo(correlation.last_update)}</small>` : ''}
+        <small>${i18n.th('{0} of {1} complete, {2} incomplete, {3} expired', Number(correlation.complete || 0).toLocaleString(), Number(correlation.total || 0).toLocaleString(), Number(correlation.incomplete || 0).toLocaleString(), Number(correlation.expired || 0).toLocaleString())}</small>
+        ${correlation.last_update ? `<small title="${escapeHtml(formatTime(correlation.last_update))}">${i18n.th('Updated {0}', formatAgo(correlation.last_update))}</small>` : ''}
     `;
     const pending = document.getElementById('status-correlation-pending');
     if (pending) pending.innerHTML = incompleteList.length > 0 ? `
         <section class="ui-sec-block">
-            <div class="ui-list-head" id="status-pending-head"><h2 class="ui-h2">Waiting to be linked</h2> <span class="ui-count">${incompleteList.length}</span></div>
-            <div class="ui-table ui-stack" data-sort-at="status-pending-head" data-sort-name="messages waiting to be linked" style="--ui-cols: minmax(180px, 1.4fr) minmax(220px, 2fr) 90px; --ui-table-min: 560px">
-                <div class="ui-tr ui-tr-head"><span data-sort-kind="text">Message ID</span><span data-sort-kind="text">From and to</span><span class="ui-td-end" data-sort-kind="date">Age</span></div>
+            <div class="ui-list-head" id="status-pending-head"><h2 class="ui-h2">${i18n.th('Waiting to be linked')}</h2> <span class="ui-count">${incompleteList.length}</span></div>
+            <div class="ui-table ui-stack" data-sort-at="status-pending-head" data-sort-name="${i18n.th('messages waiting to be linked')}" style="--ui-cols: minmax(180px, 1.4fr) minmax(220px, 2fr) 90px; --ui-table-min: 560px">
+                <div class="ui-tr ui-tr-head"><span data-sort-kind="text">${i18n.th('Message ID')}</span><span data-sort-kind="text">${i18n.th('From and to')}</span><span class="ui-td-end" data-sort-kind="date">${i18n.th('Age')}</span></div>
                 ${incompleteList.map(item => `
                     <div class="ui-tr">
-                        <span class="ui-td ui-mono">${copyableText(item.message_id || 'N/A')}</span>
-                        <span class="ui-td">${uiEntity('address', item.sender || 'N/A')} → ${uiEntity('address', item.recipient || 'N/A')}</span>
-                        <span class="ui-td ui-td-end ui-text-warn">${escapeHtml(String(item.age_minutes))}m ago</span>
+                        <span class="ui-td ui-mono">${copyableText(item.message_id || i18n.t('N/A'))}</span>
+                        <span class="ui-td">${uiEntity('address', item.sender || i18n.t('N/A'))} → ${uiEntity('address', item.recipient || i18n.t('N/A'))}</span>
+                        <span class="ui-td ui-td-end ui-text-warn" data-sort="${escapeHtml(String(-(Number(item.age_minutes) || 0)))}">${i18n.th('{0}m ago', String(item.age_minutes))}</span>
                     </div>`).join('')}
             </div>
-            <p class="ui-kv-note ui-list-foot">Each is linked when its delivery logs arrive, or marked expired once it is ${escapeHtml(String(maxAgeMinutes || 10))} minutes old.</p>
+            <p class="ui-kv-note ui-list-foot">${i18n.th('Each is linked when its delivery logs arrive, or marked expired once it is {0} minutes old.', String(maxAgeMinutes || 10))}</p>
         </section>` : '';
 }
 
@@ -5783,95 +5815,95 @@ function renderStatusJobs(jobs) {
 function statusJobCategories(jobs) {
     return [
         {
-            title: 'Log Processing',
+            title: i18n.t('Log Processing'),
             icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path>',
             jobs: [
-                ['Fetch Logs', 'fetch_logs', jobs.fetch_logs],
-                ['Cleanup Logs', 'cleanup_logs', jobs.cleanup_logs]
+                [i18n.t('Fetch Logs'), 'fetch_logs', jobs.fetch_logs],
+                [i18n.t('Cleanup Logs'), 'cleanup_logs', jobs.cleanup_logs]
             ]
         },
         {
-            title: 'Correlation Engine',
+            title: i18n.t('Correlation Engine'),
             icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path>',
             jobs: [
-                ['Complete Correlations', 'complete_correlations', jobs.complete_correlations],
-                ['Update Final Status', 'update_final_status', jobs.update_final_status],
-                ['Expire Correlations', 'expire_correlations', jobs.expire_correlations],
-                ['Dovecot Deliveries', 'correlate_dovecot', jobs.correlate_dovecot]
+                [i18n.t('Complete Correlations'), 'complete_correlations', jobs.complete_correlations],
+                [i18n.t('Update Final Status'), 'update_final_status', jobs.update_final_status],
+                [i18n.t('Expire Correlations'), 'expire_correlations', jobs.expire_correlations],
+                [i18n.t('Dovecot Deliveries'), 'correlate_dovecot', jobs.correlate_dovecot]
             ]
         },
         {
-            title: 'Data Sync',
+            title: i18n.t('Data Sync'),
             icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>',
             jobs: [
-                ['Sync Active Domains', 'sync_local_domains', jobs.sync_local_domains],
-                ['Mailbox Statistics', 'mailbox_stats', jobs.mailbox_stats],
-                ['Alias Statistics', 'alias_stats', jobs.alias_stats],
-                ['Sync Transports & Relayhosts', 'sync_transports', jobs.sync_transports],
-                ['Turned-Off Features', 'feature_data_sweep', jobs.feature_data_sweep],
-                ['Trend Samples', 'trend_samples', jobs.trend_samples]
+                [i18n.t('Sync Active Domains'), 'sync_local_domains', jobs.sync_local_domains],
+                [i18n.t('Mailbox Statistics'), 'mailbox_stats', jobs.mailbox_stats],
+                [i18n.t('Alias Statistics'), 'alias_stats', jobs.alias_stats],
+                [i18n.t('Sync Transports & Relayhosts'), 'sync_transports', jobs.sync_transports],
+                [i18n.t('Turned-Off Features'), 'feature_data_sweep', jobs.feature_data_sweep],
+                [i18n.t('Trend Samples'), 'trend_samples', jobs.trend_samples]
             ]
         },
         {
-            title: 'DMARC & TLS',
+            title: i18n.t('DMARC & TLS'),
             icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>',
             jobs: [
-                ['DMARC & TLS IMAP Import', 'dmarc_imap_sync', jobs.dmarc_imap_sync],
-                ['Cleanup DMARC & TLS Reports', 'cleanup_dmarc_reports', jobs.cleanup_dmarc_reports],
-                ['Weekly Summary Report', 'send_weekly_summary', jobs.send_weekly_summary]
+                [i18n.t('DMARC & TLS IMAP Import'), 'dmarc_imap_sync', jobs.dmarc_imap_sync],
+                [i18n.t('Cleanup DMARC & TLS Reports'), 'cleanup_dmarc_reports', jobs.cleanup_dmarc_reports],
+                [i18n.t('Weekly Summary Report'), 'send_weekly_summary', jobs.send_weekly_summary]
             ]
         },
         {
-            title: 'Security & Monitoring',
+            title: i18n.t('Security & Monitoring'),
             icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>',
             jobs: [
-                ['DNS Check (All Domains)', 'dns_check', jobs.dns_check],
-                ['IP Blacklist Check (All Hosts)', 'blacklist_check', jobs.blacklist_check],
-                ['Protection Rules', 'protection_rules', jobs.protection_rules],
-                ['Anomaly Detection', 'anomaly_detection', jobs.anomaly_detection],
-                ['Outgoing Spam', 'smtp_abuse', jobs.smtp_abuse]
+                [i18n.t('DNS Check (All Domains)'), 'dns_check', jobs.dns_check],
+                [i18n.t('IP Blacklist Check (All Hosts)'), 'blacklist_check', jobs.blacklist_check],
+                [i18n.t('Protection Rules'), 'protection_rules', jobs.protection_rules],
+                [i18n.t('Anomaly Detection'), 'anomaly_detection', jobs.anomaly_detection],
+                [i18n.t('Outgoing Spam'), 'smtp_abuse', jobs.smtp_abuse]
             ]
         },
         {
-            title: 'System',
+            title: i18n.t('System'),
             icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>',
             jobs: [
-                ['Check App Version', 'check_app_version', jobs.check_app_version],
-                ['Credential Checks', 'check_credentials', jobs.check_credentials],
-                ['Update MaxMind Databases', 'update_geoip', jobs.update_geoip]
+                [i18n.t('Check App Version'), 'check_app_version', jobs.check_app_version],
+                [i18n.t('Credential Checks'), 'check_credentials', jobs.check_credentials],
+                [i18n.t('Update MaxMind Databases'), 'update_geoip', jobs.update_geoip]
             ]
         },
         {
-            title: 'Live Logs',
+            title: i18n.t('Live Logs'),
             icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>',
             jobs: [
-                ['Fetch Raw Logs', 'fetch_raw_logs', jobs.fetch_raw_logs],
-                ['Cleanup Raw Logs', 'cleanup_raw_logs', jobs.cleanup_raw_logs]
+                [i18n.t('Fetch Raw Logs'), 'fetch_raw_logs', jobs.fetch_raw_logs],
+                [i18n.t('Cleanup Raw Logs'), 'cleanup_raw_logs', jobs.cleanup_raw_logs]
             ]
         },
         {
-            title: 'Devices',
+            title: i18n.t('Devices'),
             icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path>',
             jobs: [
-                ['ActiveSync Devices', 'eas_devices', jobs.eas_devices],
-                ['Cleanup ActiveSync Devices', 'cleanup_eas_devices', jobs.cleanup_eas_devices]
+                [i18n.t('ActiveSync Devices'), 'eas_devices', jobs.eas_devices],
+                [i18n.t('Cleanup ActiveSync Devices'), 'cleanup_eas_devices', jobs.cleanup_eas_devices]
             ]
         },
         {
-            title: 'Outbound',
+            title: i18n.t('Outbound'),
             icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>',
             jobs: [
-                ['Detect Suppressions', 'detect_suppressions', jobs.detect_suppressions],
-                ['Sync with Rspamd', 'sync_suppressions', jobs.sync_suppressions],
-                ['Expire Suppressions', 'expire_suppressions', jobs.expire_suppressions],
-                ['Cleanup Deferred Queue', 'cleanup_deferred_queue', jobs.cleanup_deferred_queue]
+                [i18n.t('Detect Suppressions'), 'detect_suppressions', jobs.detect_suppressions],
+                [i18n.t('Sync with Rspamd'), 'sync_suppressions', jobs.sync_suppressions],
+                [i18n.t('Expire Suppressions'), 'expire_suppressions', jobs.expire_suppressions],
+                [i18n.t('Cleanup Deferred Queue'), 'cleanup_deferred_queue', jobs.cleanup_deferred_queue]
             ]
         },
         {
-            title: 'Quarantine',
+            title: i18n.t('Quarantine'),
             icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.618 5.984A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01"></path>',
             jobs: [
-                ['Process Quarantine Rules', 'process_quarantine_rules', jobs.process_quarantine_rules]
+                [i18n.t('Process Quarantine Rules'), 'process_quarantine_rules', jobs.process_quarantine_rules]
             ]
         }
     ];
@@ -5884,12 +5916,13 @@ function renderStatusJobsTable(container, categories, jobs) {
     statusState.jobs = all.map(([name, key, job]) => ({ name, key, failed: !isOff(job) && job.status === 'failed', error: job.error || '' }));
     const failed = summary.failed.length;
     const off = summary.off;
-    setStatusKpi('status-kpi-jobs', `${all.length - failed - off} of ${all.length - off} healthy`, failed ? 'fail' : '');
-    const jobsNote = [failed ? `${failed} failed` : 'None failed', off ? `${off} off because a feature or setting is off` : ''].filter(Boolean).join(', ');
+    setStatusKpi('status-kpi-jobs', i18n.t('{0} of {1} healthy', all.length - failed - off, all.length - off), failed ? 'fail' : '');
+    const offNote = off ? i18n.t('{0} off because a feature or setting is off', off) : '';
+    const jobsNote = [failed ? i18n.t('{0} failed', failed) : i18n.t('None failed'), offNote].filter(Boolean).join(', ');
     const kpiNote = document.getElementById('status-kpi-jobs-note');
     if (kpiNote) kpiNote.textContent = jobsNote;
     const jobsSummary = document.getElementById('status-jobs-summary');
-    if (jobsSummary) jobsSummary.textContent = `${all.length} jobs, ${jobsNote.charAt(0).toLowerCase()}${jobsNote.slice(1)}`;
+    if (jobsSummary) jobsSummary.textContent = i18n.t('{0} jobs, {1}', all.length, [failed ? i18n.t('{0} failed', failed) : i18n.t('none failed'), offNote].filter(Boolean).join(', '));
     setStatusTabCount('jobs', failed, true);
 
     const isFailed = job => !isOff(job) && job.status === 'failed';
@@ -5900,11 +5933,11 @@ function renderStatusJobsTable(container, categories, jobs) {
         if (validJobs.length === 0) continue;
         const catFailed = validJobs.filter(j => isFailed(j[2])).length;
         const catOff = validJobs.filter(j => isOff(j[2])).length;
-        const note = [catFailed ? `<span class="ui-text-fail">${catFailed} failed</span>` : 'all OK', catOff ? `${catOff} off` : ''].filter(Boolean).join(' · ');
+        const note = [catFailed ? `<span class="ui-text-fail">${i18n.th('{0} failed', catFailed)}</span>` : i18n.th('all OK'), catOff ? i18n.th('{0} off', catOff) : ''].filter(Boolean).join(' · ');
         const open = catFailed > 0 || statusJobsOpen.has(cat.title);
         html += `
             <details class="ui-panel ui-collapse ui-jg" data-group="${escapeHtml(cat.title)}"${catFailed ? ' data-failed' : ''}${open ? ' open' : ''} ontoggle="statusJobGroupToggled(this)">
-                <summary class="ui-panel-head">${escapeHtml(cat.title)} <span class="ui-count">${validJobs.length} ${validJobs.length === 1 ? 'job' : 'jobs'} · ${note}</span>${chevron}</summary>
+                <summary class="ui-panel-head">${escapeHtml(cat.title)} <span class="ui-count">${escapeHtml(uiCountLabel(validJobs.length, 'job', 'jobs'))} · ${note}</span>${chevron}</summary>
                 <div class="ui-jg-body">${validJobs.map(j => renderJobCard(j[0], j[1], j[2])).join('')}</div>
             </details>`;
     }
@@ -5924,7 +5957,7 @@ async function triggerBackgroundJob(jobKey, buttonEl, jobName = null) {
 
     buttonEl.disabled = true;
     const originalContent = buttonEl.innerHTML;
-    buttonEl.innerHTML = '<span class="inline-block animate-spin w-3 h-3 border-2 border-current border-t-transparent rounded-full"></span> Running...';
+    buttonEl.innerHTML = '<span class="inline-block animate-spin w-3 h-3 border-2 border-current border-t-transparent rounded-full"></span> ' + i18n.th('Running...');
     buttonEl.classList.add('opacity-50', 'cursor-not-allowed');
 
     try {
@@ -5948,17 +5981,17 @@ async function runBackgroundJob(jobKey, jobName = null) {
             const err = await response.json().catch(() => null);
             const detail = uiHttpErrorText(response.status, err);
             if (response.status === 409 && /already running/i.test(detail)) {
-                showToast(`Job "${displayName}" is already running`, 'warning');
+                showToast(i18n.t('Job "{0}" is already running', displayName), 'warning');
                 return 'running';
             }
             if (response.status === 409) {
-                showToast(`Job "${displayName}" cannot run now. ${detail.replace(/^The job cannot run\.\s*/, '')}`.trim(), 'warning');
+                showToast(i18n.t('Job "{0}" cannot run now. {1}', displayName, detail.replace(/^The job cannot run\.\s*/, '')).trim(), 'warning');
                 return 'unavailable';
             }
             throw new Error(detail);
         }
 
-        showToast(`Job "${displayName}" started successfully`, 'success');
+        showToast(i18n.t('Job "{0}" started successfully', displayName), 'success');
 
         setTimeout(() => {
             loadStatusExtended();
@@ -5966,7 +5999,7 @@ async function runBackgroundJob(jobKey, jobName = null) {
         return 'started';
     } catch (error) {
         console.error(`Failed to trigger job ${jobKey}:`, error); // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
-        showToast(`Failed to start job: ${uiErrorText(error)}`, 'error');
+        showToast(i18n.t('Failed to start job: {0}', uiErrorText(error)), 'error');
         return 'failed';
     }
 }
@@ -5978,7 +6011,7 @@ function showChangelogModal(changelog) {
 
     if (modal && content) {
         if (modalTitle) {
-            modalTitle.textContent = 'Changelog';
+            modalTitle.textContent = i18n.t('Changelog');
         }
         if (typeof marked !== 'undefined' && changelog) {
             marked.setOptions({
@@ -5987,7 +6020,7 @@ function showChangelogModal(changelog) {
             });
             content.innerHTML = renderMarkdown(changelog);
         } else {
-            content.textContent = changelog || 'No changelog available';
+            content.textContent = changelog || i18n.t('No changelog available');
         }
         revealChangelogModal(modal);
     }
@@ -6008,7 +6041,7 @@ function closeChangelogModal() {
         document.body.style.overflow = '';
         const modalTitle = modal.querySelector('h3');
         if (modalTitle) {
-            modalTitle.textContent = 'Changelog';
+            modalTitle.textContent = i18n.t('Changelog');
         }
     }
 }
@@ -6029,7 +6062,7 @@ function renderGeoIPInfo(rspamdData, size = '24x18') {
     const hasGeoIP = rspamdData.country_code;
 
     if (!hasGeoIP) {
-        return `<p>Source IP: ${copyableText(ip)}</p>`;
+        return `<p>${i18n.th('Source IP: {0}', i18n.markup(copyableText(ip)))}</p>`;
     }
 
     const flagUrl = getFlagUrl(rspamdData.country_code, size);
@@ -6056,7 +6089,7 @@ function renderGeoIPInfo(rspamdData, size = '24x18') {
         parts.push(`(${escapeHtml(rspamdData.asn_org)})`);
     }
 
-    return `<p style="margin: 0;">Source: ${parts.join(' ')}</p>`;
+    return `<p style="margin: 0;">${i18n.th('Source: {0}', i18n.markup(parts.join(' ')))}</p>`;
 }
 
 function renderGeoIPForDMARC(record, size = '24x18') {
@@ -6104,11 +6137,11 @@ function renderPagination(type, currentPage, totalPages) {
     return `
         <div class="ui-pagination">
             <button onclick="loadLogs('${type}', ${Number(currentPage) - 1})" ${currentPage === 1 ? 'disabled' : ''} class="ui-btn">
-                Previous
+                ${i18n.th('Previous')}
             </button>
-            <span class="ui-muted">Page ${Number(currentPage)} of ${Number(totalPages)}</span>
+            <span class="ui-muted">${i18n.th('Page {0} of {1}', Number(currentPage), Number(totalPages))}</span>
             <button onclick="loadLogs('${type}', ${Number(currentPage) + 1})" ${currentPage === totalPages ? 'disabled' : ''} class="ui-btn">
-                Next
+                ${i18n.th('Next')}
             </button>
         </div>
     `;
@@ -6206,13 +6239,13 @@ async function showHelpModal(docName, title) {
 
         const markdown = helpDocMarkdown(await response.text(), docName);
         uiLayerOpener(opener);
-        showMarkdownModal(`Help - ${title || docName.replace(/_/g, ' ')}`, markdown);
+        showMarkdownModal(i18n.t('Help - {0}', title || docName.replace(/_/g, ' ')), markdown);
 
     } catch (error) {
         console.error('Failed to load help documentation:', error);
         if (uiIsPhone()) {
-            uiSheetShow('markdown-sheet', { label: 'Help', head: '<h3 class="ui-sheet-title">Help</h3>',
-                body: `<p class="ui-text-fail">Failed to load help documentation: ${escapeHtml(uiErrorText(error))}</p>` });
+            uiSheetShow('markdown-sheet', { label: i18n.t('Help'), head: `<h3 class="ui-sheet-title">${i18n.th('Help')}</h3>`,
+                body: `<p class="ui-text-fail">${i18n.th('Failed to load help documentation: {0}', uiErrorText(error))}</p>` });
             return;
         }
 
@@ -6222,9 +6255,9 @@ async function showHelpModal(docName, title) {
 
         if (modal && content) {
             if (modalTitle) {
-                modalTitle.textContent = 'Help';
+                modalTitle.textContent = i18n.t('Help');
             }
-            content.innerHTML = `<p class="text-red-500">Failed to load help documentation: ${escapeHtml(uiErrorText(error))}</p>`;
+            content.innerHTML = `<p class="text-red-500">${i18n.th('Failed to load help documentation: {0}', uiErrorText(error))}</p>`;
             revealChangelogModal(modal);
         }
     }
@@ -6247,7 +6280,7 @@ async function fetchContainerLogs(silent = false) {
     if (content && silent && (uiTextHeld(content) || !containerLogsAtEnd(content) || document.hidden)) return;
 
     if (content && !silent) {
-        content.textContent = 'Loading logs...';
+        content.textContent = i18n.t('Loading logs...');
     }
 
     try {
@@ -6263,7 +6296,7 @@ async function fetchContainerLogs(silent = false) {
             const isScrolledToBottom = containerLogsAtEnd(content);
 
             if (data.logs.length === 0) {
-                if (!silent) content.textContent = 'No logs available.';
+                if (!silent) content.textContent = i18n.t('No logs available.');
             } else {
                 content.replaceChildren(...data.logs.join('').replace(/\r?\n$/, '').split(/\r?\n/).map(text => {
                     const line = document.createElement('span');
@@ -6283,7 +6316,7 @@ async function fetchContainerLogs(silent = false) {
     } catch (error) {
         console.error('Failed to load container logs:', error);
         if (content && !silent) {
-            content.textContent = `Failed to load logs: ${uiErrorText(error)}`;
+            content.textContent = i18n.t('Failed to load logs: {0}', uiErrorText(error));
         }
     }
 }
@@ -6426,7 +6459,7 @@ function syncNavToggle() {
     const collapsed = document.documentElement.classList.contains('ui-nav-collapsed');
     const btn = document.getElementById('ui-nav-toggle');
     if (!btn) return;
-    const label = collapsed ? 'Expand menu' : 'Collapse menu';
+    const label = collapsed ? i18n.t('Expand menu') : i18n.t('Collapse menu');
     btn.setAttribute('aria-label', label);
     btn.title = label;
     btn.setAttribute('aria-expanded', String(!collapsed));

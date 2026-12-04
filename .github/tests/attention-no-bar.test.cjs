@@ -102,7 +102,7 @@ test('the update note keeps its version and release notes link', () => {
 
 test('the quarantine rule note keeps its text', () => {
     const app = fs.readFileSync(path.join(frontend, 'app.js'), 'utf8');
-    assert.match(app, /<div class="ui-alert ui-alert-warn ui-qr-note">\s*<div class="ui-alert-text"><p><b>Priority:<\/b> Delete rules always take priority over Release rules\./);
+    assert.match(app, /<div class="ui-alert ui-alert-warn ui-qr-note">\s*<div class="ui-alert-text"><p>\$\{i18n\.th\('\{0\}Priority:\{1\} Delete rules always take priority over Release rules\..*', i18n\.markup\('<b>'\), i18n\.markup\('<\/b>'\)\)\}/);
 });
 
 test('the base alert pads both sides, and no alert grid keeps a column for the bar', () => {

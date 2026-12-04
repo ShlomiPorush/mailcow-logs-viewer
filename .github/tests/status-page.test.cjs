@@ -23,6 +23,7 @@ test('Status, Jobs lists every job the server reports', () => {
     assert.ok(serverJobs.length > 20, serverJobs.join());
 
     const context = vm.createContext({});
+    vm.runInContext(fs.readFileSync(path.join(root, 'frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(slice(app, 'function statusJobCategories(jobs)', 'function renderStatusJobsTable'), context);
     const jobs = Object.fromEntries(serverJobs.map(key => [key, {}]));
     const shown = context.statusJobCategories(jobs).flatMap(cat => cat.jobs.map(([, key]) => key));
@@ -37,6 +38,7 @@ test('every job Status, Jobs and the search offer to run is in the manual-run ma
     assert.ok(runnable.length > 20, runnable.join());
 
     const context = vm.createContext({});
+    vm.runInContext(fs.readFileSync(path.join(root, 'frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(slice(app, 'function statusJobCategories(jobs)', 'function renderStatusJobsTable'), context);
     const keys = Array.from(context.statusJobCategories(new Proxy({}, { get: () => ({}) })).flatMap(cat => cat.jobs.map(([, key]) => key)));
     assert.deepEqual(keys.filter(key => !runnable.includes(key)), []);
@@ -56,6 +58,7 @@ test('the blocklist button reads Check all now again after a check', async () =>
         console: { error() {} },
         uiMayAct: () => true,
     });
+    vm.runInContext(fs.readFileSync(path.join(root, 'frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(slice(app, 'function checkHost(hostname)', 'async function loadBlacklistStatus'), context);
 
     const running = vm.runInContext('checkBlacklists(true)', context);
