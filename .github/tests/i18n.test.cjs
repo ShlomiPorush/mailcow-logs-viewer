@@ -149,7 +149,7 @@ test('the key list takes literal keys, plural pairs and page text', () => {
             '<pre>code</pre><code>x</code><textarea>typed</textarea>',
             '<script>const x = "<p>not text</p>"; i18n.t(\'From script\');</script>',
             '<input placeholder="Search..." aria-label="Search"><img alt="">',
-            '<p>After</p><p>-</p>',
+            '<p>After</p><p>-</p><p>Left<!-- <b>not text</b> -->Right</p>',
             '</body></html>',
         ].join('\n'),
     });
@@ -157,9 +157,11 @@ test('the key list takes literal keys, plural pairs and page text', () => {
     assert.deepEqual(catalog, {
         'After': 'After',
         'Fish & chips': 'Fish & chips',
+        'Left': 'Left',
         'From script': 'From script',
         'Path /a/b': 'Path /a/b',
         'Queue': 'Queue',
+        'Right': 'Right',
         'Save': 'Save',
         'Saved {0} of {1}': 'Saved {0} of {1}',
         'Search': 'Search',

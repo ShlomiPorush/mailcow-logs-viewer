@@ -141,7 +141,7 @@ function decode(text) {
 
 function attributes(source) {
     const out = new Map();
-    for (const m of source.matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
+    for (const m of source.matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>][^\s>]*)))?/g)) {
         out.set(m[1].toLowerCase(), decode(m[2] ?? m[3] ?? m[4] ?? ''));
     }
     return out;
@@ -151,7 +151,7 @@ function scanPage(file, html, keys) {
     const start = html.search(/<body\b/i);
     const end = html.search(/<\/body>/i);
     if (start < 0 || end < start) throw new Error(`${file}: no <body>`);
-    const body = html.slice(start, end).replace(/<!--[\s\S]*?-->/g, '');
+    const body = html.slice(start, end);
     const skipped = [];
     let text = '';
     const flush = () => {
@@ -161,10 +161,16 @@ function scanPage(file, html, keys) {
         }
         text = '';
     };
-    const tag = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>/y;
+    const tag = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>][^\s>]*))?)*)\s*(\/?)>/y;
     for (let i = 0; i < body.length;) {
         if (body[i] !== '<') {
             text += body[i++];
+            continue;
+        }
+        if (body.startsWith('<!--', i)) {
+            flush();
+            const close = body.indexOf('-->', i + 4);
+            i = close < 0 ? body.length : close + 3;
             continue;
         }
         tag.lastIndex = i;

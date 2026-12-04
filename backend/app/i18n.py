@@ -114,8 +114,9 @@ def _lookup(tag: str, codes: dict[str, str]) -> Optional[str]:
 
 def choose_language(cookie: Optional[str], accept_language: Optional[str], available: dict[str, dict]) -> str:
     languages = offered(available)
-    if cookie in languages:
-        return cookie
+    chosen = next((code for code in languages if code == cookie), None)
+    if chosen:
+        return chosen
     codes = {code.lower(): code for code in languages}
     for tag in _ranges(accept_language or ""):
         found = _lookup(tag, codes)
