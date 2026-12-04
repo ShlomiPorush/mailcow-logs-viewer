@@ -20,7 +20,7 @@ function page() {
     </form></body></html>`, { runScripts: 'dangerously', url: 'https://logs.example.com/settings' });
     const w = dom.window;
     const script = w.document.createElement('script');
-    script.textContent = read('settings.js');
+    script.textContent = `${read('i18n.js')}\n${read('settings.js')}`;
     w.document.head.appendChild(script);
     const form = w.document.getElementById('f');
     const fieldValue = el => el.type === 'checkbox' ? String(el.checked) : el.value;
@@ -59,7 +59,7 @@ test('a masked secret is never sent, a new one is', () => {
 test('the sign-in test opens when OAuth2 becomes or stays the only way in', () => {
     const w = new JSDOM('<!doctype html><html><head></head><body></body></html>', { runScripts: 'dangerously' }).window;
     const script = w.document.createElement('script');
-    script.textContent = read('settings.js');
+    script.textContent = `${read('i18n.js')}\n${read('settings.js')}`;
     w.document.head.appendChild(script);
     const data = (config, extra = {}) => ({ editable_config: config, configuration: config, env_locked_keys: [], ...extra });
     const both = data({ basic_auth_enabled: true, oauth2_enabled: true, auth_username: 'admin' });

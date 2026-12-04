@@ -13,7 +13,7 @@ const table = name => {
     assert.notEqual(start, -1, name);
     const end = settings.indexOf('\n};\n', start) + 3;
     const box = {};
-    vm.runInNewContext(settings.slice(start, end), box);
+    vm.runInNewContext(`${fs.readFileSync(path.join(frontend, 'i18n.js'), 'utf8')}\n${settings.slice(start, end)}`, box);
     return box[name];
 };
 const LINES = table('SETTINGS_FIELD_DESCRIPTIONS');
