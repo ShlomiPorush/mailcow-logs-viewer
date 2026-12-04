@@ -29,7 +29,7 @@ async function loadNotificationChannels() {
         renderNotificationChannels();
     } catch (e) {
         console.error('Notification channels error:', e);
-        panel.innerHTML = `<p class="ui-empty ui-text-fail">Could not load destinations: ${escapeHtml(uiErrorText(e))}${uiRetryButton('loadNotificationChannels()')}</p>`;
+        panel.innerHTML = `<p class="ui-empty ui-text-fail">${i18n.th('Could not load destinations: {0}', i18n.markup(escapeHtml(uiErrorText(e))))}${uiRetryButton('loadNotificationChannels()')}</p>`;
     }
 }
 
@@ -41,13 +41,13 @@ function _channelTypeLabel(typeId) {
 function _channelTopicsLabel(channel) {
     const selected = channel.alert_types || [];
     if (!selected.length || selected.length === notificationAlertTypes.length) {
-        return 'Receives: all alerts';
+        return i18n.th('Receives: all alerts');
     }
     const labels = selected.map(id => {
         const t = notificationAlertTypes.find(a => a.id === id);
         return escapeHtml(t ? t.label : id);
     });
-    return 'Receives: ' + labels.join(', ');
+    return i18n.th('Receives: {0}', i18n.markup(labels.join(', ')));
 }
 
 function renderNotificationChannels() {
@@ -56,33 +56,33 @@ function renderNotificationChannels() {
 
     const rows = notificationChannels.map(ch => {
         const statusDot = ch.last_status === 'success'
-            ? '<i class="ui-mdot ui-mdot-ok" title="Last delivery succeeded" role="img" aria-label="Last delivery succeeded"></i>'
+            ? `<i class="ui-mdot ui-mdot-ok" title="${i18n.th('Last delivery succeeded')}" role="img" aria-label="${i18n.th('Last delivery succeeded')}"></i>`
             : ch.last_status === 'failed'
-                ? '<i class="ui-mdot ui-mdot-fail" title="Last delivery failed" role="img" aria-label="Last delivery failed"></i>'
-                : '<i class="ui-mdot" title="Not used yet" role="img" aria-label="Not used yet"></i>';
+                ? `<i class="ui-mdot ui-mdot-fail" title="${i18n.th('Last delivery failed')}" role="img" aria-label="${i18n.th('Last delivery failed')}"></i>`
+                : `<i class="ui-mdot" title="${i18n.th('Not used yet')}" role="img" aria-label="${i18n.th('Not used yet')}"></i>`;
         const icon = CHANNEL_ICONS[ch.channel_type] || CHANNEL_ICONS.webhook;
         return `
         <div class="ui-channel${ch.enabled ? '' : ' is-off'}">
             <svg class="ui-channel-icon" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${icon}"></path></svg>
             <div class="ui-q-who">
-                <div>${statusDot} <b>${escapeHtml(ch.name)}</b> ${uiTag(_channelTypeLabel(ch.channel_type), '')} ${ch.enabled ? '' : '<span class="ui-muted">disabled</span>'}</div>
+                <div>${statusDot} <b>${escapeHtml(ch.name)}</b> ${uiTag(_channelTypeLabel(ch.channel_type), '')} ${ch.enabled ? '' : `<span class="ui-muted">${i18n.th('disabled')}</span>`}</div>
                 <small>${_channelTopicsLabel(ch)}</small>
                 ${ch.last_error ? `<small class="ui-text-fail" title="${escapeHtml(ch.last_error)}">${escapeHtml(ch.last_error)}</small>` : ''}
             </div>
             <div class="ui-row-actions">
-                <button type="button" onclick="testNotificationChannel(${Number(ch.id)})" class="ui-btn ui-btn-sm">Send test</button>
-                <button type="button" onclick="editNotificationChannel(${Number(ch.id)})" class="ui-btn ui-btn-sm">Edit</button>
-                <button type="button" onclick="deleteNotificationChannel(${Number(ch.id)})" class="ui-btn ui-btn-sm ui-btn-danger">Delete</button>
+                <button type="button" onclick="testNotificationChannel(${Number(ch.id)})" class="ui-btn ui-btn-sm">${i18n.th('Send test')}</button>
+                <button type="button" onclick="editNotificationChannel(${Number(ch.id)})" class="ui-btn ui-btn-sm">${i18n.th('Edit')}</button>
+                <button type="button" onclick="deleteNotificationChannel(${Number(ch.id)})" class="ui-btn ui-btn-sm ui-btn-danger">${i18n.th('Delete')}</button>
             </div>
         </div>`;
     }).join('');
 
     panel.innerHTML = `
         <div class="ui-list-head">
-            <h4 class="ui-md-h">Alert destinations</h4>
-            <button type="button" onclick="editNotificationChannel(null)" class="ui-btn ui-btn-sm ui-btn-primary ui-head-actions">+ Add destination</button>
+            <h4 class="ui-md-h">${i18n.th('Alert destinations')}</h4>
+            <button type="button" onclick="editNotificationChannel(null)" class="ui-btn ui-btn-sm ui-btn-primary ui-head-actions">${i18n.th('+ Add destination')}</button>
         </div>
-        <div class="ui-channels">${rows || '<p class="ui-empty">No destinations added yet.</p>'}</div>`;
+        <div class="ui-channels">${rows || `<p class="ui-empty">${i18n.th('No destinations added yet.')}</p>`}</div>`;
 }
 
 function editNotificationChannel(channelId) {
@@ -103,7 +103,7 @@ function _renderChannelFields() {
         const hintId = `nc-field-${escapeHtml(f.key)}-hint`;
         return `
             <label for="nc-field-${escapeHtml(f.key)}">
-                <span class="ui-label">${escapeHtml(f.label)}${f.required ? ' <span class="ui-text-fail">*</span>' : ' <small class="ui-muted">(optional)</small>'}</span>
+                <span class="ui-label">${escapeHtml(f.label)}${f.required ? ' <span class="ui-text-fail">*</span>' : ` <small class="ui-muted">${i18n.th('(optional)')}</small>`}</span>
                 <input type="text" id="nc-field-${escapeHtml(f.key)}" data-field="${escapeHtml(f.key)}"${f.hint ? ` aria-describedby="${hintId}"` : ''}
                     value="${escapeHtml(value)}" placeholder="${escapeHtml(f.placeholder || '')}" class="nc-config-field ui-input">
                 ${f.hint ? `<small class="ui-muted" id="${hintId}">${escapeHtml(f.hint)}</small>` : ''}
@@ -131,31 +131,31 @@ function renderNotificationChannelModal() {
     ).join('');
 
     const { backdrop: modal } = uiDialog({
-        id: 'notification-channel-modal', title: isNew ? 'Add destination' : 'Edit destination', size: 'sm',
+        id: 'notification-channel-modal', title: isNew ? i18n.t('Add destination') : i18n.t('Edit destination'), size: 'sm',
         close: closeNotificationChannelModal, bodyClass: 'ui-form',
         form: { id: 'nc-form', onsubmit: `saveNotificationChannelOnce(event)` },
         body: `
-                <label for="nc-name"><span class="ui-label">Name <span class="ui-text-fail">*</span></span>
-                    <input type="text" id="nc-name" required value="${escapeHtml(notificationEditing.name || '')}" placeholder="Operations Slack" class="ui-input">
+                <label for="nc-name"><span class="ui-label">${i18n.th('Name')} <span class="ui-text-fail">*</span></span>
+                    <input type="text" id="nc-name" required value="${escapeHtml(notificationEditing.name || '')}" placeholder="${i18n.th('Operations Slack')}" class="ui-input">
                 </label>
-                <label for="nc-type"><span class="ui-label">Service</span>
+                <label for="nc-type"><span class="ui-label">${i18n.th('Service')}</span>
                     <select id="nc-type" onchange="changeNotificationChannelType(this.value)" class="ui-select">${typeOptions}</select>
                 </label>
                 <div id="nc-fields" class="ui-form">${_renderChannelFields()}</div>
 
                 <div class="ui-form ui-form-split">
-                    <div><span class="ui-label">Alert types</span><p class="ui-set-desc">Selecting none also sends all alert types.</p></div>
+                    <div><span class="ui-label">${i18n.th('Alert types')}</span><p class="ui-set-desc">${i18n.th('Selecting none also sends all alert types.')}</p></div>
                     ${_renderAlertTypeChoices()}
                 </div>
 
                 <label class="ui-check-label">
                     <input type="checkbox" id="nc-enabled" ${notificationEditing.enabled !== false ? 'checked' : ''} class="ui-check">
-                    Enabled
+                    ${i18n.th('Enabled')}
                 </label>`,
-        foot: `<button type="button" onclick="testNotificationChannelDraft()" class="ui-btn">Send test</button>
+        foot: `<button type="button" onclick="testNotificationChannelDraft()" class="ui-btn">${i18n.th('Send test')}</button>
             <span class="ui-toolbar-gap"></span>
-            <button type="button" onclick="closeNotificationChannelModal()" class="ui-btn">Cancel</button>
-            <button type="submit" form="nc-form" class="ui-btn ui-btn-primary">Save</button>`,
+            <button type="button" onclick="closeNotificationChannelModal()" class="ui-btn">${i18n.th('Cancel')}</button>
+            <button type="submit" form="nc-form" class="ui-btn ui-btn-primary">${i18n.th('Save')}</button>`,
     });
     uiGuardDialog(modal);
     document.getElementById('nc-name')?.focus();
@@ -197,7 +197,7 @@ function closeNotificationChannelModal(saved = false) {
 
 function saveNotificationChannelOnce(event) {
     event.preventDefault();
-    return uiOnce(event.submitter || 'notification-channel', () => saveNotificationChannel(event), event.submitter, 'Saving...');
+    return uiOnce(event.submitter || 'notification-channel', () => saveNotificationChannel(event), event.submitter, i18n.t('Saving...'));
 }
 async function saveNotificationChannel(event) {
     event.preventDefault();
@@ -219,52 +219,54 @@ async function saveNotificationChannel(event) {
             });
         if (!response.ok) {
             const detail = await response.json().catch(() => ({}));
-            showToast(`Could not save the destination: ${uiHttpErrorText(response.status, detail)}`, 'error');
+            showToast(i18n.t('Could not save the destination: {0}', uiHttpErrorText(response.status, detail)), 'error');
             return;
         }
-        showToast(isNew ? 'Destination added' : 'Destination updated', 'success');
+        showToast(isNew ? i18n.t('Destination added') : i18n.t('Destination updated'), 'success');
         closeNotificationChannelModal(true);
         loadNotificationChannels();
     } catch (e) {
-        showToast(`Could not save the destination: ${uiErrorText(e)}`, 'error');
+        showToast(i18n.t('Could not save the destination: {0}', uiErrorText(e)), 'error');
     }
 }
 
 async function deleteNotificationChannel(channelId) {
     const channel = notificationChannels.find(c => c.id === channelId);
     const confirmed = await showConfirmModal({
-        title: 'Delete destination',
-        message: `Delete "${channel ? channel.name : 'this destination'}"? Alerts will no longer be sent there. This cannot be undone.`,
-        confirmText: 'Delete',
+        title: i18n.t('Delete destination'),
+        message: channel
+            ? i18n.t('Delete "{0}"? Alerts will no longer be sent there. This cannot be undone.', channel.name)
+            : i18n.t('Delete "this destination"? Alerts will no longer be sent there. This cannot be undone.'),
+        confirmText: i18n.t('Delete'),
         isDangerous: true
     });
     if (!confirmed) return;
     try {
         const response = await authenticatedFetch(`/api/notifications/channels/${channelId}`, { method: 'DELETE' });
         if (!response.ok) throw await responseError(response);
-        showToast('Destination deleted', 'success');
+        showToast(i18n.t('Destination deleted'), 'success');
         loadNotificationChannels();
     } catch (e) {
-        showToast(`Could not delete the destination: ${uiErrorText(e)}`, 'error');
+        showToast(i18n.t('Could not delete the destination: {0}', uiErrorText(e)), 'error');
     }
 }
 
 async function testNotificationChannel(channelId) {
-    const run = showConnectionTestModal('Notification test', 'Sending test notification...');
+    const run = showConnectionTestModal(i18n.t('Notification test'), i18n.t('Sending test notification...'));
     try {
         const response = await authenticatedFetch(`/api/notifications/channels/${channelId}/test`, { method: 'POST' });
         if (!response.ok) throw await responseError(response);
         const result = await response.json();
-        updateConnectionTestModal(result.success ? 'success' : 'error', result.logs || ['No logs available'], run);
+        updateConnectionTestModal(result.success ? 'success' : 'error', result.logs || [i18n.t('No logs available')], run);
         loadNotificationChannels();
     } catch (e) {
-        updateConnectionTestModal('error', ['Could not send the test notification. Check the destination settings and try again.', `Error: ${uiErrorText(e)}`], run);
+        updateConnectionTestModal('error', [i18n.t('Could not send the test notification. Check the destination settings and try again.'), i18n.t('Error: {0}', uiErrorText(e))], run);
     }
 }
 
 async function testNotificationChannelDraft() {
     const data = _collectChannelForm();
-    const run = showConnectionTestModal('Notification test', 'Sending test notification...');
+    const run = showConnectionTestModal(i18n.t('Notification test'), i18n.t('Sending test notification...'));
     try {
         const response = await authenticatedFetch('/api/notifications/test', {
             method: 'POST',
@@ -273,8 +275,8 @@ async function testNotificationChannelDraft() {
         });
         if (!response.ok) throw await responseError(response);
         const result = await response.json();
-        updateConnectionTestModal(result.success ? 'success' : 'error', result.logs || ['No logs available'], run);
+        updateConnectionTestModal(result.success ? 'success' : 'error', result.logs || [i18n.t('No logs available')], run);
     } catch (e) {
-        updateConnectionTestModal('error', ['Could not send the test notification. Check the destination settings and try again.', `Error: ${uiErrorText(e)}`], run);
+        updateConnectionTestModal('error', [i18n.t('Could not send the test notification. Check the destination settings and try again.'), i18n.t('Error: {0}', uiErrorText(e))], run);
     }
 }

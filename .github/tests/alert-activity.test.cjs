@@ -50,6 +50,7 @@ function harness(appTimezone = 'UTC', { browserLocale } = {}) {
         vm.runInContext(`{ const Format = Intl.DateTimeFormat;
             Intl.DateTimeFormat = function (locale, options) { return new Format(locale ?? __locale, options); }; }`, context);
     }
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(zoneHelpers, context);
     vm.runInContext(zoomSteps, context);
     vm.runInContext(source, context);

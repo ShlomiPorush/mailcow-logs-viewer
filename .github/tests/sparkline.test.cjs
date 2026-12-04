@@ -13,6 +13,7 @@ const NOW = Date.parse('2026-10-22T12:00:00Z');
 function load() {
     const context = vm.createContext({ Date, Math, Number, Intl, appTimezone: 'UTC',
         escapeHtml: v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;') });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(zoneHelpers + '\n' + code, context);
     return context;
 }

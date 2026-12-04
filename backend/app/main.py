@@ -10,6 +10,7 @@ import time
 from fastapi import Depends, FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from .frontend_assets import stamp_asset_versions
+from . import i18n
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.convertors import Convertor, register_url_convertor
@@ -476,14 +477,23 @@ mimetypes.add_type("font/woff2", ".woff2")
 app.mount("/static", StaticFiles(directory="/app/frontend"), name="static")
 
 
+def frontend_page(request: Request, name: str, cache_control: str) -> HTMLResponse:
+    with open(f"/app/frontend/{name}", "r") as f:
+        html = f.read()
+    available = i18n.catalogs()
+    language = i18n.choose_language(request.cookies.get("lang"), request.headers.get("accept-language"), available)
+    return HTMLResponse(
+        content=i18n.render(stamp_asset_versions(html, "/app/frontend"), language, available),
+        headers={"Cache-Control": cache_control, "Vary": "Cookie, Accept-Language"},
+    )
+
+
 @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
 def login_page(request: Request, next: Optional[str] = None):
     if not settings.is_authentication_enabled or get_session_from_request(request):
         return RedirectResponse(url=safe_return_path(next), status_code=302, headers={"Cache-Control": "no-store"})
     try:
-        with open("/app/frontend/login.html", "r") as f:
-            html = f.read()
-        return HTMLResponse(content=stamp_asset_versions(html, "/app/frontend"))
+        return frontend_page(request, "login.html", "no-cache")
     except FileNotFoundError:
         return HTMLResponse(
             content="<h1>mailcow Logs Viewer</h1><p>Login page not found. Please check installation.</p>",
@@ -492,12 +502,10 @@ def login_page(request: Request, next: Optional[str] = None):
 
 
 @app.get(agent_oauth.CONSENT_PAGE, response_class=HTMLResponse, include_in_schema=False)
-def agent_consent_page():
+def agent_consent_page(request: Request):
     if not agent_live.is_live():
         return HTMLResponse(content="Not Found", status_code=404)
-    with open("/app/frontend/authorize.html", "r") as f:
-        html = f.read()
-    return HTMLResponse(content=stamp_asset_versions(html, "/app/frontend"), headers={"Cache-Control": "no-store"})
+    return frontend_page(request, "authorize.html", "no-store")
 
 
 @app.get("/docs", response_class=HTMLResponse, include_in_schema=False)
@@ -513,11 +521,9 @@ def redoc_moved():
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-def root():
+def root(request: Request):
     try:
-        with open("/app/frontend/index.html", "r") as f:
-            html = f.read()
-        return HTMLResponse(content=stamp_asset_versions(html, "/app/frontend"), headers={"Cache-Control": "no-cache"})
+        return frontend_page(request, "index.html", "no-cache")
     except FileNotFoundError:
         return HTMLResponse(
             content="<h1>mailcow Logs Viewer</h1><p>Frontend not found. Please check installation.</p>",
@@ -638,11 +644,9 @@ register_url_convertor("spa_path", SpaPathConvertor())
 
 
 @app.get("/{full_path:spa_path}", response_class=HTMLResponse, include_in_schema=False)
-def spa_catch_all(full_path: str):
+def spa_catch_all(request: Request, full_path: str):
     try:
-        with open("/app/frontend/index.html", "r") as f:
-            html = f.read()
-        return HTMLResponse(content=stamp_asset_versions(html, "/app/frontend"), headers={"Cache-Control": "no-cache"})
+        return frontend_page(request, "index.html", "no-cache")
     except FileNotFoundError:
         return HTMLResponse(
             content="<h1>mailcow Logs Viewer</h1><p>Frontend not found. Please check installation.</p>",

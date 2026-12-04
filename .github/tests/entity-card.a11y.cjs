@@ -9,7 +9,7 @@ const { JSDOM } = require(path.join(modules, 'jsdom'));
 const frontend = path.join(__dirname, '../../frontend');
 const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
 const html = read('index.html');
-const CARD = html.slice(html.indexOf('<div id="entity-card"'), html.indexOf('<!-- Changelog Modal -->'));
+const CARD = html.slice(html.indexOf('<div id="entity-card"'), html.indexOf('<div id="changelog-modal"'));
 
 const STYLE = '.hidden { display: none; } .ui-dialog-backdrop { z-index: 50; }';
 
@@ -34,7 +34,7 @@ function page(body) {
             set(value) { if (value) this.setAttribute('inert', ''); else this.removeAttribute('inert'); } });
     }
     const run = source => { const s = w.document.createElement('script'); s.textContent = source; w.document.head.appendChild(s); };
-    [read('utils.js'), read('router.js'), STUBS, read('entity-card.js'), 'watchOverlays();'].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('router.js'), STUBS, read('entity-card.js'), 'watchOverlays();'].forEach(run);
     w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
     return w;
 }
@@ -141,7 +141,7 @@ test('an answer for a card opened before the last one is dropped', async () => {
 test('a card opened from a dialog comes over it, and Escape closes the card first', async () => {
     const w = page(`
         <div id="msg" class="ui-dialog-backdrop" role="dialog" aria-label="Message"><div class="ui-dialog">
-            <div class="ui-dialog-head"><h3>Message</h3><button type="button" aria-label="Close" onclick="document.getElementById('msg').classList.add('hidden')">x</button></div>
+            <div class="ui-dialog-head"><h3>Message</h3><button type="button" data-dialog-x aria-label="Close" onclick="document.getElementById('msg').classList.add('hidden')">x</button></div>
             <div class="ui-dialog-body" id="msg-body"></div></div></div>`);
     w.document.getElementById('msg-body').innerHTML = w.uiEntity('address', 'ann@example.com');
     await settle(w);
@@ -207,7 +207,7 @@ function appPage(body) {
     w.Element.prototype.getClientRects = function () { return this.isConnected && !this.closest('.hidden') ? [{}] : []; };
     w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
     const run = source => { const s = w.document.createElement('script'); s.textContent = source; w.document.head.appendChild(s); };
-    [read('utils.js'), read('router.js'), read('app.js'), read('message-details.js'), read('entity-card.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('router.js'), read('app.js'), read('message-details.js'), read('entity-card.js')].forEach(run);
     run('checkAuthentication = async () => false; window.fetches = []; authenticatedFetch = url => new Promise(resolve => window.fetches.push({ url, resolve }));');
     return { w, run };
 }
@@ -233,10 +233,10 @@ test('U1: failed logins with the Fail2ban lists unknown never say "not banned"',
 
 test('U2: Open Settings from a card over a message closes both once the move is made', async () => {
     const view = id => `<div id="${id}" class="ui-dialog-backdrop" role="dialog" aria-label="${id}"><div class="ui-dialog">
-        <div class="ui-dialog-head"><h3>${id}</h3><button type="button" aria-label="Close" onclick="document.getElementById('${id}').classList.add('hidden')">x</button></div>
+        <div class="ui-dialog-head"><h3>${id}</h3><button type="button" data-dialog-x aria-label="Close" onclick="document.getElementById('${id}').classList.add('hidden')">x</button></div>
         <div class="ui-dialog-body" id="${id}-body"><input type="search" aria-label="Find"></div></div></div>`;
     const form = `<div id="editor" class="ui-dialog-backdrop" role="dialog" aria-label="Editor"><div class="ui-dialog">
-        <div class="ui-dialog-head"><h3>Editor</h3><button type="button" aria-label="Close" onclick="document.getElementById('editor').classList.add('hidden')">x</button></div>
+        <div class="ui-dialog-head"><h3>Editor</h3><button type="button" data-dialog-x aria-label="Close" onclick="document.getElementById('editor').classList.add('hidden')">x</button></div>
         <div class="ui-dialog-body"><input type="text" aria-label="Name"></div></div></div>`;
     for (const confirmed of [true, false]) {
         const w = page(form + view('msg'));

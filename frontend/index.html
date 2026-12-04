@@ -381,7 +381,7 @@
                 <img id="mtop-logo" src="/static/assets/icons/app-icon.svg" alt="" class="ui-mtop-logo">
             </a>
             <span class="ui-mtop-titles">
-                <small id="mtop-app-title" class="ui-mtop-app">mailcow Logs Viewer</small>
+                <small id="mtop-app-title" class="ui-mtop-app" translate="no">mailcow Logs Viewer</small>
                 <span id="current-tab-label" class="ui-page-label">Dashboard</span>
             </span>
             <button type="button" id="ui-bell-phone" class="ui-icon-btn ui-bell" aria-haspopup="dialog" aria-expanded="false" aria-label="Needs attention" title="Needs attention" onclick="attnWindowOpen(this)"><svg width="19" height="19" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.66V5a2 2 0 10-4 0v.34A6 6 0 006 11v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg><span class="ui-bell-n is-none" aria-hidden="true"></span></button>
@@ -411,7 +411,7 @@
             <a href="/" onclick="navigateTo('dashboard'); return false;" class="ui-brand">
                 <img id="app-logo" src="" alt="" class="hidden">
                 <img id="default-logo" src="/static/assets/icons/app-icon.svg" alt="">
-                <span id="app-title">mailcow Logs Viewer</span>
+                <span id="app-title" translate="no">mailcow Logs Viewer</span>
             </a>
             <button type="button" id="ui-nav-toggle" class="ui-icon-btn ui-nav-toggle" onclick="toggleNavCollapsed()" aria-label="Collapse menu" title="Collapse menu"><svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"></path></svg></button>
             <button type="button" class="ui-server" onclick="navigateTo('status')" title="Server status">
@@ -422,7 +422,7 @@
                                     clip-rule="evenodd"></path>
                             </svg>
                         </span>
-                <span class="ui-server-text"><b id="ui-server-host">mailcow</b><small id="ui-server-problems">Checking...</small></span>
+                <span class="ui-server-text"><b id="ui-server-host" translate="no">mailcow</b><small id="ui-server-problems">Checking...</small></span>
             </button>
 
             <div class="ui-nav-group" data-nav-group>
@@ -454,7 +454,7 @@
             </div>
         
             <footer id="app-footer" class="ui-side-foot">
-                <div class="ui-side-line"><span id="app-name-footer" class="hidden">mailcow Logs Viewer</span><span id="app-version-footer">v1.4.2</span>
+                <div class="ui-side-line"><span id="app-name-footer" class="hidden" translate="no">mailcow Logs Viewer</span><span id="app-version-footer" translate="no">v1.4.2</span>
                     <button id="update-badge" onclick="navigateTo('settings')" class="hidden ui-side-link">Update Available</button></div>
                 <div class="ui-side-line"><span id="mailcow-version-footer"></span>
                     <button id="mailcow-update-badge" class="hidden ui-side-link">Update Available</button><button id="mailcow-update-icon"
@@ -480,6 +480,7 @@
                                     fill-rule="evenodd" clip-rule="evenodd"></path>
                             </svg>
                         </button>
+                    <label class="ui-icon-btn ui-lang-pick hidden" data-lang-field title="Language"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path></svg><select data-lang-menu aria-label="Language"></select></label>
                     <button onclick="handleLogout()" id="logout-btn" class="hidden ui-icon-btn" title="Logout" aria-label="Logout"><svg class="w-4 h-4 inline me-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
@@ -488,7 +489,7 @@
                     <a href="https://github.com/ShlomiPorush/mailcow-logs-viewer" target="_blank" rel="noopener noreferrer" class="ui-icon-btn" title="Created with ❤️ - GitHub" aria-label="GitHub"><svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
                                 <path
                                     d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
-                            </svg><span class="hidden">GitHub</span></a>
+                            </svg><span class="hidden" translate="no">GitHub</span></a>
                     <button onclick="loadContainerLogs()" class="ui-icon-btn" title="View Container Logs" aria-label="View Container Logs" data-acts="admin"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z">
@@ -543,6 +544,7 @@
                 <a href="https://shlomiporush.github.io/mailcow-logs-viewer/" target="_blank" rel="noopener noreferrer" onclick="closeMobileMenu()" id="mobile-docs-site-link" class="mobile-menu-item"><svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg><span class="ui-nav-label">Documentation</span></a>
                 <button onclick="navigateToMobile('about')" id="mobile-tab-about" class="mobile-menu-item"><svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg><span class="ui-nav-label">About</span></button>
                 <button onclick="closeMobileMenu(); handleLogout()" id="mobile-logout" class="mobile-menu-item ui-mobile-logout hidden"><svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg><span class="ui-nav-label">Sign out</span></button>
+                <div class="ui-mobile-lang hidden" data-lang-field><select class="ui-select" data-lang-menu aria-label="Language"></select></div>
             </div>
             </div>
         </div>
@@ -1024,7 +1026,7 @@
                 <div id="status-tab-server" class="ui-scroll ui-st-panel" role="tabpanel">
                     <div class="ui-srv-cards">
                         <section class="ui-srv-card"><h3>Mail storage</h3><div id="status-storage"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div></section>
-                        <section class="ui-srv-card"><h3>mailcow</h3><div id="status-system"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div></section>
+                        <section class="ui-srv-card"><h3 translate="no">mailcow</h3><div id="status-system"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div></section>
                         <section class="ui-srv-card"><h3>Message linking</h3><div id="status-correlation"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div></section>
                     </div>
                     <div class="ui-list-head"><h2 class="ui-h2">Containers</h2> <span id="status-containers-summary" class="ui-count"></span>
@@ -1296,12 +1298,12 @@
                                     <svg id="logs-sort-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"></path></svg> <span id="logs-sort-text">Newest last</span>
                                 </button>
                                 <select id="logs-fontsize" onchange="setLogFontSize(this.value)" class="ui-select ui-select-auto ui-logs-font" aria-label="Font size">
-                                    <option value="10">10px</option>
-                                    <option value="11">11px</option>
-                                    <option value="12" selected>12px</option>
-                                    <option value="13">13px</option>
-                                    <option value="14">14px</option>
-                                    <option value="16">16px</option>
+                                    <option value="10" translate="no">10px</option>
+                                    <option value="11" translate="no">11px</option>
+                                    <option value="12" selected translate="no">12px</option>
+                                    <option value="13" translate="no">13px</option>
+                                    <option value="14" translate="no">14px</option>
+                                    <option value="16" translate="no">16px</option>
                                 </select>
                                 <button onclick="toggleWordWrap()" id="logs-wrap-btn" class="ui-btn ui-btn-sm ui-log-toggle" aria-pressed="true" title="Toggle word wrap">
                                     <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10a4 4 0 010 8H9m0 0l3-3m-3 3l3 3"></path></svg> Wrap
@@ -1366,7 +1368,7 @@
                             <span id="logs-entry-count">0 entries</span>
                             <span class="ui-toolbar-gap"></span>
                             <span id="logs-last-update">Not updated yet</span>
-                            <b id="logs-active-service">postfix</b>
+                            <b id="logs-active-service" translate="no">postfix</b>
                         </div>
                     </section>
                 </div>
@@ -1410,7 +1412,7 @@
             <div class="ui-dialog">
                 <div class="ui-dialog-head">
                     <h3>Message Details</h3>
-                    <button onclick="closeMessageModal()" class="ui-icon-btn" title="Close" aria-label="Close">
+                    <button onclick="closeMessageModal()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close">
                         <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                         </svg>
@@ -1438,7 +1440,7 @@
             <div class="ui-dialog">
                 <div class="ui-dialog-head">
                     <h3 id="entity-card-title">Details</h3>
-                    <button type="button" onclick="closeEntityCard()" class="ui-icon-btn" title="Close" aria-label="Close">
+                    <button type="button" onclick="closeEntityCard()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close">
                         <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                         </svg>
@@ -1452,12 +1454,11 @@
             </div>
         </div>
 
-        <!-- Changelog Modal -->
         <div id="changelog-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-label="Changelog">
             <div class="ui-dialog ui-dialog-fit">
                 <div class="ui-dialog-head">
                     <h3>Changelog</h3>
-                    <button onclick="closeChangelogModal()" class="ui-icon-btn" title="Close" aria-label="Close">
+                    <button onclick="closeChangelogModal()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close">
                         <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
                 </div>
@@ -1473,8 +1474,8 @@
         onclick="if (uiBackdropClick(event)) closeContainerLogsModal()">
         <div class="ui-dialog ui-log-dialog">
             <div class="ui-dialog-head">
-                <h3 id="container-logs-title" class="ui-log-dialog-title"><svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>container.log</h3>
-                <button type="button" onclick="closeContainerLogsModal()" class="ui-icon-btn" title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                <h3 id="container-logs-title" class="ui-log-dialog-title" translate="no"><svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>container.log</h3>
+                <button type="button" onclick="closeContainerLogsModal()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
             </div>
             <div class="ui-dialog-body ui-log-term">
                 <pre id="container-logs-content" data-line-select=".ui-log-line"></pre>
@@ -1482,6 +1483,77 @@
         </div>
     </div>
 
+    <div id="dmarc-sync-history-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-label="Fetch history">
+        <div class="ui-dialog ui-dialog-fit">
+            <div class="ui-dialog-head">
+                <h3>Fetch history</h3>
+                <span id="dmarc-sync-history-sort" class="ui-sort-host"></span>
+                <button onclick="closeDmarcSyncHistoryModal()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            </div>
+            <div class="ui-dialog-body">
+                <div id="dmarc-sync-history-content"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading the fetch history...</p></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="alert-activity-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-labelledby="alert-activity-title" onclick="if (uiBackdropClick(event)) closeAlertActivity()">
+        <div class="ui-dialog ui-dialog-fit ui-aa-dialog">
+            <div class="ui-dialog-head">
+                <h3 id="alert-activity-title">Activity</h3>
+                <button onclick="closeAlertActivity()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            </div>
+            <div id="alert-activity-content" class="ui-dialog-body"></div>
+            <div class="ui-dialog-foot" id="alert-activity-foot">
+                <button type="button" id="alert-activity-dismiss" class="hidden ui-btn" title="Dismiss the alert" data-acts="security">Dismiss</button>
+                <span id="alert-activity-open" class="ui-aa-open"></span>
+            </div>
+        </div>
+    </div>
+
+    <div id="mailbox-activity-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-labelledby="mailbox-activity-title" onclick="if (uiBackdropClick(event)) closeMailboxActivity()">
+        <div class="ui-dialog ui-dialog-fit ui-aa-dialog">
+            <div class="ui-dialog-head">
+                <h3 id="mailbox-activity-title">Activity</h3>
+                <button onclick="closeMailboxActivity()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            </div>
+            <div id="mailbox-activity-content" class="ui-dialog-body"></div>
+        </div>
+    </div>
+
+    <div id="dmarc-reports-management-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-label="Manage Reports">
+        <div class="ui-dialog ui-dialog-fit">
+            <div class="ui-dialog-head">
+                <h3>Manage Reports</h3> <span class="ui-muted">View and manage all DMARC and TLS reports</span>
+                <button onclick="closeReportsManagementModal()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            </div>
+            <div class="ui-dialog-body">
+                <div id="dmarc-reports-domains"></div>
+                <div class="ui-subsection">
+                    <h4 class="ui-md-h">All reports</h4>
+                    <section class="ui-panel ui-filters ui-fbar ui-mgmt-total">
+                        <div class="ui-fbar-row">
+                            <label class="ui-search">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                <input type="text" id="dmarc-reports-search" placeholder="Search by domain or reporter..." aria-label="Search reports by domain or reporter" oninput="searchReportsManagement()">
+                            </label>
+                        </div>
+                    </section>
+                    <p class="ui-list-summary"><span id="dmarc-reports-total" class="ui-count"></span></p>
+                    <div id="dmarc-reports-management-content"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading reports...</p></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="dmarc-record-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-labelledby="dmarc-record-title" onclick="if (uiBackdropClick(event)) closeDmarcRecordModal()">
+        <div class="ui-dialog ui-dialog-fit ui-dm-dialog">
+            <div class="ui-dialog-head">
+                <h3 id="dmarc-record-title">Record</h3>
+                <button onclick="closeDmarcRecordModal()" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            </div>
+            <div id="dmarc-record-content" class="ui-dialog-body"></div>
+        </div>
+    </div>
+    <script src="/static/i18n.js?v="></script>
     <script src="/static/session-guard.js?v="></script>
     <script src="/static/utils.js?v="></script>
     <script src="/static/router.js?v="></script>
@@ -1506,77 +1578,6 @@
     <script src="/static/agents.js?v="></script>
     <script src="/static/users.js?v="></script>
     <script src="/static/spam_filter.js?v="></script>
-
-    <div id="dmarc-sync-history-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-label="Fetch history">
-        <div class="ui-dialog ui-dialog-fit">
-            <div class="ui-dialog-head">
-                <h3>Fetch history</h3>
-                <span id="dmarc-sync-history-sort" class="ui-sort-host"></span>
-                <button onclick="closeDmarcSyncHistoryModal()" class="ui-icon-btn" title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
-            </div>
-            <div class="ui-dialog-body">
-                <div id="dmarc-sync-history-content"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading the fetch history...</p></div></div>
-            </div>
-        </div>
-    </div>
-
-    <div id="alert-activity-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-labelledby="alert-activity-title" onclick="if (uiBackdropClick(event)) closeAlertActivity()">
-        <div class="ui-dialog ui-dialog-fit ui-aa-dialog">
-            <div class="ui-dialog-head">
-                <h3 id="alert-activity-title">Activity</h3>
-                <button onclick="closeAlertActivity()" class="ui-icon-btn" title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
-            </div>
-            <div id="alert-activity-content" class="ui-dialog-body"></div>
-            <div class="ui-dialog-foot" id="alert-activity-foot">
-                <button type="button" id="alert-activity-dismiss" class="hidden ui-btn" title="Dismiss the alert" data-acts="security">Dismiss</button>
-                <span id="alert-activity-open" class="ui-aa-open"></span>
-            </div>
-        </div>
-    </div>
-
-    <div id="mailbox-activity-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-labelledby="mailbox-activity-title" onclick="if (uiBackdropClick(event)) closeMailboxActivity()">
-        <div class="ui-dialog ui-dialog-fit ui-aa-dialog">
-            <div class="ui-dialog-head">
-                <h3 id="mailbox-activity-title">Activity</h3>
-                <button onclick="closeMailboxActivity()" class="ui-icon-btn" title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
-            </div>
-            <div id="mailbox-activity-content" class="ui-dialog-body"></div>
-        </div>
-    </div>
-
-    <div id="dmarc-reports-management-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-label="Manage Reports">
-        <div class="ui-dialog ui-dialog-fit">
-            <div class="ui-dialog-head">
-                <h3>Manage Reports</h3> <span class="ui-muted">View and manage all DMARC and TLS reports</span>
-                <button onclick="closeReportsManagementModal()" class="ui-icon-btn" title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
-            </div>
-            <div class="ui-dialog-body">
-                <div id="dmarc-reports-domains"></div>
-                <div class="ui-subsection">
-                    <h4 class="ui-md-h">All reports</h4>
-                    <section class="ui-panel ui-filters ui-fbar ui-mgmt-total">
-                        <div class="ui-fbar-row">
-                            <label class="ui-search">
-                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                                <input type="text" id="dmarc-reports-search" placeholder="Search by domain or reporter..." aria-label="Search reports by domain or reporter" oninput="searchReportsManagement()">
-                            </label>
-                        </div>
-                    </section>
-                    <p class="ui-list-summary"><span id="dmarc-reports-total" class="ui-count"></span></p>
-                    <div id="dmarc-reports-management-content"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading reports...</p></div></div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div id="dmarc-record-modal" class="hidden ui-dialog-backdrop" role="dialog" aria-labelledby="dmarc-record-title" onclick="if (uiBackdropClick(event)) closeDmarcRecordModal()">
-        <div class="ui-dialog ui-dialog-fit ui-dm-dialog">
-            <div class="ui-dialog-head">
-                <h3 id="dmarc-record-title">Record</h3>
-                <button onclick="closeDmarcRecordModal()" class="ui-icon-btn" title="Close" aria-label="Close"><svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
-            </div>
-            <div id="dmarc-record-content" class="ui-dialog-body"></div>
-        </div>
-    </div>
 </body>
 
 </html>

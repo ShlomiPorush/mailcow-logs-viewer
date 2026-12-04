@@ -57,7 +57,7 @@ function load({ fetch } = {}) {
         MutationObserver: function () { return { observe() {} }; }, appTimezone: 'UTC', fetch,
         getComputedStyle: () => ({ bottom: '18px' }),
     });
-    for (const file of ['utils.js', 'router.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
+    for (const file of ['i18n.js', 'utils.js', 'router.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     const flush = ms => {
         for (let i = 0; i < timers.length; i++) {
             if (timers[i].ms === ms && !timers[i].done) { timers[i].done = true; timers[i].fn(); }

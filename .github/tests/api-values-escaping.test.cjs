@@ -54,7 +54,7 @@ function runHandlers(html, functions) {
 }
 
 test('a domain row keeps the domain and its counts as text and opens itself', () => {
-    const context = load(['utils.js', 'domains.js']);
+    const context = load(['i18n.js', 'utils.js', 'domains.js']);
     const domain = `${BREAKOUT}${PAYLOAD}.example.com`;
     const html = context.renderDomainAccordionRow({
         domain_name: domain, active: true, dns_checks: {}, bytes_total: 0,
@@ -71,7 +71,7 @@ test('a domain row keeps the domain and its counts as text and opens itself', ()
 });
 
 test('a related delivery opens with its correlation key as data', () => {
-    const context = load(['utils.js', 'message-details.js'], { formatTime: v => v || '-' });
+    const context = load(['i18n.js', 'utils.js', 'message-details.js'], { formatTime: v => v || '-' });
     context.formatTime = v => v || '-';
     const html = context.renderRelatedDeliveries({
         correlation_key: 'current', sender: 'a@example.com', recipient: 'b@example.com', final_status: 'delivered',
@@ -83,7 +83,7 @@ test('a related delivery opens with its correlation key as data', () => {
 });
 
 test('a suppression row shows its counts and expiry as text', () => {
-    const context = load(['utils.js', 'spam_filter.js']);
+    const context = load(['i18n.js', 'utils.js', 'spam_filter.js']);
     const html = context.renderSuppressionItem({
         id: 7, email: 'user@example.com', type: 'email', reason: 'manual', source: 'manual', notes: '', active: true,
         synced_to_rspamd: false, created_at: '2026-01-01T00:00:00Z', expires_at: '2026-02-01T00:00:00Z',
@@ -100,7 +100,7 @@ test('the changelog dialog shows the text, not markup, when marked is missing', 
         get: (target, key) => key === 'getElementById' ? id => (elements[id] = elements[id] || element())
             : key === 'body' ? { style: {} } : stub(),
     });
-    const context = load(['utils.js', 'app.js'], { document, window: appWindow() });
+    const context = load(['i18n.js', 'utils.js', 'app.js'], { document, window: appWindow() });
     context.showMarkdownModal('Update', `# Notes\n${PAYLOAD}`);
     const html = elements['changelog-content'].innerHTML;
     assert.doesNotMatch(html, /<img/);
@@ -108,7 +108,7 @@ test('the changelog dialog shows the text, not markup, when marked is missing', 
 });
 
 test('a flag image is built only from a two-letter country code', () => {
-    const context = load(['utils.js', 'app.js'], { window: appWindow() });
+    const context = load(['i18n.js', 'utils.js', 'app.js'], { window: appWindow() });
     assert.equal(context.getFlagUrl('DE', '16x12'), '/static/assets/flags/16x12/de.png');
     assert.equal(context.getFlagUrl('">'), null);
     assert.equal(context.getFlagUrl('1<'), null);
@@ -116,7 +116,7 @@ test('a flag image is built only from a two-letter country code', () => {
 });
 
 test('DMARC reporter names such as __proto__ are counted like any other name', () => {
-    const context = load(['utils.js', 'dmarc.js']);
+    const context = load(['i18n.js', 'utils.js', 'dmarc.js']);
     const reporters = [{ org_name: '__proto__', count: 3, dmarc_pass: 1 }, { org_name: 'constructor', count: 2, dmarc_pass: 2 }];
     const groups = context.dmarcGroups([
         { asn_org: '__proto__', source_ip: '192.0.2.1', total_count: 5, dmarc_pass: 3, reporters },

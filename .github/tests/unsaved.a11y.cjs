@@ -21,6 +21,7 @@ function app() {
         script.textContent = source;
         w.document.head.appendChild(script);
     };
+    run(read('i18n.js'));
     run(read('utils.js'));
     run(read('router.js'));
     run(`var currentTab = 'dashboard'; var switched = [];

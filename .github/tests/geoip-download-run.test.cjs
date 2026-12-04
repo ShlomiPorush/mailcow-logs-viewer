@@ -22,7 +22,7 @@ function load(states, { start = { ok: true, body: { status: 'started' } }, valid
         sessionStorage: stub(), navigator: stub(), location: stub(), console: { log() {}, error() {}, warn() {} },
         setTimeout: (fn) => setImmediate(fn), setInterval() {}, clearTimeout() {}, URLSearchParams, Intl,
     });
-    for (const file of ['utils.js', 'app.js', 'settings.js']) {
+    for (const file of ['i18n.js', 'utils.js', 'app.js', 'settings.js']) {
         vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     }
     const calls = [];

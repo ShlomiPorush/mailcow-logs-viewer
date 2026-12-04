@@ -63,7 +63,7 @@ function page(over, { scripts = [], realSwitch = false } = {}) {
         script.textContent = source;
         w.document.head.appendChild(script);
     };
-    [read('utils.js'), read('router.js'), read('app.js'), ...scripts.map(read), 'watchOverlays();'].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('router.js'), read('app.js'), ...scripts.map(read), 'watchOverlays();'].forEach(run);
     if (!realSwitch) run(`var switched = []; function switchTab(tab) { switched.push(tab);
         document.querySelectorAll('.ui-page').forEach(p => p.classList.toggle('hidden', p.id !== 'content-' + tab));
         const bar = document.getElementById('ui-topbar-title');

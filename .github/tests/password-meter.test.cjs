@@ -9,6 +9,7 @@ const root = path.join(__dirname, '../..');
 const draws = { count: 0 };
 const crypto = { getRandomValues: array => { draws.count++; return webcrypto.getRandomValues(array); } };
 const context = vm.createContext({ escapeHtml: text => String(text), crypto, Uint32Array });
+vm.runInContext(fs.readFileSync(path.join(root, 'frontend/i18n.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(root, 'frontend/users.js'), 'utf8'), context);
 const check = password => JSON.parse(JSON.stringify(context.usersPasswordCheck(password)));
 const value = name => vm.runInContext(name, context);
@@ -96,6 +97,7 @@ test('Generate draws from crypto.getRandomValues', () => {
 test('a draw from the uneven top of the range is drawn again (no bias)', () => {
     const values = [0xFFFFFFFF, 0xFFFFFFFE, 7];
     const fixed = vm.createContext({ escapeHtml: String, Uint32Array, crypto: { getRandomValues: array => { array[0] = values.shift(); return array; } } });
+    vm.runInContext(fs.readFileSync(path.join(root, 'frontend/i18n.js'), 'utf8'), fixed);
     vm.runInContext(fs.readFileSync(path.join(root, 'frontend/users.js'), 'utf8'), fixed);
     assert.equal(fixed.usersRandomIndex(3), 2);
     assert.deepEqual(values, [7]);

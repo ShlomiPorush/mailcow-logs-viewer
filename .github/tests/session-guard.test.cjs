@@ -6,6 +6,7 @@ const { test } = require('node:test');
 
 const frontend = path.join(__dirname, '../../frontend');
 const context = vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(frontend, 'i18n.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(frontend, 'session-guard.js'), 'utf8'), context);
 const g = context;
 
@@ -135,6 +136,7 @@ function guardWith(answers, left) {
         setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1, clearInterval: () => {},
         window: { location: { pathname: '/messages', search: '', replace: url => left.push(url) } },
     });
+    vm.runInContext(fs.readFileSync(path.join(frontend, 'i18n.js'), 'utf8'), ctx);
     vm.runInContext(fs.readFileSync(path.join(frontend, 'session-guard.js'), 'utf8'), ctx);
     const st = vm.runInContext('sessionGuardState', ctx);
     st.active = true;

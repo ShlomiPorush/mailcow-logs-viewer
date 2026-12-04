@@ -23,7 +23,7 @@ function load() {
         document: stub(), window, localStorage: stub(), sessionStorage: stub(), navigator: stub(), location: stub(),
         console: { log() {}, error() {}, warn() {} }, setTimeout() {}, setInterval() {}, appTimezone: 'UTC', URL,
     });
-    for (const file of ['utils.js', 'settings.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
+    for (const file of ['i18n.js', 'utils.js', 'settings.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     return context;
 }
 

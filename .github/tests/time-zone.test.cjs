@@ -24,7 +24,7 @@ function load(files, zone = 'Europe/Berlin', dateFormat = 'browser', timeFormat 
         sessionStorage: stub(), navigator: stub(), location: stub(), console: { log() {}, error() {}, warn() {} },
         setTimeout() {}, setInterval() {}, clearTimeout() {}, URLSearchParams,
     });
-    for (const file of ['utils.js', 'app.js', ...files]) {
+    for (const file of ['i18n.js', 'utils.js', 'app.js', ...files]) {
         vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     }
     vm.runInContext(`appTimezone = ${JSON.stringify(zone)}; appDateFormat = ${JSON.stringify(dateFormat)}; appTimeFormat = ${JSON.stringify(timeFormat)}`, context);
@@ -298,7 +298,7 @@ test('the allowlist and denylist count failed logins over the last 24 hours, not
 
 test('Mailbox Stats names its own dates First seen and Last synced, not mailcow\'s', () => {
     const source = fs.readFileSync(path.join(frontend, 'mailbox-stats.js'), 'utf8');
-    assert.match(source, /<span>First seen \/ Last synced<\/span>/);
+    assert.match(source, /<span>\$\{i18n\.th\('First seen \/ Last synced'\)\}<\/span>/);
     assert.doesNotMatch(source, /Created \/ Modified/);
 });
 

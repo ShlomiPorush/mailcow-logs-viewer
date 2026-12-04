@@ -23,7 +23,7 @@ function page({ basic = false, oauth = false, agents = false } = {}) {
             get() { return this.hasAttribute('inert'); },
             set(value) { if (value) this.setAttribute('inert', ''); else this.removeAttribute('inert'); } });
     }
-    for (const source of [read('utils.js'), read('settings.js')]) {
+    for (const source of [read('i18n.js'), read('utils.js'), read('settings.js')]) {
         const script = w.document.createElement('script');
         script.textContent = source;
         w.document.head.appendChild(script);

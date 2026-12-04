@@ -5,9 +5,9 @@ const ENTITY_RECENT = 5;
 let entityCardSeq = 0;
 let entityCardState = null;
 
-const ENTITY_SOURCE_NAMES = { messages: 'Messages', security: 'Security events', protection: 'Protection catches', devices: 'Devices' };
+const ENTITY_SOURCE_NAMES = { messages: i18n.t('Messages'), security: i18n.t('Security events'), protection: i18n.t('Protection catches'), devices: i18n.t('Devices') };
 const ENTITY_TIMELINE_GROUPS = [
-    ['all', 'All'], ['message', 'Messages'], ['security', 'Security events'], ['protection', 'Protection'], ['device', 'Devices'],
+    ['all', i18n.t('All')], ['message', i18n.t('Messages')], ['security', i18n.t('Security events')], ['protection', i18n.t('Protection')], ['device', i18n.t('Devices')],
 ];
 const ENTITY_TIMELINE_GROUP = {
     message: 'message', security: 'security', ban: 'security', unban: 'security', protection: 'protection',
@@ -34,7 +34,7 @@ function openEntityCard(kind, value, { from = null } = {}) {
     const tabs = document.getElementById('entity-card-tabs');
     if (tabs) tabs.innerHTML = '';
     const content = document.getElementById('entity-card-content');
-    if (content) content.innerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>';
+    if (content) content.innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`;
     if (wasOpen && typeof layerFocusIn === 'function') requestAnimationFrame(() => { if (seq === entityCardSeq) layerFocusIn(card); });
     entityCardLoad(seq, kind, String(value));
 }
@@ -75,7 +75,7 @@ function entityCardCloseViews() {
     const views = openOverlays().filter(el => el.matches('.ui-dialog-backdrop') && el.id !== 'entity-card'
         && !el.querySelector('form, textarea, select, input:not([type="search"]):not([type="hidden"])'));
     views.reverse().forEach(el => {
-        const close = el.querySelector('.ui-dialog-head [aria-label="Close"]');
+        const close = el.querySelector('.ui-dialog-head [data-dialog-x]');
         if (close) close.click();
     });
 }
@@ -94,16 +94,16 @@ async function entityCardLoad(seq, kind, value, { keep = false } = {}) {
             await fetchRwStatus();
         }
     } catch (error) {
-        problem = 'The server could not be reached.';
+        problem = i18n.t('The server could not be reached.');
     }
     if (seq !== entityCardSeq || !entityCardState) return;
     if (!data || typeof data !== 'object' || !data.sources) {
         if (keep) {
-            showToast(`The card could not be read again. ${problem || ''}`.trim(), 'error');
+            showToast(`${i18n.t('The card could not be read again.')} ${problem || ''}`.trim(), 'error');
             return;
         }
         const content = document.getElementById('entity-card-content');
-        if (content) content.innerHTML = `<div class="ui-empty" role="alert"><b class="ui-text-fail">Could not load this card</b>${escapeHtml(problem || 'The answer was not readable.')}</div>`;
+        if (content) content.innerHTML = `<div class="ui-empty" role="alert"><b class="ui-text-fail">${i18n.th('Could not load this card')}</b>${escapeHtml(problem || i18n.t('The answer was not readable.'))}</div>`;
         return;
     }
     const body = document.getElementById('entity-card-body');
@@ -144,11 +144,11 @@ function entityCardRefocus(key) {
 function entityCardTitle(kind, data) {
     const title = document.getElementById('entity-card-title');
     if (!title) return;
-    let text = { ip: 'IP address', address: 'Email address', domain: 'Domain' }[kind] || 'Details';
+    let text = { ip: i18n.t('IP address'), address: i18n.t('Email address'), domain: i18n.t('Domain') }[kind] || i18n.t('Details');
     const mailbox = data && data.sources && data.sources.mailbox;
     if (kind === 'address' && mailbox && mailbox.state === 'ok') {
-        if (mailbox.mailbox) text = 'Mailbox';
-        else if (mailbox.alias) text = 'Alias';
+        if (mailbox.mailbox) text = i18n.t('Mailbox');
+        else if (mailbox.alias) text = i18n.t('Alias');
     }
     title.textContent = text;
 }
@@ -161,7 +161,7 @@ function entityCardHeader(data) {
     const verdict = data ? entityCardVerdict(data) : null;
     const v = uiEntityAttr(shown);
     header.innerHTML = `
-        <h2 class="ui-md-subject ui-ent-title"><button type="button" class="copyable ui-ent-value" data-entity-copy="${v}" title="Click to copy" aria-label="Copy ${v}"><bdi>${v}</bdi><svg class="copy-icon w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg></button></h2>
+        <h2 class="ui-md-subject ui-ent-title"><button type="button" class="copyable ui-ent-value" data-entity-copy="${v}" title="${i18n.th('Click to copy')}" aria-label="${i18n.th('Copy {0}', i18n.markup(v))}"><bdi>${v}</bdi><svg class="copy-icon w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg></button></h2>
         ${facts.length ? `<div class="ui-md-who ui-ent-who">${facts.map(([label, html]) => `<span>${escapeHtml(label)}</span><div>${html}</div>`).join('')}</div>` : ''}
         ${verdict ? `<div class="ui-md-verdict-bar${verdict.tone ? ` ui-md-verdict-${verdict.tone}` : ''}"><div>${escapeHtml(verdict.text)}${verdict.note ? `<small>${escapeHtml(verdict.note)}</small>` : ''}</div></div>` : ''}
         ${data ? entityCardActionsHtml(data) : ''}`;
@@ -171,16 +171,16 @@ const entitySrc = (data, name) => (data && data.sources && data.sources[name]) |
 const entityOk = src => src && src.state === 'ok';
 const entityNum = n => (Number(n) || 0).toLocaleString();
 
-function entityRangeText(data) {
+function entityRangeDays(data) {
     const r = data && data.range;
     const start = r ? new Date(r.start).getTime() : NaN;
     const end = r ? new Date(r.end).getTime() : NaN;
-    if (isNaN(start) || isNaN(end)) return 'the last 7 days';
-    const days = Math.max(1, Math.round((end - start) / 86400000));
-    return days === 1 ? 'the last day' : `the last ${days} days`;
+    if (isNaN(start) || isNaN(end)) return 7;
+    return Math.max(1, Math.round((end - start) / 86400000));
 }
-function entityRangeShort(data) {
-    return entityRangeText(data).replace(/^the last /, '');
+function entityRangeText(data) {
+    const days = entityRangeDays(data);
+    return i18n.tn(days, 'the last day', 'the last {0} days', days);
 }
 
 function entityCardValue(kind, value, opts = {}) {
@@ -197,10 +197,10 @@ function entityLeftOut(data) {
 
 function entityNothingText(data, short = false) {
     const left = entityLeftOut(data);
-    if (left.length && short) return `Nothing found in the sources that could be read. Not included: ${left.join(', ')}`;
+    if (left.length && short) return i18n.t('Nothing found in the sources that could be read. Not included: {0}', left.join(', '));
     return left.length
-        ? `Nothing found in ${entityRangeText(data)} in the sources that could be read. Not included, because they are turned off or could not be read: ${left.join(', ')}.`
-        : `Nothing stored in ${entityRangeText(data)}.`;
+        ? i18n.t('Nothing found in {0} in the sources that could be read. Not included, because they are turned off or could not be read: {1}.', entityRangeText(data), left.join(', '))
+        : i18n.t('Nothing stored in {0}.', entityRangeText(data));
 }
 
 function entityCardSeen(data) {
@@ -211,9 +211,9 @@ function entityCardSeen(data) {
     const last = items[0].time;
     const first = items[items.length - 1].time;
     const left = entityLeftOut(data);
-    const missing = left.length ? `<span class="ui-muted">. Not included: ${escapeHtml(left.join(', '))}</span>` : '';
-    if (timeline.truncated) return `Last ${uiTime(last, formatAgo(last), { title: formatTime(last) })}${missing}`;
-    return `First ${uiTime(first, formatDay(first), { title: formatTime(first) })}, last ${uiTime(last, formatAgo(last), { title: formatTime(last) })}${missing}`;
+    const missing = left.length ? `<span class="ui-muted">. ${i18n.th('Not included: {0}', i18n.markup(escapeHtml(left.join(', '))))}</span>` : '';
+    if (timeline.truncated) return `${i18n.th('Last {0}', i18n.markup(uiTime(last, formatAgo(last), { title: formatTime(last) })))}${missing}`;
+    return `${i18n.th('First {0}, last {1}', i18n.markup(uiTime(first, formatDay(first), { title: formatTime(first) })), i18n.markup(uiTime(last, formatAgo(last), { title: formatTime(last) })))}${missing}`;
 }
 
 function entityCardFacts(data) {
@@ -224,56 +224,56 @@ function entityCardFacts(data) {
             const flag = geo.country_code ? getFlagUrl(geo.country_code, '16x12') : '';
             const place = [geo.country_name, geo.city].filter(Boolean).join(', ');
             const network = [geo.asn, geo.asn_org].filter(Boolean).join(' ');
-            facts.push(['From', `${flag ? `<img class="ui-sec-flag" src="${flag}" alt="" width="16" height="12" onerror="this.remove()">` : ''}<bdi>${escapeHtml(place || 'Unknown place')}</bdi>${network ? ` <span class="ui-muted">&middot; <bdi>${escapeHtml(network)}</bdi></span>` : ''}`]);
+            facts.push([i18n.t('From'), `${flag ? `<img class="ui-sec-flag" src="${flag}" alt="" width="16" height="12" onerror="this.remove()">` : ''}<bdi>${escapeHtml(place || i18n.t('Unknown place'))}</bdi>${network ? ` <span class="ui-muted">&middot; <bdi>${escapeHtml(network)}</bdi></span>` : ''}`]);
         } else if (geo.state !== 'ok') {
-            facts.push(['From', `<span class="ui-muted">${escapeHtml(geo.state === 'disabled' ? (geo.reason || 'GeoIP is not set up.') : 'The place could not be read.')}</span>`]);
+            facts.push([i18n.t('From'), `<span class="ui-muted">${escapeHtml(geo.state === 'disabled' ? (geo.reason || i18n.t('GeoIP is not set up.')) : i18n.t('The place could not be read.'))}</span>`]);
         }
         const seen = entityCardSeen(data);
-        if (seen) facts.push(['Seen', seen]);
+        if (seen) facts.push([i18n.t('Seen'), seen]);
         const lists = entitySrc(data, 'lists');
-        if (entityOk(lists) && !lists.ban && !lists.denylisted_as && !lists.allowlisted_as) facts.push(['Fail2ban', 'Not on the allowlist or denylist']);
-        if (!entityRblListed(data)) facts.push(['Blocklists', entityRblTile(data)]);
+        if (entityOk(lists) && !lists.ban && !lists.denylisted_as && !lists.allowlisted_as) facts.push(['Fail2ban', i18n.th('Not on the allowlist or denylist')]);
+        if (!entityRblListed(data)) facts.push([i18n.t('Blocklists'), entityRblTile(data)]);
         if (entityShows(data, 'dmarc')) {
             const dmarc = entitySrc(data, 'dmarc');
-            facts.push(['DMARC', entityOk(dmarc) ? `${uiCountLabel(dmarc.messages, 'message', 'messages')} in ${uiCountLabel(dmarc.reports, 'report', 'reports')}` : entityStateText(dmarc)]);
+            facts.push(['DMARC', entityOk(dmarc) ? i18n.th('{0} in {1}', uiCountLabel(dmarc.messages, 'message', 'messages'), uiCountLabel(dmarc.reports, 'report', 'reports')) : entityStateText(dmarc)]);
         }
     } else if (data.kind === 'address') {
         const mailbox = entitySrc(data, 'mailbox');
-        if (entityOk(mailbox) && mailbox.mailbox && mailbox.mailbox.name) facts.push(['Name', `<bdi>${escapeHtml(mailbox.mailbox.name)}</bdi>`]);
+        if (entityOk(mailbox) && mailbox.mailbox && mailbox.mailbox.name) facts.push([i18n.t('Name'), `<bdi>${escapeHtml(mailbox.mailbox.name)}</bdi>`]);
         if (entityOk(mailbox) && mailbox.alias && mailbox.alias.goto) {
             const targets = String(mailbox.alias.goto).split(',').map(s => s.trim()).filter(Boolean);
-            facts.push(['Goes to', targets.slice(0, 6).map(t => entityCardValue('address', t)).join(', ') + (targets.length > 6 ? ` <span class="ui-muted">and ${targets.length - 6} more</span>` : '')]);
+            facts.push([i18n.t('Goes to'), targets.slice(0, 6).map(t => entityCardValue('address', t)).join(', ') + (targets.length > 6 ? ` <span class="ui-muted">${i18n.th('and {0} more', targets.length - 6)}</span>` : '')]);
         }
-        if (data.domain) facts.push(['Domain', entityCardValue('domain', data.domain)]);
+        if (data.domain) facts.push([i18n.t('Domain'), entityCardValue('domain', data.domain)]);
         const seen = entityCardSeen(data);
-        if (seen) facts.push(['Seen', seen]);
+        if (seen) facts.push([i18n.t('Seen'), seen]);
         if (entityShows(data, 'devices')) {
             const devices = entitySrc(data, 'devices');
-            const shown = !entityOk(devices) ? entityStateText(devices) : devices.count ? uiCountLabel(devices.count, 'device', 'devices') : `None in ${escapeHtml(entityRangeText(data))}`;
-            facts.push(['Devices', `<button type="button" class="ui-link-row ui-link" onclick="entityCardTab('devices')">${shown}</button>`]);
+            const shown = !entityOk(devices) ? entityStateText(devices) : devices.count ? escapeHtml(uiCountLabel(devices.count, 'device', 'devices')) : i18n.th('None in {0}', entityRangeText(data));
+            facts.push([i18n.t('Devices'), `<button type="button" class="ui-link-row ui-link" onclick="entityCardTab('devices')">${shown}</button>`]);
         }
     } else {
-        const hosted = data.hosted === true ? 'This server' : data.hosted === false ? 'External' : '<span class="ui-muted">Not known yet</span>';
-        if (data.hosted == null || entityDomainSuppressed(data)) facts.push(['Hosted', hosted]);
+        const hosted = data.hosted === true ? i18n.th('This server') : data.hosted === false ? i18n.th('External') : `<span class="ui-muted">${i18n.th('Not known yet')}</span>`;
+        if (data.hosted == null || entityDomainSuppressed(data)) facts.push([i18n.t('Hosted'), hosted]);
         if (data.display && data.value && data.display !== data.value) facts.push(['ASCII', `<span class="ui-mono">${escapeHtml(data.value)}</span>`]);
         if (entityOwn(data)) {
             const boxes = entitySrc(data, 'mailboxes');
-            facts.push(['Mailboxes', entityOk(boxes)
-                ? `${uiCountLabel(boxes.mailboxes, 'mailbox', 'mailboxes')}, ${entityNum(boxes.active_mailboxes)} active, ${uiCountLabel(boxes.aliases, 'alias', 'aliases')}`
+            facts.push([i18n.t('Mailboxes'), entityOk(boxes)
+                ? i18n.th('{0}, {1} active, {2}', uiCountLabel(boxes.mailboxes, 'mailbox', 'mailboxes'), entityNum(boxes.active_mailboxes), uiCountLabel(boxes.aliases, 'alias', 'aliases'))
                 : entityStateText(boxes)]);
         }
         if (entityShows(data, 'dmarc')) {
             const dmarc = entitySrc(data, 'dmarc');
             const shown = dmarc.messages
-                ? `${Math.round((Number(dmarc.dmarc_pass) || 0) * 100 / dmarc.messages)}% of ${uiCountLabel(dmarc.messages, 'message', 'messages')} passed`
-                : `${uiCountLabel(dmarc.reports, 'report', 'reports')}, no messages`;
+                ? i18n.th('{0}% of {1} passed', Math.round((Number(dmarc.dmarc_pass) || 0) * 100 / dmarc.messages), uiCountLabel(dmarc.messages, 'message', 'messages'))
+                : i18n.th('{0}, no messages', uiCountLabel(dmarc.reports, 'report', 'reports'));
             facts.push(['DMARC', entityOk(dmarc) ? `<button type="button" class="ui-link-row ui-link" onclick="entityCardTab('dmarc')">${shown}</button>` : entityStateText(dmarc)]);
         }
         const dns = entitySrc(data, 'dns');
         if (entityOwn(data) && !entityOk(dns)) facts.push(['DNS', entityStateText(dns)]);
-        else if (entityOwn(data) && !dns.checked) facts.push(['DNS', '<span class="ui-muted">Not checked</span>']);
+        else if (entityOwn(data) && !dns.checked) facts.push(['DNS', `<span class="ui-muted">${i18n.th('Not checked')}</span>`]);
         else if (entityOwn(data) && !Object.values(entityDnsProblems(dns)).some(Boolean)) {
-            facts.push(['DNS', `No errors or warnings${dns.checked_at ? `. <span class="ui-muted">Checked ${uiTime(dns.checked_at, formatAgo(dns.checked_at), { title: formatTime(dns.checked_at) })}</span>` : ''}`]);
+            facts.push(['DNS', `${i18n.th('No errors or warnings')}${dns.checked_at ? `. <span class="ui-muted">${i18n.th('Checked {0}', i18n.markup(uiTime(dns.checked_at, formatAgo(dns.checked_at), { title: formatTime(dns.checked_at) })))}</span>` : ''}`]);
         }
     }
     return facts;
@@ -307,47 +307,47 @@ function entityCardVerdict(data) {
         const lists = entitySrc(data, 'lists');
         const security = entitySrc(data, 'security');
         const fails = entityOk(security) ? Number(security.rule_matches) || 0 : 0;
-        const failNote = fails ? `${entityNum(fails)} failed ${fails === 1 ? 'login' : 'logins'} in ${entityRangeText(data)}.` : '';
+        const failNote = fails ? i18n.tn(fails, '{0} failed login in {1}.', '{0} failed logins in {1}.', entityNum(fails), entityRangeText(data)) : '';
         if (entityOk(lists)) {
-            if (lists.ban) return { tone: 'fail', text: 'Banned by Fail2ban', note: [`The ban holds ${lists.ban.network}.`, failNote].filter(Boolean).join(' ') };
-            if (lists.denylisted_as) return { tone: 'fail', text: 'On the denylist', note: `Listed as ${lists.denylisted_as}.` };
-            if (lists.allowlisted_as) return { tone: 'ok', text: 'On the allowlist', note: `Listed as ${lists.allowlisted_as}. Fail2ban never bans it.` };
+            if (lists.ban) return { tone: 'fail', text: i18n.t('Banned by Fail2ban'), note: [i18n.t('The ban holds {0}.', lists.ban.network), failNote].filter(Boolean).join(' ') };
+            if (lists.denylisted_as) return { tone: 'fail', text: i18n.t('On the denylist'), note: i18n.t('Listed as {0}.', lists.denylisted_as) };
+            if (lists.allowlisted_as) return { tone: 'ok', text: i18n.t('On the allowlist'), note: i18n.t('Listed as {0}. Fail2ban never bans it.', lists.allowlisted_as) };
         }
-        const listsNote = lists.reason || (lists.state === 'disabled' ? 'The Fail2ban lists are turned off.' : 'The Fail2ban lists could not be read.');
-        if (fails && !entityOk(lists)) return { tone: 'warn', text: 'To review: ban state not known', note: `${failNote} ${listsNote}` };
-        if (fails) return { tone: 'warn', text: 'To review: not banned', note: failNote };
-        if (security.state === 'disabled') return { tone: 'info', text: 'Failed logins not known', note: security.reason || 'The Security feature is turned off.' };
-        if (security.state !== 'ok') return { tone: 'info', text: 'Failed logins not known', note: security.reason || 'The security events could not be read.' };
-        if (!entityOk(lists)) return { tone: 'info', text: 'No failed logins, ban state not known', note: `None in ${entityRangeText(data)}. ${listsNote}` };
-        return { tone: 'ok', text: 'No failed logins', note: `None in ${entityRangeText(data)}.` };
+        const listsNote = lists.reason || (lists.state === 'disabled' ? i18n.t('The Fail2ban lists are turned off.') : i18n.t('The Fail2ban lists could not be read.'));
+        if (fails && !entityOk(lists)) return { tone: 'warn', text: i18n.t('To review: ban state not known'), note: `${failNote} ${listsNote}` };
+        if (fails) return { tone: 'warn', text: i18n.t('To review: not banned'), note: failNote };
+        if (security.state === 'disabled') return { tone: 'info', text: i18n.t('Failed logins not known'), note: security.reason || i18n.t('The Security feature is turned off.') };
+        if (security.state !== 'ok') return { tone: 'info', text: i18n.t('Failed logins not known'), note: security.reason || i18n.t('The security events could not be read.') };
+        if (!entityOk(lists)) return { tone: 'info', text: i18n.t('No failed logins, ban state not known'), note: `${i18n.t('None in {0}.', entityRangeText(data))} ${listsNote}` };
+        return { tone: 'ok', text: i18n.t('No failed logins'), note: i18n.t('None in {0}.', entityRangeText(data)) };
     }
     if (data.kind === 'address') {
         const suppression = entitySrc(data, 'suppression');
         const suppressed = entityOk(suppression) && ((suppression.entry && suppression.entry.active) || (suppression.domain_entry && suppression.domain_entry.active));
         const supNote = !entityOk(suppression) ? '' : suppressed
-            ? (suppression.entry && suppression.entry.active ? 'On the suppression list.' : 'Its domain is on the suppression list.')
-            : 'Not on the suppression list.';
-        if (data.excluded) return { tone: 'info', text: 'Excluded address', note: 'Messages does not keep or show its mail.' };
+            ? (suppression.entry && suppression.entry.active ? i18n.t('On the suppression list.') : i18n.t('Its domain is on the suppression list.'))
+            : i18n.t('Not on the suppression list.');
+        if (data.excluded) return { tone: 'info', text: i18n.t('Excluded address'), note: i18n.t('Messages does not keep or show its mail.') };
         const mailbox = entitySrc(data, 'mailbox');
         if (entityOk(mailbox) && mailbox.mailbox) {
             const box = mailbox.mailbox;
             const active = box.active !== false;
             if (active && box.login_disabled) {
-                return { tone: 'warn', text: box.shared ? 'Shared mailbox, login disabled' : 'Mailbox, login disabled', note: ['mailcow does not let it sign in. Mail is still delivered.', supNote].filter(Boolean).join(' ') };
+                return { tone: 'warn', text: box.shared ? i18n.t('Shared mailbox, login disabled') : i18n.t('Mailbox, login disabled'), note: [i18n.t('mailcow does not let it sign in. Mail is still delivered.'), supNote].filter(Boolean).join(' ') };
             }
-            const text = !active ? (box.shared ? 'Inactive shared mailbox' : 'Inactive mailbox') : box.shared ? 'Shared mailbox' : 'Active mailbox';
+            const text = !active ? (box.shared ? i18n.t('Inactive shared mailbox') : i18n.t('Inactive mailbox')) : box.shared ? i18n.t('Shared mailbox') : i18n.t('Active mailbox');
             return { tone: suppressed ? 'warn' : active ? 'ok' : 'warn', text, note: supNote };
         }
         if (entityOk(mailbox) && mailbox.alias) {
-            return { tone: suppressed ? 'warn' : 'info', text: mailbox.alias.active === false ? 'Inactive alias' : 'Alias on this server', note: supNote };
+            return { tone: suppressed ? 'warn' : 'info', text: mailbox.alias.active === false ? i18n.t('Inactive alias') : i18n.t('Alias on this server'), note: supNote };
         }
-        if (!entityOk(mailbox) && data.hosted_domain !== false) return { tone: 'info', text: 'Mailbox not known', note: [mailbox.reason, supNote].filter(Boolean).join(' ') };
-        const text = data.hosted_domain === true ? 'Not a mailbox here' : data.hosted_domain === false ? 'External address' : 'Address';
+        if (!entityOk(mailbox) && data.hosted_domain !== false) return { tone: 'info', text: i18n.t('Mailbox not known'), note: [mailbox.reason, supNote].filter(Boolean).join(' ') };
+        const text = data.hosted_domain === true ? i18n.t('Not a mailbox here') : data.hosted_domain === false ? i18n.t('External address') : i18n.t('Address');
         return { tone: suppressed ? 'warn' : 'info', text, note: supNote };
     }
-    if (entityDomainSuppressed(data)) return { tone: 'warn', text: 'Domain on the suppression list', note: 'Mail to its addresses is not sent.' };
-    if (data.hosted === true) return { tone: 'ok', text: 'Hosted on this server', note: '' };
-    return { tone: 'info', text: data.hosted === false ? 'External domain' : 'Domain', note: '' };
+    if (entityDomainSuppressed(data)) return { tone: 'warn', text: i18n.t('Domain on the suppression list'), note: i18n.t('Mail to its addresses is not sent.') };
+    if (data.hosted === true) return { tone: 'ok', text: i18n.t('Hosted on this server'), note: '' };
+    return { tone: 'info', text: data.hosted === false ? i18n.t('External domain') : i18n.t('Domain'), note: '' };
 }
 
 let entityRwAsked = false;
@@ -372,8 +372,8 @@ const entityRw = () => typeof mailcowRwConfigured !== 'undefined' && !!mailcowRw
 
 function entityActionLabel(data, act) {
     return {
-        messages: 'Show messages', security: 'Show security events', ban: 'Ban', allow: 'Allow', rbl: 'Check blocklists now',
-        mailbox: 'Open mailbox', suppress: 'Add to Suppressions',
+        messages: i18n.t('Show messages'), security: i18n.t('Show security events'), ban: i18n.t('Ban'), allow: i18n.t('Allow'), rbl: i18n.t('Check blocklists now'),
+        mailbox: i18n.t('Open mailbox'), suppress: i18n.t('Add to Suppressions'),
     }[act] || act;
 }
 
@@ -410,18 +410,18 @@ function entityCardActionsHtml(data) {
     if (buttons.filter(b => !b.stays).length < 2) buttons.forEach(b => { b.stays = true; });
     const entry = typeof fail2banEntry === 'function' ? fail2banEntry(data.value) : data.value;
     const titles = {
-        ban: `Put ${entry} on the Fail2ban denylist; it stays until removed`,
-        allow: `Never ban ${entry}`,
-        mailbox: entitySrc(data, 'mailbox').local !== true && entityMailboxOf(data) ? `Open ${entityMailboxOf(data)}, the mailbox this alias delivers to` : '',
+        ban: i18n.t('Put {0} on the Fail2ban denylist; it stays until removed', entry),
+        allow: i18n.t('Never ban {0}', entry),
+        mailbox: entitySrc(data, 'mailbox').local !== true && entityMailboxOf(data) ? i18n.t('Open {0}, the mailbox this alias delivers to', entityMailboxOf(data)) : '',
     };
     const title = act => (titles[act] ? ` title="${escapeHtml(titles[act])}"` : '');
     const button = ({ act, stays }) => `<button type="button" class="ui-btn${act === 'ban' ? ' ui-btn-danger' : ''}${stays ? '' : ' ui-ent-fold'}" data-ent-act="${act}"${title(act)} onclick="entityCardAct('${act}', this)">${escapeHtml(entityActionLabel(data, act))}</button>`;
     const item = (act, phoneOnly) => `<button type="button" role="menuitem"${phoneOnly ? ' class="ui-ent-phone"' : ''} data-ent-act="${act}-menu" onclick="entityCardAct('${act}', this)">${escapeHtml(entityActionLabel(data, act))}</button>`;
     const items = buttons.filter(b => !b.stays).map(b => item(b.act, true)).join('');
-    const more = items ? `<span class="ui-ent-more-phone">${uiMenu('More', items, { small: false })}</span>` : '';
+    const more = items ? `<span class="ui-ent-more-phone">${uiMenu(i18n.t('More'), items, { small: false })}</span>` : '';
     const locked = data.kind === 'ip' && entitySrc(data, 'lists').state !== 'disabled' && !entityRw() && userCan('security', 'write')
-        ? `<div class="ui-list-note ui-flush">${uiLocked('Ban and Allow are locked', `Banning or allowing this address from here ${UI_RW_KEY_TEXT}`,
-            '<button type="button" class="ui-btn ui-btn-sm" onclick="entityCardSettings()" data-acts="admin">Open Settings</button>')}</div>` : '';
+        ? `<div class="ui-list-note ui-flush">${uiLocked(i18n.t('Ban and Allow are locked'), i18n.th('Banning or allowing this address from here requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()),
+            `<button type="button" class="ui-btn ui-btn-sm" onclick="entityCardSettings()" data-acts="admin">${i18n.th('Open Settings')}</button>`)}</div>` : '';
     return `<div class="ui-ent-acts" id="entity-card-actions"><span id="entity-card-watch" hidden></span>${buttons.map(button).join('')}${more}</div>${locked}`;
 }
 
@@ -499,36 +499,36 @@ function entityRblListed(data) {
 function entityRblTile(data) {
     const can = entityCanAct(data, 'rbl');
     const run = entityRblCheck && entityRblCheck.value === data.value ? entityRblCheck : null;
-    const button = can ? `<button type="button" class="ui-btn ui-btn-sm" data-ent-act="rbl-tile"${run ? ' aria-disabled="true"' : ''} onclick="entityCardAct('rbl', this)">${run ? 'Checking...' : 'Check now'}</button>` : '';
-    const meter = run ? `<span class="ui-meter ui-meter-info ui-ent-meter" role="progressbar" aria-label="Blocklist check" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${run.percent}"><i style="width: ${run.percent}%"></i></span>` : '';
+    const button = can ? `<button type="button" class="ui-btn ui-btn-sm" data-ent-act="rbl-tile"${run ? ' aria-disabled="true"' : ''} onclick="entityCardAct('rbl', this)">${run ? i18n.th('Checking...') : i18n.th('Check now')}</button>` : '';
+    const meter = run ? `<span class="ui-meter ui-meter-info ui-ent-meter" role="progressbar" aria-label="${i18n.th('Blocklist check')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${run.percent}"><i style="width: ${run.percent}%"></i></span>` : '';
     const r = entitySrc(data, 'rbl');
     let title;
     let note;
     if (run) {
-        title = '<span class="ui-muted">Checking...</span>';
+        title = `<span class="ui-muted">${i18n.th('Checking...')}</span>`;
         note = escapeHtml(run.text);
     } else if (!entityOk(r)) {
         title = entityStateText(r);
         note = escapeHtml(r.reason || '');
     } else if (!r.checked) {
-        title = '<span class="ui-muted">Not checked</span>';
-        note = r.monitored ? 'Waiting for its first check' : 'This address was never checked';
+        title = `<span class="ui-muted">${i18n.th('Not checked')}</span>`;
+        note = r.monitored ? i18n.th('Waiting for its first check') : i18n.th('This address was never checked');
     } else {
-        const when = r.checked_at ? `Checked ${uiTime(r.checked_at, formatAgo(r.checked_at), { title: formatTime(r.checked_at) })}` : '';
+        const when = r.checked_at ? i18n.th('Checked {0}', i18n.markup(uiTime(r.checked_at, formatAgo(r.checked_at), { title: formatTime(r.checked_at) }))) : '';
         if (r.status === 'listed') {
-            title = `Listed on ${entityNum(r.listed_count)} of ${entityNum(r.total_blacklists)} blocklists`;
+            title = i18n.th('Listed on {0} of {1} blocklists', entityNum(r.listed_count), entityNum(r.total_blacklists));
             note = [escapeHtml((r.listed || []).slice(0, 3).join(', ')), when].filter(Boolean).join('. ');
         } else if (r.status === 'error') {
-            title = '<span class="ui-text-warn">Check failed</span>';
+            title = `<span class="ui-text-warn">${i18n.th('Check failed')}</span>`;
             note = when;
         } else {
-            title = 'Not listed';
-            note = [`On none of ${entityNum(r.total_blacklists)}`, when].filter(Boolean).join('. ');
+            title = i18n.th('Not listed');
+            note = [i18n.th('On none of {0}', entityNum(r.total_blacklists)), when].filter(Boolean).join('. ');
         }
     }
-    if (!run && entityRblBusy === data.value) note = `${note}. <span class="ui-text-warn">A blocklist check is already running.</span> Try again when it is done.`;
+    if (!run && entityRblBusy === data.value) note = `${note}. <span class="ui-text-warn">${i18n.th('A blocklist check is already running.')}</span> ${i18n.th('Try again when it is done.')}`;
     if (entityRblListed(data)) {
-        const tag = run ? '' : '<span class="ui-tag ui-tag-fail">CRITICAL</span>';
+        const tag = run ? '' : `<span class="ui-tag ui-tag-fail">${i18n.th('CRITICAL')}</span>`;
         return `<div class="ui-alert ui-alert-fail" id="entity-rbl-tile"><div class="ui-alert-text"><div class="ui-alert-title">${tag}<b>${title}</b></div>${meter}<p><small>${note}</small></p></div>${button}</div>`;
     }
     return `<div id="entity-rbl-tile" class="ui-ent-rbl"><span>${title}</span>${meter}${note ? `<small>${note}</small>` : ''}${button}</div>`;
@@ -560,14 +560,14 @@ async function entityCardCheckRbl() {
     if (entityCardState.tab !== 'overview') entityCardShowTab('overview');
     const value = data.value;
     entityRblBusy = null;
-    const check = { run: ++entityRblRuns, value, percent: 0, text: 'Starting the check...', started: Date.now(), poll: null, asking: false };
+    const check = { run: ++entityRblRuns, value, percent: 0, text: i18n.t('Starting the check...'), started: Date.now(), poll: null, asking: false };
     entityRblCheck = check;
     entityRblRedraw(true);
     check.poll = setInterval(async () => {
         if (entityRblCheck !== check) { clearInterval(check.poll); return; }
         if (Date.now() - check.started > ENTITY_RBL_POLL.max) {
             clearInterval(check.poll);
-            check.text = 'Still checking. The result shows here when it is done.';
+            check.text = i18n.t('Still checking. The result shows here when it is done.');
             entityRblRedraw();
             return;
         }
@@ -578,7 +578,7 @@ async function entityCardCheckRbl() {
             const progress = response.ok ? await response.json() : null;
             if (entityRblCheck !== check || !progress || !progress.total) return;
             check.percent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
-            check.text = `${Number(progress.current) || 0} of ${Number(progress.total)} lists checked`;
+            check.text = i18n.t('{0} of {1} lists checked', Number(progress.current) || 0, Number(progress.total));
             entityRblRedraw();
         } catch (e) {
         } finally {
@@ -593,7 +593,7 @@ async function entityCardCheckRbl() {
         if (!response.ok) problem = uiSentence(uiHttpErrorText(response.status, body));
         else result = body;
     } catch (e) {
-        problem = 'The server could not be reached.';
+        problem = i18n.t('The server could not be reached.');
     } finally {
         clearInterval(check.poll);
     }
@@ -601,14 +601,14 @@ async function entityCardCheckRbl() {
     entityRblCheck = null;
     if (result && result.status === 'busy') {
         entityRblBusy = value;
-        showToast(result.message || 'A blocklist check is already running. Try again when it is done.', 'warning');
+        showToast(result.message || i18n.t('A blocklist check is already running. Try again when it is done.'), 'warning');
         entityRblRedraw(true);
         return;
     }
     if (!result || result.status === 'error') {
-        showToast(`Could not check ${value} against the blocklists. ${problem || (result && result.error) || ''}`.trim(), 'error');
+        showToast(`${i18n.t('Could not check {0} against the blocklists.', value)} ${problem || (result && result.error) || ''}`.trim(), 'error');
     } else {
-        showToast(`Blocklist check done for ${value}`, 'success');
+        showToast(i18n.t('Blocklist check done for {0}', value), 'success');
     }
     entityCardRefresh();
 }
@@ -616,19 +616,19 @@ async function entityCardCheckRbl() {
 function entityCardTabList(data) {
     const s = name => entitySrc(data, name);
     const timeline = data.timeline && Array.isArray(data.timeline.items) ? data.timeline : null;
-    const tabs = [['overview', 'Overview', null]];
-    if (data.kind !== 'domain' && timeline) tabs.push(['timeline', 'Timeline', { state: 'ok', n: timeline.items.length, more: timeline.truncated }]);
-    tabs.push(['messages', 'Messages', { ...s('messages'), n: s('messages').count }]);
-    if (entityShows(data, 'security')) tabs.push(['security', 'Security', { ...s('security'), n: s('security').events }]);
-    if (entityShows(data, 'devices')) tabs.push(['devices', 'Devices', { ...s('devices'), n: s('devices').count }]);
+    const tabs = [['overview', i18n.t('Overview'), null]];
+    if (data.kind !== 'domain' && timeline) tabs.push(['timeline', i18n.t('Timeline'), { state: 'ok', n: timeline.items.length, more: timeline.truncated }]);
+    tabs.push(['messages', i18n.t('Messages'), { ...s('messages'), n: s('messages').count }]);
+    if (entityShows(data, 'security')) tabs.push(['security', i18n.t('Security'), { ...s('security'), n: s('security').events }]);
+    if (entityShows(data, 'devices')) tabs.push(['devices', i18n.t('Devices'), { ...s('devices'), n: s('devices').count }]);
     if (entityShows(data, 'dmarc')) tabs.push(['dmarc', 'DMARC', { ...s('dmarc'), n: data.kind === 'ip' ? s('dmarc').messages : s('dmarc').reports }]);
     return tabs;
 }
 
 function entityTabCount(info) {
     if (!info) return '';
-    if (info.state === 'disabled') return ' <span class="ui-tab-n" title="Turned off">Off</span>';
-    if (info.state === 'error') return ' <span class="ui-tab-n is-fail" title="Could not be read">Error</span>';
+    if (info.state === 'disabled') return ` <span class="ui-tab-n" title="${i18n.th('Turned off')}">${i18n.th('Off')}</span>`;
+    if (info.state === 'error') return ` <span class="ui-tab-n is-fail" title="${i18n.th('Could not be read')}">${i18n.th('Error')}</span>`;
     const n = Number(info.n) || 0;
     return n ? ` <span class="ui-tab-n">${n.toLocaleString()}${info.more ? '+' : ''}</span>` : '';
 }
@@ -667,18 +667,18 @@ function entityCardShowTab(tab) {
     content.innerHTML = draw(state.data);
 }
 
-function entitySourceState(src, what) {
+function entitySourceState(src, offText, failText) {
     if (src && src.state === 'disabled') {
         const inSettings = src.disabled === true;
-        return uiLocked(inSettings ? 'Disabled in Settings' : 'Not shown', escapeHtml(src.reason || `${what} is turned off.`),
-            inSettings ? '<button type="button" class="ui-btn ui-btn-sm" onclick="entityCardSettings()">Open Settings</button>' : '');
+        return uiLocked(inSettings ? i18n.t('Disabled in Settings') : i18n.t('Not shown'), escapeHtml(src.reason || offText),
+            inSettings ? `<button type="button" class="ui-btn ui-btn-sm" onclick="entityCardSettings()">${i18n.th('Open Settings')}</button>` : '');
     }
-    return `<div class="ui-empty" role="status"><b class="ui-text-fail">Could not read ${escapeHtml(what.toLowerCase())}</b>${escapeHtml(src && src.reason ? src.reason : 'The details are in the container log.')}</div>`;
+    return `<div class="ui-empty" role="status"><b class="ui-text-fail">${escapeHtml(failText)}</b>${escapeHtml(src && src.reason ? src.reason : i18n.t('The details are in the container log.'))}</div>`;
 }
 
 function entityStateText(src) {
-    if (src && src.state === 'disabled') return `<span class="ui-muted">${src.disabled === true ? 'Disabled in Settings' : 'Not shown'}</span>`;
-    return '<span class="ui-text-fail">Could not be read</span>';
+    if (src && src.state === 'disabled') return `<span class="ui-muted">${src.disabled === true ? i18n.th('Disabled in Settings') : i18n.th('Not shown')}</span>`;
+    return `<span class="ui-text-fail">${i18n.th('Could not be read')}</span>`;
 }
 
 function entityDnsProblems(dns) {
@@ -687,7 +687,7 @@ function entityDnsProblems(dns) {
 }
 
 function entityAlertRow(tone, title, note, [label, onclick]) {
-    return `<div class="ui-alert ui-alert-${tone}"><div class="ui-alert-text"><div class="ui-alert-title"><span class="ui-tag ui-tag-${tone}">${tone === 'fail' ? 'CRITICAL' : 'WARNING'}</span><b>${escapeHtml(title)}</b></div>${note ? `<p>${note}</p>` : ''}</div><button type="button" class="ui-btn ui-btn-sm" onclick="${onclick}">${escapeHtml(label)}</button></div>`;
+    return `<div class="ui-alert ui-alert-${tone}"><div class="ui-alert-text"><div class="ui-alert-title"><span class="ui-tag ui-tag-${tone}">${tone === 'fail' ? i18n.th('CRITICAL') : i18n.th('WARNING')}</span><b>${escapeHtml(title)}</b></div>${note ? `<p>${note}</p>` : ''}</div><button type="button" class="ui-btn ui-btn-sm" onclick="${onclick}">${escapeHtml(label)}</button></div>`;
 }
 
 function entityAttention(data) {
@@ -696,24 +696,25 @@ function entityAttention(data) {
     const dns = entitySrc(data, 'dns');
     const rows = [];
     if (data.kind !== 'ip' && entityOk(security) && security.rule_matches > 0) {
-        rows.push(entityAlertRow('warn', `${uiCountLabel(security.rule_matches, 'failed login', 'failed logins')} in ${entityRangeText(data)}`,
-            security.ips ? `From ${uiCountLabel(security.ips, 'address', 'addresses')}.` : '', ['Show events', "entityCardTab('security')"]));
+        rows.push(entityAlertRow('warn', i18n.t('{0} in {1}', uiCountLabel(security.rule_matches, 'failed login', 'failed logins'), entityRangeText(data)),
+            security.ips ? i18n.th('From {0}.', uiCountLabel(security.ips, 'address', 'addresses')) : '', [i18n.t('Show events'), "entityCardTab('security')"]));
     }
     if (entityOk(protection) && protection.open > 0) {
         rows.push(entityAlertRow('warn', uiCountLabel(protection.open, 'open protection catch', 'open protection catches'), '',
-            ['Show events', "entityCardTab('security')"]));
+            [i18n.t('Show events'), "entityCardTab('security')"]));
     }
     if (data.kind === 'domain' && entityOk(dns) && dns.checked) {
         const { errors, warnings } = entityDnsProblems(dns);
         if (errors || warnings) {
-            const title = [errors && uiCountLabel(errors, 'DNS error', 'DNS errors'), warnings && uiCountLabel(warnings, errors ? 'warning' : 'DNS warning', errors ? 'warnings' : 'DNS warnings')].filter(Boolean).join(' and ');
-            const when = dns.checked_at ? `Checked ${uiTime(dns.checked_at, formatAgo(dns.checked_at), { title: formatTime(dns.checked_at) })}.` : '';
-            rows.push(entityAlertRow(errors ? 'fail' : 'warn', title, when, ['Open domain', "entityCardAct('dns', this)"]));
+            const title = errors && warnings ? i18n.t('{0} and {1}', uiCountLabel(errors, 'DNS error', 'DNS errors'), uiCountLabel(warnings, 'warning', 'warnings'))
+                : errors ? uiCountLabel(errors, 'DNS error', 'DNS errors') : uiCountLabel(warnings, 'DNS warning', 'DNS warnings');
+            const when = dns.checked_at ? i18n.th('Checked {0}.', i18n.markup(uiTime(dns.checked_at, formatAgo(dns.checked_at), { title: formatTime(dns.checked_at) }))) : '';
+            rows.push(entityAlertRow(errors ? 'fail' : 'warn', title, when, [i18n.t('Open domain'), "entityCardAct('dns', this)"]));
         }
     }
     if (entityRblListed(data)) rows.push(entityRblTile(data));
     if (!rows.length) return '';
-    return `<section><div class="ui-md-card-head"><h4 class="ui-md-h">Needs attention</h4></div><div class="ui-panel ui-ent-attn">${rows.join('')}</div></section>`;
+    return `<section><div class="ui-md-card-head"><h4 class="ui-md-h">${i18n.th('Needs attention')}</h4></div><div class="ui-panel ui-ent-attn">${rows.join('')}</div></section>`;
 }
 
 function entitySlotText(unit, at, short) {
@@ -725,17 +726,18 @@ function entityActivity(data) {
     const messages = entitySrc(data, 'messages');
     const security = entitySrc(data, 'security');
     const series = data.kind === 'ip'
-        ? [{ label: 'Messages', tone: 'ink', src: messages, name: 'count' }, { label: 'Failed logins', tone: 'fail', src: security, name: 'rule_matches' }]
-        : [{ label: 'Received', tone: 'ink', src: messages, name: 'received' }, { label: 'Sent', tone: 'info', src: messages, name: 'sent' }];
+        ? [{ label: i18n.t('Messages'), tone: 'ink', src: messages, name: 'count' }, { label: i18n.t('Failed logins'), tone: 'fail', src: security, name: 'rule_matches' }]
+        : [{ label: i18n.t('Received'), tone: 'ink', src: messages, name: 'received' }, { label: i18n.t('Sent'), tone: 'info', src: messages, name: 'sent' }];
     const range = entityRangeText(data);
-    const head = `<div class="ui-md-card-head"><h4 class="ui-md-h">Activity, ${escapeHtml(range.replace(/^the /, ''))}</h4></div>`;
+    const days = entityRangeDays(data);
+    const head = `<div class="ui-md-card-head"><h4 class="ui-md-h">${escapeHtml(i18n.tn(days, 'Activity, last day', 'Activity, last {0} days', days))}</h4></div>`;
     const shown = series.filter(s => entityOk(s.src));
     const line = s => (s.src.trend && Array.isArray(s.src.trend[s.name]) ? s.src.trend[s.name] : []);
     const legend = series.map(s => `<span><i class="is-${s.tone}"></i><span class="ui-muted">${escapeHtml(s.label)}</span>${shown.includes(s) ? `<b>${entityNum(s.src[s.name])}</b>` : entityStateText(s.src)}</span>`).join('');
     const drawn = shown.filter(s => line(s).length > 1 && line(s).some(Boolean));
     if (!drawn.length && (shown.length < series.length || shown.some(s => Number(s.src[s.name]) > 0))) return `<section>${head}<div class="ui-ent-legend">${legend}</div></section>`;
     if (!drawn.length) {
-        const nothing = data.kind === 'ip' ? `No messages or failed logins in ${range}.` : `No mail in ${range}.`;
+        const nothing = data.kind === 'ip' ? i18n.t('No messages or failed logins in {0}.', range) : i18n.t('No mail in {0}.', range);
         return `<section>${head}<div class="ui-ent-legend">${legend}</div><p class="ui-muted ui-ent-note">${escapeHtml(nothing)}</p></section>`;
     }
     const trend = drawn[0].src.trend;
@@ -754,7 +756,10 @@ function entityActivity(data) {
     }));
     const peaks = drawn.map(s => {
         const top = Math.max(...line(s));
-        return `${s.label} per ${trend.unit}, highest ${entityNum(top)} on ${entitySlotText(trend.unit, at(line(s).indexOf(top)), false)}`;
+        const when = entitySlotText(trend.unit, at(line(s).indexOf(top)), false);
+        return trend.unit === 'hour'
+            ? i18n.t('{0} per hour, highest {1} on {2}', s.label, entityNum(top), when)
+            : i18n.t('{0} per day, highest {1} on {2}', s.label, entityNum(top), when);
     }).join('; ');
     const ticks = [0, slots - 1].map(i => `<span>${escapeHtml(entitySlotText(trend.unit, at(i), true))}</span>`).join('');
     return `<section>${head}<div class="ui-ent-legend">${legend}</div>
@@ -807,24 +812,24 @@ function entityRecent(data) {
         const rows = m.items.slice(0, ENTITY_RECENT).map(msg => entityRecentRow(msg.first_seen, entityEvent({
             kind: 'message', sender: msg.sender, recipient: msg.recipient, subject: msg.subject, status: msg.final_status,
         }, data)));
-        return `<section><div class="ui-md-card-head"><h4 class="ui-md-h">Recent messages</h4><button type="button" class="ui-link-row ui-link ui-ent-link" onclick="entityCardTab('messages')">Open messages</button></div><div class="ui-ent-recent">${rows.join('')}</div></section>`;
+        return `<section><div class="ui-md-card-head"><h4 class="ui-md-h">${i18n.th('Recent messages')}</h4><button type="button" class="ui-link-row ui-link ui-ent-link" onclick="entityCardTab('messages')">${i18n.th('Open messages')}</button></div><div class="ui-ent-recent">${rows.join('')}</div></section>`;
     }
     const items = data.timeline && Array.isArray(data.timeline.items) ? data.timeline.items : [];
-    if (!items.length) return `<section><div class="ui-md-card-head"><h4 class="ui-md-h">Recent</h4></div><p class="ui-muted ui-ent-note">${escapeHtml(entityNothingText(data))}</p></section>`;
+    if (!items.length) return `<section><div class="ui-md-card-head"><h4 class="ui-md-h">${i18n.th('Recent')}</h4></div><p class="ui-muted ui-ent-note">${escapeHtml(entityNothingText(data))}</p></section>`;
     const rows = items.slice(0, ENTITY_RECENT).map(item => entityRecentRow(item.time, entityEvent(item, data)));
     const left = entityLeftOut(data);
-    const missing = left.length ? `<p class="ui-muted ui-ent-note">Not included, because they are turned off or could not be read: ${escapeHtml(left.join(', '))}.</p>` : '';
-    return `<section><div class="ui-md-card-head"><h4 class="ui-md-h">Recent</h4><button type="button" class="ui-link-row ui-link ui-ent-link" onclick="entityCardTab('timeline')">Open timeline</button></div><div class="ui-ent-recent">${rows.join('')}</div>${missing}</section>`;
+    const missing = left.length ? `<p class="ui-muted ui-ent-note">${i18n.th('Not included, because they are turned off or could not be read: {0}.', i18n.markup(escapeHtml(left.join(', '))))}</p>` : '';
+    return `<section><div class="ui-md-card-head"><h4 class="ui-md-h">${i18n.th('Recent')}</h4><button type="button" class="ui-link-row ui-link ui-ent-link" onclick="entityCardTab('timeline')">${i18n.th('Open timeline')}</button></div><div class="ui-ent-recent">${rows.join('')}</div>${missing}</section>`;
 }
 
 function entityRecentRow(time, ev) {
     return `<div class="ui-sec-ev">${uiTime(time, formatAgo(time), { title: formatTime(time) })}<span>${ev.title}${ev.short ? `<span class="ui-muted">: ${ev.short}</span>` : ''}</span>${ev.tag}</div>`;
 }
 
-const ENTITY_STATUS_WORDS = { delivered: 'Delivered', sent: 'Sent', deferred: 'Deferred', bounced: 'Bounced', rejected: 'Rejected', spam: 'Spam', expired: 'Expired' };
+const ENTITY_STATUS_WORDS = { delivered: i18n.t('Delivered'), sent: i18n.t('Sent'), deferred: i18n.t('Deferred'), bounced: i18n.t('Bounced'), rejected: i18n.t('Rejected'), spam: i18n.t('Spam'), expired: i18n.t('Expired') };
 const ENTITY_CATCH_WORDS = {
-    watching: 'The rule is watching, so nothing was banned.', pending: 'Waiting for a ban.', alert: 'An alert was sent.',
-    banned: 'Banned by the rule.', dismissed: 'Dismissed.', ended: 'Ended.',
+    watching: i18n.t('The rule is watching, so nothing was banned.'), pending: i18n.t('Waiting for a ban.'), alert: i18n.t('An alert was sent.'),
+    banned: i18n.t('Banned by the rule.'), dismissed: i18n.t('Dismissed.'), ended: i18n.t('Ended.'),
 };
 
 function entityEvent(item, data) {
@@ -832,43 +837,47 @@ function entityEvent(item, data) {
     const v = (k, value) => entityCardValue(k, value);
     switch (item.kind) {
         case 'message': {
-            const word = ENTITY_STATUS_WORDS[item.status] || 'Message';
+            const word = ENTITY_STATUS_WORDS[item.status] || i18n.t('Message');
             return {
-                title: `${escapeHtml(word)}: ${v('address', item.sender)} to ${v('address', item.recipient)}`,
-                detail: escapeHtml(item.subject || 'No subject'), detailDir: true, short: '',
-                tone: UI_STATUS_TONE[item.status] || '', tag: item.status ? uiStatusTag(item.status) : uiTag('Message', ''),
+                title: i18n.th('{0}: {1} to {2}', i18n.markup(escapeHtml(word)), i18n.markup(v('address', item.sender)), i18n.markup(v('address', item.recipient))),
+                detail: escapeHtml(item.subject || i18n.t('No subject')), detailDir: true, short: '',
+                tone: UI_STATUS_TONE[item.status] || '', tag: item.status ? uiStatusTag(item.status) : uiTag(i18n.t('Message'), ''),
             };
         }
         case 'security':
             return {
-                title: kind === 'ip' ? (item.username ? `Failed login as ${v('address', item.username)}` : 'Failed login') : `Failed login from ${v('ip', item.ip)}`,
-                detail: escapeHtml(item.service || ''), short: escapeHtml(item.service || ''), tone: 'warn', tag: uiTag('Security', 'warn'),
+                title: kind === 'ip' ? (item.username ? i18n.th('Failed login as {0}', i18n.markup(v('address', item.username))) : i18n.th('Failed login')) : i18n.th('Failed login from {0}', i18n.markup(v('ip', item.ip))),
+                detail: escapeHtml(item.service || ''), short: escapeHtml(item.service || ''), tone: 'warn', tag: uiTag(i18n.t('Security'), 'warn'),
             };
         case 'ban':
-            return { title: kind === 'ip' ? 'Banned by Fail2ban' : `${v('ip', item.ip)} banned by Fail2ban`, detail: escapeHtml(item.service || ''), short: '', tone: 'fail', tag: uiTag('Banned', 'fail') };
+            return { title: kind === 'ip' ? i18n.th('Banned by Fail2ban') : i18n.th('{0} banned by Fail2ban', i18n.markup(v('ip', item.ip))), detail: escapeHtml(item.service || ''), short: '', tone: 'fail', tag: uiTag(i18n.t('Banned'), 'fail') };
         case 'unban':
-            return { title: kind === 'ip' ? 'Unbanned' : `${v('ip', item.ip)} unbanned`, detail: '', short: '', tone: 'ok', tag: uiTag('Unbanned', 'ok') };
+            return { title: kind === 'ip' ? i18n.th('Unbanned') : i18n.th('{0} unbanned', i18n.markup(v('ip', item.ip))), detail: '', short: '', tone: 'ok', tag: uiTag(i18n.t('Unbanned'), 'ok') };
         case 'protection': {
-            const rule = typeof securityRuleName === 'function' ? securityRuleName(item.rule) : (item.rule || 'a rule');
+            const rule = typeof securityRuleName === 'function' ? securityRuleName(item.rule) : (item.rule || i18n.t('a rule'));
             return {
-                title: kind === 'ip' ? `Caught by ${escapeHtml(rule)}` : `${v('ip', item.ip)} caught by ${escapeHtml(rule)}`,
+                title: kind === 'ip' ? i18n.th('Caught by {0}', i18n.markup(escapeHtml(rule))) : i18n.th('{0} caught by {1}', i18n.markup(v('ip', item.ip)), i18n.markup(escapeHtml(rule))),
                 detail: escapeHtml(ENTITY_CATCH_WORDS[item.status] || item.status || ''), short: '',
-                tone: item.status === 'banned' ? 'fail' : 'warn', tag: uiTag(item.status === 'watching' ? 'Watching' : (item.status || 'Protection'), item.status === 'banned' ? 'fail' : 'info'),
+                tone: item.status === 'banned' ? 'fail' : 'warn', tag: uiTag(item.status === 'watching' ? i18n.t('Watching') : (item.status || i18n.t('Protection')), item.status === 'banned' ? 'fail' : 'info'),
             };
         }
         case 'device_first_seen':
         case 'device_last_seen': {
             const first = item.kind === 'device_first_seen';
-            const device = `<bdi>${escapeHtml(item.device_type || 'Unknown device')}</bdi>`;
-            const whose = kind === 'ip' ? ` of ${v('address', item.username)}` : (item.ip ? ` from ${v('ip', item.ip)}` : '');
+            const device = i18n.markup(`<bdi>${escapeHtml(item.device_type || i18n.t('Unknown device'))}</bdi>`);
+            const title = kind === 'ip'
+                ? (first ? i18n.th('Device first seen: {0} of {1}', device, i18n.markup(v('address', item.username))) : i18n.th('Device last seen: {0} of {1}', device, i18n.markup(v('address', item.username))))
+                : item.ip
+                    ? (first ? i18n.th('Device first seen: {0} from {1}', device, i18n.markup(v('ip', item.ip))) : i18n.th('Device last seen: {0} from {1}', device, i18n.markup(v('ip', item.ip))))
+                    : (first ? i18n.th('Device first seen: {0}', device) : i18n.th('Device last seen: {0}', device));
             return {
-                title: `Device ${first ? 'first' : 'last'} seen: ${device}${whose}`,
-                detail: item.device_id ? `Device ID ${escapeHtml(item.device_id)}` : '', short: '',
-                tone: first ? 'info' : '', tag: first ? uiTag('New device', 'info') : uiTag('Device', ''),
+                title,
+                detail: item.device_id ? i18n.th('Device ID {0}', i18n.markup(escapeHtml(item.device_id))) : '', short: '',
+                tone: first ? 'info' : '', tag: first ? uiTag(i18n.t('New device'), 'info') : uiTag(i18n.t('Device'), ''),
             };
         }
         default:
-            return { title: escapeHtml(item.label || item.kind || 'Event'), detail: '', short: '', tone: '', tag: '' };
+            return { title: escapeHtml(item.label || item.kind || i18n.t('Event')), detail: '', short: '', tone: '', tag: '' };
     }
 }
 
@@ -881,14 +890,14 @@ function entityCardFilter(group) {
 
 function entityDayLabel(dayKey) {
     const today = zonedDateString();
-    if (dayKey === today) return 'Today';
-    if (dayKey === addDaysToDateString(today, -1)) return `Yesterday, ${formatDayKey(dayKey)}`;
+    if (dayKey === today) return i18n.t('Today');
+    if (dayKey === addDaysToDateString(today, -1)) return i18n.t('Yesterday, {0}', formatDayKey(dayKey));
     return formatDayKey(dayKey, { weekday: 'long' });
 }
 
 function entityTimeline(data) {
     const timeline = data.timeline;
-    if (!timeline || !Array.isArray(timeline.items)) return '<p class="ui-empty">No timeline for this card.</p>';
+    if (!timeline || !Array.isArray(timeline.items)) return `<p class="ui-empty">${i18n.th('No timeline for this card.')}</p>`;
     const items = timeline.items.filter(i => i && i.time);
     const filter = (entityCardState && entityCardState.filter) || 'all';
     const counts = { all: items.length };
@@ -904,10 +913,10 @@ function entityTimeline(data) {
         else days.push({ key, items: [item] });
     });
     const notes = [];
-    if (timeline.truncated) notes.push(`Only the newest ${items.length} events are shown; more happened in ${entityRangeText(data)}.`);
+    if (timeline.truncated) notes.push(i18n.t('Only the newest {0} events are shown; more happened in {1}.', items.length, entityRangeText(data)));
     const left = entityLeftOut(data);
-    const missing = left.length ? `<p class="ui-muted ui-ent-note" role="note">Not included, because they are turned off or could not be read: ${escapeHtml(left.join(', '))}.</p>` : '';
-    notes.push(`Shows what is stored for ${entityRangeText(data)}: messages, security events and bans, protection catches and when a device was seen.`);
+    const missing = left.length ? `<p class="ui-muted ui-ent-note" role="note">${i18n.th('Not included, because they are turned off or could not be read: {0}.', i18n.markup(escapeHtml(left.join(', '))))}</p>` : '';
+    notes.push(i18n.t('Shows what is stored for {0}: messages, security events and bans, protection catches and when a device was seen.', entityRangeText(data)));
     const body = days.length ? days.map(day => `
         <section class="ui-ent-day"><h4 class="ui-md-h">${escapeHtml(entityDayLabel(day.key))}</h4><ol class="ui-steps">${day.items.map(item => {
             const ev = entityEvent(item, data);
@@ -919,9 +928,9 @@ function entityTimeline(data) {
                 ${ev.detail ? `<span${ev.detailDir ? ' dir="auto"' : ''}>${ev.detail}</span>` : ''}
             </li>`;
         }).join('')}</ol></section>`).join('')
-        : `<p class="ui-empty">${escapeHtml(left.length ? 'Nothing found in the sources that could be read.' : `Nothing stored in ${entityRangeText(data)}.`)}</p>`;
+        : `<p class="ui-empty">${escapeHtml(left.length ? i18n.t('Nothing found in the sources that could be read.') : i18n.t('Nothing stored in {0}.', entityRangeText(data)))}</p>`;
     return `<div class="ui-md-stack">
-        ${items.length ? `<div class="ui-chip-row" role="group" aria-label="Show">${chips}</div>` : ''}
+        ${items.length ? `<div class="ui-chip-row" role="group" aria-label="${i18n.th('Show')}">${chips}</div>` : ''}
         ${missing}
         ${body}
         ${notes.map(n => `<p class="ui-muted ui-ent-note">${escapeHtml(n)}</p>`).join('')}
@@ -930,7 +939,7 @@ function entityTimeline(data) {
 
 function entitySummary(html, act = '') {
     if (act) {
-        const label = { messages: 'Open in Messages', security: 'Open in Security' }[act];
+        const label = { messages: i18n.th('Open in Messages'), security: i18n.th('Open in Security') }[act];
         return `<button type="button" class="ui-gs-more ui-ent-go" data-ent-act="${act}-bar" onclick="entityCardAct('${act}', this)"><span>${html}</span><span class="ui-link">${label}</span></button>`;
     }
     return `<div class="ui-gs-more ui-ent-sum"><span>${html}</span></div>`;
@@ -938,16 +947,24 @@ function entitySummary(html, act = '') {
 
 function entityMessages(data) {
     const src = entitySrc(data, 'messages');
-    if (!entityOk(src)) return `<div class="ui-md-stack">${entitySourceState(src, 'Messages')}</div>`;
+    if (!entityOk(src)) return `<div class="ui-md-stack">${entitySourceState(src, i18n.t('Messages is turned off.'), i18n.t('Could not read messages'))}</div>`;
     const items = Array.isArray(src.items) ? src.items : [];
     const count = Number(src.count) || 0;
-    const what = data.kind === 'ip' ? 'from this address' : data.kind === 'address' ? 'from or to this address' : 'from or to this domain';
-    const split = data.kind !== 'ip' && (src.sent !== undefined || src.received !== undefined) ? ` (${entityNum(src.sent)} sent, ${entityNum(src.received)} received)` : '';
-    if (!count) return `<div class="ui-md-stack">${entitySummary(`No messages ${what} in ${escapeHtml(entityRangeText(data))}`)}</div>`;
+    const range = entityRangeText(data);
+    const split = data.kind !== 'ip' && (src.sent !== undefined || src.received !== undefined) ? ` ${i18n.th('({0} sent, {1} received)', entityNum(src.sent), entityNum(src.received))}` : '';
+    if (!count) {
+        const none = data.kind === 'ip' ? i18n.th('No messages from this address in {0}', range)
+            : data.kind === 'address' ? i18n.th('No messages from or to this address in {0}', range)
+                : i18n.th('No messages from or to this domain in {0}', range);
+        return `<div class="ui-md-stack">${entitySummary(none)}</div>`;
+    }
+    const found = data.kind === 'ip' ? i18n.tn(count, '{0} message from this address in {1}', '{0} messages from this address in {1}')
+        : data.kind === 'address' ? i18n.tn(count, '{0} message from or to this address in {1}', '{0} messages from or to this address in {1}')
+            : i18n.tn(count, '{0} message from or to this domain in {1}', '{0} messages from or to this domain in {1}');
     return `<div class="ui-md-stack">
-        ${entitySummary(`<b>${entityNum(count)}</b> ${count === 1 ? 'message' : 'messages'} ${what} in ${escapeHtml(entityRangeText(data))}${split}`, entityCanAct(data, 'messages') ? 'messages' : '')}
+        ${entitySummary(`${i18n.th(found, i18n.markup(`<b>${entityNum(count)}</b>`), range)}${split}`, entityCanAct(data, 'messages') ? 'messages' : '')}
         <div class="ui-panel ui-ent-flush">${items.map(renderMessageRow).join('')}</div>
-        ${items.length < count ? `<p class="ui-muted ui-ent-note">The newest ${items.length} are shown.</p>` : ''}
+        ${items.length < count ? `<p class="ui-muted ui-ent-note">${i18n.th('The newest {0} are shown.', items.length)}</p>` : ''}
     </div>`;
 }
 
@@ -955,7 +972,7 @@ function entitySecurityRow(item, data) {
     const who = data.kind === 'ip'
         ? (item.username ? entityCardValue('address', item.username) : '<span class="ui-muted">-</span>')
         : entityCardValue('ip', item.ip, { mono: true });
-    const action = item.rule_id !== null && item.rule_id !== undefined ? uiTag('Failed login', 'warn') : uiActionTag(item.action || 'info');
+    const action = item.rule_id !== null && item.rule_id !== undefined ? uiTag(i18n.t('Failed login'), 'warn') : uiActionTag(item.action || 'info');
     const tone = item.rule_id !== null && item.rule_id !== undefined ? 'warn' : uiActionTone(item.action);
     return `
         <div class="ui-ev-row ui-msg-${tone} ui-ent-ev">
@@ -971,46 +988,50 @@ function entityCatchRows(src, data) {
     const rows = src.items.map(c => {
         const rule = typeof securityRuleName === 'function' ? securityRuleName(c.rule) : c.rule;
         const who = data.kind === 'ip' ? `<bdi>${escapeHtml(c.reason || '')}</bdi>` : `${entityCardValue('ip', c.ip, { mono: true })}${c.reason ? ` <span class="ui-muted"><bdi>${escapeHtml(c.reason)}</bdi></span>` : ''}`;
-        return `<div class="ui-sec-ev">${uiTime(c.last_seen || c.first_seen, formatAgo(c.last_seen || c.first_seen), { title: formatTime(c.last_seen || c.first_seen) })}<span><b>${escapeHtml(rule)}</b> ${who}</span>${c.status ? uiTag(c.status === 'watching' ? 'Watching' : c.status, c.status === 'banned' ? 'fail' : 'info') : ''}</div>`;
+        return `<div class="ui-sec-ev">${uiTime(c.last_seen || c.first_seen, formatAgo(c.last_seen || c.first_seen), { title: formatTime(c.last_seen || c.first_seen) })}<span><b>${escapeHtml(rule)}</b> ${who}</span>${c.status ? uiTag(c.status === 'watching' ? i18n.t('Watching') : c.status, c.status === 'banned' ? 'fail' : 'info') : ''}</div>`;
     }).join('');
-    return `<section><div class="ui-md-card-head"><h4 class="ui-md-h">Protection catches <span class="ui-muted">${entityNum(src.count)}</span></h4></div><div class="ui-ent-recent">${rows}</div></section>`;
+    return `<section><div class="ui-md-card-head"><h4 class="ui-md-h">${i18n.th('Protection catches')} <span class="ui-muted">${entityNum(src.count)}</span></h4></div><div class="ui-ent-recent">${rows}</div></section>`;
 }
 
 function entitySecurity(data) {
     const src = entitySrc(data, 'security');
     const catches = entityCatchRows(entitySrc(data, 'protection'), data);
-    if (!entityOk(src)) return `<div class="ui-md-stack">${entitySourceState(src, 'Security events')}${catches}</div>`;
+    if (!entityOk(src)) return `<div class="ui-md-stack">${entitySourceState(src, i18n.t('Security events is turned off.'), i18n.t('Could not read security events'))}${catches}</div>`;
     const items = Array.isArray(src.items) ? src.items : [];
     const count = Number(src.events) || 0;
-    const parts = [uiCountLabel(src.rule_matches, 'failed login', 'failed logins'), uiCountLabel(src.bans, 'ban', 'bans')];
-    if (data.kind !== 'ip' && src.ips) parts.push(`from ${entityNum(src.ips)} ${src.ips === 1 ? 'address' : 'addresses'}`);
-    if (!count) return `<div class="ui-md-stack">${entitySummary(`No security events in ${escapeHtml(entityRangeText(data))}`)}${catches}</div>`;
+    const logins = uiCountLabel(src.rule_matches, 'failed login', 'failed logins');
+    const bans = uiCountLabel(src.bans, 'ban', 'bans');
+    const parts = data.kind !== 'ip' && src.ips
+        ? i18n.tn(src.ips, '{0}, {1}, from {2} address', '{0}, {1}, from {2} addresses', logins, bans, entityNum(src.ips))
+        : `${logins}, ${bans}`;
+    if (!count) return `<div class="ui-md-stack">${entitySummary(i18n.th('No security events in {0}', entityRangeText(data)))}${catches}</div>`;
+    const found = i18n.tn(count, '{0} security event in {1} ({2})', '{0} security events in {1} ({2})');
     return `<div class="ui-md-stack">
-        ${entitySummary(`<b>${entityNum(count)}</b> security ${count === 1 ? 'event' : 'events'} in ${escapeHtml(entityRangeText(data))} (${parts.join(', ')})`, entityCanAct(data, 'security') ? 'security' : '')}
+        ${entitySummary(i18n.th(found, i18n.markup(`<b>${entityNum(count)}</b>`), entityRangeText(data), parts), entityCanAct(data, 'security') ? 'security' : '')}
         <div class="ui-panel ui-ent-flush"><div class="ui-ev-list">
-            <div class="ui-ev-row ui-ev-head ui-ent-ev"><span>When</span><span>${data.kind === 'ip' ? 'Account' : 'Address'}</span><span>Action</span><span>Log line</span></div>
+            <div class="ui-ev-row ui-ev-head ui-ent-ev"><span>${i18n.th('When')}</span><span>${data.kind === 'ip' ? i18n.th('Account') : i18n.th('Address')}</span><span>${i18n.th('Action')}</span><span>${i18n.th('Log line')}</span></div>
             ${items.map(item => entitySecurityRow(item, data)).join('')}
         </div></div>
-        ${items.length < count ? `<p class="ui-muted ui-ent-note">The newest ${items.length} are shown.</p>` : ''}
+        ${items.length < count ? `<p class="ui-muted ui-ent-note">${i18n.th('The newest {0} are shown.', items.length)}</p>` : ''}
         ${catches}
     </div>`;
 }
 
 function entityDevices(data) {
     const src = entitySrc(data, 'devices');
-    if (!entityOk(src)) return `<div class="ui-md-stack">${entitySourceState(src, 'Devices')}</div>`;
+    if (!entityOk(src)) return `<div class="ui-md-stack">${entitySourceState(src, i18n.t('Devices is turned off.'), i18n.t('Could not read devices'))}</div>`;
     const items = Array.isArray(src.items) ? src.items : [];
-    const note = data.kind === 'ip' ? 'ActiveSync devices whose last request came from this address.'
-        : data.kind === 'address' ? 'ActiveSync devices of this mailbox.' : 'ActiveSync devices of the mailboxes on this domain.';
-    if (!items.length) return `<div class="ui-md-stack"><p class="ui-muted ui-ent-note">${escapeHtml(note)}</p>${entitySummary(`No devices seen in ${escapeHtml(entityRangeText(data))}`)}</div>`;
+    const note = data.kind === 'ip' ? i18n.t('ActiveSync devices whose last request came from this address.')
+        : data.kind === 'address' ? i18n.t('ActiveSync devices of this mailbox.') : i18n.t('ActiveSync devices of the mailboxes on this domain.');
+    if (!items.length) return `<div class="ui-md-stack"><p class="ui-muted ui-ent-note">${escapeHtml(note)}</p>${entitySummary(i18n.th('No devices seen in {0}', entityRangeText(data)))}</div>`;
     const newAfter = Date.now() - ENTITY_DAYS_NEW * 86400000;
     const staleBefore = Date.now() - ENTITY_DAYS_STALE * 86400000;
     return `<div class="ui-md-stack"><p class="ui-muted ui-ent-note">${escapeHtml(note)}</p>
         <div class="ui-panel ui-ent-flush"><div class="ui-table ui-stack ui-ent-dev" data-sort-icon="off" style="--ui-cols: minmax(200px, 1.6fr) minmax(170px, 1.4fr) minmax(120px, 1fr) minmax(120px, 1fr) 100px 100px; --ui-table-min: 880px">
-            <div class="ui-tr ui-tr-head"><span>User</span><span>Device</span><span>Last IP</span><span>Last request</span><span>First seen</span><span>Last seen</span></div>
+            <div class="ui-tr ui-tr-head"><span>${i18n.th('User')}</span><span>${i18n.th('Device')}</span><span>${i18n.th('Last IP')}</span><span>${i18n.th('Last request')}</span><span>${i18n.th('First seen')}</span><span>${i18n.th('Last seen')}</span></div>
             ${items.map(d => renderDeviceRow(d, newAfter, staleBefore)).join('')}
         </div></div>
-        ${items.length < (Number(src.count) || 0) ? `<p class="ui-muted ui-ent-note">The ${items.length} seen most recently are shown.</p>` : ''}
+        ${items.length < (Number(src.count) || 0) ? `<p class="ui-muted ui-ent-note">${i18n.th('The {0} seen most recently are shown.', items.length)}</p>` : ''}
     </div>`;
 }
 
@@ -1027,41 +1048,42 @@ async function entityDmarcDays(data) {
     if (!box || !entityCardState || entityCardState.data !== data || entityCardState.tab !== 'dmarc') return;
     const src = entitySrc(data, 'dmarc');
     const daily = overview && Array.isArray(overview.daily_stats) ? overview.daily_stats : null;
-    const chart = !daily ? '<div class="ui-empty" role="status"><b class="ui-text-fail">Could not read the reports per day</b>The details are in the container log.</div>'
-        : daily.length ? dmarcChart(daily, { open: null, h: 140 }) : `<p class="ui-muted ui-ent-note">No reports in ${escapeHtml(entityRangeText(data))}.</p>`;
-    const passed = src.messages ? `<p class="ui-muted ui-ent-note">SPF passed for ${entityPct(src.spf_pass, src.messages)} and DKIM for ${entityPct(src.dkim_pass, src.messages)} of ${uiCountLabel(src.messages, 'message', 'messages')}.</p>` : '';
-    box.innerHTML = `<section class="ui-ent-dmarc"><div class="ui-md-card-head"><h4 class="ui-md-h">Messages per day</h4><button type="button" class="ui-link-row ui-link ui-ent-link" data-ent-act="dmarc" onclick="entityCardAct('dmarc', this)">Open in DMARC</button></div>${chart}${passed}</section>`;
+    const chart = !daily ? `<div class="ui-empty" role="status"><b class="ui-text-fail">${i18n.th('Could not read the reports per day')}</b>${i18n.th('The details are in the container log.')}</div>`
+        : daily.length ? dmarcChart(daily, { open: null, h: 140 }) : `<p class="ui-muted ui-ent-note">${i18n.th('No reports in {0}.', entityRangeText(data))}</p>`;
+    const passed = src.messages ? `<p class="ui-muted ui-ent-note">${i18n.th('SPF passed for {0} and DKIM for {1} of {2}.', entityPct(src.spf_pass, src.messages), entityPct(src.dkim_pass, src.messages), uiCountLabel(src.messages, 'message', 'messages'))}</p>` : '';
+    box.innerHTML = `<section class="ui-ent-dmarc"><div class="ui-md-card-head"><h4 class="ui-md-h">${i18n.th('Messages per day')}</h4><button type="button" class="ui-link-row ui-link ui-ent-link" data-ent-act="dmarc" onclick="entityCardAct('dmarc', this)">${i18n.th('Open in DMARC')}</button></div>${chart}${passed}</section>`;
 }
 
 function entityDmarc(data) {
     const src = entitySrc(data, 'dmarc');
-    if (!entityOk(src)) return `<div class="ui-md-stack">${entitySourceState(src, 'DMARC reports')}</div>`;
+    if (!entityOk(src)) return `<div class="ui-md-stack">${entitySourceState(src, i18n.t('DMARC reports is turned off.'), i18n.t('Could not read dmarc reports'))}</div>`;
     if (data.kind === 'domain') {
         entityDmarcDays(data);
-        return '<div class="ui-md-stack" id="entity-dmarc-days"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div>';
+        return `<div class="ui-md-stack" id="entity-dmarc-days"><div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div></div>`;
     }
     const byDomain = Array.isArray(src.by_domain) ? src.by_domain : [];
     const records = Array.isArray(src.records) ? src.records : [];
-    if (!byDomain.length) return `<div class="ui-md-stack">${entitySummary(`No DMARC report names this address in ${escapeHtml(entityRangeText(data))}`)}</div>`;
+    if (!byDomain.length) return `<div class="ui-md-stack">${entitySummary(i18n.th('No DMARC report names this address in {0}', entityRangeText(data)))}</div>`;
     const domainRows = byDomain.map(d => `
         <div class="ui-tr">
             <span class="ui-td">${entityCardValue('domain', d.domain)}</span>
-            <span class="ui-td"><small class="ui-sec-unit">Messages </small>${entityNum(d.messages)}</span>
+            <span class="ui-td"><small class="ui-sec-unit">${i18n.th('Messages')} </small>${entityNum(d.messages)}</span>
             <span class="ui-td"><small class="ui-sec-unit">DMARC </small>${entityPct(d.dmarc_pass, d.messages)}</span>
             <span class="ui-td"><small class="ui-sec-unit">SPF </small>${entityPct(d.spf_pass, d.messages)}</span>
             <span class="ui-td"><small class="ui-sec-unit">DKIM </small>${entityPct(d.dkim_pass, d.messages)}</span>
-            <span class="ui-td"><small class="ui-sec-unit">Last report </small>${d.last_period_end ? uiTime(d.last_period_end, formatDay(d.last_period_end), { title: formatTime(d.last_period_end) }) : '-'}</span>
+            <span class="ui-td"><small class="ui-sec-unit">${i18n.th('Last report')} </small>${d.last_period_end ? uiTime(d.last_period_end, formatDay(d.last_period_end), { title: formatTime(d.last_period_end) }) : '-'}</span>
         </div>`).join('');
     const recordRows = records.slice(0, 20).map(r => `
-        <div class="ui-sec-ev">${uiTime(r.period_end, formatDay(r.period_end), { title: `Period ${formatTime(r.period_begin)} to ${formatTime(r.period_end)}` })}<span>${entityNum(r.count)} for ${entityCardValue('domain', r.domain)} <span class="ui-muted">reported by <bdi>${escapeHtml(r.org_name || '-')}</bdi>, SPF ${escapeHtml(r.spf_result || '-')}, DKIM ${escapeHtml(r.dkim_result || '-')}</span></span>${r.disposition ? uiTag(r.disposition, r.disposition === 'none' ? '' : 'warn') : ''}</div>`).join('');
+        <div class="ui-sec-ev">${uiTime(r.period_end, formatDay(r.period_end), { title: i18n.t('Period {0} to {1}', formatTime(r.period_begin), formatTime(r.period_end)) })}<span>${i18n.th('{0} for {1}', entityNum(r.count), i18n.markup(entityCardValue('domain', r.domain)))} <span class="ui-muted">${i18n.th('reported by {0}, SPF {1}, DKIM {2}', i18n.markup(`<bdi>${escapeHtml(r.org_name || '-')}</bdi>`), i18n.markup(escapeHtml(r.spf_result || '-')), i18n.markup(escapeHtml(r.dkim_result || '-')))}</span></span>${r.disposition ? uiTag(r.disposition, r.disposition === 'none' ? '' : 'warn') : ''}</div>`).join('');
+    const found = i18n.tn(src.domains, '{0} messages from this address in {1} for {2} domain', '{0} messages from this address in {1} for {2} domains');
     return `<div class="ui-md-stack">
-        ${entitySummary(`<b>${entityNum(src.messages)}</b> messages from this address in ${uiCountLabel(src.reports, 'DMARC report', 'DMARC reports')} for ${entityNum(src.domains)} ${src.domains === 1 ? 'domain' : 'domains'}`)}
+        ${entitySummary(i18n.th(found, i18n.markup(`<b>${entityNum(src.messages)}</b>`), uiCountLabel(src.reports, 'DMARC report', 'DMARC reports'), entityNum(src.domains)))}
         <div class="ui-panel ui-ent-flush"><div class="ui-table ui-stack ui-ent-dm" data-sort-icon="off">
-            <div class="ui-tr ui-tr-head"><span>Domain</span><span>Messages</span><span>DMARC pass</span><span>SPF pass</span><span>DKIM pass</span><span>Last report</span></div>
+            <div class="ui-tr ui-tr-head"><span>${i18n.th('Domain')}</span><span>${i18n.th('Messages')}</span><span>${i18n.th('DMARC pass')}</span><span>${i18n.th('SPF pass')}</span><span>${i18n.th('DKIM pass')}</span><span>${i18n.th('Last report')}</span></div>
             ${domainRows}
         </div></div>
-        ${recordRows ? `<section><div class="ui-md-card-head"><h4 class="ui-md-h">Newest records</h4></div><div class="ui-ent-recent">${recordRows}</div></section>` : ''}
-        <p class="ui-muted ui-ent-note">By report period; a report names the period it covers and arrives later.</p>
+        ${recordRows ? `<section><div class="ui-md-card-head"><h4 class="ui-md-h">${i18n.th('Newest records')}</h4></div><div class="ui-ent-recent">${recordRows}</div></section>` : ''}
+        <p class="ui-muted ui-ent-note">${i18n.th('By report period; a report names the period it covers and arrives later.')}</p>
     </div>`;
 }
 

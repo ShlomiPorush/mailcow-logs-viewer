@@ -37,7 +37,7 @@ function page({ hold = false, fail = null, failCount = 1, refuse = 0 } = {}) {
         script.textContent = source;
         w.document.head.appendChild(script);
     };
-    [read('utils.js'), read('users.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('users.js')].forEach(run);
     const sent = [];
     const checks = [];
     const copied = [];

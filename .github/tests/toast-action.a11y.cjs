@@ -6,7 +6,7 @@ const { test } = require('node:test');
 const modules = process.env.A11Y_MODULES || '/tmp/a11y/node_modules';
 const { JSDOM } = require(path.join(modules, 'jsdom'));
 const axeSource = fs.readFileSync(require.resolve(path.join(modules, 'axe-core')), 'utf8');
-const utils = fs.readFileSync(path.join(__dirname, '../../frontend/utils.js'), 'utf8');
+const utils = ['i18n.js', 'utils.js'].map(name => fs.readFileSync(path.join(__dirname, '../../frontend', name), 'utf8')).join("\n");
 
 function page() {
     const dom = new JSDOM('<!doctype html><html lang="en"><head><title>t</title></head><body><main><button id="row">Dismiss</button></main></body></html>',

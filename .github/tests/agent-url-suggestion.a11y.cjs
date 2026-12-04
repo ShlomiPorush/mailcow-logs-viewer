@@ -17,7 +17,7 @@ function page({ on = false, url = '', redirect = '', locked = false, at = 'https
     </form></body></html>`, { runScripts: 'dangerously', pretendToBeVisual: true, url: at });
     const w = dom.window;
     w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-    for (const source of [read('utils.js'), read('settings.js')]) {
+    for (const source of [read('i18n.js'), read('utils.js'), read('settings.js')]) {
         const script = w.document.createElement('script');
         script.textContent = source;
         w.document.head.appendChild(script);

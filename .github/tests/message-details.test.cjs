@@ -34,6 +34,7 @@ function harness(data, ok = true) {
         renderGeoIPInfo: () => '', appTimezone: 'UTC',
         setTimeout: () => 0, clearTimeout: () => {},
     });
+    vm.runInContext(fs.readFileSync(path.join(frontend, 'i18n.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.join(frontend, 'utils.js'), 'utf8'), context);
     const app = fs.readFileSync(path.join(frontend, 'app.js'), 'utf8');
     const responseErrorStart = app.indexOf('async function responseError(');

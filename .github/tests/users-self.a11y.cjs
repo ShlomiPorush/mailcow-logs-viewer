@@ -36,7 +36,7 @@ function page({ you, status, defaultAccess = 'admin' }) {
         script.textContent = source;
         w.document.head.appendChild(script);
     };
-    [read('utils.js'), read('users.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('users.js')].forEach(run);
     const sent = [];
     w.authenticatedFetch = async (url, options) => {
         if (url === '/api/users/password-check') return { ok: true, status: 200, json: async () => ({ ok: true, problem: null }) };
