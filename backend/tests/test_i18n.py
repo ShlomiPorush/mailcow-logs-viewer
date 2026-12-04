@@ -84,6 +84,29 @@ def test_the_catalog_goes_in_before_the_script_and_cannot_close_it():
     assert json.loads(block.group(1)) == catalog["de"]
 
 
+def test_a_catalog_with_a_lone_surrogate_still_renders_as_utf8(tmp_path):
+    write(tmp_path, "de.json", '{"Messages": "Nachrichten \\ud800", "Save": "Speichern ü"}')
+    catalogs = i18n.load_catalogs(tmp_path)
+    out = i18n.render('<html lang="en"><body><script src="/static/i18n.js?v=1"></script></body></html>', "de", catalogs)
+    out.encode("utf-8")
+    block = re.search(r'id="i18n-catalog">(.*?)</script>', out, re.S)
+    assert json.loads(block.group(1))["Save"] == "Speichern ü"
+
+
+def test_a_text_whose_placeholders_differ_from_the_english_shows_in_english(tmp_path, caplog):
+    write(tmp_path, "de.json", {
+        "Delete after {minutes} minutes": "Nach Minuten löschen",
+        "Hello {0}": "Hallo {0} {0}",
+        "Sent {0} of {1}": "{1}: {0} gesendet",
+        "Wait {minutes} minutes": "{minutes} Minuten warten",
+        "{0} day|{0} days": {"one": "ein Tag", "other": "{0} Tage"},
+        "file|files": {"one": "Datei {0}", "other": "Dateien"},
+    })
+    catalog = i18n.load_catalogs(tmp_path)["de"]
+    assert sorted(catalog) == ["Sent {0} of {1}", "Wait {minutes} minutes", "{0} day|{0} days"]
+    assert "3 texts are shown in English" in caplog.text
+
+
 @pytest.fixture
 def pages(monkeypatch, tmp_path):
     def frontend_open(path, *args, **kwargs):

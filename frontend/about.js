@@ -167,13 +167,13 @@ function wireVersionPanel(content, appVersion, versionInfo) {
                 const response = await authenticatedFetch(`/api/status/app-version/changelog/${encodeURIComponent(versionForApi)}`);
                 if (response.ok) {
                     const data = await response.json();
-                    showChangelogModal(data.changelog || i18n.t('No changelog available'));
+                    showChangelogModal(data.changelog);
                 } else {
-                    showChangelogModal(i18n.t('Failed to load changelog'));
+                    showChangelogModal('', i18n.t('Failed to load changelog'));
                 }
             } catch (error) {
                 console.error('Failed to load changelog:', error);
-                showChangelogModal(i18n.t('Failed to load changelog'));
+                showChangelogModal('', i18n.t('Failed to load changelog'));
             }
         };
     }

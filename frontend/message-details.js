@@ -926,7 +926,7 @@ function buildDeliverySteps(data) {
     const merged = [];
     for (const step of steps) {
         const prev = merged[merged.length - 1];
-        if (prev && prev.title === step.title) { prev.count = (prev.count || 1) + 1; prev.time = step.time; prev.detail = step.detail; prev.detailHtml = step.detailHtml; continue; }
+        if (prev && prev.title === step.title && prev.tone === step.tone && prev.stage === step.stage) { prev.count = (prev.count || 1) + 1; prev.time = step.time; prev.detail = step.detail; prev.detailHtml = step.detailHtml; continue; }
         merged.push({ ...step });
     }
     return merged;

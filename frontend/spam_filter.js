@@ -574,7 +574,7 @@ async function loadSuppressions(page) {
         }
 
         container.innerHTML = `
-            <div class="ui-table ui-stack ui-supp-table" data-sort-handler="suppressionSortBy" data-sort-at="suppression-search" data-sort-name="suppressions" data-sort-default="Added:desc">
+            <div class="ui-table ui-stack ui-supp-table" data-sort-handler="suppressionSortBy" data-sort-at="suppression-search" data-sort-name="${i18n.th('suppressions')}" data-sort-default="created_at:desc">
                 <div class="ui-tr ui-tr-head"><span data-sort-key="email" data-sort-kind="text"${suppressionSortAttr('email')}>${i18n.th('Address')}</span><span data-sort-key="reason" data-sort-kind="text"${suppressionSortAttr('reason')}>${i18n.th('Reason')}</span><span data-sort-key="bounce_count" data-sort-kind="number"${suppressionSortAttr('bounce_count')}>${i18n.th('Bounces')}</span><span data-sort-key="expires_at" data-sort-kind="date"${suppressionSortAttr('expires_at')}>${i18n.th('Expiry')}</span><span>Rspamd</span><span data-sort-key="created_at" data-sort-kind="date"${suppressionSortAttr('created_at')}>${i18n.th('Added')}</span><span class="ui-td-end">${i18n.th('Actions')}</span></div>
                 ${items.map(s => renderSuppressionItem(s)).join('')}
             </div>

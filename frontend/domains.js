@@ -134,7 +134,7 @@ function renderDomains(container, data) {
             </div>
         </section>
         <p class="ui-list-summary"><span id="domain-count-badge" class="ui-count">${escapeHtml(uiCountLabel(domains.length, 'domain', 'domains'))}</span><button type="button" class="ui-clear-filters hidden" onclick="clearDomainFilters()">${i18n.th('Clear filters')}</button></p>
-        <div id="domains-list" class="ui-table ui-stack ui-domain-table" data-sort-at="domain-search-input" data-sort-name="domains">
+        <div id="domains-list" class="ui-table ui-stack ui-domain-table" data-sort-at="domain-search-input" data-sort-name="${i18n.th('domains')}">
             ${renderDomainRows(domains)}
         </div>
         </div>

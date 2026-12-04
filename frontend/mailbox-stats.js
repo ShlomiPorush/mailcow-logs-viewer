@@ -547,7 +547,7 @@ function renderMailboxStatsAccordion(mailboxes, page = 1, totalPages = 1, total 
     const lastLogin = (label, last) => `<div class="ui-md-fact"><span>${i18n.th('Last {0} login', label)}</span><div>${last ? formatTime(last) : i18n.th('Never')}</div></div>`;
 
     let html = `
-        <div class="ui-table ui-stack ui-ms-table" data-sort-handler="mailboxStatsSortBy" data-sort-at="mailbox-stats-search" data-sort-name="mailboxes" data-sort-default="Sent:desc">
+        <div class="ui-table ui-stack ui-ms-table" data-sort-handler="mailboxStatsSortBy" data-sort-at="mailbox-stats-search" data-sort-name="${i18n.th('mailboxes')}" data-sort-default="sent_total:desc">
             <div class="ui-tr ui-tr-head"><span data-sort-key="username" data-sort-kind="text"${mailboxStatsSortAttr('username')}>${i18n.th('Mailbox')}</span><span>${i18n.th('Activity')}</span><span class="ui-td-end" data-sort-key="sent_total" data-sort-kind="number"${mailboxStatsSortAttr('sent_total')}>${i18n.th('Sent')}</span><span class="ui-td-end" data-sort-key="received_total" data-sort-kind="number"${mailboxStatsSortAttr('received_total')}>${i18n.th('Received')}</span><span class="ui-td-end">${i18n.th('Delivered')}</span><span class="ui-td-end" data-sort-key="failure_rate" data-sort-kind="number"${mailboxStatsSortAttr('failure_rate')}>${i18n.th('Failed')}</span><span class="ui-td-end">${i18n.th('Aliases')}</span><span class="ui-td-end" data-sort-key="quota_used" data-sort-kind="number"${mailboxStatsSortAttr('quota_used')}>${i18n.th('Storage')}</span></div>
             ${mailboxes.map((mb, index) => {
         const isExpanded = mailboxStatsCache.expandedMailboxes.has(mb.username);

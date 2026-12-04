@@ -6,7 +6,7 @@ Each language is one JSON file in this folder, named by its language tag, such a
 
 1. Copy `en.json` to `<tag>.json`, or open the existing file.
 2. Translate the values. Keep each key exactly as it is.
-3. Keep every `{0}`, `{1}` and so on. They are filled in with values such as numbers or names, and you can move them within the sentence.
+3. Keep every placeholder in braces, such as `{0}`, `{1}` or `{minutes}`, exactly once. They are filled in with values, names or input fields, and you can move them within the sentence. A text whose placeholders differ from the English text shows in English.
 4. For a value that is an object, such as `"message|messages": {"one": "message", "other": "messages"}`, give the plural forms your language uses: `zero`, `one`, `two`, `few`, `many` and `other`. They follow the [Unicode plural rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html).
 5. Some text keeps one form for every number, such as `{0} minutes` or `{0}: {1} messages, {2} spam`. Write it so that it reads right with any number, for example `Сообщений: {0}`.
 6. Remove keys that you do not translate, or leave them out. A file may be incomplete.

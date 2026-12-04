@@ -3170,6 +3170,7 @@
     "one": "ban",
     "other": "bans"
   },
+  "bounced": "bounced",
   "by {0}": "by {0}",
   "catch-all": "catch-all",
   "checked {0}": "checked {0}",
@@ -3181,12 +3182,17 @@
     "one": "day",
     "other": "days"
   },
+  "deferred": "deferred",
+  "delivered": "delivered",
+  "devices": "devices",
   "device|devices": {
     "one": "device",
     "other": "devices"
   },
   "disabled": "disabled",
+  "discarded": "discarded",
   "domain alias": "domain alias",
+  "domains": "domains",
   "domain|domains": {
     "one": "domain",
     "other": "domains"
@@ -3203,6 +3209,7 @@
     "other": "events"
   },
   "every domain": "every domain",
+  "expired": "expired",
   "failed": "failed",
   "failed login|failed logins": {
     "one": "failed login",
@@ -3226,7 +3233,9 @@
   "in the last 24 hours": "in the last 24 hours",
   "in the last {0} days": "in the last {0} days",
   "inactive": "inactive",
+  "inbound": "inbound",
   "info": "info",
+  "internal": "internal",
   "item|items": {
     "one": "item",
     "other": "items"
@@ -3242,6 +3251,7 @@
   "listed, ignored": "listed, ignored",
   "longer each time it comes back": "longer each time it comes back",
   "mail queue": "mail queue",
+  "mailboxes": "mailboxes",
   "mailbox|mailboxes": {
     "one": "mailbox",
     "other": "mailboxes"
@@ -3298,6 +3308,7 @@
     "one": "open protection catch",
     "other": "open protection catches"
   },
+  "outbound": "outbound",
   "outgoing spam": "outgoing spam",
   "per day": "per day",
   "per hour": "per hour",
@@ -3314,6 +3325,7 @@
   },
   "quarantined messages": "quarantined messages",
   "read-write API key": "read-write API key",
+  "rejected": "rejected",
   "relaxed": "relaxed",
   "reported by {0}, SPF {1}, DKIM {2}": "reported by {0}, SPF {1}, DKIM {2}",
   "report|reports": {
@@ -3335,14 +3347,17 @@
     "one": "sender",
     "other": "senders"
   },
+  "sent": "sent",
   "sent and received": "sent and received",
   "session|sessions": {
     "one": "session",
     "other": "sessions"
   },
   "since {0}": "since {0}",
+  "spam": "spam",
   "strict": "strict",
   "success": "success",
+  "suppressions": "suppressions",
   "suppression|suppressions": {
     "one": "suppression",
     "other": "suppressions"

@@ -970,13 +970,13 @@ let appUpdateInfo = null;
 
 function showAppUpdateModal() {
     if (!appUpdateInfo) return;
-    showMarkdownModal(i18n.t('Update: v{0}', appUpdateInfo.latest_version), appUpdateInfo.changelog || i18n.t('No changelog available'));
+    showMarkdownModal(i18n.t('Update: v{0}', appUpdateInfo.latest_version), appUpdateInfo.changelog, i18n.t('No changelog available'));
 }
 
-function showMarkdownModal(title, markdownContent) {
-    let htmlContent = escapeHtml(markdownContent);
+function showMarkdownModal(title, markdownContent, emptyText = '') {
+    let htmlContent = escapeHtml(markdownContent || emptyText);
     try {
-        if (typeof marked !== 'undefined') {
+        if (typeof marked !== 'undefined' && markdownContent) {
             marked.setOptions({
                 breaks: true,
                 gfm: true
@@ -6004,7 +6004,7 @@ async function runBackgroundJob(jobKey, jobName = null) {
     }
 }
 
-function showChangelogModal(changelog) {
+function showChangelogModal(changelog, emptyText = i18n.t('No changelog available')) {
     const modal = document.getElementById('changelog-modal');
     const modalTitle = modal?.querySelector('h3');
     const content = document.getElementById('changelog-content');
@@ -6020,7 +6020,7 @@ function showChangelogModal(changelog) {
             });
             content.innerHTML = renderMarkdown(changelog);
         } else {
-            content.textContent = changelog || i18n.t('No changelog available');
+            content.textContent = changelog || emptyText;
         }
         revealChangelogModal(modal);
     }

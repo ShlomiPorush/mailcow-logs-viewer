@@ -107,7 +107,7 @@ function renderDevicesList(container, data) {
     const newAfter = Date.now() - data.thresholds.new_days * 86400000;
     const staleBefore = Date.now() - data.thresholds.stale_days * 86400000;
     container.innerHTML = `${geoNote}
-        <div class="ui-table ui-stack" data-sort-handler="devicesSortBy" data-sort-at="devices-search" data-sort-name="devices" data-sort-default="Last seen:desc" style="--ui-cols: minmax(200px, 1.6fr) minmax(170px, 1.4fr) minmax(120px, 1fr) minmax(120px, 1fr) 100px 100px; --ui-table-min: 880px">
+        <div class="ui-table ui-stack" data-sort-handler="devicesSortBy" data-sort-at="devices-search" data-sort-name="${i18n.th('devices')}" data-sort-default="last_seen:desc" style="--ui-cols: minmax(200px, 1.6fr) minmax(170px, 1.4fr) minmax(120px, 1fr) minmax(120px, 1fr) 100px 100px; --ui-table-min: 880px">
             <div class="ui-tr ui-tr-head"><span data-sort-kind="text"${devicesSortAttr('username')}>${i18n.th('User')}</span><span data-sort-kind="text"${devicesSortAttr('device_type')}>${i18n.th('Device')}</span><span data-sort-kind="text"${devicesSortAttr('last_ip')}>${i18n.th('Last IP')}</span><span data-sort-kind="text"${devicesSortAttr('last_command')}>${i18n.th('Last request')}</span><span data-sort-kind="date"${devicesSortAttr('first_seen')}>${i18n.th('First seen')}</span><span data-sort-kind="date"${devicesSortAttr('last_seen')}>${i18n.th('Last seen')}</span></div>
             ${data.items.map(d => renderDeviceRow(d, newAfter, staleBefore)).join('')}
         </div>`;

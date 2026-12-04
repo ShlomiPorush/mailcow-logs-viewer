@@ -121,7 +121,7 @@ const i18n = (() => {
 
     function languages() {
         const offered = ((root && root.dataset.languages) || 'en').split(/\s+/).filter(Boolean);
-        return offered.map(code => ({ code, name: languageName(code) })).filter(item => item.name);
+        return offered.map(code => ({ code, name: languageName(code) || code }));
     }
 
     function choose(code) {

@@ -79,13 +79,13 @@ test('the slow-load message follows the language', () => {
     assert.equal(w.document.documentElement.style.getPropertyValue('--ui-slow-text'), '"Das dauert \\"länger\\" als üblich."');
 });
 
-test('the menu lists each language under its own name and drops unknown codes', () => {
+test('the menu lists each language under its own name, or its code when the browser has no name', () => {
     const w = page(MENU, { languages: 'en de ru zz-ZZ' });
     w.run('i18n.menus()');
     const select = w.document.querySelector('select');
     assert.ok(!select.closest('[data-lang-field]').classList.contains('hidden'));
     assert.deepEqual([...select.options].map(o => [o.value, o.textContent, o.lang]),
-        [['en', 'English', 'en'], ['de', 'Deutsch', 'de'], ['ru', 'Русский', 'ru']]);
+        [['en', 'English', 'en'], ['de', 'Deutsch', 'de'], ['ru', 'Русский', 'ru'], ['zz-ZZ', 'zz-ZZ', 'zz-ZZ']]);
     assert.equal(select.value, 'de');
 });
 

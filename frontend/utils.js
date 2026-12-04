@@ -113,25 +113,35 @@ function uiTag(text, tone) {
     return `<span class="ui-tag${tone ? ` ui-tag-${tone}` : ''}">${escapeHtml(String(text))}</span>`;
 }
 
-const UI_DIRECTION_SHORT = { inbound: i18n.t('In'), outbound: i18n.t('Out'), internal: i18n.t('Int') };
+const UI_STATUS_TEXT = {
+    delivered: i18n.mark('delivered'), sent: i18n.mark('sent'), deferred: i18n.mark('deferred'), bounced: i18n.mark('bounced'),
+    rejected: i18n.mark('rejected'), spam: i18n.mark('spam'), discarded: i18n.mark('discarded'), expired: i18n.mark('expired'),
+};
+function uiStatusText(status) {
+    return Object.hasOwn(UI_STATUS_TEXT, status) ? i18n.t(UI_STATUS_TEXT[status]) : status;
+}
+
+const UI_DIRECTION_TEXT = { inbound: i18n.mark('inbound'), outbound: i18n.mark('outbound'), internal: i18n.mark('internal') };
+const UI_DIRECTION_SHORT = { inbound: i18n.mark('In'), outbound: i18n.mark('Out'), internal: i18n.mark('Int') };
 function uiDirectionTag(direction, { short = false } = {}) {
-    const known = ['inbound', 'outbound', 'internal'].includes(direction);
+    const known = Object.hasOwn(UI_DIRECTION_TEXT, direction);
     const cls = `ui-tag ui-tag-dir${known ? ` ui-dir-${direction}` : ''}`;
+    const text = known ? i18n.th(UI_DIRECTION_TEXT[direction]) : escapeHtml(String(direction));
     if (short && known) {
-        return `<span class="${cls}" title="${direction}"><span aria-hidden="true">${UI_DIRECTION_SHORT[direction]}</span><span class="ui-sr-only">${direction}</span></span>`;
+        return `<span class="${cls}" title="${text}"><span aria-hidden="true">${i18n.th(UI_DIRECTION_SHORT[direction])}</span><span class="ui-sr-only">${text}</span></span>`;
     }
-    return `<span class="${cls}">${escapeHtml(String(direction))}</span>`;
+    return `<span class="${cls}">${text}</span>`;
 }
 
 function uiStatusTag(status) {
-    return uiTag(status, UI_STATUS_TONE[status]);
+    return uiTag(uiStatusText(status), UI_STATUS_TONE[status]);
 }
 
 function uiCorrelationTag(msg, { folder = false } = {}) {
     const status = getCorrelationStatusDisplay(msg);
     if (!status) return '';
     const tone = UI_STATUS_TONE[msg.final_status] || (msg.is_complete ? 'ok' : 'warn');
-    let title = msg.final_status || (msg.is_complete ? i18n.t('Correlation complete') : i18n.t('Waiting for Postfix logs'));
+    let title = msg.final_status ? uiStatusText(msg.final_status) : (msg.is_complete ? i18n.t('Correlation complete') : i18n.t('Waiting for Postfix logs'));
     if (folder && msg.dovecot_status === 'stored' && msg.dovecot_mailbox) title = i18n.t('{0}, folder {1}', title, msg.dovecot_mailbox);
     return `<span class="ui-tag ui-tag-${tone}" title="${escapeHtml(title)}">${escapeHtml(status.text)}</span>`;
 }
@@ -1639,7 +1649,7 @@ function uiSortBy(table, cell) {
 function uiSortSet(table, cell, dir) {
     const active = document.activeElement;
     if (active && cell.contains(active)) {
-        uiSortFocus = { owner: uiSortOwner(table), nth: uiSortNth(table), label: uiSortLabel(cell),
+        uiSortFocus = { owner: uiSortOwner(table), nth: uiSortNth(table), column: uiSortHeads(table).indexOf(cell),
             server: table.hasAttribute('data-sort-handler'), from: active, until: Date.now() + 5000 };
     }
     const heads = uiSortHeads(table);
@@ -1723,7 +1733,7 @@ function uiSortTableFor(key) {
 }
 function uiSortDefault(table, heads) {
     const [label, order] = (table.dataset.sortDefault || '').split(':');
-    const cell = label ? heads.find(h => uiSortLabel(h) === label || uiSortLabel(h) === i18n.t(label)) : null;
+    const cell = label ? heads.find(h => h.dataset.sortKey === label) || heads.find(h => uiSortLabel(h) === label || uiSortLabel(h) === i18n.t(label)) : null;
     return cell ? { cell, dir: order === 'asc' ? 1 : -1 } : null;
 }
 function uiSortCurrent(table, heads) {
@@ -1845,7 +1855,7 @@ function uiSortFocusBack() {
     if (active && active !== document.body) return;
     const table = [...document.querySelectorAll('.ui-table, table')].filter(t => uiSortOwner(t) === want.owner)[want.nth];
     if (!table) return;
-    const target = uiSortHeads(table).find(h => uiSortLabel(h) === want.label)?.querySelector('.ui-sort-btn');
+    const target = uiSortHeads(table)[want.column]?.querySelector('.ui-sort-btn');
     if (target && target.getClientRects().length) target.focus({ preventScroll: true });
 }
 document.addEventListener('focusin', event => {

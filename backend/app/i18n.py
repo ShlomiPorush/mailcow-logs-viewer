@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Optional
 
@@ -15,6 +16,7 @@ _CANONICAL_TAG = re.compile(r"[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]
 _RANGE = re.compile(r"[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*")
 _WEIGHT = re.compile(r"q=(0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)")
 _HTML_TAG = '<html lang="en"'
+_PLACEHOLDER = re.compile(r"\{[A-Za-z0-9_]+\}")
 
 
 def _valid_value(value) -> bool:
@@ -26,6 +28,17 @@ def _valid_value(value) -> bool:
         and set(value) <= PLURAL_FORMS
         and all(isinstance(form, str) and form for form in value.values())
     )
+
+
+def _placeholders(text: str) -> Counter:
+    return Counter(_PLACEHOLDER.findall(text))
+
+
+def _keeps_placeholders(key: str, value) -> bool:
+    if isinstance(value, str):
+        return _placeholders(value) == _placeholders(key)
+    english = _placeholders(key.split("|")[-1])
+    return all(_placeholders(form) <= english for form in value.values())
 
 
 def load_catalogs(directory: Path) -> dict[str, dict]:
@@ -45,7 +58,13 @@ def load_catalogs(directory: Path) -> dict[str, dict]:
         if not isinstance(catalog, dict) or not all(_valid_value(v) for v in catalog.values()):
             logger.warning("Translation %s is not offered: every value must be text or a set of plural forms", path.name)
             continue
-        catalogs[code] = catalog
+        kept = {key: value for key, value in catalog.items() if _keeps_placeholders(key, value)}
+        if len(kept) < len(catalog):
+            logger.warning(
+                "Translation %s: %d texts are shown in English because their {...} placeholders differ from the English text",
+                path.name, len(catalog) - len(kept),
+            )
+        catalogs[code] = kept
     return catalogs
 
 
@@ -109,6 +128,6 @@ def render(html: str, language: str, available: dict[str, dict]) -> str:
     html = html.replace(_HTML_TAG, f'<html lang="{language}" data-languages="{" ".join(offered(available))}"', 1)
     if language == DEFAULT_LANGUAGE:
         return html
-    data = json.dumps(available[language], ensure_ascii=False).replace("<", "\\u003c")
+    data = json.dumps(available[language]).replace("<", "\\u003c")
     block = f'<script type="application/json" id="i18n-catalog">{data}</script>\n    '
     return html.replace(CATALOG_BEFORE, block + CATALOG_BEFORE, 1)

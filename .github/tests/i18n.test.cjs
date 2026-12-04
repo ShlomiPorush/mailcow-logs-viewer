@@ -111,6 +111,20 @@ test('uiCountLabel returns plain text with a translated plural', () => {
     assert.equal(load('en', undefined, ['utils.js']).uiCountLabel(2, 'domain', 'domains'), '2 domains');
 });
 
+test('direction and status tags show translated words as text', () => {
+    const payload = '"><img src=x onerror=alert(1)>';
+    const context = load('de', { In: payload, inbound: payload, delivered: payload }, ['utils.js']);
+    for (const html of [context.uiDirectionTag('inbound', { short: true }), context.uiDirectionTag('inbound'), context.uiStatusTag('delivered')]) {
+        assert.doesNotMatch(html, /<img/);
+        assert.match(html, /&quot;&gt;&lt;img src=x onerror=alert\(1\)&gt;/);
+    }
+    const english = load('en', undefined, ['utils.js']);
+    assert.equal(english.uiDirectionTag('inbound', { short: true }),
+        '<span class="ui-tag ui-tag-dir ui-dir-inbound" title="inbound"><span aria-hidden="true">In</span><span class="ui-sr-only">inbound</span></span>');
+    assert.equal(english.uiStatusTag('delivered'), '<span class="ui-tag ui-tag-ok">delivered</span>');
+    assert.equal(english.uiStatusTag('queued'), '<span class="ui-tag">queued</span>');
+});
+
 test('a broken catalog leaves the page in English', () => {
     for (const broken of ['{"Save": ', '["Speichern"]', 'null']) {
         assert.equal(load('de', broken).i18n.t('Save'), 'Save');
