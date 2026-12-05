@@ -144,9 +144,11 @@ Use your own tenant ID. Do not use the shared multi-tenant address unless you li
 
 **Settings** > **Users** lists everyone who may sign in, starting with the built-in admin. Only admins see it.
 
+> [!WARNING]
+> When your provider sends `email_verified: false`, the app ignores the person's entry in **Users** and gives them the access for everyone else. Authentik does this for every address since version 2025.10. To use the entries, turn on **Trust unverified email addresses** in **Settings** > **Authentication**, or make your provider send `email_verified: true`.
+
 - **Add user** with a password adds someone who signs in on the login page. The password needs at least 8 characters and must not be on the list of the 100,000 most common passwords ([NCSC](https://www.ncsc.gov.uk/blog-post/passwords-passwords-everywhere)). **Generate** creates one.
 - **Add user** with your provider adds someone who signs in with OAuth2. The app finds them by the email address the provider sends and does not verify that address itself, so your provider must not let people use an address they do not own.
-- When the provider sends `email_verified: false`, the app ignores the person's entry and gives them the access for everyone else. Authentik does this for every address since version 2025.10. To use the entries, turn on **Trust unverified email addresses** in **Settings** > **Authentication**, or make your provider send `email_verified: true`.
 - Access is **Admin** (everything), **Operator** (every page and action except editing Rspamd maps), **Viewer** (every page, no actions) or **Custom** (view or act per area). Only admins see Settings, Users and AI agents, and only admins can connect an agent.
 - **Everyone else who signs in with** your provider sets the access of people your provider lets in who are not on the list. It is **Admin** until you change it, which is how the app behaved before users existed. **No access** lets in only the people on the list.
 - A change applies at once, also to people who are signed in. A new password, other access or **Disable sign-in** signs a password user out. Before a change that lowers your own access, the app asks.
