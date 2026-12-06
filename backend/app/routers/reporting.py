@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
-from .. import leader
+from .. import i18n, leader
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, List, Optional, Tuple
 
@@ -84,18 +84,15 @@ async def get_system_summary_data() -> Dict[str, Any]:
         
         spf = checks.get('spf', {}) or {}
         if spf.get('status') == 'error' or (spf.get('valid') is False and spf.get('status') != 'warning'):
-             msg = spf.get('message') or spf.get('error') or 'Invalid'
-             domain_issues.append(f"SPF: {msg}")
+             domain_issues.append(("SPF", spf.get('message') or spf.get('error')))
 
         dkim = checks.get('dkim', {}) or {}
         if dkim.get('status') == 'error' or (dkim.get('match') is False and dkim.get('status') != 'warning'):
-             msg = dkim.get('message') or 'Invalid'
-             domain_issues.append(f"DKIM: {msg}")
+             domain_issues.append(("DKIM", dkim.get('message')))
              
         dmarc = checks.get('dmarc', {}) or {}
         if dmarc.get('status') == 'error':
-             msg = dmarc.get('message') or 'Invalid'
-             domain_issues.append(f"DMARC: {msg}")
+             domain_issues.append(("DMARC", dmarc.get('message')))
         
         if domain_issues:
             issues_list.append({
@@ -124,7 +121,13 @@ async def get_summary_report():
     """
     Get the weekly summary report data
     """
-    return await get_system_summary_data()
+    data = await get_system_summary_data()
+    return {key: _api_dns_issues(value) if key == "dns_issues" else value for key, value in data.items()}
+
+
+def _api_dns_issues(issues: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return [{**issue, "issues": [f"{label}: {message or 'Invalid'}" for label, message in issue["issues"]]}
+            for issue in issues]
 
 @router.post("/system/summary/email", dependencies=[Depends(leader.require_leader)], responses=documented(m.SummaryEmailResponse, errors={422: Invalid, 503: None}))
 def send_summary_report_email(
@@ -140,14 +143,36 @@ def send_summary_report_email(
     background_tasks.add_task(_send_in_background)
     return {"status": "queued", "message": "Weekly summary email generation started"}
 
+_STATUS_TAGS = {'clean': i18n.mark('Clean'), 'error': i18n.mark('Error'), 'unknown': i18n.mark('Unknown')}
+_STATUS_WORDS = {'listed': i18n.mark('listed'), 'clean': i18n.mark('clean'), 'error': i18n.mark('error'),
+                 'unknown': i18n.mark('unknown')}
+
+
 def _n(value) -> str:
     if value is None:
-        return 'Unknown'
+        return i18n.t('Unknown')
     return f"{value:,}" if isinstance(value, int) and not isinstance(value, bool) else str(value)
 
 
 def _listed_on(host) -> List[str]:
-    return [str(r.get('name', 'Unknown')) for r in host.get('results', []) if r.get('listed')]
+    return [str(r.get('name', i18n.t('Unknown'))) for r in host.get('results', []) if r.get('listed')]
+
+
+def _status_tag(status) -> str:
+    label = _STATUS_TAGS.get(status)
+    return i18n.t(label) if label else str(status).capitalize()
+
+
+def _status_word(status) -> str:
+    word = _STATUS_WORDS.get(status)
+    return i18n.t(word) if word else str(status)
+
+
+def _issue_line(issue) -> str:
+    if isinstance(issue, str):
+        return issue
+    label, message = issue
+    return f"{label}: {message}" if message else i18n.t('{0}: Invalid', label)
 
 
 def _summary_window(traffic: Dict[str, Any], now: datetime) -> Tuple[datetime, datetime]:
@@ -160,6 +185,12 @@ def _summary_window(traffic: Dict[str, Any], now: datetime) -> Tuple[datetime, d
 
 
 def build_summary_email(data: Dict[str, Any], now: datetime = None) -> Tuple[str, str, str]:
+    with i18n.speaking(i18n.system_language()):
+        message = _summary_email(data, now)
+    return message
+
+
+def _summary_email(data: Dict[str, Any], now: Optional[datetime]) -> Tuple[str, str, str]:
     from ..services import email_layout as e
 
     now = now or e.local_now()
@@ -174,81 +205,90 @@ def build_summary_email(data: Dict[str, Any], now: datetime = None) -> Tuple[str
 
     start, end = _summary_window(traffic, now)
     same_zone = zone_label(start) == zone_label(end)
-    period = f"{e.format_date(start, time=True, zone=not same_zone)} to {e.format_date(end, time=True)}"
+    period = i18n.t('{0} to {1}', e.format_date(start, time=True, zone=not same_zone), e.format_date(end, time=True))
     listed = [h for h in hosts if h.get('status') == 'listed']
     rate = traffic.get('failure_rate', 0) or 0
     rate_high = rate > 5
 
     attention = []
     if listed:
-        attention.append(f"{len(listed)} host{'s' if len(listed) != 1 else ''} on a blacklist")
+        attention.append(i18n.tn(len(listed), '{0} host on a blacklist', '{0} hosts on a blacklist', len(listed)))
     if dns_issues:
-        attention.append(f"DNS issues on {len(dns_issues)} domain{'s' if len(dns_issues) != 1 else ''}")
+        attention.append(i18n.tn(len(dns_issues), 'DNS issues on {0} domain', 'DNS issues on {0} domains', len(dns_issues)))
     if rate_high:
-        attention.append(f"a failure rate of {rate}%")
+        attention.append(i18n.t('a failure rate of {0}%', rate))
     if attention:
-        intro = f"{period}. Needs a look: {', '.join(attention)}."
+        intro = i18n.t('{0}. Needs a look: {1}.', period, ', '.join(attention))
     else:
-        intro = f"{period}. Nothing needs your attention."
+        intro = i18n.t('{0}. Nothing needs your attention.', period)
+    footer = i18n.t('The weekly summary is on in Settings, Notifications.')
+    no_hosts = i18n.t('No hosts are monitored')
 
     blocks = [
         e.stats([
-            ('Sent', _n(traffic.get('total_sent', 0))),
-            ('Received', _n(traffic.get('total_received', 0))),
-            ('Failed', _n(traffic.get('sent_failed', 0)), 'fail' if traffic.get('sent_failed') else None),
-            ('Failure rate', f"{rate}%", 'fail' if rate_high else 'ok', 'Above 5%' if rate_high else 'Under 5%'),
-            ('Queue', _n(queue), 'warn' if queue else None),
-            ('Quarantine', _n(quarantine), 'warn' if quarantine else None),
+            (i18n.t('Sent'), _n(traffic.get('total_sent', 0))),
+            (i18n.t('Received'), _n(traffic.get('total_received', 0))),
+            (i18n.t('Failed'), _n(traffic.get('sent_failed', 0)), 'fail' if traffic.get('sent_failed') else None),
+            (i18n.t('Failure rate'), f"{rate}%", 'fail' if rate_high else 'ok',
+             i18n.t('Above 5%') if rate_high else i18n.t('Under 5%')),
+            (i18n.t('Queue'), _n(queue), 'warn' if queue else None),
+            (i18n.t('Quarantine'), _n(quarantine), 'warn' if quarantine else None),
         ]),
-        e.panel('System', e.kv([
-            ('Mailboxes', _n(system['mailboxes']['active'])),
-            ('Aliases', _n(system['aliases']['active'])),
-            ('Domains', _n(system['domains']['active'])),
-            ('Storage used', storage['used_percent']),
+        e.panel(i18n.t('System'), e.kv([
+            (i18n.t('Mailboxes'), _n(system['mailboxes']['active'])),
+            (i18n.t('Aliases'), _n(system['aliases']['active'])),
+            (i18n.t('Domains'), _n(system['domains']['active'])),
+            (i18n.t('Storage used'), storage['used_percent']),
         ])),
-        e.panel('Blacklists', e.table(['Host', 'Status', 'Listed on'], [
+        e.panel(i18n.t('Blacklists'), e.table([i18n.t('Host'), i18n.t('Status'), i18n.t('Listed on')], [
             [h.get('hostname'),
-             e.tag('Listed', 'fail') if h.get('status') == 'listed' else e.tag(str(h.get('status', 'unknown')).capitalize(), 'ok' if h.get('status') == 'clean' else 'muted'),
+             e.tag(i18n.t('Listed'), 'fail') if h.get('status') == 'listed' else e.tag(_status_tag(h.get('status', 'unknown')), 'ok' if h.get('status') == 'clean' else 'muted'),
              ', '.join(_listed_on(h)) if h.get('status') == 'listed' else '-']
             for h in hosts
-        ], empty='No hosts are monitored'), count=len(hosts) or None),
+        ], empty=no_hosts), count=len(hosts) or None),
     ]
     if dns_issues:
-        blocks.append(e.panel('DNS issues', e.table(
-            ['Domain', 'Issue'], [[i['domain'], '\n'.join(i['issues'])] for i in dns_issues]), count=len(dns_issues)))
+        blocks.append(e.panel(i18n.t('DNS issues'), e.table(
+            [i18n.t('Domain'), i18n.t('Issue')],
+            [[i['domain'], '\n'.join(_issue_line(issue) for issue in i['issues'])] for i in dns_issues]),
+            count=len(dns_issues)))
     if top_failures:
-        blocks.append(e.panel('Mailboxes with the most failures', e.table(
-            ['Mailbox', ('Received', 'right'), ('Sent', 'right'), ('Failed', 'right'), ('Rate', 'right')],
+        blocks.append(e.panel(i18n.t('Mailboxes with the most failures'), e.table(
+            [i18n.t('Mailbox'), (i18n.t('Received'), 'right'), (i18n.t('Sent'), 'right'), (i18n.t('Failed'), 'right'),
+             (i18n.t('Rate'), 'right')],
             [[m.get('username'), _n(m.get('combined_received', 0)), _n(m.get('combined_sent', 0)),
               e.strong(_n(m.get('combined_failed', 0)), 'fail'), e.strong(f"{m.get('combined_failure_rate', 0)}%", 'fail')]
              for m in top_failures])))
 
+    title = i18n.t('Your server this week')
     html_content = e.render(
-        title='Your server this week', topic='Weekly summary', tone='info', intro=intro, blocks=blocks,
-        footer='The weekly summary is on in Settings, Notifications.', when=now)
+        title=title, topic=i18n.t('Weekly summary'), tone='info', intro=intro, blocks=blocks,
+        footer=footer, when=now)
 
-    lines = ['Your server this week', intro, '',
-             f"Sent: {_n(traffic.get('total_sent', 0))}",
-             f"Received: {_n(traffic.get('total_received', 0))}",
-             f"Failed: {_n(traffic.get('sent_failed', 0))}",
-             f"Failure rate: {rate}%",
-             f"Queue: {_n(queue)}",
-             f"Quarantine: {_n(quarantine)}", '',
-             f"Mailboxes: {_n(system['mailboxes']['active'])}",
-             f"Aliases: {_n(system['aliases']['active'])}",
-             f"Domains: {_n(system['domains']['active'])}",
-             f"Storage used: {storage['used_percent']}", '', 'Blacklists:']
-    lines += [f"  {h.get('hostname')}: {h.get('status', 'unknown')}"
-              + (f" ({', '.join(_listed_on(h))})" if h.get('status') == 'listed' else '') for h in hosts] or ['  No hosts are monitored']
+    lines = [title, intro, '',
+             i18n.t('Sent: {0}', _n(traffic.get('total_sent', 0))),
+             i18n.t('Received: {0}', _n(traffic.get('total_received', 0))),
+             i18n.t('Failed: {0}', _n(traffic.get('sent_failed', 0))),
+             i18n.t('Failure rate: {0}%', rate),
+             i18n.t('Queue: {0}', _n(queue)),
+             i18n.t('Quarantine: {0}', _n(quarantine)), '',
+             i18n.t('Mailboxes: {0}', _n(system['mailboxes']['active'])),
+             i18n.t('Aliases: {0}', _n(system['aliases']['active'])),
+             i18n.t('Domains: {0}', _n(system['domains']['active'])),
+             i18n.t('Storage used: {0}', storage['used_percent']), '', i18n.t('Blacklists:')]
+    lines += [f"  {h.get('hostname')}: {_status_word(h.get('status', 'unknown'))}"
+              + (f" ({', '.join(_listed_on(h))})" if h.get('status') == 'listed' else '') for h in hosts] or [f"  {no_hosts}"]
     if dns_issues:
-        lines += ['', 'DNS issues:'] + [f"  {i['domain']}: {'; '.join(i['issues'])}" for i in dns_issues]
+        lines += ['', i18n.t('DNS issues:')] + [
+            f"  {i['domain']}: {'; '.join(_issue_line(issue) for issue in i['issues'])}" for i in dns_issues]
     if top_failures:
-        lines += ['', 'Mailboxes with the most failures:'] + [
-            f"  {m.get('username')}: {_n(m.get('combined_failed', 0))} failed ({m.get('combined_failure_rate', 0)}%)"
+        lines += ['', i18n.t('Mailboxes with the most failures:')] + [
+            '  ' + i18n.t('{0}: {1} failed ({2}%)', m.get('username'), _n(m.get('combined_failed', 0)),
+                          m.get('combined_failure_rate', 0))
             for m in top_failures]
-    lines += ['', 'The weekly summary is on in Settings, Notifications.']
+    lines += ['', footer]
 
-    subject = f"Weekly summary: {period}"
+    subject = i18n.t('Weekly summary: {0}', period)
     return subject, '\n'.join(lines), html_content
 
 

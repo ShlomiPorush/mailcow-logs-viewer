@@ -55,6 +55,13 @@ def _shown_field(field: Dict) -> Dict:
     return {**field, **{k: i18n.t(field[k]) for k in ("label", "placeholder", "hint") if k in field}}
 
 
+def _test_message():
+    with i18n.speaking(i18n.system_language()):
+        return (i18n.t("Test notification"),
+                i18n.t("This is a test notification from mailcow Logs Viewer. "
+                       "If you can read this, the channel is working."))
+
+
 def _serialize(c: NotificationChannel) -> Dict:
     return {
         "id": c.id,
@@ -188,12 +195,7 @@ async def test_saved_channel(channel_id: int):
     if not channel:
         raise HTTPException(status_code=404, detail=i18n.t("This destination no longer exists. Reload the destination list."))
 
-    ok, error = await asyncio.to_thread(
-        nc.send_to_config, channel["type"], channel["config"],
-        "Test notification",
-        "This is a test notification from mailcow Logs Viewer. "
-        "If you can read this, the channel is working."
-    )
+    ok, error = await asyncio.to_thread(nc.send_to_config, channel["type"], channel["config"], *_test_message())
     await asyncio.to_thread(nc._record_result, channel["id"], ok, error)
     return {
         "success": ok,
@@ -210,12 +212,7 @@ async def test_unsaved_channel(request: ChannelTestRequest):
     """Test a channel configuration before saving it."""
     if request.channel_type not in nc.CHANNEL_TYPES:
         raise HTTPException(status_code=422, detail=i18n.t("Unknown destination service: {0}. Select a service from the list.", request.channel_type))
-    ok, error = await asyncio.to_thread(
-        nc.send_to_config, request.channel_type, request.config,
-        "Test notification",
-        "This is a test notification from mailcow Logs Viewer. "
-        "If you can read this, the channel is working."
-    )
+    ok, error = await asyncio.to_thread(nc.send_to_config, request.channel_type, request.config, *_test_message())
     return {
         "success": ok,
         "logs": [

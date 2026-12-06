@@ -5,6 +5,7 @@ from typing import Iterable, List, NamedTuple, Optional
 
 from sqlalchemy import func
 
+from .. import i18n
 from ..config import settings
 from ..correlation import authenticated_submissions, submitting_mailbox
 from ..database import get_db_context
@@ -41,7 +42,7 @@ def _recently_alerted(db, alert_type: str, subject: str, cooldown_hours: int) ->
     return existing is not None
 
 
-def _record_and_notify(db, pending, alert_type, severity, subject, title, detail,
+def _record_and_notify(db, pending, alert_type, severity, subject, title, detail, notice,
                        metric_value=None, baseline_value=None, chart=None) -> None:
     alert = SecurityAlert(
         alert_type=alert_type,
@@ -56,7 +57,8 @@ def _record_and_notify(db, pending, alert_type, severity, subject, title, detail
     db.add(alert)
     db.commit()
 
-    pending.append((title, detail, severity, alert_type, subject, chart))
+    sent_title, what, advice = notice
+    pending.append((sent_title, f"{what}\n\n{advice}", severity, alert_type, subject, chart))
 
 
 CHART_HOURS = 24
@@ -187,9 +189,19 @@ def detect_volume_spikes(db, pending) -> int:
             "This can indicate a compromised mailbox sending spam. Review the "
             "mailbox's recent activity and consider resetting its password."
         )
+        with i18n.speaking(i18n.system_language()):
+            notice = (
+                i18n.t("Outbound volume spike: {0}", sender),
+                i18n.t("Mailbox {0} sent {1} messages in the last {2} minutes ({3}/hour), about {4}x its "
+                       "baseline of {5}/hour over the past {6} days.",
+                       sender, recent_count, window_minutes, round(recent_rate), ratio,
+                       round(baseline_rate, 1), settings.anomaly_baseline_days),
+                i18n.t("This can indicate a compromised mailbox sending spam. Review the "
+                       "mailbox's recent activity and consider resetting its password."),
+            )
         severity = "critical" if ratio >= settings.anomaly_volume_multiplier * 2 else "warning"
         chart = _alert_chart(db, "volume_spike", sender, now, window_minutes, usual_rate=baseline_rate)
-        _record_and_notify(db, pending, "volume_spike", severity, sender, title, detail,
+        _record_and_notify(db, pending, "volume_spike", severity, sender, title, detail, notice,
                            metric_value=float(recent_count), baseline_value=round(baseline_rate, 2),
                            chart=chart)
         alerts += 1
@@ -231,9 +243,17 @@ def detect_auth_failure_bursts(db, pending) -> int:
             "This can indicate a brute-force or credential-stuffing attack. "
             "Verify the account is secured and consider blocking the source IPs."
         )
+        with i18n.speaking(i18n.system_language()):
+            notice = (
+                i18n.t("Authentication failure burst: {0}", shown)[:255],
+                i18n.t("{0} authentication failures for '{1}' from {2} source IP(s) in the last {3} minutes.",
+                       count, username, distinct_ips, settings.anomaly_check_interval),
+                i18n.t("This can indicate a brute-force or credential-stuffing attack. "
+                       "Verify the account is secured and consider blocking the source IPs."),
+            )
         severity = "critical" if count >= settings.anomaly_auth_failure_threshold * 3 else "warning"
         chart = _alert_chart(db, "auth_failure_burst", username, now, settings.anomaly_check_interval)
-        _record_and_notify(db, pending, "auth_failure_burst", severity, username, title, detail,
+        _record_and_notify(db, pending, "auth_failure_burst", severity, username, title, detail, notice,
                            metric_value=float(count), baseline_value=float(settings.anomaly_auth_failure_threshold),
                            chart=chart)
         alerts += 1
@@ -243,23 +263,27 @@ def detect_auth_failure_bursts(db, pending) -> int:
 
 
 _ALERT_HEADINGS = {
-    "volume_spike": ("Unusual sending from {}", "Mailbox"),
-    "auth_failure_burst": ("Many failed sign-ins for {}", "Username"),
+    "volume_spike": (i18n.mark("Unusual sending from {0}"), i18n.mark("Mailbox")),
+    "auth_failure_burst": (i18n.mark("Many failed sign-ins for {0}"), i18n.mark("Username")),
 }
+_OTHER_ALERT_HEADING = (None, i18n.mark("Subject"))
 
 
 _CHART_UNITS = {
-    "volume_spike": "Messages sent per hour",
-    "auth_failure_burst": "Failed sign-ins per hour",
+    "volume_spike": i18n.mark("Messages sent per hour"),
+    "auth_failure_burst": i18n.mark("Failed sign-ins per hour"),
 }
+_OTHER_CHART_UNIT = i18n.mark("Per hour")
+
+_SEVERITY_LABELS = {"critical": i18n.mark("Critical"), "warning": i18n.mark("Warning")}
 
 
 def _usual_rate(rate: float) -> str:
     if rate <= 0:
-        return "none"
+        return i18n.t("none")
     if rate < 0.1:
-        return "under 0.1 an hour"
-    return f"{round(rate, 1):g} an hour" if rate < 10 else f"{round(rate)} an hour"
+        return i18n.t("under 0.1 an hour")
+    return i18n.t("{0} an hour", f"{round(rate, 1):g}" if rate < 10 else round(rate))
 
 
 def _chart_panel(chart: AlertChart, alert_type: str):
@@ -267,36 +291,36 @@ def _chart_panel(chart: AlertChart, alert_type: str):
     from .. import app_time
     hours = len(chart.highlight)
     recent = sum(chart.counts[i] for i in chart.highlight)
-    summary = f"{recent} in the last hour" if hours == 1 else f"{recent} in the last {hours} hours"
+    summary = i18n.tn(hours, "{0} in the last hour", "{0} in the last {1} hours", recent, hours)
     if chart.usual_rate is not None:
-        summary += f", usually {_usual_rate(chart.usual_rate)}"
-    caption = f"{_CHART_UNITS.get(alert_type, 'Per hour')}. {summary}."
+        summary = i18n.t("{0}, usually {1}", summary, _usual_rate(chart.usual_rate))
+    caption = f"{i18n.t(_CHART_UNITS.get(alert_type, _OTHER_CHART_UNIT))}. {summary}."
     start = chart.end - timedelta(hours=len(chart.counts))
     same_day = app_time.to_local(start).date() == app_time.to_local(chart.end).date()
     zone = app_time.zone_label(start) != app_time.zone_label(chart.end)
     start_label = e.format_time(start, zone=zone) if same_day else e.format_date(start, time=True, zone=zone)
-    return e.panel(f"Last {len(chart.counts)} hours", e.bar_chart(
+    return e.panel(i18n.t("Last {0} hours", len(chart.counts)), e.bar_chart(
         chart.counts, chart.highlight, start=start_label, end=e.format_time(chart.end), caption=caption))
 
 
-def _alert_email_html(title, detail, severity, alert_type, subject, chart: Optional[AlertChart] = None) -> str:
+def _alert_email_html(title, text, severity, alert_type, subject, chart: Optional[AlertChart] = None) -> str:
     from . import email_layout as e
-    heading, label = _ALERT_HEADINGS.get(alert_type, ("{}", "Subject"))
-    what, _, advice = detail.partition("\n\n")
-    blocks = [e.panel('Details', e.kv([
-        (label, subject),
-        ('Severity', e.tag(severity.capitalize(), 'fail' if severity == 'critical' else 'warn')),
+    heading, label = _ALERT_HEADINGS.get(alert_type, _OTHER_ALERT_HEADING)
+    what, _, advice = text.rpartition("\n\n")
+    blocks = [e.panel(i18n.t('Details'), e.kv([
+        (i18n.t(label), subject),
+        (i18n.t('Severity'), e.tag(i18n.t(_SEVERITY_LABELS[severity]), 'fail' if severity == 'critical' else 'warn')),
     ]))]
     if chart is not None and chart.counts:
         blocks.append(_chart_panel(chart, alert_type))
     if advice:
-        blocks.append(e.banner('warn', 'What to do', advice))
-    blocks.append(e.paragraph('The alert is also on the Dashboard.', muted=True))
+        blocks.append(e.banner('warn', i18n.t('What to do'), advice))
+    blocks.append(e.paragraph(i18n.t('The alert is also on the Dashboard.'), muted=True))
     return e.render(
-        title=heading.format(subject) if alert_type in _ALERT_HEADINGS else title,
-        topic='Security', tone='fail' if severity == 'critical' else 'warn',
+        title=i18n.t(heading, subject) if heading else title,
+        topic=i18n.t('Security'), tone='fail' if severity == 'critical' else 'warn',
         intro=what, blocks=blocks,
-        footer='Anomaly detection is on in Settings, Anomaly Detection.')
+        footer=i18n.t('Anomaly detection is on in Settings, Anomaly Detection.'))
 
 
 def run_anomaly_detection() -> dict:
@@ -311,11 +335,13 @@ def run_anomaly_detection() -> dict:
             bursts = detect_auth_failure_bursts(db, pending)
     # Outside finally, a detector crash drops the notifications of alerts already stored, and the cooldown blocks a retry.
     finally:
-        for title, detail, severity, alert_type, subject, chart in pending:
+        for title, text, severity, alert_type, subject, chart in pending:
             try:
                 from .notification_service import notify
-                notify(subject=f"[Security] {title}", text_content=detail,
-                       html_content=_alert_email_html(title, detail, severity, alert_type, subject, chart),
+                with i18n.speaking(i18n.system_language()):
+                    email_subject = i18n.t("[Security] {0}", title)
+                    html = _alert_email_html(title, text, severity, alert_type, subject, chart)
+                notify(subject=email_subject, text_content=text, html_content=html,
                        alert_type="security")
             except Exception as e:
                 logger.error(f"Failed to dispatch security alert notification: {e}")

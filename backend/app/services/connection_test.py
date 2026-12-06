@@ -72,16 +72,20 @@ def test_smtp_connection() -> Dict:
             return {"success": False, "logs": logs}
         recipient = ", ".join(recipients)
         logs.append(f"Sending test email to {recipient}...")
-        body = "This is a test email from mailcow Logs Viewer.\n\nIf you received this, SMTP is working correctly."
-        msg = build_message(sender, recipient, 'SMTP Test - mailcow Logs Viewer', body, e.render(
-            title='SMTP works', topic='Test', tone='ok',
-            intro='This is a test email. Alerts and the weekly summary can reach you.',
-            blocks=[e.panel('Sent through', e.kv([
-                ('Server', f"{settings.smtp_host}:{settings.smtp_port}"),
-                ('From', sender),
-                ('To', recipient),
-            ]))],
-            footer='The Test SMTP button sent this email.'))
+        with i18n.speaking(i18n.system_language()):
+            subject = i18n.t('SMTP Test - mailcow Logs Viewer')
+            body = "\n\n".join([i18n.t("This is a test email from mailcow Logs Viewer."),
+                                i18n.t("If you received this, SMTP is working correctly.")])
+            html = e.render(
+                title=i18n.t('SMTP works'), topic=i18n.t('Test'), tone='ok',
+                intro=i18n.t('This is a test email. Alerts and the weekly summary can reach you.'),
+                blocks=[e.panel(i18n.t('Sent through'), e.kv([
+                    (i18n.t('Server'), f"{settings.smtp_host}:{settings.smtp_port}"),
+                    (i18n.t('From'), sender),
+                    (i18n.t('To'), recipient),
+                ]))],
+                footer=i18n.t('The Test SMTP button sent this email.'))
+        msg = build_message(sender, recipient, subject, body, html)
         
         server.send_message(msg)
         logs.append("SMTP server accepted the test email")
