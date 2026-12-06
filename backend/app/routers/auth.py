@@ -540,7 +540,7 @@ def session_activity(request: Request):
 
 
 class LanguageChoice(BaseModel):
-    language: Optional[str] = Field(default=None, max_length=35)
+    language: Optional[str] = Field(..., max_length=35)
 
 
 LANGUAGE_COOKIE_SECONDS = 60 * 60 * 24 * 365

@@ -235,6 +235,15 @@ def test_a_language_that_is_not_offered_is_refused_and_nothing_is_saved(people, 
     assert _language_of(row["id"]) is None
 
 
+def test_a_body_without_the_language_is_refused_and_keeps_the_saved_choice(people, shell):
+    row = _local("operator")
+    alice = _sign_in("alice", PASSWORD)
+    assert _save(alice, "de").status_code == 200
+    for body in ({}, {"lang": None}):
+        assert alice.put("/api/auth/language", json=body).status_code == 422
+    assert _language_of(row["id"]) == "de"
+
+
 def test_a_user_deleted_before_the_save_ends_the_session_and_changes_no_other_row(people, shell):
     alice = _local("operator")
     bob = _local("viewer", "bob", OTHER_PASSWORD)
