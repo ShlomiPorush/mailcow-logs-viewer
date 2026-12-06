@@ -497,11 +497,9 @@ function getFullRoute() {
 }
 
 let routerReloading = false;
-function routerLeaveForReload() {
-    return uiConfirmLeave().then(ok => {
-        if (ok) routerReloading = true;
-        return ok;
-    });
+function routerReloadAfterSave() {
+    routerReloading = true;
+    uiUnsavedDrop();
 }
 
 function initRouter() {
@@ -592,7 +590,7 @@ function initRouter() {
         }
     });
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    i18n.menus(routerLeaveForReload);
+    i18n.menus({ leave: () => uiConfirmLeave(undefined, { keep: true }), saved: routerReloadAfterSave, server: true });
 
     console.log('Router initialized, initial route:', routeInfo);
     return routeInfo;

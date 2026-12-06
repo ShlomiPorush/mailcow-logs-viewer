@@ -24,6 +24,7 @@ const SETTINGS_LABEL_OVERRIDES = {
     app_logo_url: i18n.t('Logo URL'),
     log_level: i18n.t('Log level'),
     date_format: i18n.t('Date format'),
+    app_language: i18n.t('System language'),
     time_format: i18n.t('Time format'),
     debug: i18n.t('Debug mode'),
     max_search_results: i18n.t('Maximum search results'),
@@ -388,6 +389,7 @@ function showFeatureDisableConfirmModal(featureIds) {
 }
 
 var SETTINGS_FIELD_DESCRIPTIONS = {
+    app_language: i18n.t('The language of notifications, and of the app for anyone who has not chosen a language.'),
     mailcow_api_key: i18n.t('Needs read access to logs.'),
     mailcow_api_key_rw: i18n.t('Optional. Needed for actions that change mailcow.'),
     rspamd_password: i18n.t('Needed to view and edit Rspamd maps.'),
@@ -1354,6 +1356,7 @@ const SETTINGS_FIELD_OPTIONS = {
         { value: 'gotify', label: i18n.t('Gotify - /message?token=...') }
     ],
     log_level: ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'].map(level => ({ value: level, label: level })),
+    app_language: i18n.languages().map(({ code, name }) => ({ value: code, label: name })),
     date_format: [
         { value: 'browser', label: i18n.t('Browser') },
         { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY' },
@@ -1518,6 +1521,7 @@ var SETTINGS_EDIT_TABS = [
         id: 'application', label: i18n.t('Application'), description: i18n.t('Set the app appearance, time display, and search limits.'), groups: [
             { label: i18n.t('Appearance'), keys: ['app_port', 'app_title', 'app_logo_url'] },
             { label: i18n.t('Time'), keys: ['tz', 'date_format', 'time_format'] },
+            { label: i18n.t('Language'), keys: ['app_language'] },
             { label: i18n.t('Logging'), keys: ['log_level', 'debug'] },
             { label: i18n.t('Limits'), keys: ['max_search_results', 'csv_export_limit', 'scheduler_workers'] }
         ]
@@ -1946,10 +1950,13 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
             note + clearBtnHtml + '</div>';
     }
 
-    const fieldOptions = SETTINGS_FIELD_OPTIONS[key];
-    if (fieldOptions) {
+    const listedOptions = SETTINGS_FIELD_OPTIONS[key];
+    if (listedOptions) {
         let optionsHtml = '';
         const current = key === 'log_level' ? settingsLogLevel(displayVal) : String(displayVal);
+        const fieldOptions = key === 'app_language' && !listedOptions.some(opt => opt.value === current)
+            ? [{ value: current, label: i18n.t('{0} (not available, English is used)', current) }, ...listedOptions]
+            : listedOptions;
         fieldOptions.forEach(function(opt) {
             const selected = current === opt.value ? 'selected' : '';
             optionsHtml += '<option value="' + escapeHtml(opt.value) + '" ' + selected + '>' + escapeHtml(opt.label) + '</option>';
@@ -2183,6 +2190,7 @@ function renderSettings(content, data) {
         [i18n.th('Time zone'), escapeHtml(config.timezone || i18n.t('N/A'))],
         [i18n.th('Date format'), escapeHtml(config.date_format || 'browser')],
         [i18n.th('Time format'), escapeHtml(config.time_format || '24h')],
+        [i18n.th('System language'), escapeHtml(settingsLanguageName(config.app_language))],
         [i18n.th('Log level'), escapeHtml(settingsLogLevel(config.log_level))],
         [i18n.th('Excluded email addresses'), config.blacklist_enabled ? i18n.th('Enabled ({0} addresses)', i18n.markup(escapeHtml(String(config.blacklist_count)))) : i18n.th('Disabled')],
         [i18n.th('Background job workers'), `${escapeHtml(String(config.scheduler_workers || 4))}`],
@@ -3139,7 +3147,12 @@ async function validateCredential(name, toastNow) {
     return toast;
 }
 
-const SETTINGS_READ_AT_PAGE_LOAD = ['app_title', 'app_logo_url', 'basic_auth_enabled', 'oauth2_enabled', 'mailcow_url', 'tz', 'date_format', 'time_format'];
+const SETTINGS_READ_AT_PAGE_LOAD = ['app_title', 'app_logo_url', 'basic_auth_enabled', 'oauth2_enabled', 'mailcow_url', 'tz', 'date_format', 'time_format', 'app_language'];
+
+function settingsLanguageName(code) {
+    const found = i18n.languages().find(language => language.code === code);
+    return found ? found.name : i18n.t('{0} (not available, English is used)', code || 'en');
+}
 
 const SETTINGS_TOAST_AFTER_RELOAD = 'settingsToastAfterReload';
 

@@ -75,6 +75,7 @@ const NOT_ACTIONS = {
     'app.js testQuarantineRules': 'a dry run of the rules: POST /api/quarantine/rules/test is View on Quarantine',
     'spam_filter.js validateMapContent': 'checks a map: POST /api/rspamd/validate is View on Rspamd',
     'users.js usersCheckPassword': 'checks a new password and stores nothing: POST /api/users/password-check, for admins like the dialog',
+    'i18n.js i18nSaveLanguage': "saves the person's own interface language: PUT /api/auth/language, open to anyone signed in",
 };
 
 const ADMIN_PAGES = {

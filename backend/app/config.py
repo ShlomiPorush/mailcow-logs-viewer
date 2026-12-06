@@ -239,6 +239,10 @@ class Settings(BaseSettings):
         default="24h",
         description="How times are written: 24h, 12h or browser (see app_time.py)"
     )
+    app_language: str = Field(
+        default="en",
+        description="The system language: notifications and the interface for anyone without a language of their own (see i18n.py)"
+    )
     app_title: str = Field(default="mailcow Logs Viewer", description="Application title")
     app_logo_url: str = Field(default="", description="Application logo URL (optional)")
     disabled_features: str = Field(

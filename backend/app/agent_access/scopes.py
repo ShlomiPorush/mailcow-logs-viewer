@@ -211,7 +211,7 @@ EXCLUDED: Dict[Tuple[str, str], str] = {
         ("GET", "/api/auth/verify"), ("POST", "/api/auth/session"), ("GET", "/api/auth/provider-info"),
         ("GET", "/api/auth/login"), ("GET", "/api/auth/callback"), ("POST", "/api/auth/logout"),
         ("GET", "/api/auth/logout"), ("GET", "/api/auth/status"), ("POST", "/api/auth/activity"),
-        ("GET", "/api/auth/oauth2-test/{test_id}"))},
+        ("GET", "/api/auth/oauth2-test/{test_id}"), ("PUT", "/api/auth/language"))},
     ("GET", "/api/raw-logs/ws-token"): "issues a credential for the live log stream",
     ("PUT", "/api/settings"): _SETTINGS,
     ("POST", "/api/settings/purge-feature-data"): _SETTINGS,

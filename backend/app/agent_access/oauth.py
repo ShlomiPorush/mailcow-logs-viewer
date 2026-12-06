@@ -105,6 +105,11 @@ def client_redirect(uri: str, state: Optional[str], **params) -> RedirectRespons
     return RedirectResponse(with_params(uri, params), status_code=302, headers=_NO_STORE)
 
 
+def _page_language(request: Request) -> str:
+    from ..user_access import page_account
+    return i18n.page_language(request, *page_account(request))
+
+
 def _people_page(page: str, status_code: int) -> HTMLResponse:
     language = i18n.current_language()
     return HTMLResponse(i18n.render(stamp_asset_versions(page, "/app/frontend"), language, i18n.catalogs()),
@@ -112,7 +117,7 @@ def _people_page(page: str, status_code: int) -> HTMLResponse:
 
 
 def error_page(request: Request, title: str, message: str, status_code: int = 400) -> HTMLResponse:
-    i18n.use_language(i18n.page_language(request))
+    i18n.use_language(_page_language(request))
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(i18n.t("{0} - mailcow Logs Viewer", i18n.t(title)))}</title>
@@ -258,7 +263,7 @@ async def device_authorization(request: Request):
 
 
 def code_page(request: Request, message: Optional[str] = None, status_code: int = 200, value: str = "") -> HTMLResponse:
-    i18n.use_language(i18n.page_language(request))
+    i18n.use_language(_page_language(request))
     note = f'<p class="ui-banner ui-banner-fail" role="alert">{html.escape(i18n.t(message))}</p>' if message else ""
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">

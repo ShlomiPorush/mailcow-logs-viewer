@@ -124,32 +124,49 @@ const i18n = (() => {
         return offered.map(code => ({ code, name: languageName(code) || code }));
     }
 
-    function choose(code) {
-        document.cookie = `lang=${encodeURIComponent(code)}; path=/; max-age=${ONE_YEAR}; SameSite=Lax`;
+    function rememberInBrowser(code) {
+        document.cookie = code
+            ? `lang=${encodeURIComponent(code)}; path=/; max-age=${ONE_YEAR}; SameSite=Lax`
+            : 'lang=; path=/; max-age=0; SameSite=Lax';
+        return Promise.resolve(true);
     }
 
-    function menus(leave = () => Promise.resolve(true)) {
+    function menus({ leave = () => Promise.resolve(true), saved = () => {}, server = false } = {}) {
         if (!hasDocument) return;
         const offered = languages();
         if (offered.length < 2) return;
-        document.querySelectorAll('select[data-lang-menu]').forEach(select => {
-            select.replaceChildren(...offered.map(({ code, name }) => {
+        const automatic = root.dataset.languageAutomatic;
+        const entries = automatic
+            ? [{ code: '', name: i18n.t('Automatic ({0})', languageName(automatic) || automatic) }, ...offered]
+            : offered;
+        const savedCode = root.dataset.languageSaved;
+        const current = !automatic ? lang : offered.some(({ code }) => code === savedCode) ? savedCode : '';
+        const selects = [...document.querySelectorAll('select[data-lang-menu]')];
+        const save = server ? i18nSaveLanguage : rememberInBrowser;
+        selects.forEach(select => {
+            select.replaceChildren(...entries.map(({ code, name }) => {
                 const option = document.createElement('option');
                 option.value = code;
-                option.lang = code;
+                if (code) option.lang = code;
                 option.textContent = name;
                 return option;
             }));
-            select.value = lang;
+            select.value = current;
             select.addEventListener('change', () => {
                 const code = select.value;
+                const restore = () => selects.forEach(other => { other.value = current; other.disabled = false; });
                 Promise.resolve(leave()).then(ok => {
-                    if (!ok) {
-                        select.value = lang;
-                        return;
-                    }
-                    choose(code);
-                    window.location.reload();
+                    if (!ok) return restore();
+                    selects.forEach(other => { other.disabled = true; });
+                    return save(code).then(done => {
+                        if (!done) {
+                            restore();
+                            if (typeof showToast === 'function') showToast(i18n.t('The language change was not confirmed. Try again.'), 'error');
+                            return;
+                        }
+                        saved();
+                        window.location.reload();
+                    });
                 });
             });
             (select.closest('[data-lang-field]') || select).classList.remove('hidden');
@@ -164,9 +181,19 @@ const i18n = (() => {
         tn,
         page,
         menus,
+        languages,
         markup: html => new Markup(html),
         mark: text => text,
     };
 })();
+
+function i18nSaveLanguage(code) {
+    return fetch('/api/auth/language', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-UI-Language': i18n.lang },
+        body: JSON.stringify({ language: code || null }),
+    }).then(response => response.ok, () => false);
+}
 
 if (typeof document !== 'undefined' && document && document.body && typeof document.createTreeWalker === 'function') i18n.page();

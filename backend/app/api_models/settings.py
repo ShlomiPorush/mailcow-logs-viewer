@@ -65,6 +65,7 @@ class InfoConfiguration(Fixed):
     timezone: str = Field(description="The zone in use")
     date_format: str
     time_format: str
+    app_language: str = Field(description="The system language code")
     app_title: str
     log_level: str
     blacklist_enabled: bool = Field(description="BLACKLIST_EMAILS has addresses")

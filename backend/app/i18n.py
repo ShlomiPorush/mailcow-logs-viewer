@@ -2,6 +2,7 @@ import json
 import logging
 import re
 from collections import Counter
+from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import cache
 from pathlib import Path
@@ -22,6 +23,7 @@ _RANGE = re.compile(r"[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*")
 _WEIGHT = re.compile(r"q=(0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)")
 _HTML_TAG = '<html lang="en"'
 _PLACEHOLDER = re.compile(r"\{[A-Za-z0-9_]+\}")
+_LINE_BREAKS = frozenset("\n\r\x0b\x0c\x1c\x1d\x1e\x85  ")
 
 
 def _valid_value(value) -> bool:
@@ -37,6 +39,17 @@ def _valid_value(value) -> bool:
 
 def _placeholders(text: str) -> Counter:
     return Counter(_PLACEHOLDER.findall(text))
+
+
+def _sendable(value) -> bool:
+    for form in [value] if isinstance(value, str) else value.values():
+        if any(ch in _LINE_BREAKS for ch in form):
+            return False
+        try:
+            form.encode("utf-8")
+        except UnicodeEncodeError:
+            return False
+    return True
 
 
 def _keeps_placeholders(key: str, value) -> bool:
@@ -69,6 +82,13 @@ def load_catalogs(directory: Path) -> dict[str, dict]:
                 "Translation %s: %d texts are shown in English because their {...} placeholders differ from the English text",
                 path.name, len(catalog) - len(kept),
             )
+        sendable = {key: value for key, value in kept.items() if _sendable(value)}
+        if len(sendable) < len(kept):
+            logger.warning(
+                "Translation %s: %d texts are shown in English because they contain a line break or a character that cannot be sent",
+                path.name, len(kept) - len(sendable),
+            )
+        kept = sendable
         catalogs[code] = kept
     return catalogs
 
@@ -87,22 +107,15 @@ def offered(available: dict[str, dict]) -> list[str]:
     return [DEFAULT_LANGUAGE, *sorted(available)]
 
 
-def _ranges(accept_language: str) -> list[str]:
-    weighted = []
-    for position, entry in enumerate(accept_language.split(",")):
-        parts = [part.strip() for part in entry.split(";")]
-        tag = parts[0]
-        if not _RANGE.fullmatch(tag):
-            continue
-        weight = 1.0
-        if len(parts) > 1:
-            match = _WEIGHT.fullmatch(parts[1].replace(" ", ""))
-            if len(parts) > 2 or not match:
-                continue
-            weight = float(match.group(1))
-        if weight > 0:
-            weighted.append((-weight, position, tag))
-    return [tag for _, _, tag in sorted(weighted)]
+def _primary_tag(accept_language: str) -> Optional[str]:
+    parts = [part.strip() for part in accept_language.split(",")[0].split(";")]
+    if not _RANGE.fullmatch(parts[0]) or len(parts) > 2:
+        return None
+    if len(parts) == 2:
+        match = _WEIGHT.fullmatch(parts[1].replace(" ", ""))
+        if not match or float(match.group(1)) == 0:
+            return None
+    return parts[0]
 
 
 def _lookup(tag: str, codes: dict[str, str]) -> Optional[str]:
@@ -117,21 +130,19 @@ def _lookup(tag: str, codes: dict[str, str]) -> Optional[str]:
     return None
 
 
-def choose_language(cookie: Optional[str], accept_language: Optional[str], available: dict[str, dict]) -> str:
+def choose_language(saved: list, accept_language: Optional[str], available: dict[str, dict], system: str) -> str:
     languages = offered(available)
-    chosen = next((code for code in languages if code == cookie), None)
+    chosen = next((code for code in saved if code in languages), None)
     if chosen:
         return chosen
-    codes = {code.lower(): code for code in languages}
-    for tag in _ranges(accept_language or ""):
-        found = _lookup(tag, codes)
-        if found:
-            return found
-    return DEFAULT_LANGUAGE
+    tag = _primary_tag(accept_language or "")
+    found = _lookup(tag, {code.lower(): code for code in languages}) if tag else None
+    return found or system
 
 
-def render(html: str, language: str, available: dict[str, dict]) -> str:
-    html = html.replace(_HTML_TAG, f'<html lang="{language}" data-languages="{" ".join(offered(available))}"', 1)
+def render(html: str, language: str, available: dict[str, dict], menu: Optional[tuple] = None) -> str:
+    choice = f' data-language-saved="{menu[0] or ""}" data-language-automatic="{menu[1]}"' if menu else ""
+    html = html.replace(_HTML_TAG, f'<html lang="{language}" data-languages="{" ".join(offered(available))}"{choice}', 1)
     if language == DEFAULT_LANGUAGE:
         return html
     data = json.dumps(available[language]).replace("<", "\\u003c")
@@ -152,8 +163,32 @@ def use_language(language: str) -> None:
     _language.set(language)
 
 
-def page_language(request) -> str:
-    return choose_language(request.cookies.get("lang"), request.headers.get("accept-language"), catalogs())
+def system_language() -> str:
+    from .config import settings
+    return settings.app_language if settings.app_language in offered(catalogs()) else DEFAULT_LANGUAGE
+
+
+def page_choice(request, account: Optional[str] = None, has_account: bool = False) -> tuple[str, tuple]:
+    available = catalogs()
+    cookie = request.cookies.get("lang")
+    accept = request.headers.get("accept-language")
+    saved = account if has_account else cookie
+    saved = saved if saved in offered(available) else None
+    automatic = choose_language([] if not has_account else [cookie], accept, available, system_language())
+    return saved or automatic, (saved, automatic)
+
+
+def page_language(request, account: Optional[str] = None, has_account: bool = False) -> str:
+    return page_choice(request, account, has_account)[0]
+
+
+@contextmanager
+def speaking(language: str):
+    token = _language.set(language)
+    try:
+        yield
+    finally:
+        _language.reset(token)
 
 
 def _fill(message: str, values: tuple) -> str:
