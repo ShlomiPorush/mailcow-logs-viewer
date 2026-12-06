@@ -149,3 +149,32 @@ def test_pages_vary_by_language(pages, monkeypatch, path):
 
     pages.cookies.set("lang", "en")
     assert '<html lang="en"' in pages.get(path, headers={"Accept-Language": "de"}).text
+
+
+def test_a_text_with_a_line_break_or_an_unsendable_character_shows_in_english(tmp_path, caplog):
+    write(tmp_path, "de.json", r'{"Close": "Schlie\u00dfen", "Save": "Spei\nchern", "Open": "\u00d6ff\u2028nen", '
+                               r'"Sent {0}": "Gesendet {0} \ud800", "{0} day|{0} days": {"one": "{0} Tag", "other": "{0}\rTage"}}')
+    assert i18n.load_catalogs(tmp_path)["de"] == {"Close": "Schließen"}
+    assert "4 texts are shown in English because they contain a line break" in caplog.text
+
+
+def test_speaking_sets_the_language_and_restores_it_after_nesting_and_errors(monkeypatch):
+    monkeypatch.setattr(i18n, "_catalogs", {"de": {"Close": "Schließen"}, "fr": {"Close": "Fermer"}})
+    i18n.use_language("fr")
+    with i18n.speaking("de"):
+        assert i18n.t("Close") == "Schließen"
+        with pytest.raises(RuntimeError):
+            with i18n.speaking("en"):
+                assert i18n.t("Close") == "Close"
+                raise RuntimeError
+        assert i18n.current_language() == "de"
+    assert i18n.current_language() == "fr"
+    i18n.use_language("en")
+
+
+def test_the_system_language_falls_back_to_english_when_it_is_not_offered(monkeypatch):
+    monkeypatch.setattr(i18n, "_catalogs", {"de": {"Close": "Schließen"}})
+    monkeypatch.setattr(settings._inner, "app_language", "de")
+    assert i18n.system_language() == "de"
+    monkeypatch.setattr(settings._inner, "app_language", "ru")
+    assert i18n.system_language() == "en"
