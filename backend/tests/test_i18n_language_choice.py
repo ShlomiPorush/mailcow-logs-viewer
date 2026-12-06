@@ -408,4 +408,4 @@ def test_0036_after_the_start_created_the_table_from_the_new_model_changes_nothi
 
 
 def test_a_script_and_region_tag_finds_the_script_catalog():
-    assert i18n.choose_language([], "zh-Hant-TW, en;q=0.5", {"zh-Hant": {}, "de": {}}, "en") == "zh-Hant"
+    assert i18n.choose_language(None, "zh-Hant-TW, en;q=0.5", {"zh-Hant": {}, "de": {}}, "en") == "zh-Hant"

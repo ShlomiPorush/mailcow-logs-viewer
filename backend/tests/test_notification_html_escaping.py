@@ -37,7 +37,7 @@ def test_weekly_summary_escapes_report_values(monkeypatch):
                                      'results': [{'name': f'RBL {PAYLOAD}', 'listed': True}]}]},
             'top_failures': [{'username': f'user{PAYLOAD}@example.com', 'combined_failed': 1,
                               'combined_failure_rate': 5, 'combined_received': 1, 'combined_sent': 2}],
-            'dns_issues': [{'domain': f'example{PAYLOAD}.com', 'issues': [f'SPF: {PAYLOAD}']}],
+            'dns_issues': [{'domain': f'example{PAYLOAD}.com', 'issues': [('SPF', PAYLOAD)]}],
             'queue': {'count': 0},
             'quarantine': {'count': 0},
         }

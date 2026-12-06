@@ -130,11 +130,10 @@ def _lookup(tag: str, codes: dict[str, str]) -> Optional[str]:
     return None
 
 
-def choose_language(saved: list, accept_language: Optional[str], available: dict[str, dict], system: str) -> str:
+def choose_language(saved: Optional[str], accept_language: Optional[str], available: dict[str, dict], system: str) -> str:
     languages = offered(available)
-    chosen = next((code for code in saved if code in languages), None)
-    if chosen:
-        return chosen
+    if saved in languages:
+        return saved
     tag = _primary_tag(accept_language or "")
     found = _lookup(tag, {code.lower(): code for code in languages}) if tag else None
     return found or system
@@ -174,7 +173,7 @@ def page_choice(request, account: Optional[str] = None, has_account: bool = Fals
     accept = request.headers.get("accept-language")
     saved = account if has_account else cookie
     saved = saved if saved in offered(available) else None
-    automatic = choose_language([] if not has_account else [cookie], accept, available, system_language())
+    automatic = choose_language(cookie if has_account else None, accept, available, system_language())
     return saved or automatic, (saved, automatic)
 
 

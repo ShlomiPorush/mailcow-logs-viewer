@@ -47,32 +47,30 @@ def test_no_catalog_folder_means_english_only(tmp_path):
     assert i18n.load_catalogs(tmp_path / "missing") == {}
 
 
-@pytest.mark.parametrize("account,cookie,header,expected", [
-    (None, None, None, "fr"),
-    (None, None, "de-CH,de;q=0.9,en;q=0.8", "de"),
-    (None, None, "fr-FR, de;q=0.5", "fr"),
-    (None, None, "he, de;q=0.5", "fr"),
-    (None, None, "en-US,en;q=0.9,de;q=0.8", "en"),
-    (None, None, "pt;q=0.5, de;q=1", "fr"),
-    (None, None, "de;q=0, pt-BR", "fr"),
-    (None, None, "pt", "fr"),
-    (None, None, "PT-br", "pt-BR"),
-    (None, None, "de;q=2", "fr"),
-    (None, None, "de;q=abc", "fr"),
-    (None, None, ";;,,de-;q=1,*", "fr"),
-    (None, None, "*", "fr"),
-    (None, None, "zh-x-private, de", "fr"),
-    (None, None, "de-x-private", "de"),
-    (None, "en", "de", "en"),
-    (None, "ru", "de", "de"),
-    (None, "<script>", "de", "de"),
-    ("de", "en", "en", "de"),
-    ("ru", "pt-BR", "de", "pt-BR"),
-    ("ru", None, None, "fr"),
+@pytest.mark.parametrize("saved,header,expected", [
+    (None, None, "fr"),
+    (None, "de-CH,de;q=0.9,en;q=0.8", "de"),
+    (None, "fr-FR, de;q=0.5", "fr"),
+    (None, "he, de;q=0.5", "fr"),
+    (None, "en-US,en;q=0.9,de;q=0.8", "en"),
+    (None, "pt;q=0.5, de;q=1", "fr"),
+    (None, "de;q=0, pt-BR", "fr"),
+    (None, "pt", "fr"),
+    (None, "PT-br", "pt-BR"),
+    (None, "de;q=2", "fr"),
+    (None, "de;q=abc", "fr"),
+    (None, ";;,,de-;q=1,*", "fr"),
+    (None, "*", "fr"),
+    (None, "zh-x-private, de", "fr"),
+    (None, "de-x-private", "de"),
+    ("en", "de", "en"),
+    ("ru", "de", "de"),
+    ("<script>", "de", "de"),
+    ("ru", None, "fr"),
 ])
-def test_the_saved_choice_wins_then_the_browser_primary_language_then_the_system_language(account, cookie, header, expected):
+def test_the_saved_choice_wins_then_the_browser_primary_language_then_the_system_language(saved, header, expected):
     available = {"de": {}, "fr": {}, "pt-BR": {}}
-    assert i18n.choose_language([account, cookie], header, available, "fr") == expected
+    assert i18n.choose_language(saved, header, available, "fr") == expected
 
 
 def test_english_pages_list_the_languages_without_a_catalog():

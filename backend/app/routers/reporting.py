@@ -169,8 +169,6 @@ def _status_word(status) -> str:
 
 
 def _issue_line(issue) -> str:
-    if isinstance(issue, str):
-        return issue
     label, message = issue
     return f"{label}: {message}" if message else i18n.t('{0}: Invalid', label)
 
