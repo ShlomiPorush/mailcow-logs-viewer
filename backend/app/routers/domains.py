@@ -661,7 +661,6 @@ def parse_dkim_parameters(dkim_record: str) -> Dict[str, Any]:
         issues.append({
             'level': 'error',
             'message': stored_texts.text('dkim.revoked'),
-            'description': stored_texts.text('dkim.revoked_detail')
         })
     
     if 't' in params:
@@ -676,7 +675,6 @@ def parse_dkim_parameters(dkim_record: str) -> Dict[str, Any]:
             info.append({
                 'level': 'info',
                 'message': stored_texts.text('dkim.strict_subdomain'),
-                'description': stored_texts.text('dkim.strict_subdomain_detail')
             })
     
     if 'h' in params:
@@ -685,7 +683,6 @@ def parse_dkim_parameters(dkim_record: str) -> Dict[str, Any]:
             issues.append({
                 'level': 'warning',
                 'message': stored_texts.text('dkim.sha1'),
-                'description': stored_texts.text('dkim.sha1_detail')
             })
     
     if 'k' in params:
@@ -694,7 +691,6 @@ def parse_dkim_parameters(dkim_record: str) -> Dict[str, Any]:
             issues.append({
                 'level': 'warning',
                 'message': stored_texts.text('dkim.unknown_key_type', key_type),
-                'description': stored_texts.text('dkim.unknown_key_type_detail')
             })
     
     return {

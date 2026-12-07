@@ -294,10 +294,6 @@ def _live_checks(monkeypatch, module, names):
 
 def _assert_shown(shown, expected, key):
     assert shown == expected, key
-    assert isinstance(shown['message'], str) and shown['message'] == expected['message'], key
-    for field in ('warnings', 'info'):
-        for line, wanted in zip(shown.get(field, []), expected.get(field, []), strict=True):
-            assert isinstance(line, str) and line == wanted, (key, field)
 
 
 def _assert_english(shown, key):

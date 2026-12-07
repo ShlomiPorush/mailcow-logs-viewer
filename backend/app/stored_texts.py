@@ -43,18 +43,12 @@ TEXTS: dict[str, Any] = {
     "spf.no_txt": i18n.mark("No TXT records found"),
     "spf.failed": i18n.mark("Failed to check SPF. Check the application logs."),
     "dkim.revoked": i18n.mark("DKIM key is revoked (p= is empty)"),
-    "dkim.revoked_detail": i18n.mark("This DKIM record has been intentionally disabled"),
     "dkim.testing": i18n.mark("DKIM is in TESTING mode (t=y)"),
     "dkim.testing_detail": i18n.mark(
         "Emails will pass validation even with invalid signatures. Remove t=y for production!"),
     "dkim.strict_subdomain": i18n.mark("DKIM uses strict subdomain mode (t=s)"),
-    "dkim.strict_subdomain_detail": i18n.mark(
-        "Signatures with this key must use the same domain in i= as in d=, not a subdomain of it (RFC 6376). "
-        "This is the recommended setting"),
     "dkim.sha1": i18n.mark("DKIM uses SHA1 hash algorithm (h=sha1)"),
-    "dkim.sha1_detail": i18n.mark("SHA1 is deprecated and insecure. Upgrade to SHA256 (h=sha256)"),
     "dkim.unknown_key_type": i18n.mark("Unknown key type: {0}"),
-    "dkim.unknown_key_type_detail": i18n.mark("Expected rsa or ed25519"),
     "dkim.key_mismatch": i18n.mark("Public key (p=) does not match the key in mailcow"),
     "dkim.bad_version": i18n.mark("Unsupported version (v={0})"),
     "dkim.key_type_mismatch": i18n.mark("Key type k={0} does not match mailcow (k={1})"),

@@ -106,14 +106,6 @@ async def test_revoked_key_is_still_reported(monkeypatch):
     assert result['status'] == 'error'
 
 
-def test_strict_flag_text_follows_rfc_6376():
-    info = [{key: stored_texts.render(value) for key, value in item.items()}
-            for item in domains.parse_dkim_parameters(MAILCOW_RECORD)['info']]
-    (strict,) = [i for i in info if 't=s' in i['message']]
-    assert 'i=' in strict['description'] and 'd=' in strict['description']
-    assert 'Only the main domain can send' not in strict['description']
-
-
 @pytest.mark.asyncio
 async def test_warnings_are_plain_words(monkeypatch):
     mismatch = await _check(monkeypatch, f'v=DKIM1;k=rsa;t=s;s=email;p={OTHER_KEY}')
