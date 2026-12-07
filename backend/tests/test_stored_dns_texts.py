@@ -151,10 +151,63 @@ GERMAN = {
     'DKIM record mismatch': 'DE:DKIM passt nicht',
     'DNSSEC signed and validated': 'DE:DNSSEC geprueft',
     'DNSSEC validation fails - resolvers that check signatures cannot resolve this domain': 'DE:DNSSEC kaputt',
+    **{stored_texts.TEXTS[code]: 'DE:' + stored_texts.TEXTS[code] for code in (
+        'spf.ip_missing', 'dmarc_history.stale', 'dkim.error', 'dkim.key_mismatch', 'dkim.tag_differs',
+        'dkim.strict_subdomain', 'dmarc.not_found', 'dmarc.add_record', 'dnssec.not_enabled', 'dnssec.enable_hint',
+        'tlsa.unvalidated', 'tlsa.not_validated', 'tlsa.unvalidated_mx', 'tlsa.unvalidated_address',
+        'tlsa.cert_match', 'mta_sts.enforced', 'mta_sts.mode', 'mta_sts.max_age', 'mta_sts.policy_mx',
+        'tls_rpt.configured', 'tls_rpt.unsupported_uri')},
 }
 GERMAN_SPF = 'DE:Server-IPs 203.0.113.1, 203.0.113.2 nicht erlaubt'
 ISSUES = ['SPF: Server IPs 203.0.113.1, 203.0.113.2 are NOT authorized in SPF record',
           'DKIM: DKIM record mismatch', 'DMARC: DMARC record not found']
+GERMAN_ISSUES = [f'SPF: {GERMAN_SPF}', 'DKIM: DE:DKIM passt nicht', 'DMARC: DE:DMARC record not found']
+
+GERMAN_CHECKS = {
+    'spf': {
+        **NEW_CHECKS['spf'],
+        'message': GERMAN_SPF,
+        'warnings': ['DE:Mail server IP not found in SPF record',
+                     'DE:DMARC history source: newest report for this domain is 12 days old '
+                     '- data may not reflect current sending activity'],
+    },
+    'dkim': {
+        **NEW_CHECKS['dkim'],
+        'message': 'DE:DKIM passt nicht',
+        'warnings': ['DE:Error: DE:Public key (p=) does not match the key in mailcow',
+                     'DE:t=y differs from mailcow (t=s)'],
+        'info': ['DE:DKIM uses strict subdomain mode (t=s)'],
+    },
+    'dmarc': {
+        **NEW_CHECKS['dmarc'],
+        'message': 'DE:DMARC record not found',
+        'warnings': ['DE:Add a DMARC record with at least "quarantine" policy'],
+    },
+    'dnssec': {
+        **NEW_CHECKS['dnssec'],
+        'message': 'DE:DNSSEC not enabled for this domain',
+        'info': ['DE:DNSSEC protects your DNS records from spoofing and is required for DANE. '
+                 'Enable it at your DNS provider, then publish the DS record at your registrar.'],
+    },
+    'tlsa': {
+        **NEW_CHECKS['tlsa'],
+        'message': 'DE:TLSA records are published but not DNSSEC validated - senders ignore them, '
+                   'so DANE is not active',
+        'warnings': [f'DE:Not DNSSEC validated: DE:MX records of example.test, DE:address of {MX}'],
+        'info': [f'DE:{MX}: certificate matches the TLSA record'],
+    },
+    'mta_sts': {
+        **NEW_CHECKS['mta_sts'],
+        'message': 'DE:MTA-STS enforced',
+        'info': ['DE:Mode: enforce', 'DE:Max age: 604800 seconds', f'DE:Policy MX: {MX}'],
+    },
+    'tls_rpt': {
+        **NEW_CHECKS['tls_rpt'],
+        'message': 'DE:TLS-RPT configured',
+        'warnings': ['DE:Senders only deliver to mailto: and https: addresses, not ftp://example.test'],
+    },
+}
+GERMAN_HEADER = {i18n.UI_LANGUAGE_HEADER: 'de'}
 
 
 @pytest.fixture
@@ -239,12 +292,20 @@ def _live_checks(monkeypatch, module, names):
         monkeypatch.setattr(module, name, check)
 
 
-def _assert_english(shown, key):
-    assert shown == OLD_CHECKS[key], key
-    assert isinstance(shown['message'], str) and shown['message'] == OLD_CHECKS[key]['message'], key
+def _assert_shown(shown, expected, key):
+    assert shown == expected, key
+    assert isinstance(shown['message'], str) and shown['message'] == expected['message'], key
     for field in ('warnings', 'info'):
-        for line, english in zip(shown.get(field, []), OLD_CHECKS[key].get(field, []), strict=True):
-            assert isinstance(line, str) and line == english, (key, field)
+        for line, wanted in zip(shown.get(field, []), expected.get(field, []), strict=True):
+            assert isinstance(line, str) and line == wanted, (key, field)
+
+
+def _assert_english(shown, key):
+    _assert_shown(shown, OLD_CHECKS[key], key)
+
+
+def _assert_german(shown, key):
+    _assert_shown(shown, GERMAN_CHECKS[key], key)
 
 
 def _source_files():
@@ -376,16 +437,15 @@ def test_the_domain_list_shows_old_and_new_rows_the_same(client):
 
 
 def test_the_domain_list_translates_only_new_rows(client):
-    response = client.get('/api/domains/all', headers={i18n.UI_LANGUAGE_HEADER: 'de'})
+    response = client.get('/api/domains/all', headers=GERMAN_HEADER)
     assert response.status_code == 200, response.text
     shown = _by_name(response.json())
-    for name in (NEW_DOMAIN, NEW_ALIAS):
-        assert shown[name]['dns_checks']['spf']['message'] == GERMAN_SPF
-        assert shown[name]['dns_checks']['dkim']['message'] == 'DE:DKIM passt nicht'
-        assert shown[name]['dns_checks']['dmarc']['message'] == 'DMARC record not found'
-    for name in (OLD_DOMAIN, OLD_ALIAS):
-        assert shown[name]['dns_checks']['spf']['message'] == OLD_CHECKS['spf']['message']
-        assert shown[name]['dns_checks']['dkim']['message'] == 'DKIM record mismatch'
+    for key in GERMAN_CHECKS:
+        for name in (NEW_DOMAIN, NEW_ALIAS):
+            _assert_german(shown[name]['dns_checks'][key], key)
+        for name in (OLD_DOMAIN, OLD_ALIAS):
+            _assert_english(shown[name]['dns_checks'][key], key)
+    assert shown[LEGACY_DOMAIN]['dns_checks']['spf']['message'] == 'Failed to check SPF. Check the application logs.'
 
 
 def test_the_cached_domain_overview_is_the_same_for_old_and_new_rows(client, monkeypatch):
@@ -403,10 +463,12 @@ def test_the_cached_domain_overview_is_the_same_for_old_and_new_rows(client, mon
     _assert_english(new_body['dmarc_record'], 'dmarc')
     _assert_english(new_body['tls_rpt_record'], 'tls_rpt')
 
-    german = client.get(f'/api/dmarc/domains/{NEW_DOMAIN}/overview',
-                        headers={i18n.UI_LANGUAGE_HEADER: 'de'}).json()
-    assert german['dmarc_record']['message'] == 'DMARC record not found'
-    assert german['tls_rpt_record'] == OLD_CHECKS['tls_rpt']
+    german = client.get(f'/api/dmarc/domains/{NEW_DOMAIN}/overview', headers=GERMAN_HEADER).json()
+    _assert_german(german['dmarc_record'], 'dmarc')
+    _assert_german(german['tls_rpt_record'], 'tls_rpt')
+    legacy = client.get(f'/api/dmarc/domains/{OLD_DOMAIN}/overview', headers=GERMAN_HEADER).json()
+    _assert_english(legacy['dmarc_record'], 'dmarc')
+    _assert_english(legacy['tls_rpt_record'], 'tls_rpt')
 
 
 def test_the_cached_tls_rpt_record_is_the_same_for_old_and_new_rows(client, monkeypatch):
@@ -420,29 +482,36 @@ def test_the_cached_tls_rpt_record_is_the_same_for_old_and_new_rows(client, monk
     assert new == {'domain': NEW_DOMAIN, 'tls_rpt_record': OLD_CHECKS['tls_rpt']}
     _assert_english(new['tls_rpt_record'], 'tls_rpt')
 
+    german = client.get(f'/api/dmarc/domains/{NEW_DOMAIN}/tls-rpt-record', headers=GERMAN_HEADER).json()
+    legacy = client.get(f'/api/dmarc/domains/{OLD_DOMAIN}/tls-rpt-record', headers=GERMAN_HEADER).json()
+    _assert_german(german['tls_rpt_record'], 'tls_rpt')
+    _assert_english(legacy['tls_rpt_record'], 'tls_rpt')
 
-def test_live_checks_are_shown_in_english(client, monkeypatch):
+
+def test_live_checks_are_shown_in_the_reader_language(client, monkeypatch):
     _live_checks(monkeypatch, domains, ['check_spf_record', 'check_dkim_record', 'check_dmarc_record',
                                         'check_dnssec_record', 'check_tlsa_record', 'check_mta_sts_record',
                                         'check_tls_rpt_record'])
     _live_checks(monkeypatch, dmarc_router, ['check_dmarc_record', 'check_tls_rpt_record'])
 
-    response = client.post(f'/api/domains/{LIVE_DOMAIN}/check-dns')
-    assert response.status_code == 200, response.text
-    data = response.json()['data']
-    assert data['domain'] == LIVE_DOMAIN and isinstance(data['checked_at'], str)
-    for key in OLD_CHECKS:
-        _assert_english(data[key], key)
+    for headers, assert_shown in (({}, _assert_english), (GERMAN_HEADER, _assert_german)):
+        response = client.post(f'/api/domains/{LIVE_DOMAIN}/check-dns', headers=headers)
+        assert response.status_code == 200, response.text
+        data = response.json()['data']
+        assert data['domain'] == LIVE_DOMAIN and isinstance(data['checked_at'], str)
+        for key in OLD_CHECKS:
+            assert_shown(data[key], key)
 
     for name in (LIVE_DOMAIN, f'unchecked.{ZONE}'):
         with database.get_db_context() as db:
             db.query(DomainDNSCheck).filter(DomainDNSCheck.domain_name == name).delete(synchronize_session=False)
             db.commit()
-        overview = client.get(f'/api/dmarc/domains/{name}/overview').json()
-        _assert_english(overview['dmarc_record'], 'dmarc')
-        _assert_english(overview['tls_rpt_record'], 'tls_rpt')
-        record = client.get(f'/api/dmarc/domains/{name}/tls-rpt-record').json()
-        _assert_english(record['tls_rpt_record'], 'tls_rpt')
+        for headers, assert_shown in (({}, _assert_english), (GERMAN_HEADER, _assert_german)):
+            overview = client.get(f'/api/dmarc/domains/{name}/overview', headers=headers).json()
+            assert_shown(overview['dmarc_record'], 'dmarc')
+            assert_shown(overview['tls_rpt_record'], 'tls_rpt')
+            record = client.get(f'/api/dmarc/domains/{name}/tls-rpt-record', headers=headers).json()
+            assert_shown(record['tls_rpt_record'], 'tls_rpt')
 
 
 def test_a_cached_row_with_empty_columns_falls_back_to_live_checks(client, monkeypatch):
@@ -460,6 +529,13 @@ def test_the_summary_api_lists_the_same_dns_issues_for_old_and_new_rows(client, 
         {'domain': NEW_DOMAIN, 'issues': ISSUES},
         {'domain': LEGACY_DOMAIN, 'issues': ['SPF: Failed to check SPF. Check the application logs.']},
     ]
+    german = client.get('/api/system/summary', headers=GERMAN_HEADER)
+    assert german.status_code == 200, german.text
+    assert german.json()['dns_issues'] == [
+        {'domain': OLD_DOMAIN, 'issues': ISSUES},
+        {'domain': NEW_DOMAIN, 'issues': GERMAN_ISSUES},
+        {'domain': LEGACY_DOMAIN, 'issues': ['SPF: Failed to check SPF. Check the application logs.']},
+    ]
 
 
 def test_the_weekly_summary_writes_new_rows_in_the_system_language(summary_sources, monkeypatch):
@@ -470,7 +546,7 @@ def test_the_weekly_summary_writes_new_rows_in_the_system_language(summary_sourc
         _, body, html = reporting.build_summary_email(data, now=NOW)
         assert i18n.current_language() == i18n.DEFAULT_LANGUAGE
     lines = body.split('\n')
-    assert f'  {NEW_DOMAIN}: SPF: {GERMAN_SPF}; DKIM: DE:DKIM passt nicht; DMARC: DMARC record not found' in lines
+    assert f'  {NEW_DOMAIN}: ' + '; '.join(GERMAN_ISSUES) in lines
     assert f'  {OLD_DOMAIN}: ' + '; '.join(ISSUES) in lines
     assert GERMAN_SPF in html and 'DE:DKIM passt nicht' in html
 
