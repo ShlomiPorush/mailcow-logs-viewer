@@ -21,7 +21,7 @@ from app.utils import format_datetime_for_api
 from app.config import settings
 from app.mailcow_api import mailcow_api
 from app.services.dmarc_parser import is_valid_domain_name
-from .. import i18n
+from .. import i18n, stored_texts
 from ..utils import internal_error
 from app.api_models import documented
 from app.api_models import domains as m
@@ -222,17 +222,14 @@ def get_recent_dmarc_passing_source_ips(domain: str, days: int = DMARC_HISTORY_D
     }
 
 
-def dmarc_history_notes(dmarc_data: Dict[str, Any]) -> List[str]:
+def dmarc_history_notes(dmarc_data: Dict[str, Any]) -> List[dict]:
     notes = []
     if not dmarc_data.get('reports_found'):
-        notes.append('DMARC history source is enabled but no reports are available yet')
+        notes.append(stored_texts.text('dmarc_history.none'))
     else:
         age = dmarc_data.get('newest_report_age_days')
         if age is not None and age > DMARC_HISTORY_STALE_DAYS:
-            notes.append(
-                f'DMARC history source: newest report for this domain is {int(age)} days old '
-                '- data may not reflect current sending activity'
-            )
+            notes.append(stored_texts.text('dmarc_history.stale', int(age)))
     return notes
 
 
@@ -249,18 +246,18 @@ async def check_spf_record(domain: str, spf_source_ips: Optional[List[Dict[str, 
         if len(spf_records) > 1:
             return {
                 'status': 'error',
-                'message': f'Multiple SPF records found ({len(spf_records)}). Only one is allowed',
+                'message': stored_texts.text('spf.multiple', len(spf_records)),
                 'record': '; '.join(spf_records),
                 'has_strict_all': False,
                 'includes_mx': False,
                 'includes': [],
-                'warnings': ['Multiple SPF records invalidate ALL records']
+                'warnings': [stored_texts.text('spf.multiple_invalidates')]
             }
         
         if not spf_records:
             return {
                 'status': 'error',
-                'message': 'SPF record not found',
+                'message': stored_texts.text('spf.not_found'),
                 'record': None,
                 'absent': True,
                 'has_strict_all': False,
@@ -273,7 +270,7 @@ async def check_spf_record(domain: str, spf_source_ips: Optional[List[Dict[str, 
         if not spf_record.lower().startswith('v=spf1 ') and spf_record.lower() != 'v=spf1':
             return {
                 'status': 'error',
-                'message': 'Invalid SPF syntax - must start with "v=spf1 " (with space)',
+                'message': stored_texts.text('spf.bad_syntax'),
                 'record': spf_record,
                 'has_strict_all': False,
                 'includes_mx': False,
@@ -292,7 +289,7 @@ async def check_spf_record(domain: str, spf_source_ips: Optional[List[Dict[str, 
         if invalid_mechanisms:
             return {
                 'status': 'error',
-                'message': f'Invalid SPF mechanisms: {", ".join(invalid_mechanisms)}',
+                'message': stored_texts.text('spf.bad_mechanisms', ", ".join(invalid_mechanisms)),
                 'record': spf_record,
                 'has_strict_all': False,
                 'includes_mx': False,
@@ -311,12 +308,12 @@ async def check_spf_record(domain: str, spf_source_ips: Optional[List[Dict[str, 
         if not (has_strict_all or has_soft_fail or has_neutral or has_pass_all or has_redirect):
             return {
                 'status': 'error',
-                'message': 'SPF record missing "all" mechanism',
+                'message': stored_texts.text('spf.no_all'),
                 'record': spf_record,
                 'has_strict_all': False,
                 'includes_mx': False,
                 'includes': [],
-                'warnings': ['SPF should end with -all or ~all']
+                'warnings': [stored_texts.text('spf.end_with_all')]
             }
         
         includes_mx = any(m.lstrip('+-~?').lower() in ['mx'] or m.lstrip('+-~?').lower().startswith(('mx:', 'mx/')) for m in mechanisms)
@@ -328,7 +325,7 @@ async def check_spf_record(domain: str, spf_source_ips: Optional[List[Dict[str, 
         if spf_source_ips is None:
             spf_source_ips = await get_spf_source_ips()
 
-        history_notes: List[str] = []
+        history_notes: List[dict] = []
         if settings.domain_spf_source_dmarc_history:
             dmarc_data = await asyncio.to_thread(get_recent_dmarc_passing_source_ips, domain)
             already = {e['ip'] for e in spf_source_ips}
@@ -364,61 +361,63 @@ async def check_spf_record(domain: str, spf_source_ips: Optional[List[Dict[str, 
                 authorization_method = ', '.join(dict.fromkeys(methods))
 
         unauthorized_label = ', '.join(unauthorized_ips)
-        ip_word = 'IPs' if len(unauthorized_ips) > 1 else 'IP'
 
         warnings = []
         
         if dns_lookup_count > 10:
             status = 'error'
-            message = f'SPF has too many DNS lookups ({dns_lookup_count}). Maximum is 10'
-            warnings = [f'SPF record exceeds the 10 DNS lookup limit with {dns_lookup_count} lookups', 'This will cause SPF validation to fail']
+            message = stored_texts.text('spf.too_many_lookups', dns_lookup_count)
+            warnings = [stored_texts.text('spf.lookup_limit', dns_lookup_count), stored_texts.text('spf.will_fail')]
         elif has_pass_all:
             status = 'error'
-            message = 'SPF uses +all (allows any server). This provides no protection!'
-            warnings = ['+all allows anyone to send email as your domain']
+            message = stored_texts.text('spf.pass_all')
+            warnings = [stored_texts.text('spf.pass_all_anyone')]
         elif not server_authorized and checked_ips:
             status = 'error'
-            message = f'Server {ip_word} {unauthorized_label} {"are" if len(unauthorized_ips) > 1 else "is"} NOT authorized in SPF record'
-            warnings = ['Mail server IP not found in SPF record']
+            message = stored_texts.text('spf.not_authorized', unauthorized_label, count=len(unauthorized_ips))
+            warnings = [stored_texts.text('spf.ip_missing')]
         elif has_strict_all:
             status = 'success'
-            message = f'SPF configured correctly with strict -all policy{f". Server IP authorized via {authorization_method}" if server_authorized else ""}'
+            message = (stored_texts.text('spf.strict_authorized', authorization_method) if server_authorized
+                       else stored_texts.text('spf.strict'))
             warnings = []
         elif has_soft_fail:
             status = 'success'
-            message = f'SPF uses ~all (soft fail){f". Server IP authorized via {authorization_method}" if server_authorized else ""}. Consider using -all for stricter policy'
+            message = (stored_texts.text('spf.soft_authorized', authorization_method) if server_authorized
+                       else stored_texts.text('spf.soft'))
             warnings = []
         elif has_neutral:
             status = 'warning'
-            message = 'SPF uses ?all (neutral). Consider using -all for stricter policy'
-            warnings = ['Using ?all provides minimal protection']
+            message = stored_texts.text('spf.neutral')
+            warnings = [stored_texts.text('spf.neutral_minimal')]
         elif has_redirect:
             redirect_domain = next((m.split('=', 1)[1] for m in mechanisms if m.lower().startswith('redirect=')), 'unknown')
             
             if server_authorized:
                 status = 'success'
-                message = f'SPF redirects to {redirect_domain} (Server authorized via {authorization_method})'
+                message = stored_texts.text('spf.redirect_authorized', redirect_domain, authorization_method)
                 warnings = []
             else:
                 status = 'warning'
-                message = f'SPF redirects to {redirect_domain}'
-                warnings = [f'Server {ip_word} {unauthorized_label} not authorized by redirected SPF'] if unauthorized_ips else []
+                message = stored_texts.text('spf.redirect', redirect_domain)
+                warnings = [stored_texts.text('spf.redirect_not_authorized', unauthorized_label,
+                                              count=len(unauthorized_ips))] if unauthorized_ips else []
         else:
             status = 'success'
-            message = 'SPF record found'
+            message = stored_texts.text('spf.found')
             warnings = []
 
         if any(m.lstrip('+-~?').lower() == 'ptr' or m.lstrip('+-~?').lower().startswith('ptr:') for m in mechanisms):
             if status == 'success':
                 status = 'warning'
-            warnings = warnings + ['The ptr mechanism is discouraged (RFC 7208): it is slow and unreliable. This check does not evaluate it']
+            warnings = warnings + [stored_texts.text('spf.ptr')]
 
         for term in mechanisms:
             name, sep, value = term.partition('=')
             if sep and SPF_MODIFIER_RE.match(term) and name.lower() in SPF_MECHANISM_NAMES:
                 if status == 'success':
                     status = 'warning'
-                warnings = warnings + [f'{term} is ignored by SPF. Did you mean {name}:{value}?']
+                warnings = warnings + [stored_texts.text('spf.modifier_typo', term, name, value)]
 
         if history_notes:
             warnings = warnings + history_notes
@@ -438,7 +437,7 @@ async def check_spf_record(domain: str, spf_source_ips: Optional[List[Dict[str, 
     except dns.resolver.NXDOMAIN:
         return {
             'status': 'error',
-            'message': 'Domain does not exist',
+            'message': stored_texts.text('spf.no_domain'),
             'record': None,
             'absent': True,
             'has_strict_all': False,
@@ -448,7 +447,7 @@ async def check_spf_record(domain: str, spf_source_ips: Optional[List[Dict[str, 
     except dns.resolver.NoAnswer:
         return {
             'status': 'error',
-            'message': 'No TXT records found',
+            'message': stored_texts.text('spf.no_txt'),
             'record': None,
             'absent': True,
             'has_strict_all': False,
@@ -459,7 +458,7 @@ async def check_spf_record(domain: str, spf_source_ips: Optional[List[Dict[str, 
         logger.error(f"Error checking SPF for {domain}: {e}")
         return {
             'status': 'error',
-            'message': 'Failed to check SPF. Check the application logs.',
+            'message': stored_texts.text('spf.failed'),
             'record': None,
             'has_strict_all': False,
             'includes_mx': False,
@@ -661,8 +660,8 @@ def parse_dkim_parameters(dkim_record: str) -> Dict[str, Any]:
     if 'p' in params and params['p'] == '':
         issues.append({
             'level': 'error',
-            'message': 'DKIM key is revoked (p= is empty)',
-            'description': 'This DKIM record has been intentionally disabled'
+            'message': stored_texts.text('dkim.revoked'),
+            'description': stored_texts.text('dkim.revoked_detail')
         })
     
     if 't' in params:
@@ -670,14 +669,14 @@ def parse_dkim_parameters(dkim_record: str) -> Dict[str, Any]:
         if 'y' in flags:
             issues.append({
                 'level': 'critical',
-                'message': 'DKIM is in TESTING mode (t=y)',
-                'description': 'Emails will pass validation even with invalid signatures. Remove t=y for production!'
+                'message': stored_texts.text('dkim.testing'),
+                'description': stored_texts.text('dkim.testing_detail')
             })
         if 's' in flags:
             info.append({
                 'level': 'info',
-                'message': 'DKIM uses strict subdomain mode (t=s)',
-                'description': 'Signatures with this key must use the same domain in i= as in d=, not a subdomain of it (RFC 6376). This is the recommended setting'
+                'message': stored_texts.text('dkim.strict_subdomain'),
+                'description': stored_texts.text('dkim.strict_subdomain_detail')
             })
     
     if 'h' in params:
@@ -685,8 +684,8 @@ def parse_dkim_parameters(dkim_record: str) -> Dict[str, Any]:
         if hash_algo == 'sha1':
             issues.append({
                 'level': 'warning',
-                'message': 'DKIM uses SHA1 hash algorithm (h=sha1)',
-                'description': 'SHA1 is deprecated and insecure. Upgrade to SHA256 (h=sha256)'
+                'message': stored_texts.text('dkim.sha1'),
+                'description': stored_texts.text('dkim.sha1_detail')
             })
     
     if 'k' in params:
@@ -694,8 +693,8 @@ def parse_dkim_parameters(dkim_record: str) -> Dict[str, Any]:
         if key_type not in ['rsa', 'ed25519']:
             issues.append({
                 'level': 'warning',
-                'message': f'Unknown key type: {key_type}',
-                'description': 'Expected rsa or ed25519'
+                'message': stored_texts.text('dkim.unknown_key_type', key_type),
+                'description': stored_texts.text('dkim.unknown_key_type_detail')
             })
     
     return {
@@ -721,7 +720,7 @@ def normalize_dkim_record(record: str) -> Dict[str, str]:
 DKIM_SIGNING_HASH = 'sha256'
 
 
-def compare_dkim_records(expected: str, actual: str) -> Dict[str, List[str]]:
+def compare_dkim_records(expected: str, actual: str) -> Dict[str, List[dict]]:
     expected_params = normalize_dkim_record(expected)
     actual_params = normalize_dkim_record(actual)
     mismatches = []
@@ -730,24 +729,22 @@ def compare_dkim_records(expected: str, actual: str) -> Dict[str, List[str]]:
     expected_key = re.sub(r'\s+', '', expected_params.get('p', ''))
     actual_key = re.sub(r'\s+', '', actual_params.get('p', ''))
     if expected_key != actual_key:
-        mismatches.append('Public key (p=) does not match the key in mailcow')
+        mismatches.append(stored_texts.text('dkim.key_mismatch'))
 
     actual_version = actual_params.get('v', 'DKIM1')
     if actual_version != 'DKIM1':
-        mismatches.append(f'Unsupported version (v={actual_version})')
+        mismatches.append(stored_texts.text('dkim.bad_version', actual_version))
 
     expected_type = expected_params.get('k', 'rsa').lower()
     actual_type = actual_params.get('k', 'rsa').lower()
     if expected_type != actual_type:
-        mismatches.append(f'Key type k={actual_type} does not match mailcow (k={expected_type})')
+        mismatches.append(stored_texts.text('dkim.key_type_mismatch', actual_type, expected_type))
 
     reported_tags = {'v', 'p', 'k'}
     if 'h' in actual_params:
         hashes = [h.strip().lower() for h in actual_params['h'].split(':')]
         if DKIM_SIGNING_HASH not in hashes:
-            mismatches.append(
-                f'h={actual_params["h"]} does not allow {DKIM_SIGNING_HASH}, which mailcow signs with'
-            )
+            mismatches.append(stored_texts.text('dkim.hash_not_allowed', actual_params["h"], DKIM_SIGNING_HASH))
             reported_tags.add('h')
 
     for tag in sorted((expected_params.keys() | actual_params.keys()) - reported_tags):
@@ -756,11 +753,11 @@ def compare_dkim_records(expected: str, actual: str) -> Dict[str, List[str]]:
         if expected_value == actual_value:
             continue
         if actual_value is None:
-            differences.append(f'{tag}={expected_value} from the mailcow record is missing')
+            differences.append(stored_texts.text('dkim.tag_missing', tag, expected_value))
         elif expected_value is None:
-            differences.append(f'{tag}={actual_value} is not in the mailcow record')
+            differences.append(stored_texts.text('dkim.tag_extra', tag, actual_value))
         else:
-            differences.append(f'{tag}={actual_value} differs from mailcow ({tag}={expected_value})')
+            differences.append(stored_texts.text('dkim.tag_differs', tag, actual_value, expected_value))
 
     return {'mismatches': mismatches, 'differences': differences}
 
@@ -773,7 +770,7 @@ async def check_dkim_record(domain: str) -> Dict[str, Any]:
             logger.warning(f"DKIM not configured in mailcow for {domain}")
             return {
                 'status': 'error',
-                'message': 'DKIM not configured in mailcow',
+                'message': stored_texts.text('dkim.not_configured'),
                 'selector': None,
                 'expected_record': None,
                 'actual_record': None,
@@ -787,7 +784,7 @@ async def check_dkim_record(domain: str) -> Dict[str, Any]:
             logger.error(f"DKIM config is not a dict for {domain}: {type(dkim_config)}")
             return {
                 'status': 'error',
-                'message': 'Invalid DKIM configuration format',
+                'message': stored_texts.text('dkim.bad_config'),
                 'selector': None,
                 'expected_record': None,
                 'actual_record': None,
@@ -804,7 +801,7 @@ async def check_dkim_record(domain: str) -> Dict[str, Any]:
             logger.warning(f"DKIM record is empty in mailcow for {domain}")
             return {
                 'status': 'error',
-                'message': 'DKIM record is empty in mailcow configuration',
+                'message': stored_texts.text('dkim.empty_config'),
                 'selector': selector,
                 'expected_record': None,
                 'actual_record': None,
@@ -831,16 +828,16 @@ async def check_dkim_record(domain: str) -> Dict[str, Any]:
 
             dkim_params = parse_dkim_parameters(actual_record)
 
-            warnings = [f"Error: {m}" for m in comparison['mismatches']]
+            warnings = [stored_texts.text('dkim.error', m) for m in comparison['mismatches']]
             warnings += list(comparison['differences'])
             info_messages = []
             critical_issues = []
 
             for issue in dkim_params['issues']:
                 if issue['level'] == 'critical':
-                    critical_issues.append(f"{issue['message']} - {issue['description']}")
+                    critical_issues.append(stored_texts.text('dkim.issue_detail', issue['message'], issue['description']))
                 elif issue['level'] == 'error':
-                    warnings.append(f"Error: {issue['message']}")
+                    warnings.append(stored_texts.text('dkim.error', issue['message']))
                 elif issue['level'] == 'warning':
                     warnings.append(issue['message'])
             
@@ -852,13 +849,13 @@ async def check_dkim_record(domain: str) -> Dict[str, Any]:
                 message = critical_issues[0]
             elif not match:
                 status = 'error'
-                message = 'DKIM record mismatch'
+                message = stored_texts.text('dkim.mismatch')
             elif warnings:
                 status = 'warning'
-                message = 'DKIM configured but has warnings'
+                message = stored_texts.text('dkim.has_warnings')
             else:
                 status = 'success'
-                message = 'DKIM configured correctly'
+                message = stored_texts.text('dkim.ok')
             
             if match:
                 logger.info(f"DKIM check passed for {domain}")
@@ -884,7 +881,7 @@ async def check_dkim_record(domain: str) -> Dict[str, Any]:
             logger.warning(f"DKIM record not found for {domain} at {dkim_domain}")
             return {
                 'status': 'error',
-                'message': f'DKIM record not found at {dkim_domain}',
+                'message': stored_texts.text('dkim.not_found', dkim_domain),
                 'absent': True,
                 'selector': selector,
                 'dkim_domain': dkim_domain,
@@ -900,7 +897,7 @@ async def check_dkim_record(domain: str) -> Dict[str, Any]:
             logger.warning(f"No TXT record at {dkim_domain} for {domain}")
             return {
                 'status': 'error',
-                'message': f'No TXT record at {dkim_domain}',
+                'message': stored_texts.text('dkim.no_txt', dkim_domain),
                 'absent': True,
                 'selector': selector,
                 'dkim_domain': dkim_domain,
@@ -916,7 +913,7 @@ async def check_dkim_record(domain: str) -> Dict[str, Any]:
             logger.error(f"DNS timeout checking DKIM for {domain}")
             return {
                 'status': 'error',
-                'message': 'DNS query timeout',
+                'message': stored_texts.text('dkim.timeout'),
                 'selector': selector,
                 'dkim_domain': dkim_domain,
                 'expected_record': expected_value,
@@ -931,7 +928,7 @@ async def check_dkim_record(domain: str) -> Dict[str, Any]:
         logger.error(f"Unexpected error checking DKIM for {domain}: {type(e).__name__} - {str(e)}")
         return {
             'status': 'error',
-            'message': 'Failed to check DKIM. Check the application logs.',
+            'message': stored_texts.text('dkim.failed'),
             'selector': None,
             'expected_record': None,
             'actual_record': None,
@@ -994,12 +991,12 @@ async def check_dmarc_record(domain: str) -> Dict[str, Any]:
         if not dmarc_record:
             return {
                 'status': 'error',
-                'message': 'DMARC record not found',
+                'message': stored_texts.text('dmarc.not_found'),
                 'record': None,
                 'absent': True,
                 'policy': None,
                 'is_strong': False,
-                'warnings': ['Add a DMARC record with at least "quarantine" policy'],
+                'warnings': [stored_texts.text('dmarc.add_record')],
                 'settings': {}
             }
         
@@ -1011,14 +1008,14 @@ async def check_dmarc_record(domain: str) -> Dict[str, Any]:
         is_strong = policy in ['quarantine', 'reject']
         
         status = 'success' if is_strong else 'warning'
-        message = f'DMARC configured with {policy} policy'
+        message = stored_texts.text('dmarc.configured', policy)
         
         if not is_strong:
-            message = f'DMARC policy is too weak ({policy})'
+            message = stored_texts.text('dmarc.weak', policy)
         
         warnings = []
         if not is_strong:
-            warnings.append('Consider using "quarantine" or "reject" policy for better email protection')
+            warnings.append(stored_texts.text('dmarc.consider_stronger'))
         
         return {
             'status': status,
@@ -1033,30 +1030,30 @@ async def check_dmarc_record(domain: str) -> Dict[str, Any]:
     except dns.resolver.NXDOMAIN:
         return {
             'status': 'error',
-            'message': 'DMARC record not found',
+            'message': stored_texts.text('dmarc.not_found'),
             'record': None,
             'absent': True,
             'policy': None,
             'is_strong': False,
-            'warnings': ['Add a DMARC record with at least "quarantine" policy'],
+            'warnings': [stored_texts.text('dmarc.add_record')],
             'settings': {}
         }
     except dns.resolver.NoAnswer:
         return {
             'status': 'error',
-            'message': 'No DMARC record configured',
+            'message': stored_texts.text('dmarc.no_record'),
             'record': None,
             'absent': True,
             'policy': None,
             'is_strong': False,
-            'warnings': ['Add a DMARC record with at least "quarantine" policy'],
+            'warnings': [stored_texts.text('dmarc.add_record')],
             'settings': {}
         }
     except Exception as e:
         logger.error(f"Error checking DMARC for {domain}: {e}")
         return {
             'status': 'error',
-            'message': 'Failed to check DMARC. Check the application logs.',
+            'message': stored_texts.text('dmarc.failed'),
             'record': None,
             'policy': None,
             'is_strong': False,
@@ -1092,7 +1089,7 @@ async def check_dnssec_record(domain: str) -> Dict[str, Any]:
             answer = await resolve_dnssec_with_fallback(domain, 'SOA', timeout=5)
         except Exception as e:
             logger.error("Could not check DNSSEC for %s: %s", domain, e)
-            return result('unknown', 'Could not check DNSSEC. Check the application logs.', None)
+            return result('unknown', stored_texts.text('dnssec.failed'), None)
 
         if answer.rcode == dns.rcode.SERVFAIL:
             try:
@@ -1103,18 +1100,17 @@ async def check_dnssec_record(domain: str) -> Dict[str, Any]:
             if unchecked is not None and unchecked.rcode in (dns.rcode.NOERROR, dns.rcode.NXDOMAIN):
                 return result(
                     'error',
-                    'DNSSEC validation fails - resolvers that check signatures cannot resolve this domain',
+                    stored_texts.text('dnssec.validation_fails'),
                     False,
-                    warnings=['Mail to and from this domain can fail. Check that the DS record at your '
-                              'registrar matches the keys your DNS provider publishes.'],
+                    warnings=[stored_texts.text('dnssec.validation_fails_hint')],
                 )
-            return result('unknown', 'DNS lookup failed for this domain', None)
+            return result('unknown', stored_texts.text('dnssec.lookup_failed'), None)
 
         if answer.rcode != dns.rcode.NOERROR:
-            return result('unknown', 'Domain not found in DNS - cannot check DNSSEC', None)
+            return result('unknown', stored_texts.text('dnssec.no_domain'), None)
 
         if answer.authenticated:
-            return result('success', 'DNSSEC signed and validated', True)
+            return result('success', stored_texts.text('dnssec.validated'), True)
 
         has_keys = False
         try:
@@ -1125,21 +1121,20 @@ async def check_dnssec_record(domain: str) -> Dict[str, Any]:
         if has_keys:
             return result(
                 'warning',
-                'DNSSEC keys are published but not validated - the DS record is missing at the registrar',
+                stored_texts.text('dnssec.no_ds'),
                 False,
-                info=['Publish the DS record at your registrar to complete the DNSSEC setup.'],
+                info=[stored_texts.text('dnssec.publish_ds')],
             )
         return result(
             'warning',
-            'DNSSEC not enabled for this domain',
+            stored_texts.text('dnssec.not_enabled'),
             False,
-            info=['DNSSEC protects your DNS records from spoofing and is required for DANE. '
-                  'Enable it at your DNS provider, then publish the DS record at your registrar.'],
+            info=[stored_texts.text('dnssec.enable_hint')],
         )
 
     except Exception as e:
         logger.error(f"Error checking DNSSEC for {domain}: {e}")
-        return result('unknown', 'Could not check DNSSEC. Check the application logs.', None)
+        return result('unknown', stored_texts.text('dnssec.failed'), None)
 
 
 async def _host_address_validated(host: str) -> Optional[bool]:
@@ -1186,17 +1181,16 @@ async def check_tlsa_record(domain: str) -> Dict[str, Any]:
         checked_hosts = sorted(by_preference[:MAX_DANE_MX_HOSTS])
         not_checked = sorted(by_preference[MAX_DANE_MX_HOSTS:])
         not_checked_warnings = [
-            f'Not checked: {", ".join(not_checked)}. '
-            f'Only the first {MAX_DANE_MX_HOSTS} mail servers are checked.'
+            stored_texts.text('tlsa.not_checked', ", ".join(not_checked), MAX_DANE_MX_HOSTS)
         ] if not_checked else []
 
         if not mx_hosts:
             if null_mx:
-                message = 'Domain does not accept mail (null MX) - DANE/TLSA does not apply'
+                message = stored_texts.text('tlsa.null_mx')
             elif mx_lookup_failed:
-                message = 'Could not look up MX records - cannot check DANE/TLSA'
+                message = stored_texts.text('tlsa.mx_lookup_failed')
             else:
-                message = 'No MX records found - cannot check DANE/TLSA'
+                message = stored_texts.text('tlsa.no_mx')
             return {
                 'status': 'unknown',
                 'message': message,
@@ -1273,7 +1267,7 @@ async def check_tlsa_record(domain: str) -> Dict[str, Any]:
             if lookup_failed:
                 return {
                     'status': 'unknown',
-                    'message': f'Could not look up TLSA records for {", ".join(lookup_failed)}',
+                    'message': stored_texts.text('tlsa.lookup_failed', ", ".join(lookup_failed)),
                     'record': None,
                     'records': [],
                     'mx_hosts': mx_hosts,
@@ -1281,9 +1275,9 @@ async def check_tlsa_record(domain: str) -> Dict[str, Any]:
                     'warnings': not_checked_warnings,
                 }
             if not_checked:
-                message = f'No TLSA records on the {len(checked_hosts)} mail servers checked'
+                message = stored_texts.text('tlsa.none_on_checked', len(checked_hosts))
             else:
-                message = f'No DANE/TLSA records published for {", ".join(mx_hosts)}'
+                message = stored_texts.text('tlsa.none_published', ", ".join(mx_hosts))
             return {
                 'status': 'warning',
                 'message': message,
@@ -1292,71 +1286,60 @@ async def check_tlsa_record(domain: str) -> Dict[str, Any]:
                 'records': [],
                 'mx_hosts': mx_hosts,
                 'not_checked': not_checked,
-                'warnings': not_checked_warnings + [
-                    'DANE is optional. If you publish TLSA records, senders can verify your '
-                    'TLS certificate through DNSSEC. Requires a DNSSEC-signed zone.'
-                ],
+                'warnings': not_checked_warnings + [stored_texts.text('tlsa.optional')],
             }
 
         warnings = list(not_checked_warnings)
         info = []
         missing = [h for h in checked_hosts if h not in hosts_with_tlsa and h not in lookup_failed]
         if missing:
-            warnings.append(
-                f'No TLSA record for: {", ".join(missing)}. Every MX host should publish one, '
-                'or senders may fail to deliver.'
-            )
+            warnings.append(stored_texts.text('tlsa.missing', ", ".join(missing)))
         if lookup_failed:
-            warnings.append(f'Could not look up TLSA records for: {", ".join(lookup_failed)}')
+            warnings.append(stored_texts.text('tlsa.lookup_failed_some', ", ".join(lookup_failed)))
         if not any(r['usage'] == 3 and r['selector'] == 1 and r['matching_type'] == 1
                    for r in all_records):
-            warnings.append(
-                'None of the records use the recommended "3 1 1" combination '
-                '(DANE-EE, SPKI, SHA-256), which is what mailcow publishes by default.'
-            )
+            warnings.append(stored_texts.text('tlsa.not_311'))
 
         not_validated = []
         if not mx_validated:
-            not_validated.append(f'MX records of {domain}')
+            not_validated.append(stored_texts.text('tlsa.unvalidated_mx', domain))
         for host_result in host_results:
             if not host_result['tlsa_validated']:
-                not_validated.append(f'TLSA record of {host_result["host"]}')
+                not_validated.append(stored_texts.text('tlsa.unvalidated_tlsa', host_result["host"]))
             if host_result['address_validated'] is False:
-                not_validated.append(f'address of {host_result["host"]}')
+                not_validated.append(stored_texts.text('tlsa.unvalidated_address', host_result["host"]))
         dane_active = not not_validated
         if not dane_active:
-            warnings.append('Not DNSSEC validated: ' + ', '.join(not_validated))
+            warnings.append(stored_texts.text('tlsa.not_validated', not_validated))
 
         certificate_lines = {
-            'match': 'certificate matches the TLSA record',
-            'mismatch': 'certificate does not match the TLSA record',
-            'unreachable': 'certificate not compared - could not connect on port 25 from this server',
-            'not_verifiable': 'certificate not compared - only DANE-EE (usage 3) records can be checked',
-            'busy': 'certificate not compared - too many checks were running at once, run the check again',
+            'match': 'tlsa.cert_match',
+            'mismatch': 'tlsa.cert_mismatch',
+            'unreachable': 'tlsa.cert_unreachable',
+            'not_verifiable': 'tlsa.cert_not_verifiable',
+            'busy': 'tlsa.cert_busy',
         }
         for host_result in host_results:
-            info.append(f'{host_result["host"]}: {certificate_lines[host_result["certificate"]]}')
+            info.append(stored_texts.text(certificate_lines[host_result["certificate"]], host_result["host"]))
 
         mismatched = [r['host'] for r in host_results if r['certificate'] == 'mismatch']
         matched = [r['host'] for r in host_results if r['certificate'] == 'match']
 
         if mismatched and dane_active:
             status = 'error'
-            message = (f'TLSA record does not match the certificate of {", ".join(mismatched)} - '
-                       'senders that use DANE will refuse to deliver')
+            message = stored_texts.text('tlsa.mismatch_active', ", ".join(mismatched))
         elif mismatched:
             status = 'warning'
-            message = (f'TLSA record does not match the certificate of {", ".join(mismatched)} - '
-                       'mail will fail once DNSSEC is enabled')
+            message = stored_texts.text('tlsa.mismatch_inactive', ", ".join(mismatched))
         elif not dane_active:
             status = 'warning'
-            message = 'TLSA records are published but not DNSSEC validated - senders ignore them, so DANE is not active'
+            message = stored_texts.text('tlsa.unvalidated')
         else:
             status = 'success' if not warnings else 'warning'
             if len(matched) == len(host_results):
-                message = f'DANE active - TLSA records validated and matching the certificate on {len(matched)} mail server(s)'
+                message = stored_texts.text('tlsa.active', len(matched), count=len(matched))
             else:
-                message = 'DANE active - TLSA records validated, certificate not compared on every mail server'
+                message = stored_texts.text('tlsa.active_partial')
 
         return {
             'status': status,
@@ -1376,7 +1359,7 @@ async def check_tlsa_record(domain: str) -> Dict[str, Any]:
         logger.error(f"Error checking TLSA for {domain}: {e}")
         return {
             'status': 'error',
-            'message': 'Failed to check TLSA. Check the application logs.',
+            'message': stored_texts.text('tlsa.failed'),
             'record': None,
             'records': [],
             'mx_hosts': [],
@@ -1460,7 +1443,7 @@ async def check_mta_sts_record(domain: str) -> Dict[str, Any]:
             logger.error("Could not check MTA-STS record for %s: %s", domain, e)
             return {
                 'status': 'unknown',
-                'message': 'Could not check MTA-STS record. Check the application logs.',
+                'message': stored_texts.text('mta_sts.lookup_failed'),
                 'record': None,
                 'warnings': [],
             }
@@ -1468,18 +1451,17 @@ async def check_mta_sts_record(domain: str) -> Dict[str, Any]:
         if not sts_records:
             return {
                 'status': 'warning',
-                'message': 'MTA-STS record not published',
+                'message': stored_texts.text('mta_sts.not_published'),
                 'record': None,
                 'absent': True,
                 'warnings': [],
-                'info': ['Publish a TXT record at _mta-sts.' + domain +
-                         ' and a policy file to let senders require TLS for this domain'],
+                'info': [stored_texts.text('mta_sts.publish_hint', domain)],
             }
 
         if len(sts_records) > 1:
             return {
                 'status': 'error',
-                'message': f'{len(sts_records)} MTA-STS records published - senders ignore the record unless there is exactly one',
+                'message': stored_texts.text('mta_sts.multiple', len(sts_records)),
                 'record': '; '.join(sts_records),
                 'warnings': [],
             }
@@ -1494,10 +1476,9 @@ async def check_mta_sts_record(domain: str) -> Dict[str, Any]:
             logger.error("Could not fetch MTA-STS policy for %s: %s", domain, e)
             return {
                 'status': 'error',
-                'message': 'MTA-STS record exists but the policy file could not be fetched.',
+                'message': stored_texts.text('mta_sts.policy_unreachable'),
                 'record': record,
-                'warnings': ['Senders that support MTA-STS treat a published record '
-                             'with an unreachable policy as a hard failure'],
+                'warnings': [stored_texts.text('mta_sts.policy_unreachable_hint')],
             }
 
         policy = _parse_mta_sts_policy(policy_text)
@@ -1508,25 +1489,25 @@ async def check_mta_sts_record(domain: str) -> Dict[str, Any]:
         if (policy.get('version') or '').upper() != 'STSV1':
             return {
                 'status': 'error',
-                'message': 'MTA-STS policy file is missing "version: STSv1"',
+                'message': stored_texts.text('mta_sts.no_version'),
                 'record': record,
                 'warnings': [],
             }
         if mode not in ('enforce', 'testing', 'none'):
             return {
                 'status': 'error',
-                'message': f'MTA-STS policy has an invalid mode: {policy.get("mode")!r}',
+                'message': stored_texts.text('mta_sts.bad_mode', repr(policy.get("mode"))),
                 'record': record,
                 'warnings': [],
             }
 
-        info.append(f'Mode: {mode}')
+        info.append(stored_texts.text('mta_sts.mode', mode))
         if policy_id:
-            info.append(f'Policy id: {policy_id}')
+            info.append(stored_texts.text('mta_sts.policy_id', policy_id))
         if policy.get('max_age'):
-            info.append(f'Max age: {policy["max_age"]} seconds')
+            info.append(stored_texts.text('mta_sts.max_age', policy["max_age"]))
         if policy['mx']:
-            info.append('Policy MX: ' + ', '.join(policy['mx']))
+            info.append(stored_texts.text('mta_sts.policy_mx', ', '.join(policy['mx'])))
 
         unmatched = []
         try:
@@ -1544,22 +1525,22 @@ async def check_mta_sts_record(domain: str) -> Dict[str, Any]:
             if mode == 'enforce':
                 return {
                     'status': 'error',
-                    'message': f'MX not covered by the enforced MTA-STS policy: {missing} - senders will refuse to deliver through it',
+                    'message': stored_texts.text('mta_sts.mx_not_covered_enforced', missing),
                     'record': record,
                     'warnings': [],
                     'info': info,
                 }
-            warnings.append(f'MX not covered by the policy: {missing}')
+            warnings.append(stored_texts.text('mta_sts.mx_not_covered', missing))
 
         if mode == 'enforce':
             status = 'success' if not warnings else 'warning'
-            message = 'MTA-STS enforced'
+            message = stored_texts.text('mta_sts.enforced')
         elif mode == 'testing':
             status = 'warning'
-            message = 'MTA-STS policy is in testing mode - failures are reported but delivery is not protected'
+            message = stored_texts.text('mta_sts.testing')
         else:
             status = 'warning'
-            message = 'MTA-STS policy mode is "none" - the policy is effectively disabled'
+            message = stored_texts.text('mta_sts.mode_none')
 
         return {
             'status': status,
@@ -1573,7 +1554,7 @@ async def check_mta_sts_record(domain: str) -> Dict[str, Any]:
         logger.error(f"Error checking MTA-STS for {domain}: {e}")
         return {
             'status': 'unknown',
-            'message': 'MTA-STS check failed. Check the application logs.',
+            'message': stored_texts.text('mta_sts.failed'),
             'record': None,
             'warnings': [],
         }
@@ -1615,19 +1596,18 @@ async def check_tls_rpt_record(domain: str) -> Dict[str, Any]:
         if not records:
             return {
                 'status': 'warning',
-                'message': 'TLS-RPT record not published',
+                'message': stored_texts.text('tls_rpt.not_published'),
                 'record': None,
                 'absent': True,
                 'report_uris': [],
                 'warnings': [],
-                'info': [f'Publish a TXT record at _smtp._tls.{domain} with a rua address '
-                         'to receive TLS reports from sending servers'],
+                'info': [stored_texts.text('tls_rpt.publish_hint', domain)],
             }
 
         if len(records) > 1:
             return {
                 'status': 'error',
-                'message': f'{len(records)} TLS-RPT records published - senders ignore them unless there is exactly one',
+                'message': stored_texts.text('tls_rpt.multiple', len(records)),
                 'record': '; '.join(records),
                 'report_uris': [],
                 'warnings': [],
@@ -1635,13 +1615,13 @@ async def check_tls_rpt_record(domain: str) -> Dict[str, Any]:
 
         record = records[0]
         parsed = parse_tls_rpt_record(record)
-        warnings = [f'Senders only deliver to mailto: and https: addresses, not {uri}'
+        warnings = [stored_texts.text('tls_rpt.unsupported_uri', uri)
                     for uri in parsed['unsupported_uris']]
 
         if not parsed['report_uris']:
             return {
                 'status': 'error',
-                'message': 'TLS-RPT record has no valid rua address - no reports will be sent',
+                'message': stored_texts.text('tls_rpt.no_rua'),
                 'record': record,
                 'report_uris': [],
                 'warnings': warnings,
@@ -1649,7 +1629,7 @@ async def check_tls_rpt_record(domain: str) -> Dict[str, Any]:
 
         return {
             'status': 'success',
-            'message': 'TLS-RPT configured',
+            'message': stored_texts.text('tls_rpt.configured'),
             'record': record,
             'report_uris': parsed['report_uris'],
             'warnings': warnings,
@@ -1659,7 +1639,7 @@ async def check_tls_rpt_record(domain: str) -> Dict[str, Any]:
         logger.error(f"Error checking TLS-RPT for {domain}: {e}")
         return {
             'status': 'unknown',
-            'message': 'Could not check TLS-RPT record. Check the application logs.',
+            'message': stored_texts.text('tls_rpt.failed'),
             'record': None,
             'report_uris': [],
             'warnings': [],
@@ -1788,17 +1768,29 @@ def _build_domain_list_worker(domains):
         }
 
 
-@router.get("/domains/all", response_model=None, responses=documented(m.DomainsResponse, errors={500: None, 502: None}))
-async def get_all_domains_with_dns():
-    """Get all domains with cached DNS checks"""
+async def load_domains_with_dns():
     try:
         domains = await mailcow_api.get_domains()
-        
+
         return await asyncio.to_thread(_build_domain_list_worker, domains)
 
     except Exception as e:
         logger.error(f"Error fetching domains: {e}")
         raise internal_error(e)
+
+
+def _shown_dns_checks(entry: Dict[str, Any]) -> Dict[str, Any]:
+    return {**entry, 'dns_checks': stored_texts.render_checks(entry['dns_checks'])}
+
+
+@router.get("/domains/all", response_model=None, responses=documented(m.DomainsResponse, errors={500: None, 502: None}))
+async def get_all_domains_with_dns():
+    """Get all domains with cached DNS checks"""
+    response = await load_domains_with_dns()
+    return {**response, 'domains': [
+        {**_shown_dns_checks(domain), 'alias_domains': [_shown_dns_checks(alias) for alias in domain['alias_domains']]}
+        for domain in response['domains']
+    ]}
 
 
 def _require_domain_name(domain: str) -> None:
@@ -1826,7 +1818,9 @@ _DANE_MISMATCH = i18n.mark('TLSA record does not match the certificate of {0}')
 _CHANGE_WORDS = frozenset({_REMOVED, _NONE, _VALIDATED, _NOT_VALIDATED, _DANE_MATCHED})
 
 
-def _shown_change_value(value: str) -> str:
+def _shown_change_value(value) -> str:
+    if isinstance(value, dict):
+        return stored_texts.render(value)
     return i18n.t(value) if value in _CHANGE_WORDS else value
 
 
@@ -2098,7 +2092,7 @@ async def check_single_domain_dns_manual(domain: str):
         return {
             'status': 'success',
             'message': f'DNS checked for {domain}',
-            'data': dns_data
+            'data': stored_texts.render_checks(dns_data)
         }
         
     except Exception as e:

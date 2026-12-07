@@ -1,0 +1,225 @@
+from numbers import Number
+from typing import Any, Optional
+
+from . import i18n
+
+CHECK_KEYS = ("spf", "dkim", "dmarc", "dnssec", "tlsa", "mta_sts", "tls_rpt")
+
+TEXTS: dict[str, Any] = {
+    "dmarc_history.none": i18n.mark("DMARC history source is enabled but no reports are available yet"),
+    "dmarc_history.stale": i18n.mark(
+        "DMARC history source: newest report for this domain is {0} days old - data may not reflect current sending activity"),
+    "spf.multiple": i18n.mark("Multiple SPF records found ({0}). Only one is allowed"),
+    "spf.multiple_invalidates": i18n.mark("Multiple SPF records invalidate ALL records"),
+    "spf.not_found": i18n.mark("SPF record not found"),
+    "spf.bad_syntax": i18n.mark('Invalid SPF syntax - must start with "v=spf1 " (with space)'),
+    "spf.bad_mechanisms": i18n.mark("Invalid SPF mechanisms: {0}"),
+    "spf.no_all": i18n.mark('SPF record missing "all" mechanism'),
+    "spf.end_with_all": i18n.mark("SPF should end with -all or ~all"),
+    "spf.too_many_lookups": i18n.mark("SPF has too many DNS lookups ({0}). Maximum is 10"),
+    "spf.lookup_limit": i18n.mark("SPF record exceeds the 10 DNS lookup limit with {0} lookups"),
+    "spf.will_fail": i18n.mark("This will cause SPF validation to fail"),
+    "spf.pass_all": i18n.mark("SPF uses +all (allows any server). This provides no protection!"),
+    "spf.pass_all_anyone": i18n.mark("+all allows anyone to send email as your domain"),
+    "spf.not_authorized": i18n.mark_n("Server IP {0} is NOT authorized in SPF record",
+                                      "Server IPs {0} are NOT authorized in SPF record"),
+    "spf.ip_missing": i18n.mark("Mail server IP not found in SPF record"),
+    "spf.strict": i18n.mark("SPF configured correctly with strict -all policy"),
+    "spf.strict_authorized": i18n.mark("SPF configured correctly with strict -all policy. Server IP authorized via {0}"),
+    "spf.soft": i18n.mark("SPF uses ~all (soft fail). Consider using -all for stricter policy"),
+    "spf.soft_authorized": i18n.mark(
+        "SPF uses ~all (soft fail). Server IP authorized via {0}. Consider using -all for stricter policy"),
+    "spf.neutral": i18n.mark("SPF uses ?all (neutral). Consider using -all for stricter policy"),
+    "spf.neutral_minimal": i18n.mark("Using ?all provides minimal protection"),
+    "spf.redirect_authorized": i18n.mark("SPF redirects to {0} (Server authorized via {1})"),
+    "spf.redirect": i18n.mark("SPF redirects to {0}"),
+    "spf.redirect_not_authorized": i18n.mark_n("Server IP {0} not authorized by redirected SPF",
+                                               "Server IPs {0} not authorized by redirected SPF"),
+    "spf.found": i18n.mark("SPF record found"),
+    "spf.ptr": i18n.mark(
+        "The ptr mechanism is discouraged (RFC 7208): it is slow and unreliable. This check does not evaluate it"),
+    "spf.modifier_typo": i18n.mark("{0} is ignored by SPF. Did you mean {1}:{2}?"),
+    "spf.no_domain": i18n.mark("Domain does not exist"),
+    "spf.no_txt": i18n.mark("No TXT records found"),
+    "spf.failed": i18n.mark("Failed to check SPF. Check the application logs."),
+    "dkim.revoked": i18n.mark("DKIM key is revoked (p= is empty)"),
+    "dkim.revoked_detail": i18n.mark("This DKIM record has been intentionally disabled"),
+    "dkim.testing": i18n.mark("DKIM is in TESTING mode (t=y)"),
+    "dkim.testing_detail": i18n.mark(
+        "Emails will pass validation even with invalid signatures. Remove t=y for production!"),
+    "dkim.strict_subdomain": i18n.mark("DKIM uses strict subdomain mode (t=s)"),
+    "dkim.strict_subdomain_detail": i18n.mark(
+        "Signatures with this key must use the same domain in i= as in d=, not a subdomain of it (RFC 6376). "
+        "This is the recommended setting"),
+    "dkim.sha1": i18n.mark("DKIM uses SHA1 hash algorithm (h=sha1)"),
+    "dkim.sha1_detail": i18n.mark("SHA1 is deprecated and insecure. Upgrade to SHA256 (h=sha256)"),
+    "dkim.unknown_key_type": i18n.mark("Unknown key type: {0}"),
+    "dkim.unknown_key_type_detail": i18n.mark("Expected rsa or ed25519"),
+    "dkim.key_mismatch": i18n.mark("Public key (p=) does not match the key in mailcow"),
+    "dkim.bad_version": i18n.mark("Unsupported version (v={0})"),
+    "dkim.key_type_mismatch": i18n.mark("Key type k={0} does not match mailcow (k={1})"),
+    "dkim.hash_not_allowed": i18n.mark("h={0} does not allow {1}, which mailcow signs with"),
+    "dkim.tag_missing": i18n.mark("{0}={1} from the mailcow record is missing"),
+    "dkim.tag_extra": i18n.mark("{0}={1} is not in the mailcow record"),
+    "dkim.tag_differs": i18n.mark("{0}={1} differs from mailcow ({0}={2})"),
+    "dkim.not_configured": i18n.mark("DKIM not configured in mailcow"),
+    "dkim.bad_config": i18n.mark("Invalid DKIM configuration format"),
+    "dkim.empty_config": i18n.mark("DKIM record is empty in mailcow configuration"),
+    "dkim.error": i18n.mark("Error: {0}"),
+    "dkim.issue_detail": i18n.mark("{0} - {1}"),
+    "dkim.mismatch": i18n.mark("DKIM record mismatch"),
+    "dkim.has_warnings": i18n.mark("DKIM configured but has warnings"),
+    "dkim.ok": i18n.mark("DKIM configured correctly"),
+    "dkim.not_found": i18n.mark("DKIM record not found at {0}"),
+    "dkim.no_txt": i18n.mark("No TXT record at {0}"),
+    "dkim.timeout": i18n.mark("DNS query timeout"),
+    "dkim.failed": i18n.mark("Failed to check DKIM. Check the application logs."),
+    "dmarc.not_found": i18n.mark("DMARC record not found"),
+    "dmarc.add_record": i18n.mark('Add a DMARC record with at least "quarantine" policy'),
+    "dmarc.configured": i18n.mark("DMARC configured with {0} policy"),
+    "dmarc.weak": i18n.mark("DMARC policy is too weak ({0})"),
+    "dmarc.consider_stronger": i18n.mark('Consider using "quarantine" or "reject" policy for better email protection'),
+    "dmarc.no_record": i18n.mark("No DMARC record configured"),
+    "dmarc.failed": i18n.mark("Failed to check DMARC. Check the application logs."),
+    "dnssec.failed": i18n.mark("Could not check DNSSEC. Check the application logs."),
+    "dnssec.validation_fails": i18n.mark(
+        "DNSSEC validation fails - resolvers that check signatures cannot resolve this domain"),
+    "dnssec.validation_fails_hint": i18n.mark(
+        "Mail to and from this domain can fail. Check that the DS record at your "
+        "registrar matches the keys your DNS provider publishes."),
+    "dnssec.lookup_failed": i18n.mark("DNS lookup failed for this domain"),
+    "dnssec.no_domain": i18n.mark("Domain not found in DNS - cannot check DNSSEC"),
+    "dnssec.validated": i18n.mark("DNSSEC signed and validated"),
+    "dnssec.no_ds": i18n.mark(
+        "DNSSEC keys are published but not validated - the DS record is missing at the registrar"),
+    "dnssec.publish_ds": i18n.mark("Publish the DS record at your registrar to complete the DNSSEC setup."),
+    "dnssec.not_enabled": i18n.mark("DNSSEC not enabled for this domain"),
+    "dnssec.enable_hint": i18n.mark(
+        "DNSSEC protects your DNS records from spoofing and is required for DANE. "
+        "Enable it at your DNS provider, then publish the DS record at your registrar."),
+    "tlsa.not_checked": i18n.mark("Not checked: {0}. Only the first {1} mail servers are checked."),
+    "tlsa.null_mx": i18n.mark("Domain does not accept mail (null MX) - DANE/TLSA does not apply"),
+    "tlsa.mx_lookup_failed": i18n.mark("Could not look up MX records - cannot check DANE/TLSA"),
+    "tlsa.no_mx": i18n.mark("No MX records found - cannot check DANE/TLSA"),
+    "tlsa.lookup_failed": i18n.mark("Could not look up TLSA records for {0}"),
+    "tlsa.none_on_checked": i18n.mark("No TLSA records on the {0} mail servers checked"),
+    "tlsa.none_published": i18n.mark("No DANE/TLSA records published for {0}"),
+    "tlsa.optional": i18n.mark(
+        "DANE is optional. If you publish TLSA records, senders can verify your "
+        "TLS certificate through DNSSEC. Requires a DNSSEC-signed zone."),
+    "tlsa.missing": i18n.mark(
+        "No TLSA record for: {0}. Every MX host should publish one, or senders may fail to deliver."),
+    "tlsa.lookup_failed_some": i18n.mark("Could not look up TLSA records for: {0}"),
+    "tlsa.not_311": i18n.mark(
+        'None of the records use the recommended "3 1 1" combination '
+        "(DANE-EE, SPKI, SHA-256), which is what mailcow publishes by default."),
+    "tlsa.unvalidated_mx": i18n.mark("MX records of {0}"),
+    "tlsa.unvalidated_tlsa": i18n.mark("TLSA record of {0}"),
+    "tlsa.unvalidated_address": i18n.mark("address of {0}"),
+    "tlsa.not_validated": i18n.mark("Not DNSSEC validated: {0}"),
+    "tlsa.cert_match": i18n.mark("{0}: certificate matches the TLSA record"),
+    "tlsa.cert_mismatch": i18n.mark("{0}: certificate does not match the TLSA record"),
+    "tlsa.cert_unreachable": i18n.mark(
+        "{0}: certificate not compared - could not connect on port 25 from this server"),
+    "tlsa.cert_not_verifiable": i18n.mark(
+        "{0}: certificate not compared - only DANE-EE (usage 3) records can be checked"),
+    "tlsa.cert_busy": i18n.mark(
+        "{0}: certificate not compared - too many checks were running at once, run the check again"),
+    "tlsa.mismatch_active": i18n.mark(
+        "TLSA record does not match the certificate of {0} - senders that use DANE will refuse to deliver"),
+    "tlsa.mismatch_inactive": i18n.mark(
+        "TLSA record does not match the certificate of {0} - mail will fail once DNSSEC is enabled"),
+    "tlsa.unvalidated": i18n.mark(
+        "TLSA records are published but not DNSSEC validated - senders ignore them, so DANE is not active"),
+    "tlsa.active": i18n.mark_n(
+        "DANE active - TLSA records validated and matching the certificate on {0} mail server(s)",
+        "DANE active - TLSA records validated and matching the certificate on {0} mail server(s)"),
+    "tlsa.active_partial": i18n.mark(
+        "DANE active - TLSA records validated, certificate not compared on every mail server"),
+    "tlsa.failed": i18n.mark("Failed to check TLSA. Check the application logs."),
+    "mta_sts.lookup_failed": i18n.mark("Could not check MTA-STS record. Check the application logs."),
+    "mta_sts.not_published": i18n.mark("MTA-STS record not published"),
+    "mta_sts.publish_hint": i18n.mark(
+        "Publish a TXT record at _mta-sts.{0} and a policy file to let senders require TLS for this domain"),
+    "mta_sts.multiple": i18n.mark(
+        "{0} MTA-STS records published - senders ignore the record unless there is exactly one"),
+    "mta_sts.policy_unreachable": i18n.mark("MTA-STS record exists but the policy file could not be fetched."),
+    "mta_sts.policy_unreachable_hint": i18n.mark(
+        "Senders that support MTA-STS treat a published record "
+        "with an unreachable policy as a hard failure"),
+    "mta_sts.no_version": i18n.mark('MTA-STS policy file is missing "version: STSv1"'),
+    "mta_sts.bad_mode": i18n.mark("MTA-STS policy has an invalid mode: {0}"),
+    "mta_sts.mode": i18n.mark("Mode: {0}"),
+    "mta_sts.policy_id": i18n.mark("Policy id: {0}"),
+    "mta_sts.max_age": i18n.mark("Max age: {0} seconds"),
+    "mta_sts.policy_mx": i18n.mark("Policy MX: {0}"),
+    "mta_sts.mx_not_covered_enforced": i18n.mark(
+        "MX not covered by the enforced MTA-STS policy: {0} - senders will refuse to deliver through it"),
+    "mta_sts.mx_not_covered": i18n.mark("MX not covered by the policy: {0}"),
+    "mta_sts.enforced": i18n.mark("MTA-STS enforced"),
+    "mta_sts.testing": i18n.mark(
+        "MTA-STS policy is in testing mode - failures are reported but delivery is not protected"),
+    "mta_sts.mode_none": i18n.mark('MTA-STS policy mode is "none" - the policy is effectively disabled'),
+    "mta_sts.failed": i18n.mark("MTA-STS check failed. Check the application logs."),
+    "tls_rpt.not_published": i18n.mark("TLS-RPT record not published"),
+    "tls_rpt.publish_hint": i18n.mark(
+        "Publish a TXT record at _smtp._tls.{0} with a rua address to receive TLS reports from sending servers"),
+    "tls_rpt.multiple": i18n.mark(
+        "{0} TLS-RPT records published - senders ignore them unless there is exactly one"),
+    "tls_rpt.unsupported_uri": i18n.mark("Senders only deliver to mailto: and https: addresses, not {0}"),
+    "tls_rpt.no_rua": i18n.mark("TLS-RPT record has no valid rua address - no reports will be sent"),
+    "tls_rpt.configured": i18n.mark("TLS-RPT configured"),
+    "tls_rpt.failed": i18n.mark("Could not check TLS-RPT record. Check the application logs."),
+}
+
+
+def text(code: str, *values, count: Optional[int] = None) -> dict:
+    if code not in TEXTS:
+        raise KeyError(f"Unknown stored text code: {code}")
+    entry: dict[str, Any] = {"code": code}
+    if values:
+        entry["values"] = list(values)
+    if count is not None:
+        entry["count"] = count
+    return entry
+
+
+def _value(value):
+    if isinstance(value, list):
+        return ", ".join(str(render(item)) for item in value)
+    return render(value)
+
+
+def render(value):
+    if not isinstance(value, dict):
+        return value
+    code = value.get("code")
+    template = TEXTS.get(code) if isinstance(code, str) else None
+    values = value.get("values", [])
+    if template is None or not isinstance(values, list):
+        return code if isinstance(code, str) else ""
+    filled = [_value(item) for item in values]
+    if isinstance(template, tuple):
+        count = value.get("count")
+        if not isinstance(count, Number) or isinstance(count, bool):
+            count = 0
+        return i18n.tn_marked(count, template, *filled)
+    return i18n.t(template, *filled)
+
+
+def render_check(check):
+    if not isinstance(check, dict):
+        return check
+    shown = dict(check)
+    if "message" in shown:
+        shown["message"] = render(shown["message"])
+    for key in ("warnings", "info"):
+        if isinstance(shown.get(key), list):
+            shown[key] = [render(item) for item in shown[key]]
+    return shown
+
+
+def render_checks(checks):
+    if not isinstance(checks, dict):
+        return checks
+    return {key: render_check(value) if key in CHECK_KEYS else value for key, value in checks.items()}
