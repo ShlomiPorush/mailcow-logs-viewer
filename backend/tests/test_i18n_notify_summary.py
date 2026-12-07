@@ -196,7 +196,7 @@ def summary_sources(monkeypatch):
     monkeypatch.setattr(reporting, "get_mailcow_info", mailcow_info)
     monkeypatch.setattr(reporting, "get_storage_status", storage)
     monkeypatch.setattr(reporting, "get_monitored_hosts", lambda: {"hosts": []})
-    monkeypatch.setattr(reporting, "get_all_domains_with_dns", domains)
+    monkeypatch.setattr(reporting, "load_domains_with_dns", domains)
     monkeypatch.setattr(reporting, "get_db_context", lambda: nullcontext(None))
     monkeypatch.setattr(mailcow_api, "get_queue", nothing)
     monkeypatch.setattr(mailcow_api, "get_quarantine", nothing)

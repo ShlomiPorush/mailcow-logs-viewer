@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
+from app import stored_texts
 from app.routers import domains
 from app.services import dane
 from app.services.dns_resolver import DnssecAnswer
@@ -314,7 +315,7 @@ def _check(monkeypatch, records):
 
     monkeypatch.setattr(domains, 'resolve_dnssec_with_fallback', resolve)
     monkeypatch.setattr(domains, '_fetch_mx_certificate', fetch)
-    return asyncio.run(domains.check_tlsa_record('example.test')), probes
+    return stored_texts.render_check(asyncio.run(domains.check_tlsa_record('example.test'))), probes
 
 
 def test_only_the_most_preferred_mx_hosts_are_probed(monkeypatch):

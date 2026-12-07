@@ -64,7 +64,7 @@ def test_system_summary_data_builds_with_sync_blacklist_helper(monkeypatch):
     monkeypatch.setattr(reporting, "get_storage_status", fake_storage)
     monkeypatch.setattr(reporting, "get_monitored_hosts", fake_monitored_hosts)
     monkeypatch.setattr(reporting, "get_all_mailbox_stats", fake_all_mailbox_stats)
-    monkeypatch.setattr(reporting, "get_all_domains_with_dns", fake_domains)
+    monkeypatch.setattr(reporting, "load_domains_with_dns", fake_domains)
     monkeypatch.setattr(reporting, "get_db_context", lambda: nullcontext(None))
 
     from app import mailcow_api as mailcow_api_module

@@ -128,7 +128,7 @@ def test_summary_session_lifecycle_stays_in_worker(monkeypatch):
     monkeypatch.setattr(reporting, "get_all_mailbox_stats", failures)
     monkeypatch.setattr(reporting, "get_mailcow_info", system)
     monkeypatch.setattr(reporting, "get_storage_status", storage)
-    monkeypatch.setattr(reporting, "get_all_domains_with_dns", domains)
+    monkeypatch.setattr(reporting, "load_domains_with_dns", domains)
     monkeypatch.setattr(reporting, "get_monitored_hosts", lambda: {"hosts": []})
     from app.mailcow_api import mailcow_api
     monkeypatch.setattr(mailcow_api, "get_queue", empty)

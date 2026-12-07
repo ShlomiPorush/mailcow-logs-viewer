@@ -1,5 +1,6 @@
 import pytest
 
+from app import stored_texts
 from app.routers import domains
 
 KEY = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtestkeyonly' + 'A' * 40 + 'IDAQAB'
@@ -22,7 +23,7 @@ async def _check(monkeypatch, *txt_parts, mailcow_record=MAILCOW_RECORD):
 
     monkeypatch.setattr(domains.mailcow_api, 'get_dkim', fake_get_dkim)
     monkeypatch.setattr(domains, 'resolve_dns_with_fallback', fake_resolve)
-    return await domains.check_dkim_record('example.com')
+    return stored_texts.render_check(await domains.check_dkim_record('example.com'))
 
 
 @pytest.mark.asyncio
@@ -106,7 +107,8 @@ async def test_revoked_key_is_still_reported(monkeypatch):
 
 
 def test_strict_flag_text_follows_rfc_6376():
-    info = domains.parse_dkim_parameters(MAILCOW_RECORD)['info']
+    info = [{key: stored_texts.render(value) for key, value in item.items()}
+            for item in domains.parse_dkim_parameters(MAILCOW_RECORD)['info']]
     (strict,) = [i for i in info if 't=s' in i['message']]
     assert 'i=' in strict['description'] and 'd=' in strict['description']
     assert 'Only the main domain can send' not in strict['description']
