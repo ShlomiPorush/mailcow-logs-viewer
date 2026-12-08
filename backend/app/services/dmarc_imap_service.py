@@ -8,6 +8,7 @@ from typing import List, Dict, Optional, Tuple
 from email.message import EmailMessage
 from email.header import decode_header as decode_rfc2047
 
+from .. import i18n, stored_texts
 from ..config import settings, settings_snapshot
 from .imap_folders import folder_targets
 from .mail_tls import mail_tls_context, certificate_error_hint
@@ -48,7 +49,19 @@ def _decode_subject(raw_subject: str) -> str:
 
 
 _FAILURE_TEXT_CHARS = 1000
-_DETAILS_NOT_STORED = "The details of this email could not be stored"
+_DETAILS_NOT_STORED = stored_texts.text("dmarc.details_not_stored")
+
+
+class ImapSetupError(stored_texts.TextError, ValueError):
+    pass
+
+
+class ImapUnreachableError(stored_texts.TextError, ConnectionError):
+    pass
+
+
+class ImapRefusedError(stored_texts.TextError, RuntimeError):
+    pass
 
 
 def _plain_text(value, limit: int = _FAILURE_TEXT_CHARS) -> Optional[str]:
@@ -57,6 +70,22 @@ def _plain_text(value, limit: int = _FAILURE_TEXT_CHARS) -> Optional[str]:
     # Without it, a lone surrogate reaches JSONB, which refuses it.
     text = str(value).encode('utf-8', 'replace').decode('utf-8')
     return strip_nul(text)[:limit]
+
+
+def _failure_text(error) -> dict:
+    if isinstance(error, stored_texts.TextError):
+        return error.text
+    return stored_texts.outside(_plain_text(error))
+
+
+def _stored_failure(text) -> str:
+    if not isinstance(text, dict):
+        text = stored_texts.outside(_plain_text(text))
+    return stored_texts.encode({**text, "limit": _FAILURE_TEXT_CHARS})
+
+
+def _one_line(texts: List) -> dict:
+    return stored_texts.joined(*[part for text in texts for part in ("; ", text)][1:])
 
 
 def _is_value_error(error: Exception) -> bool:
@@ -96,7 +125,7 @@ class DMARCImapService:
     def connect(self) -> bool:
         try:
             if not self.host or not self.port:
-                raise ValueError(f"IMAP server configuration incomplete: host={self.host}, port={self.port}")
+                raise ImapSetupError(stored_texts.text("imap.incomplete", self.host, self.port))
             
             if self.use_ssl:
                 context = mail_tls_context(self.host, self.verify_ssl, "DMARC_IMAP_VERIFY_SSL")
@@ -111,15 +140,16 @@ class DMARCImapService:
             return True
             
         except ConnectionRefusedError as e:
-            error_msg = f"Cannot connect to IMAP server {self.host}:{self.port} - Connection refused. Please check if the server is running and accessible."
-            logger.error(error_msg)
-            raise ConnectionError(error_msg) from e
+            error = stored_texts.text("imap.refused", self.host, self.port)
+            logger.error(stored_texts.english(error))
+            raise ImapUnreachableError(error) from e
         except Exception as e:
             hint = certificate_error_hint(e, "DMARC_IMAP_VERIFY_SSL")
-            error_msg = f"Failed to connect to IMAP server {self.host}:{self.port}: {hint or e}"
-            logger.error(error_msg)
+            error = stored_texts.text("imap.connect_failed", self.host, self.port,
+                                      hint or stored_texts.outside(_plain_text(e)))
+            logger.error(stored_texts.english(error))
             if hint:
-                raise ConnectionError(error_msg) from e
+                raise ImapUnreachableError(error) from e
             raise
     
     def disconnect(self):
@@ -156,7 +186,7 @@ class DMARCImapService:
         status, messages = self.connection.uid('SEARCH', None, search_criteria)
 
         if status != 'OK':
-            raise RuntimeError("The IMAP server refused the search for report emails")
+            raise ImapRefusedError(stored_texts.text("imap.search_refused"))
 
         email_ids = (messages[0] or b'').split()
         logger.info(f"[Phase 1] Found {len(email_ids)} subject-matched DMARC/TLS-RPT emails")
@@ -166,7 +196,7 @@ class DMARCImapService:
 
             status2, messages2 = self.connection.uid('SEARCH', None, '(UNSEEN)')
             if status2 != 'OK':
-                raise RuntimeError("The IMAP server refused the search for unread emails")
+                raise ImapRefusedError(stored_texts.text("imap.unread_search_refused"))
             all_unseen = (messages2[0] or b'').split()
             new_ids = [uid for uid in all_unseen if uid not in subject_matched_set]
             if new_ids:
@@ -274,15 +304,14 @@ class DMARCImapService:
                 headers = self._fetch_headers(email_id)
                 result['message_id'] = _header_text(headers, 'message-id')
                 result['subject'] = _header_text(headers, 'subject')
-                result['error'] = (f"The email is {size / _MB:.0f} MB, larger than the "
-                                   f"{MAX_REPORT_EMAIL_BYTES // _MB} MB a report email may have, "
-                                   f"so it was not downloaded")
+                result['error'] = stored_texts.text("dmarc.email_too_large", f"{size / _MB:.0f}",
+                                                    MAX_REPORT_EMAIL_BYTES // _MB)
                 return result
 
             status, msg_data = self.connection.uid('FETCH', email_id, '(BODY.PEEK[])')
             
             if status != 'OK':
-                result['error'] = f"Failed to fetch email {email_id}"
+                result['error'] = stored_texts.text("dmarc.fetch_failed", _plain_text(email_id))
                 return result
             
             msg = email.message_from_bytes(msg_data[0][1])
@@ -298,7 +327,7 @@ class DMARCImapService:
         except Exception as e:
             logger.error(f"Error processing email {email_id}: {e}")
             db.rollback()
-            result['error'] = str(e)
+            result['error'] = _failure_text(e)
             return result
 
     def report_attachments(self, msg: EmailMessage) -> List[Tuple[str, bytes, str]]:
@@ -314,8 +343,8 @@ class DMARCImapService:
         result['report_type'] = kinds.pop() if len(kinds) == 1 else 'mixed'
 
         if len(attachments) > MAX_REPORT_ATTACHMENTS_PER_EMAIL:
-            result['error'] = (f"The email has {len(attachments)} report files, more than the "
-                               f"{MAX_REPORT_ATTACHMENTS_PER_EMAIL} allowed, so nothing from it was imported.")
+            result['error'] = stored_texts.text("dmarc.too_many_files", len(attachments),
+                                                MAX_REPORT_ATTACHMENTS_PER_EMAIL)
             return result
 
         budget = ReportBudget()
@@ -327,13 +356,13 @@ class DMARCImapService:
                 if report is not None:
                     budget.add(report.items, report.size)
             except ReportLimitError as e:
-                result['error'] = f"{filename}: {e} Nothing from this email was imported."
+                result['error'] = stored_texts.text("dmarc.limit_stops_email", _plain_text(filename), e.text)
                 return result
             except ReportRejectedError as e:
-                attachment_errors.append(f"{filename}: {e}")
+                attachment_errors.append(stored_texts.joined(_plain_text(filename), ": ", e.text))
                 continue
             if report is None:
-                attachment_errors.append(f"Failed to parse: {filename}")
+                attachment_errors.append(stored_texts.text("dmarc.not_parsed", _plain_text(filename)))
                 logger.warning(f"Failed to parse attachment: {filename}")
                 continue
             prepared.append((filename, report))
@@ -346,7 +375,8 @@ class DMARCImapService:
                 try:
                     status, _ = store_report(db, report)
                 except ReportNotStored as e:
-                    attachment_errors.append(f"Error processing {filename}: {e}")
+                    attachment_errors.append(stored_texts.text("dmarc.not_stored", _plain_text(filename),
+                                                               _failure_text(e)))
                     logger.error(f"Error processing {filename}: {e}")
                     continue
                 if status == 'duplicate':
@@ -358,14 +388,14 @@ class DMARCImapService:
         except Exception as e:
             db.rollback()
             logger.error(f"Could not save the reports of the email: {e}")
-            result['error'] = f"The reports could not be saved: {e}"
+            result['error'] = stored_texts.text("dmarc.not_saved", _failure_text(e))
             return result
 
         result['reports_created'] = created
         result['reports_duplicate'] = duplicate
         result['keep'] = keep
         if attachment_errors:
-            result['error'] = "; ".join(attachment_errors)
+            result['error'] = _one_line(attachment_errors)
         else:
             result['success'] = True
         return result
@@ -373,7 +403,7 @@ class DMARCImapService:
     def _store(self, email_id: str, flag: str):
         status, _ = self.connection.uid('STORE', email_id, '+FLAGS', flag)
         if status != 'OK':
-            raise RuntimeError(f"The IMAP server refused to set {flag} on email {email_id}")
+            raise ImapRefusedError(stored_texts.text("imap.flag_refused", flag, email_id))
 
     def mark_as_processed(self, email_id: str):
         self._store(email_id, '\\Seen')
@@ -384,7 +414,7 @@ class DMARCImapService:
         if self.uidplus:
             status, _ = self.connection.uid('EXPUNGE', email_id)
             if status != 'OK':
-                raise RuntimeError(f"The IMAP server refused to remove email {email_id}")
+                raise ImapRefusedError(stored_texts.text("imap.remove_refused", email_id))
             logger.debug(f"Deleted email {email_id}")
         else:
             self.mark_as_processed(email_id)
@@ -417,15 +447,15 @@ class DMARCImapService:
             targets, missing, empty, unreadable = folder_targets(self.connection, self.folder)
             problems = []
             if missing:
-                problems.append(f"Folder not found or not readable: {', '.join(missing)}")
+                problems.append(stored_texts.text("dmarc.folders_missing", [_plain_text(name) for name in missing]))
             if unreadable:
-                problems.append(f"{unreadable} folders could not be read from the server's folder list")
+                problems.append(stored_texts.text("dmarc.folders_unreadable", unreadable))
             for name in empty:
                 logger.info(f"No folder to read under {name} yet")
 
             for target in targets:
                 if not self.select_folder(target.select):
-                    problems.append(f"Failed to select folder {target.label}")
+                    problems.append(stored_texts.text("dmarc.folder_not_selected", _plain_text(target.label)))
                     continue
                 self._sync_folder(db, sync_record, target.label, batch_size, counts, failed_emails)
 
@@ -436,9 +466,9 @@ class DMARCImapService:
 
             messages = list(problems)
             if failed_emails:
-                messages.append(f"{len(failed_emails)} emails failed to process")
+                messages.append(stored_texts.text("dmarc.emails_failed", len(failed_emails)))
             if messages:
-                sync_record.error_message = _plain_text('; '.join(messages))
+                sync_record.error_message = _stored_failure(_one_line(messages))
 
             db.commit()
 
@@ -459,7 +489,7 @@ class DMARCImapService:
                 _record_counts(sync_record, counts)
                 sync_record.status = 'error'
                 sync_record.completed_at = datetime.now(timezone.utc)
-                sync_record.error_message = _plain_text(e)
+                sync_record.error_message = _stored_failure(_failure_text(e))
                 sync_record.failed_emails = list(failed_emails) or None
                 db.commit()
                 result = self._build_result(sync_record)
@@ -467,7 +497,8 @@ class DMARCImapService:
                 logger.error(f"Could not record the failed DMARC sync: {record_error}")
                 db.rollback()
                 result = {'sync_id': None, 'sync_type': sync_type, 'status': 'error',
-                          'error_message': _plain_text(e), 'failed_emails': list(failed_emails) or None,
+                          'error_message': _stored_failure(_failure_text(e)),
+                          'failed_emails': list(failed_emails) or None,
                           **counts}
 
             if counts['reports_created'] > 0:
@@ -507,8 +538,7 @@ class DMARCImapService:
 
             if not email_ids:
                 if listed:
-                    raise RuntimeError(f"The server kept showing emails in {folder} that were "
-                                       f"already handled as unread")
+                    raise ImapRefusedError(stored_texts.text("imap.emails_kept_unread", _plain_text(folder)))
                 logger.info(f"Batch {batch_number}: No more emails to process in {folder}")
                 break
 
@@ -535,15 +565,15 @@ class DMARCImapService:
                         self.mark_as_processed(email_id)
                 else:
                     counts['reports_failed'] += 1
-                    error_msg = result.get('error') or 'Unknown error'
-                    logger.warning(f"Failed to process email {email_id}: {error_msg}")
+                    error = result.get('error') or stored_texts.text("dmarc.unknown_error")
+                    logger.warning(f"Failed to process email {email_id}: {stored_texts.english(error)}")
 
                     failed_emails.append({
                         'email_id': _plain_text(email_id),
                         'folder': _plain_text(folder),
                         'message_id': _plain_text(result['message_id']),
                         'subject': _plain_text(result['subject']),
-                        'error': _plain_text(error_msg)
+                        'error': _stored_failure(error)
                     })
                     self._save_progress(db, sync_record, counts, failed_emails, new_failure=True)
                     self.mark_as_processed(email_id)
@@ -567,7 +597,7 @@ class DMARCImapService:
             db.rollback()
             failed_emails[-1] = {'email_id': failed_emails[-1]['email_id'],
                                  'folder': failed_emails[-1].get('folder'), 'message_id': None,
-                                 'subject': None, 'error': _DETAILS_NOT_STORED}
+                                 'subject': None, 'error': stored_texts.encode(_DETAILS_NOT_STORED)}
             _record_counts(sync_record, counts)
             sync_record.failed_emails = list(failed_emails)
             db.commit()
@@ -612,7 +642,7 @@ def _fail_interrupted_syncs():
         with SessionLocal() as db:
             db.query(DMARCSync).filter(DMARCSync.status == 'running').update({
                 "status": "failed",
-                "error_message": "Interrupted: the app stopped during the import"
+                "error_message": stored_texts.encode(stored_texts.text("dmarc.interrupted"))
             })
             db.commit()
     except Exception as e:
@@ -624,14 +654,14 @@ def sync_dmarc_reports_from_imap(sync_type: str = 'auto') -> Dict:
         logger.info("DMARC IMAP sync is disabled")
         return {
             'status': 'disabled',
-            'message': 'DMARC IMAP sync is not enabled'
+            'message': i18n.t('DMARC IMAP sync is not enabled')
         }
 
     if not _sync_lock.acquire(blocking=False):
         logger.info("DMARC IMAP import already running, not starting another")
         return {
             'status': 'already_running',
-            'message': 'Reports are already being fetched'
+            'message': i18n.t('Reports are already being fetched')
         }
     try:
         _fail_interrupted_syncs()

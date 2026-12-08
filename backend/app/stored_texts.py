@@ -250,6 +250,47 @@ TEXTS: dict[str, Any] = {
     "mailcow.unreachable": i18n.mark("mailcow cannot be reached. It is tried again within 30 seconds."),
     "mailcow.smtp_off_refused": i18n.mark("mailcow did not disable SMTP for {0}: {1}"),
     "mailcow.smtp_on_refused": i18n.mark("mailcow did not re-enable SMTP for {0}: {1}"),
+    "reports.too_large": i18n.mark("The report is larger than 10 MB, or expands to more than 10 MB."),
+    "reports.not_finite": i18n.mark("The report has a number that is not finite."),
+    "reports.unsupported_value": i18n.mark("The report has a value of an unsupported type."),
+    "reports.zip_with_several": i18n.mark(
+        "The ZIP file holds more than one report. Send each report in its own file."),
+    "reports.too_many_records_all": i18n.mark("The reports have more than {0} records."),
+    "reports.too_much_data": i18n.mark("The reports hold more than {0} MB of data."),
+    "reports.too_many_records": i18n.mark("The report has more than {0} records."),
+    "reports.too_many_policies": i18n.mark("The report has more than {0} policies and failure details."),
+    "tls.untrusted_in_section": i18n.mark(
+        "The server's TLS certificate is not trusted ({0}). If this server uses a self-signed certificate, set {1} "
+        "to Off (Settings > {2}, or the environment); otherwise check the host name and the certificate."),
+    "tls.untrusted": i18n.mark(
+        "The server's TLS certificate is not trusted ({0}). If this server uses a self-signed certificate, set {1} "
+        "to Off; otherwise check the host name and the certificate."),
+    "imap.incomplete": i18n.mark("IMAP server configuration incomplete: host={0}, port={1}"),
+    "imap.refused": i18n.mark(
+        "Cannot connect to IMAP server {0}:{1} - Connection refused. Please check if the server is running and "
+        "accessible."),
+    "imap.connect_failed": i18n.mark("Failed to connect to IMAP server {0}:{1}: {2}"),
+    "imap.search_refused": i18n.mark("The IMAP server refused the search for report emails"),
+    "imap.unread_search_refused": i18n.mark("The IMAP server refused the search for unread emails"),
+    "imap.flag_refused": i18n.mark("The IMAP server refused to set {0} on email {1}"),
+    "imap.remove_refused": i18n.mark("The IMAP server refused to remove email {0}"),
+    "imap.emails_kept_unread": i18n.mark("The server kept showing emails in {0} that were already handled as unread"),
+    "dmarc.details_not_stored": i18n.mark("The details of this email could not be stored"),
+    "dmarc.unknown_error": i18n.mark("Unknown error"),
+    "dmarc.interrupted": i18n.mark("Interrupted: the app stopped during the import"),
+    "dmarc.email_too_large": i18n.mark(
+        "The email is {0} MB, larger than the {1} MB a report email may have, so it was not downloaded"),
+    "dmarc.fetch_failed": i18n.mark("Failed to fetch email {0}"),
+    "dmarc.too_many_files": i18n.mark(
+        "The email has {0} report files, more than the {1} allowed, so nothing from it was imported."),
+    "dmarc.limit_stops_email": i18n.mark("{0}: {1} Nothing from this email was imported."),
+    "dmarc.not_parsed": i18n.mark("Failed to parse: {0}"),
+    "dmarc.not_stored": i18n.mark("Error processing {0}: {1}"),
+    "dmarc.not_saved": i18n.mark("The reports could not be saved: {0}"),
+    "dmarc.folders_missing": i18n.mark("Folder not found or not readable: {0}"),
+    "dmarc.folders_unreadable": i18n.mark("{0} folders could not be read from the server's folder list"),
+    "dmarc.folder_not_selected": i18n.mark("Failed to select folder {0}"),
+    "dmarc.emails_failed": i18n.mark("{0} emails failed to process"),
 }
 
 

@@ -1620,7 +1620,7 @@ def get_imap_status(request: Request = None, db: Session = Depends(get_db)):
                 'reports_created': latest_sync.reports_created,
                 'reports_duplicate': latest_sync.reports_duplicate,
                 'reports_failed': latest_sync.reports_failed,
-                'error_message': job_error(request, latest_sync.error_message)
+                'error_message': job_error(request, stored_texts.stored(latest_sync.error_message))
             } if latest_sync else None,
             'stats_24h': {
                 'total_syncs': len(recent_syncs),
@@ -1661,7 +1661,7 @@ def trigger_manual_sync(background_tasks: BackgroundTasks):
                 if result.get('status') == 'already_running':
                     return
                 if result.get('status') == 'error':
-                    update_job_status('dmarc_imap_sync', 'failed', result.get('error_message'))
+                    update_job_status('dmarc_imap_sync', 'failed', stored_texts.stored(result.get('error_message')))
                 else:
                     update_job_status('dmarc_imap_sync', 'success')
             except Exception as e:
@@ -1686,7 +1686,7 @@ def _failure_for(request, item, settings_reader: bool):
         return item
     item = dict(item)
     if 'error' in item:
-        item['error'] = job_error(request, item.get('error'))
+        item['error'] = job_error(request, stored_texts.stored(item.get('error')))
     if not settings_reader:
         item.pop('folder', None)
     return item
@@ -1729,7 +1729,7 @@ def get_sync_history(
                     'reports_created': sync.reports_created,
                     'reports_duplicate': sync.reports_duplicate,
                     'reports_failed': sync.reports_failed,
-                    'error_message': job_error(request, sync.error_message),
+                    'error_message': job_error(request, stored_texts.stored(sync.error_message)),
                     'failed_emails': [_failure_for(request, item, settings_reader)
                                       for item in sync.failed_emails] if sync.failed_emails else sync.failed_emails
                 }
@@ -1798,7 +1798,7 @@ def _upload_report(kind: str, file_content: bytes, filename: str, db: Session):
         if prepared is not None:
             ReportBudget().add(prepared.items, prepared.size)
     except ReportRejectedError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=stored_texts.render(e.text))
     if prepared is None:
         raise HTTPException(status_code=400, detail=i18n.t("Failed to parse {0} report", label))
 

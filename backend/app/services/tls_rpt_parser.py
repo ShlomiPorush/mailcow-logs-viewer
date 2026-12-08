@@ -12,6 +12,7 @@ from .safe_decompress import (
     gzip_decompress_limited,
     zip_read_limited,
 )
+from .. import stored_texts
 from .report_identity import (
     MAX_REPORT_ITEMS,
     MAX_STORED_COUNT,
@@ -125,8 +126,7 @@ def parse_tls_rpt_json(json_content: str) -> Optional[Dict[str, Any]]:
                 raise ValueError("failure-details is not a list")
             items += 1 + len(failure_details or [])
             if items > MAX_REPORT_ITEMS:
-                raise ReportLimitError(
-                    f"The report has more than {MAX_REPORT_ITEMS:,} policies and failure details.")
+                raise ReportLimitError(stored_texts.text("reports.too_many_policies", f"{MAX_REPORT_ITEMS:,}"))
 
             if not policy_domain:
                 policy_domain = _text(policy_data, 'policy-domain', '')

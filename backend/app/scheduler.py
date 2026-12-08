@@ -1976,8 +1976,8 @@ async def dmarc_imap_sync_job():
         )
         
         if result.get('status') == 'error':
-            error_msg = result.get('error_message', 'Unknown error')
-            logger.error(f"DMARC IMAP sync failed: {error_msg}")
+            error_msg = stored_texts.stored(result.get('error_message')) or stored_texts.text("dmarc.unknown_error")
+            logger.error(f"DMARC IMAP sync failed: {stored_texts.english(error_msg)}")
             update_job_status('dmarc_imap_sync', 'failed', error_msg)
             
             failed_emails = result.get('failed_emails')

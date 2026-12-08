@@ -1,7 +1,7 @@
 import logging
 from typing import List, Dict
 
-from .. import i18n
+from .. import i18n, stored_texts
 from ..config import settings
 from . import email_layout as e
 from . import stored_alerts
@@ -59,7 +59,7 @@ def _create_text_content(failed_emails: List[Dict], sync_id: int) -> str:
             lines.append("   " + i18n.t("Folder: {0}", email_data['folder']))
         lines.append("   " + i18n.t("Message-ID: {0}", email_data.get('message_id', unknown)))
         lines.append("   " + i18n.t("Subject: {0}", email_data.get('subject', unknown)))
-        lines.append("   " + i18n.t("Error: {0}", email_data.get('error', unknown)))
+        lines.append("   " + i18n.t("Error: {0}", stored_texts.render_stored(email_data.get('error', unknown))))
         lines.append("")
 
     lines.append(i18n.t(_FOOTER))
@@ -73,7 +73,7 @@ def _create_html_content(failed_emails: List[Dict], sync_id: int) -> str:
         e.panel(
             email_data.get('subject') or i18n.t('(no subject)'),
             e.kv([
-                (i18n.t('Error'), email_data.get('error', unknown), 'fail'),
+                (i18n.t('Error'), stored_texts.render_stored(email_data.get('error', unknown)), 'fail'),
                 ('Message-ID', e.mono(email_data.get('message_id', unknown))),
                 (i18n.t('Email ID'), email_data.get('email_id', unknown)),
             ] + ([(i18n.t('Folder'), email_data['folder'])] if email_data.get('folder') else [])),

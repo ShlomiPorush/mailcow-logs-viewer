@@ -442,3 +442,118 @@ def test_an_app_error_keeps_its_text_through_the_exits(german):
         assert internal_error(error).detail == 'DE:mailcow cannot be reached. It is tried again within 30 seconds.'
         assert stored_texts.render(stored_texts.error_text(error)) == (
             'DE:mailcow cannot be reached. It is tried again within 30 seconds.')
+
+
+def _sync_row(error_message, failure_error):
+    from app.models import DMARCSync
+
+    with database.get_db_context() as db:
+        row = DMARCSync(sync_type='auto', status='error', started_at=datetime.datetime(2099, 1, 1),
+                        error_message=error_message,
+                        failed_emails=[{'email_id': '1', 'folder': 'INBOX', 'message_id': '<r@example.test>',
+                                        'subject': 'Report', 'error': failure_error}])
+        db.add(row)
+        db.commit()
+        return row.id
+
+
+@pytest.fixture
+def dmarc_syncs(open_app, monkeypatch):
+    from app.models import DMARCSync
+
+    _set(monkeypatch, 'dmarc_imap_enabled', True)
+    made = []
+
+    def write(error_message, failure_error):
+        made.append(_sync_row(error_message, failure_error))
+
+    def read(headers=None):
+        rows = open_app.get('/api/dmarc/imap/history', headers=headers or {}).json()['data']
+        row = next(row for row in rows if row['id'] == made[-1])
+        latest = open_app.get('/api/dmarc/imap/status', headers=headers or {}).json()['latest_sync']
+        assert latest['id'] == made[-1]
+        assert latest['error_message'] == row['error_message']
+        return row['error_message'], row['failed_emails'][0]['error']
+
+    yield types.SimpleNamespace(write=write, read=read)
+    with database.get_db_context() as db:
+        db.query(DMARCSync).filter(DMARCSync.id.in_(made)).delete(synchronize_session=False)
+        db.commit()
+
+
+DMARC_MESSAGE = "Failed to select folder Gone; 1 emails failed to process"
+DMARC_FAILURE = "reports.zip: The ZIP file holds more than one report. Send each report in its own file."
+
+
+def _new_dmarc_texts():
+    from app.services import dmarc_imap_service as imap
+
+    message = imap._stored_failure(imap._one_line([text('dmarc.folder_not_selected', 'Gone'),
+                                                   text('dmarc.emails_failed', 1)]))
+    failure = imap._stored_failure(imap._one_line([
+        stored_texts.joined('reports.zip', ': ', text('reports.zip_with_several'))]))
+    return message, failure
+
+
+def test_dmarc_import_errors_are_the_same_for_old_and_new_rows(dmarc_syncs):
+    dmarc_syncs.write(DMARC_MESSAGE, DMARC_FAILURE)
+    old, old_german = dmarc_syncs.read(), dmarc_syncs.read(GERMAN_HEADER)
+    dmarc_syncs.write(*_new_dmarc_texts())
+    assert old == old_german == dmarc_syncs.read() == (DMARC_MESSAGE, DMARC_FAILURE)
+    assert dmarc_syncs.read(GERMAN_HEADER) == (
+        'DE:Failed to select folder Gone; DE:1 emails failed to process',
+        'reports.zip: DE:The ZIP file holds more than one report. Send each report in its own file.')
+
+
+def test_the_dmarc_error_keeps_its_limit_everywhere(dmarc_syncs, monkeypatch):
+    from app import scheduler
+    from app.services import dmarc_imap_service as imap
+
+    long_name = 'f' * 990
+    error = imap._stored_failure(imap._one_line([text('dmarc.folder_not_selected', long_name),
+                                                 text('dmarc.emails_failed', 3)]))
+    english = f'Failed to select folder {long_name}; 3 emails failed to process'[:1000]
+    dmarc_syncs.write(error, error)
+    assert dmarc_syncs.read() == (english, english)
+    assert len(dmarc_syncs.read(GERMAN_HEADER)[0]) == 1000
+
+    def failed_sync(trigger):
+        return {'status': 'error', 'error_message': error}
+
+    monkeypatch.setattr(scheduler, 'sync_dmarc_reports_from_imap', failed_sync)
+    monkeypatch.setattr(scheduler.settings._inner, 'dmarc_imap_enabled', True)
+    monkeypatch.setitem(scheduler.job_status, 'dmarc_imap_sync', dict(scheduler.job_status['dmarc_imap_sync']))
+    asyncio.run(scheduler.dmarc_imap_sync_job())
+    assert stored_texts.english(scheduler.job_status['dmarc_imap_sync']['error']) == english
+
+
+def test_a_rejected_upload_answers_in_the_reader_language(open_app):
+    import io
+    import zipfile
+
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, 'w') as zipped:
+        zipped.writestr('a.xml', '<feedback/>')
+        zipped.writestr('b.xml', '<feedback/>')
+    files = {'file': ('reports.zip', archive.getvalue(), 'application/zip')}
+    english = 'The ZIP file holds more than one report. Send each report in its own file.'
+    answer = open_app.post('/api/dmarc/upload', files=files)
+    assert (answer.status_code, answer.json()['detail']) == (400, english)
+    answer = open_app.post('/api/dmarc/upload', files=files, headers=GERMAN_HEADER)
+    assert (answer.status_code, answer.json()['detail']) == (400, 'DE:' + english)
+
+
+def test_the_dmarc_error_email_is_written_in_the_system_language(german):
+    from app.services import dmarc_notifications
+
+    failures = [{'email_id': '1', 'message_id': '<r@example.test>', 'subject': 'Report',
+                 'error': _new_dmarc_texts()[1]},
+                {'email_id': '2', 'message_id': '<s@example.test>', 'subject': 'Report', 'error': DMARC_FAILURE}]
+    with i18n.speaking('de'):
+        body = dmarc_notifications._create_text_content(failures, 7)
+        html = dmarc_notifications._create_html_content(failures, 7)
+    assert 'reports.zip: DE:The ZIP file holds more than one report.' in body
+    assert DMARC_FAILURE in body
+    assert 'reports.zip: DE:The ZIP file holds more than one report.' in html
+    english = dmarc_notifications._create_text_content(failures, 7)
+    assert english.count(DMARC_FAILURE) == 2

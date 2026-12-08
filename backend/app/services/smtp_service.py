@@ -7,6 +7,7 @@ from email.mime.multipart import MIMEMultipart
 from datetime import datetime
 from typing import List, Optional
 
+from .. import stored_texts
 from ..config import settings
 from .mail_tls import mail_tls_context, certificate_error_hint
 
@@ -123,7 +124,7 @@ class SmtpService:
             return True
             
         except Exception as e:
-            logger.error(f"Failed to send email: {certificate_error_hint(e, 'SMTP_VERIFY_SSL') or e}")
+            logger.error(f"Failed to send email: {stored_texts.english(certificate_error_hint(e, 'SMTP_VERIFY_SSL')) or e}")
             return False
 
 
