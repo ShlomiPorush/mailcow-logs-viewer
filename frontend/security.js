@@ -701,8 +701,8 @@ function securityWatchMore(more) {
 function securityWatchedCountries() {
     const rule = typeof protectionSaved !== 'undefined' && protectionSaved && protectionSaved.country;
     const geoip = typeof protectionCaps !== 'undefined' && protectionCaps.geoip;
-    if (!rule || !rule.enabled || !geoip || !rule.countries.length) return () => false;
-    const listed = new Set(rule.countries);
+    if (!rule || !rule.enabled || !geoip || !protectionListed(rule).length) return () => false;
+    const listed = new Set(protectionListed(rule));
     return code => !!code && (rule.list_type === 'allow' ? !listed.has(code) : listed.has(code));
 }
 
@@ -1101,9 +1101,9 @@ function securityRuleSentence(key, edit) {
         unknown_accounts: () => `an IP that tries ${num('threshold', 2, 100, 'Number of accounts', 3)} login names that do not exist within ${num('window_minutes', 5, 1440, 'Minutes', 4)} minutes`,
         repeat_offender: () => `an IP Fail2ban banned ${num('threshold', 2, 50, 'Number of bans', 3)} times within ${num('window_days', 1, 365, 'Days', 3)} days`,
         subnet: () => `a whole network (IPv4 /24) when ${num('threshold', 2, 256, 'Number of addresses', 3)} of its addresses attack within ${num('window_hours', 1, 168, 'Hours', 3)} hours`,
-        country: () => `an IP with a failed login from ${r.list_type === 'allow' ? 'outside the' : 'one of'} <b>${r.countries.length}${r.list_type === 'allow' ? ' allowed' : ''} countr${r.countries.length === 1 ? 'y' : 'ies'}</b>`,
+        country: () => `an IP with a failed login from ${r.list_type === 'allow' ? 'outside the' : 'one of'} <b>${protectionListed(r).length}${r.list_type === 'allow' ? ' allowed' : ''} countr${protectionListed(r).length === 1 ? 'y' : 'ies'}</b>`,
     }[key];
-    if (key === 'country' && !edit && !r.countries.length) {
+    if (key === 'country' && !edit && !protectionListed(r).length) {
         return `The ${r.list_type === 'allow' ? 'allowlist' : 'denylist'} is empty, so the rule catches nothing.`;
     }
     if (who) {
@@ -1200,7 +1200,7 @@ function securityCardBody(key) {
             <p class="ui-sec-note ui-flush">Existing mailboxes and aliases cannot be trap names.</p>`;
     } else if (key === 'country') {
         const allow = r.list_type === 'allow';
-        const suggest = allow ? [] : protectionCountrySuggestions.filter(s => !r.countries.includes(s.code));
+        const suggest = allow ? [] : protectionCountrySuggestions.filter(s => !protectionListed(r).includes(s.code));
         extra = `
             <div class="ui-sec-mode">
                 <div class="ui-seg" role="group" aria-label="Which countries the rule catches">
@@ -1210,11 +1210,11 @@ function securityCardBody(key) {
                 <span class="ui-muted">${allow ? 'Catches failed logins from every country except the ones below.' : 'Catches failed logins from the countries below.'}</span>
             </div>
             <h4>${allow ? 'Allowed countries' : 'Countries to catch'}</h4>
-            <div class="ui-chip-row">${r.countries.length ? r.countries.map(code => `<span class="ui-sec-chip">${securityFlag(code)}${escapeHtml(protectionCountryName(code))}<button type="button" onclick="removeProtectionCountry('${escapeJsArg(code)}')" aria-label="Remove ${escapeHtml(code)}" title="Remove">&times;</button></span>`).join('') : '<span class="ui-muted">No countries yet. The rule catches nothing until you add one.</span>'}</div>
+            <div class="ui-chip-row">${protectionListed(r).length ? protectionListed(r).map(code => `<span class="ui-sec-chip">${securityFlag(code)}${escapeHtml(protectionCountryName(code))}<button type="button" onclick="removeProtectionCountry('${escapeJsArg(code)}')" aria-label="Remove ${escapeHtml(code)}" title="Remove">&times;</button></span>`).join('') : '<span class="ui-muted">No countries yet. The rule catches nothing until you add one.</span>'}</div>
             <form class="ui-sec-ladd ui-flush" onsubmit="event.preventDefault(); if (addProtectionCountry(this.elements.code.value)) this.reset();">
                 <input type="text" name="code" class="ui-input" placeholder="Start typing a country, or its two-letter code" aria-label="Country"
                     list="protection-country-options" autocomplete="off" maxlength="80" oninput="protectionCountryPicked(this)">
-                <datalist id="protection-country-options">${protectionCountries().filter(c => !r.countries.includes(c.code))
+                <datalist id="protection-country-options">${protectionCountries().filter(c => !protectionListed(r).includes(c.code))
                     .map(c => `<option value="${escapeHtml(`${c.name} (${c.code})`)}"></option>`).join('')}</datalist>
                 <button type="submit" class="ui-btn">Add</button>
             </form>

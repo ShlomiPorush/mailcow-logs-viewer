@@ -131,8 +131,9 @@ class SubnetRule(_BanRule):
 
 class CountryRule(_BanRule):
     list_type: Literal["deny", "allow"] = Field(
-        description="deny catches failed logins from the listed countries; allow catches them from every other known country")
-    countries: List[str] = Field(description="Country codes")
+        description="deny catches failed logins from countries; allow catches them from every known country not in allowed_countries")
+    countries: List[str] = Field(description="Country codes of the denylist; empty while list_type is allow")
+    allowed_countries: List[str] = Field(description="Country codes of the allowlist; empty while list_type is deny")
 
 
 class BreachRule(_Rule):

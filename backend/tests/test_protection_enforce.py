@@ -259,16 +259,12 @@ def test_the_country_rule_needs_geoip_and_catches_the_chosen_countries(db):
 
 
 def test_a_country_allowlist_catches_failed_logins_from_every_other_known_country(db):
-    from app.models import NetfilterLog
     from app.services import protection_rules
     from app.services.protection_rules import ProtectionContext
-    _rules(db, country={'enabled': True, 'list_type': 'allow', 'countries': ['de']})
+    _rules(db, country={'enabled': True, 'list_type': 'allow', 'allowed_countries': ['de']})
     _country_fail(db, SPRAY_IP, 'DE', 'Germany')
     _country_fail(db, TRAP_IP, None, None)
     _country_fail(db, TYPO_IP, 'XX', 'Testland')
-    db.add(NetfilterLog(time=datetime.utcnow(), priority=MARKER, ip=SUBNET_IPS[0], action='unban', country_code='XX',
-                        country_name='Testland', message=f'Unbanning {SUBNET_IPS[0]}'))
-    db.commit()
     protection_rules.evaluate(db, ProtectionContext(geoip=True))
     assert [(h.ip, h.rule, h.country_code) for h in _hits(db)] == [(TYPO_IP, 'country', 'XX')]
 
@@ -276,23 +272,25 @@ def test_a_country_allowlist_catches_failed_logins_from_every_other_known_countr
 def test_an_empty_country_allowlist_catches_nothing(db):
     from app.services import protection_rules
     from app.services.protection_rules import ProtectionContext
-    _rules(db, country={'enabled': True, 'list_type': 'allow', 'countries': []})
+    _rules(db, country={'enabled': True, 'list_type': 'allow', 'allowed_countries': []})
     _country_fail(db, SPRAY_IP, 'XX', 'Testland')
     protection_rules.evaluate(db, ProtectionContext(geoip=True))
     assert _hits(db) == []
 
 
-def test_the_country_list_type_is_deny_or_allow_and_changes_only_with_its_countries(db):
+def test_the_country_rule_stores_only_the_list_of_its_type(db):
     from app.services import protection_rules
-    assert protection_rules.load_rules(db)['country']['list_type'] == 'deny'
+    country = lambda: protection_rules.load_rules(db)['country']
+    assert (country()['list_type'], country()['countries'], country()['allowed_countries']) == ('deny', [], [])
     with pytest.raises(ValueError, match='denylist or an allowlist'):
         _rules(db, country={'list_type': 'block'})
-    with pytest.raises(ValueError, match='countries together'):
-        protection_rules.save_rules(db, {'country': {'list_type': 'allow'}})
-    protection_rules.save_rules(db, {'country': {'list_type': 'allow', 'countries': ['DE']}})
+    protection_rules.save_rules(db, {'country': {'countries': ['IR']}})
+    protection_rules.save_rules(db, {'country': {'list_type': 'allow', 'allowed_countries': ['DE']}})
     protection_rules.save_rules(db, {'country': {'ban_hours': 24}})
-    country = protection_rules.load_rules(db)['country']
-    assert (country['list_type'], country['countries'], country['ban_hours']) == ('allow', ['DE'], 24)
+    assert (country()['list_type'], country()['countries'], country()['allowed_countries'], country()['ban_hours']) == (
+        'allow', [], ['DE'], 24)
+    protection_rules.save_rules(db, {'country': {'list_type': 'deny'}})
+    assert (country()['countries'], country()['allowed_countries']) == ([], [])
 
 
 def _login(session, ip, username, minutes_ago=0):

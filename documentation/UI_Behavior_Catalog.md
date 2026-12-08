@@ -710,11 +710,11 @@ Transient notifications from `showToast(message, type)` (utils.js). Type default
 | app.js (mixed) | dynamic: `result.message \|\| 'A blocklist check is already running. Try again when it ...` [warning] | `frontend/entity-card.js:604` (entityCardCheckRbl) |
 | app.js (mixed) | dynamic: ``Could not check ${value} against the blocklists. ${problem \|\| (result && r...` [error] | `frontend/entity-card.js:609` (entityCardCheckRbl) |
 | app.js (mixed) | dynamic: ``Blocklist check done for ${value}`` [success] | `frontend/entity-card.js:611` (entityCardCheckRbl) |
-| app.js (mixed) | "No such country. Pick one from the list, or type its two-letter code." [error] | `frontend/protection.js:179` (addProtectionCountry) |
-| app.js (mixed) | "Protection rules saved" [success] | `frontend/protection.js:206` (saveProtectionRules) |
-| app.js (mixed) | dynamic: ``Could not save the rules: ${uiErrorText(error)}`` [error] | `frontend/protection.js:209` (saveProtectionRules) |
-| app.js (mixed) | dynamic: `done(data)` [success] | `frontend/protection.js:222` (protectionHitAction) |
-| app.js (mixed) | dynamic: ``Could not ${action === 'ban' ? 'ban' : action}: ${uiErrorText(error)}`` [error] | `frontend/protection.js:229` (protectionHitAction) |
+| app.js (mixed) | "No such country. Pick one from the list, or type its two-letter code." [error] | `frontend/protection.js:189` (addProtectionCountry) |
+| app.js (mixed) | "Protection rules saved" [success] | `frontend/protection.js:218` (saveProtectionRules) |
+| app.js (mixed) | dynamic: ``Could not save the rules: ${uiErrorText(error)}`` [error] | `frontend/protection.js:221` (saveProtectionRules) |
+| app.js (mixed) | dynamic: `done(data)` [success] | `frontend/protection.js:234` (protectionHitAction) |
+| app.js (mixed) | dynamic: ``Could not ${action === 'ban' ? 'ban' : action}: ${uiErrorText(error)}`` [error] | `frontend/protection.js:241` (protectionHitAction) |
 | app.js (mixed) | dynamic: ``Could not change the access: ${uiHttpErrorText(response.status, body)}`` [error] | `frontend/users.js:520` (setUsersDefault) |
 | app.js (mixed) | dynamic: `value === 'none' ? 'Only users on the list can sign in now' : 'Access changed'` [success] | `frontend/users.js:532` (setUsersDefault) |
 | app.js (mixed) | "Someone else changed this access since. It is shown as it is now." [info] | `frontend/users.js:533` (setUsersDefault) |
@@ -768,7 +768,7 @@ Every action that asks before it acts. Losing one turns a guarded action into a 
 | app.js (mixed) | showConfirmModal: dynamic: `{ title: 'Disconnect agent', message: `Disconnect "${agent ? agent.name : 'th...` | `frontend/agents.js:293` (disconnectAgent) |
 | app.js (mixed) | showConfirmModal: dynamic: `{ title: 'Disconnect all agents', message: `Disconnect ${uiCountLabel(count, ...` | `frontend/agents.js:312` (disconnectAllAgents) |
 | app.js (mixed) | showConfirmModal: dynamic: `{ title: 'Allow IP', message: `Add ${ipWithMask} to the Fail2ban allowlist? I...` | `frontend/app.js:1877` (allowIP) |
-| app.js (mixed) | showConfirmModal: dynamic: `{ title: allow ? 'Switch to an allowlist' : 'Switch to a denylist', message: ...` | `frontend/protection.js:150` (setProtectionCountryListType) |
+| app.js (mixed) | showConfirmModal: dynamic: `{ title: allow ? 'Switch to an allowlist' : 'Switch to a denylist', message: ...` | `frontend/protection.js:159` (setProtectionCountryListType) |
 | app.js (mixed) | showConfirmModal: dynamic: `{ title: 'Your own access', message: warning.message, confirmText: warning.co...` | `frontend/users.js:406` (usersAskSelf) |
 | app.js (mixed) | showConfirmModal: dynamic: `{ title: 'Delete user', message: `${self ? self.message : message} This canno...` | `frontend/users.js:744` (deleteUser) |
 
