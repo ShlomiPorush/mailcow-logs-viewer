@@ -168,6 +168,21 @@ TEXTS: dict[str, Any] = {
     "maxmind.invalid": i18n.mark("Invalid"),
     "maxmind.status": i18n.mark("Status {0}"),
     "maxmind.connection_error": i18n.mark("Connection error"),
+    "blocklist.zone_typo": i18n.mark("Query rejected (typing error in the zone name) - status unknown"),
+    "blocklist.open_resolver": i18n.mark(
+        "Query rejected: sent via a public/open DNS resolver. Set BLACKLIST_DNS_SERVERS to your own recursive "
+        "resolver (mailcow: 172.22.1.254) - status unknown"),
+    "blocklist.too_many_queries": i18n.mark("Query rejected: too many queries from this resolver - status unknown"),
+    "blocklist.rejected": i18n.mark("Query rejected ({0}) - status unknown"),
+    "blocklist.local_answer": i18n.mark(
+        "Invalid answer (127.0.0.1): the DNS resolver appears to block or rewrite this RBL domain - status unknown"),
+    "blocklist.spamhaus_unexpected": i18n.mark(
+        "Unexpected Spamhaus answer ({0}) - not a documented listing code - status unknown"),
+    "blocklist.rewritten": i18n.mark(
+        "Invalid DNSBL answer ({0}) - the DNS resolver appears to rewrite NXDOMAIN responses - status unknown"),
+    "blocklist.resolvers_failed": i18n.mark("All DNS resolvers failed - {0}"),
+    "blocklist.starting": i18n.mark("Initializing batch scan..."),
+    "blocklist.cooldown": i18n.mark("Cooldown 10s before checking {0}..."),
 }
 
 

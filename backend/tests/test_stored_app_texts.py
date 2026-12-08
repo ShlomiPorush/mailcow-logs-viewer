@@ -1,3 +1,5 @@
+import asyncio
+import datetime
 import json
 import secrets
 import types
@@ -159,3 +161,113 @@ def test_maxmind_check_answers_in_the_reader_language(open_app, maxmind_rows, mo
     assert open_app.post('/api/settings/maxmind/validate', headers=GERMAN_HEADER).json()['error'] == 'DE:Invalid'
     monkeypatch.setattr(_MaxMind, 'status', 204)
     assert open_app.post('/api/settings/maxmind/validate', headers=GERMAN_HEADER).json()['error'] is None
+
+
+BLOCKLIST = {'name': 'Example RBL', 'zone': 'rbl.example.test', 'info_url': ''}
+
+
+@pytest.mark.parametrize('answer,english', [
+    ('127.255.255.252', 'Query rejected (typing error in the zone name) - status unknown'),
+    ('127.255.255.254', 'Query rejected: sent via a public/open DNS resolver. Set BLACKLIST_DNS_SERVERS to your own '
+                        'recursive resolver (mailcow: 172.22.1.254) - status unknown'),
+    ('127.255.255.255', 'Query rejected: too many queries from this resolver - status unknown'),
+    ('127.255.255.1', 'Query rejected (127.255.255.1) - status unknown'),
+    ('127.0.0.1', 'Invalid answer (127.0.0.1): the DNS resolver appears to block or rewrite this RBL domain - '
+                  'status unknown'),
+    ('203.0.113.9', 'Invalid DNSBL answer (203.0.113.9) - the DNS resolver appears to rewrite NXDOMAIN responses - '
+                    'status unknown'),
+    (RuntimeError('timed out'), 'All DNS resolvers failed - timed out'),
+])
+def test_blocklist_answers_are_stored_as_codes(german, monkeypatch, answer, english):
+    from app.services import blacklist_service, dns_resolver
+
+    async def resolve(query, record_type, timeout):
+        if isinstance(answer, Exception):
+            raise answer
+        return [answer]
+
+    monkeypatch.setattr(dns_resolver, 'resolve_for_blacklist', resolve)
+    result = asyncio.run(blacklist_service.check_ip_in_blacklist('192.0.2.1', BLOCKLIST, 0))
+    assert result['status'] == 'error'
+    assert stored_texts.stored(result['response'])['code'].startswith('blocklist.')
+    shown = blacklist_service.shown_results([result])[0]
+    assert shown == {**result, 'response': english}
+    with i18n.speaking('de'):
+        assert blacklist_service.shown_results([result])[0]['response'] == 'DE:' + english
+
+
+def test_spamhaus_and_crashed_checks_are_stored_as_codes(german, monkeypatch):
+    from app.services import blacklist_service, dns_resolver
+
+    async def resolve(query, record_type, timeout):
+        return ['127.0.1.2']
+
+    monkeypatch.setattr(dns_resolver, 'resolve_for_blacklist', resolve)
+    spamhaus = {'name': 'Spamhaus ZEN', 'zone': 'zen.spamhaus.org', 'info_url': ''}
+    result = asyncio.run(blacklist_service.check_ip_in_blacklist('192.0.2.1', spamhaus, 0))
+    assert blacklist_service.shown_results([result])[0]['response'] == (
+        'Unexpected Spamhaus answer (127.0.1.2) - not a documented listing code - status unknown')
+    listed = {**BLOCKLIST, 'status': 'listed', 'listed': True, 'response': '127.0.0.2'}
+    assert blacklist_service.shown_results([listed, 'odd']) == [listed, 'odd']
+
+
+BLOCKLIST_HOST = '198.51.100.77'
+OLD_RESULTS = [{**BLOCKLIST, 'status': 'error', 'listed': False,
+                'response': 'Query rejected (127.255.255.1) - status unknown'},
+               {**BLOCKLIST, 'zone': 'two.example.test', 'status': 'listed', 'listed': True,
+                'response': '127.0.0.2'}]
+NEW_RESULTS = [{**OLD_RESULTS[0], 'response': stored_texts.encode(text('blocklist.rejected', '127.255.255.1'))},
+               OLD_RESULTS[1]]
+
+
+@pytest.fixture
+def blocklist_rows(open_app, monkeypatch):
+    from app.models import BlacklistCheck, MonitoredHost
+    from app.services import blacklist_service
+
+    monkeypatch.setattr(blacklist_service, 'reconcile_monitored_hosts', lambda db: None)
+
+    def cleanup():
+        with database.get_db_context() as db:
+            db.query(BlacklistCheck).filter(BlacklistCheck.server_ip == BLOCKLIST_HOST).delete()
+            db.query(MonitoredHost).filter(MonitoredHost.hostname == BLOCKLIST_HOST).delete()
+            db.commit()
+
+    def write(results):
+        cleanup()
+        with database.get_db_context() as db:
+            db.add(MonitoredHost(hostname=BLOCKLIST_HOST, source='test', active=True))
+            db.add(BlacklistCheck(server_ip=BLOCKLIST_HOST, total_blacklists=2, listed_count=1, error_count=1,
+                                  status='listed', results=results, checked_at=datetime.datetime.utcnow()))
+            db.commit()
+
+    yield write
+    cleanup()
+
+
+def _monitored(client, headers=None):
+    hosts = client.get('/api/blacklist/monitored', headers=headers or {}).json()['hosts']
+    return next(host for host in hosts if host['hostname'] == BLOCKLIST_HOST)['results']
+
+
+def test_blocklist_results_are_the_same_for_old_and_new_rows(open_app, blocklist_rows):
+    blocklist_rows(OLD_RESULTS)
+    old, old_german = _monitored(open_app), _monitored(open_app, GERMAN_HEADER)
+    blocklist_rows(NEW_RESULTS)
+    new, new_german = _monitored(open_app), _monitored(open_app, GERMAN_HEADER)
+    assert old == new == old_german
+    assert new_german[0]['response'] == 'DE:Query rejected (127.255.255.1) - status unknown'
+    assert new_german[1] == new[1]
+
+
+def test_blocklist_progress_is_shown_in_the_reader_language(open_app, monkeypatch):
+    from app.services import blacklist_service
+
+    monkeypatch.setitem(blacklist_service._check_progress, 'current_blacklist',
+                        text('blocklist.cooldown', 'mx.example.test'))
+    assert open_app.get('/api/blacklist/progress').json()['current_blacklist'] == (
+        'Cooldown 10s before checking mx.example.test...')
+    assert open_app.get('/api/blacklist/progress', headers=GERMAN_HEADER).json()['current_blacklist'] == (
+        'DE:Cooldown 10s before checking mx.example.test...')
+    monkeypatch.setitem(blacklist_service._check_progress, 'current_blacklist', 'Spamhaus ZEN')
+    assert open_app.get('/api/blacklist/progress', headers=GERMAN_HEADER).json()['current_blacklist'] == 'Spamhaus ZEN'

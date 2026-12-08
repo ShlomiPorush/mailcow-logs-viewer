@@ -1,6 +1,6 @@
 import logging
 from fastapi import APIRouter, Depends, Query, HTTPException
-from .. import i18n, leader
+from .. import i18n, leader, stored_texts
 from pydantic import BaseModel
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, Union
@@ -13,7 +13,8 @@ from app.services.blacklist_service import (
     BLACKLISTS,
     CACHE_TTL_HOURS,
     check_all_blacklists,
-    apply_ignored_lists
+    apply_ignored_lists,
+    shown_results
 )
 from app.services.ignore_lists import load_ignored, set_ignored, IGNORED_BLOCKLISTS_KEY
 from app.routers.domains import get_cached_server_ip, init_server_ip
@@ -68,7 +69,7 @@ def get_monitored_hosts() -> Dict[str, Any]:
                         "total_blacklists": check.total_blacklists,
                         "checked_at": format_datetime(check.checked_at),
                         "cache_valid": is_valid,
-                        "results": check.results or []
+                        "results": shown_results(check.results)
                     })
                     status_data = apply_ignored_lists(status_data, ignored)
 
@@ -143,7 +144,7 @@ async def check_blacklists(
             return {"status": "busy", "message": i18n.t(BUSY_TEXT)}
         async with blacklist_check_lock():
             results = await get_blacklist_check_results(force=force, ip=target_ip)
-        return results
+        return {**results, "results": shown_results(results.get("results"))}
     except Exception as e:
         logger.error(f"Error checking blacklists: {type(e).__name__} - {str(e)}")
         from app.services.blacklist_service import applicable_blacklists
@@ -159,7 +160,7 @@ def get_progress() -> Dict[str, Any]:
         "in_progress": progress["in_progress"],
         "current": progress["current"],
         "total": progress["total"],
-        "current_blacklist": progress["current_blacklist"],
+        "current_blacklist": stored_texts.render(progress["current_blacklist"]),
         "percent": int((progress["current"] / progress["total"]) * 100) if progress["total"] > 0 else 0
     }
 

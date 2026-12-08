@@ -18,7 +18,7 @@ from sqlalchemy import desc, or_, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from . import i18n
+from . import i18n, stored_texts
 from .app_time import UTC, app_tz, format_clock
 from .config import settings, set_cached_active_domains, cached_domains_known, local_domains_complete, is_hosted_domain
 from .database import get_db_context, SessionLocal
@@ -1768,7 +1768,7 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
                 
                 if i < len(monitored_hosts) - 1:
                     logger.info("Waiting 10s before next check...")
-                    update_batch_status(f"Cooldown 10s before checking {monitored_hosts[i+1]['hostname']}...")
+                    update_batch_status(stored_texts.text("blocklist.cooldown", monitored_hosts[i+1]['hostname']))
                     await asyncio.sleep(10)
 
             logger.info(f"Blacklist check complete for {total_checks} hosts. {len(listed_hosts)} listed.")

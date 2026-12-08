@@ -6,6 +6,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional, Set
 from sqlalchemy import desc
 
+from app import i18n, stored_texts
 from app.utils import format_datetime_for_api
 
 logger = logging.getLogger(__name__)
@@ -82,6 +83,11 @@ def overall_status(results: List[Dict[str, Any]], total: int, ignored: Optional[
     return "clean"
 
 
+def shown_results(results) -> List[Any]:
+    return [dict(r, response=stored_texts.render_stored(r.get("response"))) if isinstance(r, dict) else r
+            for r in results or []]
+
+
 def apply_ignored_lists(check: Optional[Dict[str, Any]], ignored: Set[str]) -> Optional[Dict[str, Any]]:
     if not check:
         return check
@@ -140,7 +146,7 @@ def start_batch_scan(total_hosts: int):
     _check_progress["in_progress"] = True
     _check_progress["current"] = 0
     _check_progress["total"] = total_hosts * len(BLACKLISTS)
-    _check_progress["current_blacklist"] = "Initializing batch scan..."
+    _check_progress["current_blacklist"] = stored_texts.text("blocklist.starting")
 
 def end_batch_scan():
     global _batch_state, _check_progress
@@ -149,7 +155,7 @@ def end_batch_scan():
     _check_progress["current"] = _check_progress["total"]
     _check_progress["current_blacklist"] = None
 
-def update_batch_status(message: str):
+def update_batch_status(message: dict):
     global _check_progress
     _check_progress["current_blacklist"] = message
 
@@ -410,24 +416,22 @@ async def check_ip_in_blacklist(ip: str, blacklist: Dict[str, str], index: int) 
         
         if response and response.startswith('127.255.'):
             if response == "127.255.255.252":
-                error_msg = "Query rejected (typing error in the zone name) - status unknown"
+                error = stored_texts.text("blocklist.zone_typo")
             elif response == "127.255.255.254":
-                error_msg = ("Query rejected: sent via a public/open DNS resolver. "
-                             "Set BLACKLIST_DNS_SERVERS to your own recursive resolver "
-                             "(mailcow: 172.22.1.254) - status unknown")
+                error = stored_texts.text("blocklist.open_resolver")
             elif response == "127.255.255.255":
-                error_msg = "Query rejected: too many queries from this resolver - status unknown"
+                error = stored_texts.text("blocklist.too_many_queries")
             else:
-                error_msg = f"Query rejected ({response}) - status unknown"
+                error = stored_texts.text("blocklist.rejected", response)
             
-            logger.warning(f"{blacklist['name']}: {error_msg}")
+            logger.warning(f"{blacklist['name']}: {stored_texts.english(error)}")
             return {
                 "name": blacklist["name"],
                 "zone": blacklist["zone"],
                 "info_url": blacklist.get("info_url", ""),
                 "status": "error",
                 "listed": False,
-                "response": error_msg
+                "response": stored_texts.encode(error)
             }
         
         if response == '127.0.0.1':
@@ -439,8 +443,7 @@ async def check_ip_in_blacklist(ip: str, blacklist: Dict[str, str], index: int) 
                 "info_url": blacklist.get("info_url", ""),
                 "status": "error",
                 "listed": False,
-                "response": "Invalid answer (127.0.0.1): the DNS resolver appears to "
-                            "block or rewrite this RBL domain - status unknown"
+                "response": stored_texts.encode(stored_texts.text("blocklist.local_answer"))
             }
 
         if (response and _is_spamhaus_zone(blacklist['zone'])
@@ -459,8 +462,7 @@ async def check_ip_in_blacklist(ip: str, blacklist: Dict[str, str], index: int) 
                     "info_url": blacklist.get("info_url", ""),
                     "status": "error",
                     "listed": False,
-                    "response": f"Unexpected Spamhaus answer ({response}) - not a "
-                                "documented listing code - status unknown"
+                    "response": stored_texts.encode(stored_texts.text("blocklist.spamhaus_unexpected", response))
                 }
 
         if response and not response.startswith('127.'):
@@ -472,8 +474,7 @@ async def check_ip_in_blacklist(ip: str, blacklist: Dict[str, str], index: int) 
                 "info_url": blacklist.get("info_url", ""),
                 "status": "error",
                 "listed": False,
-                "response": f"Invalid DNSBL answer ({response}) - the DNS resolver "
-                            "appears to rewrite NXDOMAIN responses - status unknown"
+                "response": stored_texts.encode(stored_texts.text("blocklist.rewritten", response))
             }
 
         return {
@@ -504,15 +505,15 @@ async def check_ip_in_blacklist(ip: str, blacklist: Dict[str, str], index: int) 
             "response": None
         }
     except Exception as e:
-        error_msg = f"All DNS resolvers failed - {str(e)}"
-        logger.warning(f"{blacklist['name']}: {error_msg}")
+        error = stored_texts.text("blocklist.resolvers_failed", str(e))
+        logger.warning(f"{blacklist['name']}: {stored_texts.english(error)}")
         return {
             "name": blacklist["name"],
             "zone": blacklist["zone"],
             "info_url": blacklist.get("info_url", ""),
             "status": "error",
             "listed": False,
-            "response": error_msg
+            "response": stored_texts.encode(error)
         }
 
 
@@ -546,7 +547,7 @@ async def check_all_blacklists(ip: str) -> Dict[str, Any]:
                     "info_url": "",
                     "status": "error",
                     "listed": False,
-                    "response": str(result)
+                    "response": stored_texts.encode(stored_texts.error_text(result))
                 })
                 error_count += 1
             else:
@@ -621,7 +622,7 @@ async def get_blacklist_check_results(force: bool = False, ip: Optional[str] = N
             "error_count": 0,
             "timeout_count": 0,
             "status": "error",
-            "error": "Could not determine server IP",
+            "error": i18n.t("Could not determine server IP"),
             "results": []
         }
     
