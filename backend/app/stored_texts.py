@@ -1,3 +1,4 @@
+import json
 from numbers import Number
 from typing import Any, Optional
 
@@ -164,6 +165,9 @@ TEXTS: dict[str, Any] = {
     "tls_rpt.no_rua": i18n.mark("TLS-RPT record has no valid rua address - no reports will be sent"),
     "tls_rpt.configured": i18n.mark("TLS-RPT configured"),
     "tls_rpt.failed": i18n.mark("Could not check TLS-RPT record. Check the application logs."),
+    "maxmind.invalid": i18n.mark("Invalid"),
+    "maxmind.status": i18n.mark("Status {0}"),
+    "maxmind.connection_error": i18n.mark("Connection error"),
 }
 
 
@@ -178,6 +182,85 @@ def text(code: str, *values, count: Optional[int] = None) -> dict:
     return entry
 
 
+def joined(*parts, limit: Optional[int] = None) -> dict:
+    entry: dict[str, Any] = {"parts": list(parts)}
+    if limit is not None:
+        entry["limit"] = limit
+    return entry
+
+
+def outside(value: str) -> dict:
+    return {"parts": [value]}
+
+
+def _dumps(value) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def _longest(holder, best=None):
+    keys = range(len(holder)) if isinstance(holder, list) else ("values", "parts")
+    for key in keys:
+        if isinstance(holder, dict) and not isinstance(holder.get(key), list):
+            continue
+        item = holder[key]
+        if isinstance(item, str):
+            if best is None or len(item) > len(best[0][best[1]]):
+                best = (holder, key)
+        elif isinstance(item, (list, dict)):
+            best = _longest(item, best)
+    return best
+
+
+def encode(value, size: Optional[int] = None) -> str:
+    if isinstance(value, str):
+        return value
+    raw = _dumps(value)
+    if size is None or len(raw) <= size:
+        return raw
+    shortened = json.loads(raw)
+    while len(raw) > size:
+        found = _longest(shortened)
+        if found is None or not found[0][found[1]]:
+            break
+        holder, key = found
+        holder[key] = holder[key][:len(holder[key]) - max(1, (len(raw) - size) // 6)]
+        raw = _dumps(shortened)
+    return raw
+
+
+def stored(value):
+    if not isinstance(value, str) or not value.startswith('{"'):
+        return value
+    try:
+        parsed = json.loads(value)
+    except (ValueError, RecursionError):
+        return value
+    if isinstance(parsed, dict) and ("code" in parsed or "parts" in parsed):
+        return parsed
+    return value
+
+
+def render_stored(value):
+    return render(stored(value))
+
+
+def english(value):
+    with i18n.speaking(i18n.DEFAULT_LANGUAGE):
+        return render(value)
+
+
+class TextError(Exception):
+    def __init__(self, text: dict):
+        self.text = text
+        super().__init__(english(text))
+
+
+def error_text(error: BaseException) -> dict:
+    if isinstance(error, TextError):
+        return error.text
+    return outside(str(error))
+
+
 def _value(value):
     if isinstance(value, list):
         return ", ".join(str(render(item)) for item in value)
@@ -187,6 +270,18 @@ def _value(value):
 def render(value):
     if not isinstance(value, dict):
         return value
+    if "parts" in value:
+        parts = value["parts"]
+        result = "".join(str(render(part)) for part in parts) if isinstance(parts, list) else ""
+    else:
+        result = _render_code(value)
+    limit = value.get("limit")
+    if isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0:
+        result = result[:limit]
+    return result
+
+
+def _render_code(value):
     code = value.get("code")
     template = TEXTS.get(code) if isinstance(code, str) else None
     values = value.get("values", [])

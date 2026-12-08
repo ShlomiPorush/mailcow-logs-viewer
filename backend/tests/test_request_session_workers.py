@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import database
+from app import database, stored_texts
 from app.routers import reporting, settings as settings_router
 
 
@@ -80,7 +80,8 @@ def test_maxmind_persistence_keeps_loop_responsive(monkeypatch, has_key, status)
 
     assert responsive == [True], "license persistence blocked the event loop"
     assert len(sessions) == 1
-    assert saved == [(sessions[0], result)]
+    assert [db for db, _ in saved] == [sessions[0]]
+    assert {**saved[0][1], "error": stored_texts.render(saved[0][1]["error"])} == result
     assert sessions[0].owner != loop_thread
     assert all(thread == sessions[0].owner for _, thread in sessions[0].operations)
     assert sessions[0].operations[-1][0] == "close"

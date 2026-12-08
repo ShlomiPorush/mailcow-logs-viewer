@@ -5,7 +5,7 @@ import threading
 import httpx
 from pydantic import ValidationError
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Request, Response
-from .. import i18n, leader
+from .. import i18n, leader, stored_texts
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc, text, or_
@@ -1331,11 +1331,11 @@ async def validate_maxmind_license() -> Dict[str, Any]:
             if response.status_code == 204:
                 result = {"configured": True, "valid": True, "error": None}
             elif response.status_code == 401:
-                result = {"configured": True, "valid": False, "error": "Invalid"}
+                result = {"configured": True, "valid": False, "error": stored_texts.text("maxmind.invalid")}
             else:
-                result = {"configured": True, "valid": False, "error": f"Status {response.status_code}"}
+                result = {"configured": True, "valid": False, "error": stored_texts.text("maxmind.status", response.status_code)}
     except Exception:
-        result = {"configured": True, "valid": False, "error": "Connection error"}
+        result = {"configured": True, "valid": False, "error": stored_texts.text("maxmind.connection_error")}
     
     return result
 
@@ -1406,7 +1406,7 @@ async def validate_maxmind_license_endpoint():
     """
     result = await validate_maxmind_license()
     await asyncio.to_thread(_persist_maxmind_validation_worker, result)
-    return result
+    return {**result, "error": stored_texts.render(result["error"])}
 
 
 _CREDENTIAL_CHECKS = {
