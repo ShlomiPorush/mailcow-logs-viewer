@@ -168,6 +168,19 @@ test('switching with unsaved changes asks once: Leave saves the choice on the se
     assert.equal(unload.defaultPrevented, false, 'the browser does not ask a second time');
 });
 
+test('a refused save without unsaved changes leaves no claim on where the next dialog returns focus', async () => {
+    const w = app({ answer: { ok: false } });
+    const opener = w.document.querySelector('[data-lang-menu]');
+    opener.getClientRects = () => [{ width: 1, height: 1 }];
+    await choose(w, 'de');
+    await settle(w);
+    w.run("showConfirmModal({ title: 'Delete?', message: 'Sure?', confirmText: 'Delete', cancelText: 'Cancel' })");
+    await settle(w);
+    w.document.getElementById('app-confirm-cancel').click();
+    await settle(w);
+    assert.notEqual(w.document.activeElement, opener);
+});
+
 test('switching without unsaved changes saves and reloads at once', async () => {
     const w = app();
     await choose(w, 'de');
