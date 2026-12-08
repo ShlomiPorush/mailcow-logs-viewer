@@ -183,6 +183,18 @@ TEXTS: dict[str, Any] = {
     "blocklist.resolvers_failed": i18n.mark("All DNS resolvers failed - {0}"),
     "blocklist.starting": i18n.mark("Initializing batch scan..."),
     "blocklist.cooldown": i18n.mark("Cooldown 10s before checking {0}..."),
+    "channels.too_slow": i18n.mark("The destination took too long to respond. Try sending a test again."),
+    "channels.unreadable_url": i18n.mark(
+        "Could not send the notification. Check the destination URL and credentials."),
+    "channels.unexpected": i18n.mark("The send failed with an unexpected error. Check the application logs."),
+    "channels.enter": i18n.mark("Enter {0}."),
+    "channels.bad_url": i18n.mark("{0} is not a valid URL. Enter the full address, starting with https://"),
+    "channels.not_whole_number": i18n.mark("{0} must be a whole number, such as 42"),
+    "channels.unknown_service": i18n.mark("Unknown destination service: {0}. Select a service from the list."),
+    "channels.redirected": i18n.mark(
+        "HTTP {0}: the server redirected the request, and redirects are not followed. "
+        "Enter the final URL of the service."),
+    "channels.http_error": i18n.mark("HTTP {0}: {1}"),
 }
 
 
@@ -202,6 +214,10 @@ def joined(*parts, limit: Optional[int] = None) -> dict:
     if limit is not None:
         entry["limit"] = limit
     return entry
+
+
+def marked(key: str) -> dict:
+    return {"mark": key}
 
 
 def outside(value: str) -> dict:
@@ -285,6 +301,8 @@ def _value(value):
 def render(value):
     if not isinstance(value, dict):
         return value
+    if "mark" in value:
+        return i18n.t(value["mark"]) if isinstance(value["mark"], str) else ""
     if "parts" in value:
         parts = value["parts"]
         result = "".join(str(render(part)) for part in parts) if isinstance(parts, list) else ""

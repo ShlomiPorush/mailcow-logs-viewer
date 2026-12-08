@@ -271,3 +271,95 @@ def test_blocklist_progress_is_shown_in_the_reader_language(open_app, monkeypatc
         'DE:Cooldown 10s before checking mx.example.test...')
     monkeypatch.setitem(blacklist_service._check_progress, 'current_blacklist', 'Spamhaus ZEN')
     assert open_app.get('/api/blacklist/progress', headers=GERMAN_HEADER).json()['current_blacklist'] == 'Spamhaus ZEN'
+
+
+EXTRA_GERMAN['Failed: {0}'] = 'DE:Failed: {0}'
+EXTRA_GERMAN['Webhook URL'] = 'DE:Webhook URL'
+HOOK = 'https://hooks.example.test/services/T0/B0/hook'
+
+
+@pytest.fixture
+def channel(open_app):
+    from app.models import NotificationChannel
+
+    with database.get_db_context() as db:
+        row = NotificationChannel(name='stored texts', channel_type='discord', config={'webhook_url': HOOK},
+                                  enabled=False)
+        db.add(row)
+        db.commit()
+        channel_id = row.id
+
+    def write(last_error):
+        with database.get_db_context() as db:
+            db.query(NotificationChannel).filter(NotificationChannel.id == channel_id).update(
+                {'last_status': 'failed', 'last_error': last_error})
+            db.commit()
+
+    def read(headers=None):
+        channels = open_app.get('/api/notifications/channels', headers=headers or {}).json()['channels']
+        return next(c for c in channels if c['id'] == channel_id)['last_error']
+
+    yield types.SimpleNamespace(id=channel_id, write=write, read=read)
+    with database.get_db_context() as db:
+        db.query(NotificationChannel).filter(NotificationChannel.id == channel_id).delete()
+        db.commit()
+
+
+def _answering(monkeypatch, status=None, body='', error=None):
+    from app.services import notification_channels as nc
+
+    async def post(url, kwargs):
+        if error:
+            raise error
+        return status, body
+
+    monkeypatch.setattr(nc, '_post', post)
+
+
+def test_channel_errors_are_the_same_for_old_and_new_rows(channel):
+    channel.write('HTTP 500: boom')
+    old, old_german = channel.read(), channel.read(GERMAN_HEADER)
+    channel.write(stored_texts.encode({**text('channels.http_error', 500, 'boom'), 'limit': 500}))
+    assert old == old_german == channel.read() == 'HTTP 500: boom'
+    assert channel.read(GERMAN_HEADER) == 'DE:HTTP 500: boom'
+
+
+def test_a_channel_test_answers_and_stores_in_the_reader_language(open_app, channel, monkeypatch):
+    _answering(monkeypatch, 500, 'x' * 300)
+    answer = open_app.post(f'/api/notifications/channels/{channel.id}/test').json()
+    assert answer['logs'][-1] == 'Failed: HTTP 500: ' + 'x' * 200
+    assert channel.read() == 'HTTP 500: ' + 'x' * 200
+    answer = open_app.post(f'/api/notifications/channels/{channel.id}/test', headers=GERMAN_HEADER).json()
+    assert answer['logs'][-1] == 'DE:Failed: DE:HTTP 500: ' + 'x' * 200
+    assert channel.read(GERMAN_HEADER) == 'DE:HTTP 500: ' + 'x' * 200
+    unsaved = open_app.post('/api/notifications/test', headers=GERMAN_HEADER,
+                            json={'channel_type': 'discord', 'config': {'webhook_url': HOOK}}).json()
+    assert unsaved['logs'][-1] == 'DE:Failed: DE:HTTP 500: ' + 'x' * 200
+
+
+def test_only_the_stored_channel_error_is_cut(open_app, channel, monkeypatch):
+    _answering(monkeypatch, error=RuntimeError('y' * 600))
+    answer = open_app.post(f'/api/notifications/channels/{channel.id}/test').json()
+    assert answer['logs'][-1] == 'Failed: ' + 'y' * 600
+    assert channel.read() == 'y' * 500
+
+
+def test_a_missing_field_names_the_field_in_the_reader_language(open_app):
+    answer = open_app.post('/api/notifications/test', headers=GERMAN_HEADER,
+                           json={'channel_type': 'discord', 'config': {}}).json()
+    assert answer['logs'][-1] == 'DE:Failed: DE:Enter DE:Webhook URL.'
+    answer = open_app.post('/api/notifications/test', json={'channel_type': 'discord', 'config': {}}).json()
+    assert answer['logs'][-1] == 'Failed: Enter Webhook URL.'
+
+
+def test_an_unreadable_destination_keeps_its_fixed_text(german, monkeypatch):
+    from app.services import notification_channels as nc
+
+    _answering(monkeypatch, 502, 'body')
+    monkeypatch.setattr(nc, '_sanitize_error', lambda channel_type, config, error_text: None)
+    ok, error = nc.send_to_config('discord', {'webhook_url': HOOK}, 'S', 'M')
+    assert stored_texts.english(error) == (
+        'HTTP 502: Could not send the notification. Check the destination URL and credentials.')
+    with i18n.speaking('de'):
+        assert stored_texts.render(error) == (
+            'DE:HTTP 502: DE:Could not send the notification. Check the destination URL and credentials.')
