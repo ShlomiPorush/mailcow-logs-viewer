@@ -552,8 +552,8 @@ def save_language(choice: LanguageChoice, request: Request):
     Save the interface language of the person signed in: on their user entry when they have one,
     otherwise in this browser. null returns to the automatic language.
     """
-    code = choice.language
-    if code is not None and code not in i18n.offered(i18n.catalogs()):
+    code = i18n.offered_code(choice.language, i18n.catalogs())
+    if choice.language is not None and code is None:
         raise HTTPException(status_code=400, detail=i18n.t("This language is not available. Reload the page and choose again."))
     principal = request.state.principal
     response = JSONResponse({"language": code})

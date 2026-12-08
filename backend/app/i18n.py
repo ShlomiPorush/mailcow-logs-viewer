@@ -107,6 +107,10 @@ def offered(available: dict[str, dict]) -> list[str]:
     return [DEFAULT_LANGUAGE, *sorted(available)]
 
 
+def offered_code(value: Optional[str], available: dict[str, dict]) -> Optional[str]:
+    return next((code for code in offered(available) if code == value), None)
+
+
 def _primary_tag(accept_language: str) -> Optional[str]:
     parts = [part.strip() for part in accept_language.split(",")[0].split(";")]
     if not _RANGE.fullmatch(parts[0]) or len(parts) > 2:
@@ -131,11 +135,11 @@ def _lookup(tag: str, codes: dict[str, str]) -> Optional[str]:
 
 
 def choose_language(saved: Optional[str], accept_language: Optional[str], available: dict[str, dict], system: str) -> str:
-    languages = offered(available)
-    if saved in languages:
-        return saved
+    chosen = offered_code(saved, available)
+    if chosen:
+        return chosen
     tag = _primary_tag(accept_language or "")
-    found = _lookup(tag, {code.lower(): code for code in languages}) if tag else None
+    found = _lookup(tag, {code.lower(): code for code in offered(available)}) if tag else None
     return found or system
 
 
@@ -172,7 +176,7 @@ def page_choice(request, account: Optional[str] = None, has_account: bool = Fals
     cookie = request.cookies.get("lang")
     accept = request.headers.get("accept-language")
     saved = account if has_account else cookie
-    saved = saved if saved in offered(available) else None
+    saved = offered_code(saved, available)
     automatic = choose_language(cookie if has_account else None, accept, available, system_language())
     return saved or automatic, (saved, automatic)
 
@@ -242,7 +246,7 @@ class LanguageMiddleware:
             await self.app(scope, receive, send)
             return
         asked = Headers(scope=scope).get(UI_LANGUAGE_HEADER)
-        language = next((code for code in offered(catalogs()) if code == asked), DEFAULT_LANGUAGE)
+        language = offered_code(asked, catalogs()) or DEFAULT_LANGUAGE
         token = _language.set(language)
         api = scope["path"].startswith("/api/")
 
