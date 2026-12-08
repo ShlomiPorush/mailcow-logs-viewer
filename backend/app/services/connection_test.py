@@ -222,6 +222,8 @@ def list_imap_folders() -> Dict:
         return failed("auth_failed", i18n.t("The IMAP server refused the sign-in. Check the IMAP username and password."))
     except (OSError, TimeoutError):
         return failed("unreachable", i18n.t("The IMAP server could not be reached. Check the host and the port."))
+    except stored_texts.TextError as e:
+        return failed("failed", stored_texts.render(e.text))
     except Exception as e:
         return failed("failed", i18n.t("The folders could not be listed: {0}.", type(e).__name__))
     finally:

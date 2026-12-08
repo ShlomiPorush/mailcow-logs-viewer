@@ -49,6 +49,7 @@ def _decode_subject(raw_subject: str) -> str:
 
 
 _FAILURE_TEXT_CHARS = 1000
+_STORED_FAILURE_CHARS = 2 * _FAILURE_TEXT_CHARS
 _DETAILS_NOT_STORED = stored_texts.text("dmarc.details_not_stored")
 
 
@@ -81,17 +82,21 @@ def _failure_text(error) -> dict:
 def _stored_failure(text) -> str:
     if not isinstance(text, dict):
         text = stored_texts.outside(_plain_text(text))
-    return stored_texts.encode({**text, "limit": _FAILURE_TEXT_CHARS}, size=2 * _FAILURE_TEXT_CHARS)
+    return stored_texts.encode({**text, "limit": _FAILURE_TEXT_CHARS}, size=_STORED_FAILURE_CHARS)
+
+
+def _joined_line(texts: List) -> dict:
+    return stored_texts.joined(*[part for text in texts for part in ("; ", text)][1:])
 
 
 def _one_line(texts: List) -> dict:
-    shown, length = [], 0
+    shown = []
     for text in texts:
-        if length >= _FAILURE_TEXT_CHARS:
+        line = _joined_line(shown + [text])
+        if shown and len(stored_texts.encode({**line, "limit": _FAILURE_TEXT_CHARS})) > _STORED_FAILURE_CHARS:
             break
         shown.append(text)
-        length += len(stored_texts.english(text)) + 2
-    return stored_texts.joined(*[part for text in shown for part in ("; ", text)][1:])
+    return _joined_line(shown)
 
 
 def _is_value_error(error: Exception) -> bool:

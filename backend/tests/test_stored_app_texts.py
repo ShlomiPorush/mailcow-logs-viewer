@@ -845,6 +845,10 @@ def test_a_stored_dmarc_failure_stays_small_however_many_files_failed():
     shown = stored_texts.render_stored(stored)
     old = '; '.join(stored_texts.english(folder) for folder in folders)[:1000]
     assert shown == old[:len(shown)] and 'Archive/00' in shown and len(shown) > 900
+    short = [text('dmarc.folder_not_selected', chr(65 + i % 26)) for i in range(38)]
+    stored = dmarc_imap_service._stored_failure(dmarc_imap_service._one_line(short))
+    assert len(stored) <= 2000
+    assert stored_texts.render_stored(stored).startswith('Failed to select folder A; Failed to select folder B; ')
 
 
 def test_a_refused_folder_list_is_shown_in_the_reader_language(german):
@@ -858,3 +862,18 @@ def test_a_refused_folder_list_is_shown_in_the_reader_language(german):
     assert str(raised.value) == 'The server did not list its folders'
     with i18n.speaking('de'):
         assert stored_texts.render(stored_texts.error_text(raised.value)) == 'DE:The server did not list its folders'
+
+
+def test_the_folder_picker_shows_a_refused_folder_list_in_the_reader_language(german, monkeypatch):
+    from unittest.mock import Mock
+
+    from app.services import connection_test
+
+    for key, value in (('dmarc_imap_host', 'imap.example.test'), ('dmarc_imap_user', 'reports'),
+                       ('dmarc_imap_password', secrets.token_urlsafe(24))):
+        _set(monkeypatch, key, value)
+    monkeypatch.setattr(connection_test, '_open_imap', lambda current: Mock(list=Mock(return_value=('NO', []))))
+    monkeypatch.setattr(connection_test, '_close', lambda connection: None)
+    with i18n.speaking('de'):
+        answer = connection_test.list_imap_folders()
+    assert (answer['error'], answer['message']) == ('failed', 'DE:The server did not list its folders')
