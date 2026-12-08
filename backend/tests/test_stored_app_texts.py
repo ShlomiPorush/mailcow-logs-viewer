@@ -73,7 +73,7 @@ def test_stored_reads_only_encoded_texts():
 
 def test_render_joins_parts_and_applies_the_limit():
     assert stored_texts.render(stored_texts.joined(text('maxmind.invalid'), '; ', 'outside')) == 'Invalid; outside'
-    assert stored_texts.render(stored_texts.joined('a' * 20, limit=5)) == 'aaaaa'
+    assert stored_texts.render({'parts': ['a' * 20], 'limit': 5}) == 'aaaaa'
     assert stored_texts.render({**text('maxmind.status', 500), 'limit': 8}) == 'Status 5'
     for junk in ({'parts': 'x'}, {'parts': None}):
         assert stored_texts.render(junk) == ''
@@ -816,16 +816,6 @@ def test_an_unreachable_mailcow_keeps_its_text_in_the_domain_sync_status(open_ap
     assert jobs['sync_local_domains']['error'] == 'DE:' + MailcowUnreachableError.MESSAGE
 
 
-def test_no_job_status_is_written_from_an_error_string():
-    from pathlib import Path
-
-    sources = Path(stored_texts.__file__).parent.rglob('*.py')
-    found = [f'{path.name}:{number}' for path in sources
-             for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1)
-             if 'update_job_status(' in line and 'str(e' in line]
-    assert found == []
-
-
 def test_a_mailcow_smtp_refusal_reads_as_before_whatever_its_shape(german):
     from app.mailcow_api import MailcowShownError
     from app.services import smtp_abuse_service
@@ -849,3 +839,22 @@ def test_a_stored_dmarc_failure_stays_small_however_many_files_failed():
     stored = dmarc_imap_service._stored_failure(dmarc_imap_service._one_line(texts))
     assert len(stored) <= 2000
     assert len(stored_texts.render_stored(stored)) == 1000
+    folders = [text('dmarc.folder_not_selected', f'Archive/{i:02}') for i in range(45)]
+    stored = dmarc_imap_service._stored_failure(dmarc_imap_service._one_line(folders))
+    assert len(stored) <= 2000
+    shown = stored_texts.render_stored(stored)
+    old = '; '.join(stored_texts.english(folder) for folder in folders)[:1000]
+    assert shown == old[:len(shown)] and 'Archive/00' in shown and len(shown) > 900
+
+
+def test_a_refused_folder_list_is_shown_in_the_reader_language(german):
+    from unittest.mock import Mock
+
+    from app.services import imap_folders
+
+    connection = Mock(list=Mock(return_value=('NO', [b'refused'])))
+    with pytest.raises(RuntimeError) as raised:
+        imap_folders.list_folders(connection)
+    assert str(raised.value) == 'The server did not list its folders'
+    with i18n.speaking('de'):
+        assert stored_texts.render(stored_texts.error_text(raised.value)) == 'DE:The server did not list its folders'

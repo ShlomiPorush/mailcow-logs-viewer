@@ -301,7 +301,7 @@ def _manual_run(job):
 def test_a_manual_transport_sync_that_fails_stays_failed(transports, monkeypatch):
     monkeypatch.setattr(domains, "load_server_ip", AsyncMock(side_effect=MailcowUnreachableError()))
     state = _manual_run('sync_transports')
-    assert (state['status'], state['error']) == ('failed', UNREACHABLE)
+    assert (state['status'], stored_texts.english(state['error'])) == ('failed', UNREACHABLE)
     assert state.get('retryable') is True
 
 
@@ -309,14 +309,14 @@ def test_a_manual_domain_sync_that_fails_stays_failed(features, monkeypatch):
     monkeypatch.setattr(scheduler.mailcow_api, "get_domains", AsyncMock(side_effect=MailcowUnreachableError()))
     monkeypatch.setattr(scheduler, "set_cached_active_domains", Mock())
     state = _manual_run('sync_local_domains')
-    assert (state['status'], state['error']) == ('failed', UNREACHABLE)
+    assert (state['status'], stored_texts.english(state['error'])) == ('failed', UNREACHABLE)
     assert state.get('retryable') is True
 
 
 def test_a_manual_dns_check_that_fails_stays_failed(features, monkeypatch):
     monkeypatch.setattr(scheduler.mailcow_api, "get_domains", AsyncMock(side_effect=MailcowUnreachableError()))
     state = _manual_run('dns_check')
-    assert (state['status'], state['error']) == ('failed', UNREACHABLE)
+    assert (state['status'], stored_texts.english(state['error'])) == ('failed', UNREACHABLE)
     assert state.get('retryable') is True
 
 

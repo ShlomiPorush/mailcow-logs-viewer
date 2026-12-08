@@ -85,7 +85,13 @@ def _stored_failure(text) -> str:
 
 
 def _one_line(texts: List) -> dict:
-    return stored_texts.joined(*[part for text in texts for part in ("; ", text)][1:])
+    shown, length = [], 0
+    for text in texts:
+        if length >= _FAILURE_TEXT_CHARS:
+            break
+        shown.append(text)
+        length += len(stored_texts.english(text)) + 2
+    return stored_texts.joined(*[part for text in shown for part in ("; ", text)][1:])
 
 
 def _is_value_error(error: Exception) -> bool:

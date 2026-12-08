@@ -265,6 +265,7 @@ TEXTS: dict[str, Any] = {
     "tls.untrusted": i18n.mark(
         "The server's TLS certificate is not trusted ({0}). If this server uses a self-signed certificate, set {1} "
         "to Off; otherwise check the host name and the certificate."),
+    "imap.folders_not_listed": i18n.mark("The server did not list its folders"),
     "imap.incomplete": i18n.mark("IMAP server configuration incomplete: host={0}, port={1}"),
     "imap.refused": i18n.mark(
         "Cannot connect to IMAP server {0}:{1} - Connection refused. Please check if the server is running and "
@@ -354,11 +355,8 @@ def text(code: str, *values, count: Optional[int] = None) -> dict:
     return entry
 
 
-def joined(*parts, limit: Optional[int] = None) -> dict:
-    entry: dict[str, Any] = {"parts": list(parts)}
-    if limit is not None:
-        entry["limit"] = limit
-    return entry
+def joined(*parts) -> dict:
+    return {"parts": list(parts)}
 
 
 def marked(key: str) -> dict:

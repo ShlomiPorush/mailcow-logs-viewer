@@ -3545,6 +3545,7 @@
   "The send failed with an unexpected error. Check the application logs.": "The send failed with an unexpected error. Check the application logs.",
   "The server could not be reached.": "The server could not be reached.",
   "The server did not answer. It may be restarting": "The server did not answer. It may be restarting",
+  "The server did not list its folders": "The server did not list its folders",
   "The server did not start it": "The server did not start it",
   "The server hit an error. If it keeps happening, check the app log": "The server hit an error. If it keeps happening, check the app log",
   "The server kept showing emails in {0} that were already handled as unread": "The server kept showing emails in {0} that were already handled as unread",
