@@ -236,7 +236,7 @@ def test_a_banned_network_is_written_as_a_network(db):
 
 def _country_fail(session, ip, code, name):
     from app.models import NetfilterLog
-    session.add(NetfilterLog(time=datetime.utcnow(), priority=MARKER, ip=ip, username='root', action='warning',
+    session.add(NetfilterLog(time=datetime.utcnow(), priority=MARKER, ip=ip, username='root', action='warning', rule_id=3,
                              country_code=code, country_name=name,
                              message=f'{ip} matched rule id 3 (warning: unknown[{ip}]: SASL LOGIN authentication failed)'))
     session.commit()
@@ -259,14 +259,22 @@ def test_the_country_rule_needs_geoip_and_catches_the_chosen_countries(db):
 
 
 def test_a_country_allowlist_catches_failed_logins_from_every_other_known_country(db):
+    from app.models import NetfilterLog
     from app.services import protection_rules
     from app.services.protection_rules import ProtectionContext
     _rules(db, country={'enabled': True, 'list_type': 'allow', 'allowed_countries': ['de']})
     _country_fail(db, SPRAY_IP, 'DE', 'Germany')
     _country_fail(db, TRAP_IP, None, None)
     _country_fail(db, TYPO_IP, 'XX', 'Testland')
+    db.add(NetfilterLog(time=datetime.utcnow(), priority=MARKER, ip=SUBNET_IPS[0], action='unban', country_code='XX',
+                        country_name='Testland', message=f'Unbanning {SUBNET_IPS[0]}'))
+    db.add(NetfilterLog(time=datetime.utcnow(), priority=MARKER, ip=SUBNET_IPS[1], rule_id=9, action='warning',
+                        country_code='XX', country_name='Testland',
+                        message=f'{SUBNET_IPS[1]} matched rule id 9 (custom: bad login from {SUBNET_IPS[1]})'))
+    db.commit()
     protection_rules.evaluate(db, ProtectionContext(geoip=True))
-    assert [(h.ip, h.rule, h.country_code) for h in _hits(db)] == [(TYPO_IP, 'country', 'XX')]
+    assert sorted((h.ip, h.rule, h.country_code) for h in _hits(db)) == [
+        (SUBNET_IPS[1], 'country', 'XX'), (TYPO_IP, 'country', 'XX')]
 
 
 def test_an_empty_country_allowlist_catches_nothing(db):

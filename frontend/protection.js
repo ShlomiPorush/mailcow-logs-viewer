@@ -83,10 +83,9 @@ function protectionCountryName(code) {
 
 function protectionCountryCode(value) {
     const text = String(value || '').trim();
-    const picked = text.match(/\(([A-Za-z]{2})\)$/);
-    if (picked) return picked[1].toUpperCase();
-    if (/^[A-Za-z]{2}$/.test(text)) {
-        const code = text.toUpperCase();
+    const typed = (text.match(/\(([A-Za-z]{2})\)$/) || [])[1] || (/^[A-Za-z]{2}$/.test(text) ? text : '');
+    if (typed) {
+        const code = typed.toUpperCase();
         const known = protectionCountries().some(c => c.code === code) || protectionCountrySuggestions.some(s => s.code === code);
         return known ? code : '';
     }

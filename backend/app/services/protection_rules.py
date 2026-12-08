@@ -506,7 +506,7 @@ def _evaluate_netfilter(db: Session, context: ProtectionContext, rules: dict, no
         if co["enabled"] and listed and context.geoip:
             for row in candidates:
                 code = (row.country_code or "").upper()
-                if code and (code not in listed if allowlist else code in listed):
+                if code and row.rule_id is not None and (code not in listed if allowlist else code in listed):
                     _record(found, row.ip, "country", f"Failed to log in from {row.country_name or row.country_code}", [row])
 
     created = []
