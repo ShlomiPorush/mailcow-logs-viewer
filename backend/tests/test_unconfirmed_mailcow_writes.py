@@ -35,7 +35,7 @@ def test_a_ban_mailcow_did_not_confirm_stays_pending(db, answer):
     _trap_hit(db)
     result = _enforce(Answering(answer))
     hit = _fresh(db)[0]
-    assert hit.status == 'pending' and 'mailcow did not confirm' in hit.error
+    assert hit.status == 'pending' and 'mailcow did not confirm' in stored_texts.english(stored_texts.stored(hit.error))
     assert not result['banned'] and [f[0] for f in result['failed']] == [TRAP_IP]
 
 
@@ -57,7 +57,7 @@ def test_a_network_mailcow_refuses_stays_pending_while_the_rest_is_banned(db):
     protection_rules.evaluate(db, _context())
     result = _enforce(Answering([{'type': 'danger', 'msg': ['network_host_invalid', SUBNET]}, SUCCESS]))
     by_ip = {h.ip: h for h in _fresh(db)}
-    assert by_ip[SUBNET].status == 'pending' and 'mailcow refuses' in by_ip[SUBNET].error
+    assert by_ip[SUBNET].status == 'pending' and 'mailcow refuses' in stored_texts.english(stored_texts.stored(by_ip[SUBNET].error))
     assert by_ip[TRAP_IP].status == 'banned'
     assert [f[0] for f in result['failed']] == [SUBNET]
 

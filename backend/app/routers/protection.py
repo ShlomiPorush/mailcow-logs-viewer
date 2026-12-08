@@ -5,7 +5,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from .. import i18n
+from .. import i18n, stored_texts
 from ..config import settings
 from ..database import get_db
 from ..mailcow_api import mailcow_api
@@ -22,7 +22,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/protection")
 
 
-_hit = rules_service.hit_dict
+def _hit(hit) -> dict:
+    return rules_service.shown_hit(rules_service.hit_dict(hit))
 
 
 def _capabilities() -> dict:
@@ -132,7 +133,7 @@ async def ban_hit(hit_id: int, db: Session = Depends(get_db)):
     security_addresses.forget()
     hit = _get_or_404(db, hit_id)
     if hit.status != "banned":
-        raise HTTPException(status_code=502, detail=hit.error or i18n.t("The ban could not be written to mailcow; the next run tries again"))
+        raise HTTPException(status_code=502, detail=stored_texts.render_stored(hit.error) or i18n.t("The ban could not be written to mailcow; the next run tries again"))
     logger.info("Protection hit banned by the admin: %s (%s)", hit.ip, hit.rule)
     return _hit(hit)
 
@@ -150,7 +151,7 @@ async def undo_hit(hit_id: int, db: Session = Depends(get_db)):
         try:
             done = await rules_service.undo(mailcow_api, hit_id)
         except RuntimeError as e:
-            raise HTTPException(status_code=502, detail=str(e))
+            raise HTTPException(status_code=502, detail=stored_texts.render(stored_texts.error_text(e)))
         finally:
             security_addresses.forget()
     return _hit(done)

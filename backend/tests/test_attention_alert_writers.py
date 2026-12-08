@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from app import stored_texts
 from app.services import stored_alerts
 
 DOMAIN = 'alerts-writers.example.com'
@@ -328,7 +329,7 @@ def test_a_read_failure_names_each_pending_ban_with_its_notify_setting(db):
     assert [(f[0], f[1], f[3]) for f in result['failed']] == [(TRAP_IP, 'trap', False)]
     db.expire_all()
     from test_protection_rules import _hits
-    assert _hits(db)[0].error == 'Could not read the Fail2ban settings from mailcow'
+    assert stored_texts.english(stored_texts.stored(_hits(db)[0].error)) == 'Could not read the Fail2ban settings from mailcow'
 
 
 def test_the_evaluation_hands_out_the_breachs_account_as_plain_values(db):

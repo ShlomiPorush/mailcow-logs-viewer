@@ -291,6 +291,20 @@ TEXTS: dict[str, Any] = {
     "dmarc.folders_unreadable": i18n.mark("{0} folders could not be read from the server's folder list"),
     "dmarc.folder_not_selected": i18n.mark("Failed to select folder {0}"),
     "dmarc.emails_failed": i18n.mark("{0} emails failed to process"),
+    "protection.trap": i18n.mark_n("Tried the trap account {0}", "Tried the trap accounts {0}"),
+    "protection.unknown_accounts": i18n.mark("Tried {0} accounts that do not exist within {1} minutes"),
+    "protection.repeat_offender": i18n.mark("Banned by Fail2ban {0} times in {1} days"),
+    "protection.subnet": i18n.mark("{0} addresses in {1} attacked within {2} hours"),
+    "protection.country": i18n.mark("Failed to log in from {0}"),
+    "protection.breach_after_failures": i18n.mark("{0} logged in after {1} failed tries from the same address"),
+    "protection.breach_new_country": i18n.mark("{0} logged in from {1}, a country it did not use in 30 days"),
+    "protection.turned_off": i18n.mark("Security was turned off before the ban was written"),
+    "protection.settings_unread": i18n.mark("Could not read the Fail2ban settings from mailcow"),
+    "protection.change_not_confirmed": i18n.mark("mailcow did not confirm the Fail2ban change"),
+    "protection.allowlisted": i18n.mark("On the allowlist now, so it was not banned"),
+    "protection.not_written": i18n.mark("The change could not be written to mailcow"),
+    "protection.refused": i18n.mark("mailcow refuses to ban {0}"),
+    "protection.not_banned_yet": i18n.mark("Not banned yet: {0}"),
 }
 
 

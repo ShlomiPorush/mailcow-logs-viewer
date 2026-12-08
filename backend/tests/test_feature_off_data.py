@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 import app.models  # noqa: F401
+from app import stored_texts
 from app.config import settings
 
 MARK = uuid.uuid4().hex[:8]
@@ -553,7 +554,7 @@ def test_the_sweep_reports_a_feature_it_could_not_clean(monkeypatch):
     monkeypatch.setattr(scheduler, 'cleanup_disabled_feature_data', lambda: {'dmarc': 'disk full'})
     asyncio.run(scheduler.feature_data_sweep_job(load_spam_blocks=False))
     status = scheduler.update_job_status.call_args.args
-    assert status[:2] == ('feature_data_sweep', 'failed') and 'disk full' in status[2]
+    assert status[:2] == ('feature_data_sweep', 'failed') and 'disk full' in stored_texts.english(status[2])
 
 
 def test_without_the_rspamd_password_there_is_nothing_to_load(db_ready, monkeypatch):
@@ -579,7 +580,7 @@ def test_run_now_keeps_a_failure_the_sweep_reported(monkeypatch):
     asyncio.run(trigger_job('feature_data_sweep', tasks))
     asyncio.run(tasks())
     assert scheduler.job_status['feature_data_sweep']['status'] == 'failed'
-    assert 'disk full' in scheduler.job_status['feature_data_sweep']['error']
+    assert 'disk full' in stored_texts.english(scheduler.job_status['feature_data_sweep']['error'])
 
 
 def test_the_sweep_says_it_set_its_own_status(monkeypatch):

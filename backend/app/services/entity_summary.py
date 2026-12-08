@@ -309,7 +309,8 @@ def _protection(db: Session, condition, start: datetime, end: datetime) -> dict:
     ).filter(relevant).one()
     rows = db.query(ProtectionHit).filter(relevant).order_by(
         desc(ProtectionHit.last_seen), desc(ProtectionHit.id)).limit(ITEMS).all()
-    return {"count": total, "open": open_count, "items": [{**protection_rules.hit_dict(h), "_at": h.first_seen} for h in rows]}
+    return {"count": total, "open": open_count, "items": [{**protection_rules.shown_hit(protection_rules.hit_dict(h)), "_at": h.first_seen}
+                                                         for h in rows]}
 
 
 def _device_window(start: datetime, end: datetime):

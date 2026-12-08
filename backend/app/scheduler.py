@@ -1131,6 +1131,9 @@ def _notify_protection(banned, failed, alerts):
         return i18n.tn(n, '{0} address', '{0} addresses', n)
 
     with i18n.speaking(i18n.system_language()):
+        alerts = [(ip, rule, stored_texts.render_stored(reason)) for ip, rule, reason in alerts]
+        banned = [(ip, rule, stored_texts.render_stored(reason), notify) for ip, rule, reason, notify in banned]
+        failed = [(ip, rule, stored_texts.render_stored(reason), notify) for ip, rule, reason, notify in failed]
         lines = []
         if alerts:
             lines.append(i18n.t('Possible stolen password:'))

@@ -557,3 +557,115 @@ def test_the_dmarc_error_email_is_written_in_the_system_language(german):
     assert 'reports.zip: DE:The ZIP file holds more than one report.' in html
     english = dmarc_notifications._create_text_content(failures, 7)
     assert english.count(DMARC_FAILURE) == 2
+
+
+HIT_IP = '203.0.113.77'
+OLD_REASON = 'Banned by Fail2ban 4 times in 7 days'
+OLD_ERROR = 'Not banned yet: mailcow did not confirm the Fail2ban change'
+NEW_REASON = stored_texts.encode(text('protection.repeat_offender', 4, 7))
+NEW_ERROR = stored_texts.encode(text('protection.not_banned_yet', text('protection.change_not_confirmed')))
+GERMAN_REASON = 'DE:Banned by Fail2ban 4 times in 7 days'
+GERMAN_ERROR = 'DE:Not banned yet: DE:mailcow did not confirm the Fail2ban change'
+
+
+@pytest.fixture
+def protection_hit(open_app, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from app.mailcow_api import mailcow_api
+    from app.models import ProtectionHit
+    from app.services import security_addresses
+
+    monkeypatch.setattr(mailcow_api, 'get_fail2ban', AsyncMock(return_value=None))
+    security_addresses.forget()
+
+    def cleanup():
+        with database.get_db_context() as db:
+            db.query(ProtectionHit).filter(ProtectionHit.ip == HIT_IP).delete()
+            db.commit()
+        security_addresses.forget()
+
+    def write(reason, error):
+        cleanup()
+        now = datetime.datetime.utcnow()
+        with database.get_db_context() as db:
+            db.add(ProtectionHit(ip=HIT_IP, rule='repeat_offender', mode='enforce', status='pending', reason=reason,
+                                 error=error, usernames=[], log_ids=[], attempts=4, first_seen=now, last_seen=now))
+            db.commit()
+
+    def read(headers=None):
+        headers = headers or {}
+        hits = open_app.get('/api/protection/hits', headers=headers).json()['hits']
+        listed = next(h for h in hits if h['ip'] == HIT_IP)
+        items = open_app.get('/api/security/addresses', params={'list': 'review'}, headers=headers).json()['items']
+        address = next(item for item in items if item['ip'] == HIT_IP)['hits'][0]
+        card = open_app.get('/api/entities/ip', params={'value': HIT_IP}, headers=headers).json()
+        carded = card['sources']['protection']['items'][0]
+        return [(hit['reason'], hit['error']) for hit in (listed, address, carded)]
+
+    yield types.SimpleNamespace(write=write, read=read)
+    cleanup()
+
+
+def test_protection_catches_are_the_same_for_old_and_new_rows(protection_hit):
+    protection_hit.write(OLD_REASON, OLD_ERROR)
+    old, old_german = protection_hit.read(), protection_hit.read(GERMAN_HEADER)
+    protection_hit.write(NEW_REASON, NEW_ERROR)
+    assert old == old_german == protection_hit.read() == [(OLD_REASON, OLD_ERROR)] * 3
+
+
+def test_the_cached_security_list_answers_each_reader_in_their_language(protection_hit):
+    from app.services import security_addresses
+
+    protection_hit.write(NEW_REASON, NEW_ERROR)
+    assert protection_hit.read(GERMAN_HEADER) == [(GERMAN_REASON, GERMAN_ERROR)] * 3
+    assert protection_hit.read() == [(OLD_REASON, OLD_ERROR)] * 3
+    assert protection_hit.read(GERMAN_HEADER) == [(GERMAN_REASON, GERMAN_ERROR)] * 3
+    cached = [hit for addresses, _ in [security_addresses.cached(24)] for a in addresses for hit in a['hits']
+              if a['ip'] == HIT_IP]
+    assert [(hit['reason'], hit['error']) for hit in cached] == [(NEW_REASON, NEW_ERROR)]
+
+
+def test_trap_names_survive_the_upgrade():
+    from app.services import protection_rules
+
+    old = 'Tried the trap accounts a@example.test, b@example.test'
+    assert protection_rules._traps_in(old) == {'a@example.test', 'b@example.test'}
+    merged = protection_rules._trap_reason({'c@example.test'} | protection_rules._traps_in(old))
+    assert protection_rules._traps_in(merged) == {'a@example.test', 'b@example.test', 'c@example.test'}
+    assert stored_texts.english(stored_texts.stored(merged)) == (
+        'Tried the trap accounts a@example.test, b@example.test, c@example.test')
+    one = protection_rules._trap_reason({'a@example.test'})
+    assert stored_texts.english(stored_texts.stored(one)) == 'Tried the trap account a@example.test'
+    for odd in (None, '', 'Something else', NEW_REASON, '{"code": "protection.trap", "values": "x"}'):
+        assert protection_rules._traps_in(odd) == set()
+
+
+def test_a_mailcow_refusal_is_shown_as_received(german):
+    from app.services import protection_rules
+
+    refusal = protection_rules._refused_write([{'type': 'danger', 'msg': '{"code": "x"}'}])
+    assert refusal == {'parts': ['{"code": "x"}']}
+    stored = stored_texts.encode(text('protection.not_banned_yet', refusal))
+    with i18n.speaking('de'):
+        assert stored_texts.render_stored(stored) == 'DE:Not banned yet: {"code": "x"}'
+        error = protection_rules.Fail2banError(refusal)
+        assert stored_texts.render(stored_texts.error_text(error)) == '{"code": "x"}'
+    assert str(error) == '{"code": "x"}' and isinstance(error, RuntimeError)
+
+
+def test_protection_notifications_are_written_in_the_system_language(german, monkeypatch):
+    from app import scheduler
+    from app.services import notification_service
+
+    sent = []
+    monkeypatch.setattr(notification_service, 'notify', lambda subject, body, **kwargs: sent.append((body, kwargs)))
+    _set(monkeypatch, 'app_language', 'de')
+    scheduler._notify_protection([(HIT_IP, 'repeat_offender', NEW_REASON, True)],
+                                 [('198.51.100.9', 'repeat_offender', OLD_REASON, True)],
+                                 [('192.0.2.1', 'breach', stored_texts.encode(
+                                     text('protection.breach_new_country', 'a@example.test', 'US')))])
+    body, kwargs = sent[0]
+    assert f'{HIT_IP}: {GERMAN_REASON}' in body and f'198.51.100.9: {OLD_REASON}' in body
+    assert 'DE:a@example.test logged in from US, a country it did not use in 30 days (192.0.2.1)' in body
+    assert GERMAN_REASON in kwargs['html_content']
