@@ -271,6 +271,9 @@ def test_a_country_allowlist_catches_failed_logins_from_every_other_known_countr
     db.add(NetfilterLog(time=datetime.utcnow(), priority=MARKER, ip=SUBNET_IPS[1], rule_id=9, action='warning',
                         country_code='XX', country_name='Testland',
                         message=f'{SUBNET_IPS[1]} matched rule id 9 (custom: bad login from {SUBNET_IPS[1]})'))
+    db.add(NetfilterLog(time=datetime.utcnow(), priority=MARKER, ip=SUBNET_IPS[2], rule_id=7, action='warning',
+                        country_code='XX', country_name='Testland',
+                        message=f'{SUBNET_IPS[2]} matched rule id 7 ({SUBNET_IPS[2]} "GET /SOGo/so/a/Mail HTTP/1.1" 403 0)'))
     db.commit()
     protection_rules.evaluate(db, ProtectionContext(geoip=True))
     assert sorted((h.ip, h.rule, h.country_code) for h in _hits(db)) == [

@@ -504,9 +504,13 @@ def _evaluate_netfilter(db: Session, context: ProtectionContext, rules: dict, no
         allowlist = co["list_type"] == "allow"
         listed = set(co["allowed_countries"] if allowlist else co["countries"])
         if co["enabled"] and listed and context.geoip:
+            from .security_addresses import netfilter_service
             for row in candidates:
                 code = (row.country_code or "").upper()
-                if code and row.rule_id is not None and (code not in listed if allowlist else code in listed):
+                if not code or row.rule_id is None or (code in listed) == allowlist:
+                    continue
+                service, is_login = netfilter_service(row.message)
+                if service is None or is_login:
                     _record(found, row.ip, "country", f"Failed to log in from {row.country_name or row.country_code}", [row])
 
     created = []
