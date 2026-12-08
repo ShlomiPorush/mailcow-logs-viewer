@@ -3,7 +3,7 @@ import logging
 import ssl
 from typing import Any, Optional
 
-from .. import stored_texts
+from .. import i18n, stored_texts
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ def mail_tls_context(host: Optional[str], mode: Any, setting_name: str) -> ssl.S
     return context
 
 
-_SETTINGS_SECTION = {"SMTP_VERIFY_SSL": "SMTP", "DMARC_IMAP_VERIFY_SSL": "DMARC & TLS IMAP"}
+_SETTINGS_SECTION = {"SMTP_VERIFY_SSL": i18n.mark("SMTP"), "DMARC_IMAP_VERIFY_SSL": i18n.mark("DMARC & TLS IMAP")}
 
 
 def certificate_error_hint(error: BaseException, setting_name: str) -> Optional[dict]:
@@ -59,5 +59,5 @@ def certificate_error_hint(error: BaseException, setting_name: str) -> Optional[
     reason = getattr(error, "verify_message", None) or str(error)
     section = _SETTINGS_SECTION.get(setting_name)
     if section:
-        return stored_texts.text("tls.untrusted_in_section", reason, setting_name, section)
+        return stored_texts.text("tls.untrusted_in_section", reason, setting_name, stored_texts.marked(section))
     return stored_texts.text("tls.untrusted", reason, setting_name)

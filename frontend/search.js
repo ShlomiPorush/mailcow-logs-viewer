@@ -167,7 +167,7 @@ async function gsSearchSuppressions(q, signal) {
         count: data.total || 0,
         items: (data.items || []).map(s => ({
             title: shown(s.email),
-            sub: [state(s), String(s.reason || '').replace('_', ' '), s.notes].filter(Boolean).join(' · '),
+            sub: [state(s), suppressionReasonLabel(s.reason), s.notes].filter(Boolean).join(' · '),
             at: formatAgo(s.created_at),
             open: () => gsOpenSuppressions(shown(s.email))
         })),

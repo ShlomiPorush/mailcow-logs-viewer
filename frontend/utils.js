@@ -113,6 +113,17 @@ function uiTag(text, tone) {
     return `<span class="ui-tag${tone ? ` ui-tag-${tone}` : ''}">${escapeHtml(String(text))}</span>`;
 }
 
+function alertSeverityLabel(a) {
+    const severity = a.severity || 'warning';
+    return ({ critical: i18n.t('CRITICAL'), warning: i18n.t('WARNING') })[severity] || String(severity).toUpperCase();
+}
+
+function suppressionReasonLabel(reason) {
+    const labels = { manual: i18n.t('Manual'), hard_bounce: i18n.t('Hard Bounce'), soft_bounce: i18n.t('Soft Bounce'),
+        deferred_stuck: i18n.t('Deferred Stuck'), rejected: i18n.t('Rejected') };
+    return labels[reason] || String(reason || '').replace('_', ' ');
+}
+
 const UI_STATUS_TEXT = {
     delivered: i18n.mark('delivered'), sent: i18n.mark('sent'), deferred: i18n.mark('deferred'), bounced: i18n.mark('bounced'),
     rejected: i18n.mark('rejected'), spam: i18n.mark('spam'), discarded: i18n.mark('discarded'), expired: i18n.mark('expired'),

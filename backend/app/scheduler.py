@@ -163,7 +163,7 @@ async def check_app_version_update():
         app_version_cache["current_version"] = current_version
     except Exception as e:
         logger.error(f"Failed to read current version: {e}")
-        update_job_status('check_app_version', 'failed', str(e))
+        update_job_status('check_app_version', 'failed', stored_texts.error_text(e))
         return
     
     logger.info("Checking app version and updates from GitHub...")
@@ -198,7 +198,7 @@ async def check_app_version_update():
         logger.error(f"Failed to check GitHub for app updates: {e}")
         app_version_cache["latest_version"] = "unknown"
         app_version_cache["update_available"] = False
-        update_job_status('check_app_version', 'failed', str(e))
+        update_job_status('check_app_version', 'failed', stored_texts.error_text(e))
     
     app_version_cache["checked_at"] = datetime.now(timezone.utc)
 
@@ -1057,7 +1057,7 @@ async def fetch_all_logs():
         logger.info("[FETCH] Log fetch cancelled (application shutting down)")
         return
     except Exception as e:
-        update_job_status('fetch_logs', 'failed', str(e))
+        update_job_status('fetch_logs', 'failed', stored_texts.error_text(e))
         logger.error(f"[ERROR] Fetch all logs error: {e}", exc_info=True)
 
 
@@ -1231,7 +1231,7 @@ async def _run_protection_rules_locked():
     except asyncio.CancelledError:
         raise
     except Exception as e:
-        update_job_status('protection_rules', 'failed', str(e))
+        update_job_status('protection_rules', 'failed', stored_texts.error_text(e))
         logger.error(f"[ERROR] Protection rules failed: {e}", exc_info=True)
 
 
@@ -1518,7 +1518,7 @@ def _correlate_dovecot_logs_sync():
 
     except Exception as e:
         logger.error(f"[ERROR] Dovecot correlation error: {e}")
-        update_job_status('correlate_dovecot', 'failed', str(e))
+        update_job_status('correlate_dovecot', 'failed', stored_texts.error_text(e))
 
 
 def _persist_geoip_license_status():
@@ -1641,7 +1641,7 @@ async def update_geoip_database():
         raise
     except Exception as e:
         logger.error(f"GeoIP update failed: {e}")
-        update_job_status('update_geoip', 'failed', str(e))
+        update_job_status('update_geoip', 'failed', stored_texts.error_text(e))
         return JOB_STATUS_SET
 
 
@@ -1952,7 +1952,7 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
         return
     except Exception as e:
         logger.error(f"Blacklist check failed: {e}")
-        update_job_status('blacklist_check', 'failed', str(e))
+        update_job_status('blacklist_check', 'failed', stored_texts.error_text(e))
         try:
             end_batch_scan()
         except Exception:
@@ -2004,7 +2004,7 @@ async def dmarc_imap_sync_job():
             
     except Exception as e:
         logger.error(f"DMARC IMAP sync job error: {e}", exc_info=True)
-        update_job_status('dmarc_imap_sync', 'failed', str(e))
+        update_job_status('dmarc_imap_sync', 'failed', stored_texts.error_text(e))
     finally:
         logger.debug("DMARC IMAP sync job cycle finished")
 
@@ -2058,7 +2058,7 @@ def _cleanup_old_logs_sync():
     
     except Exception as e:
         logger.error(f"[ERROR] Cleanup error: {e}")
-        update_job_status('cleanup_logs', 'failed', str(e))
+        update_job_status('cleanup_logs', 'failed', stored_texts.error_text(e))
 
 
 async def cleanup_old_dmarc_reports():
@@ -2125,7 +2125,7 @@ def _cleanup_old_dmarc_reports_sync():
             update_job_status('cleanup_dmarc_reports', 'success')
     except Exception as e:
         logger.error(f"[ERROR] DMARC cleanup error: {e}")
-        update_job_status('cleanup_dmarc_reports', 'failed', str(e))
+        update_job_status('cleanup_dmarc_reports', 'failed', stored_texts.error_text(e))
 
 
 async def check_all_domains_dns_background():
@@ -2399,7 +2399,7 @@ async def update_mailbox_statistics():
     
     except Exception as e:
         logger.error(f"Failed to update mailbox statistics: {e}")
-        update_job_status('mailbox_stats', 'failed', str(e))
+        update_job_status('mailbox_stats', 'failed', stored_texts.error_text(e))
 
 
 EAS_DEVICES_BATCH_SIZE = 5000
@@ -2449,7 +2449,7 @@ async def update_eas_devices():
         update_job_status('eas_devices', 'success')
     except Exception as e:
         logger.error(f"[DEVICES] Failed to update ActiveSync devices: {e}")
-        update_job_status('eas_devices', 'failed', str(e))
+        update_job_status('eas_devices', 'failed', stored_texts.error_text(e))
 
 
 def _cleanup_eas_devices_worker():
@@ -2472,7 +2472,7 @@ async def cleanup_eas_devices():
         update_job_status('cleanup_eas_devices', 'success')
     except Exception as e:
         logger.error(f"[DEVICES] Cleanup failed: {e}")
-        update_job_status('cleanup_eas_devices', 'failed', str(e))
+        update_job_status('cleanup_eas_devices', 'failed', stored_texts.error_text(e))
 
 
 def _store_alias_statistics(aliases):
@@ -2569,7 +2569,7 @@ async def update_alias_statistics():
     
     except Exception as e:
         logger.error(f"Failed to update alias statistics: {e}")
-        update_job_status('alias_stats', 'failed', str(e))
+        update_job_status('alias_stats', 'failed', stored_texts.error_text(e))
 
 
 
@@ -2731,7 +2731,7 @@ async def smtp_abuse_job():
         return JOB_STATUS_SET
     except Exception as e:
         logger.error(f"[SMTP ABUSE] Job failed: {e}", exc_info=True)
-        update_job_status('smtp_abuse', 'failed', str(e))
+        update_job_status('smtp_abuse', 'failed', stored_texts.error_text(e))
 
 
 async def anomaly_detection_job():
@@ -2747,7 +2747,7 @@ async def anomaly_detection_job():
         return result
     except Exception as e:
         logger.error(f"Anomaly detection job failed: {e}")
-        update_job_status('anomaly_detection', 'failed', str(e))
+        update_job_status('anomaly_detection', 'failed', stored_texts.error_text(e))
 
 
 async def send_weekly_summary_email_job():
@@ -2767,7 +2767,7 @@ async def send_weekly_summary_email_job():
         
     except Exception as e:
         logger.error(f"Weekly summary job failed: {e}")
-        update_job_status('send_weekly_summary', 'failed', str(e))
+        update_job_status('send_weekly_summary', 'failed', stored_texts.error_text(e))
 
 
 
@@ -3209,7 +3209,7 @@ async def cleanup_deferred_queue_job():
         raise
     except Exception as e:
         logger.error(f"[QUEUE CLEANUP] Error: {e}", exc_info=True)
-        update_job_status('cleanup_deferred_queue', 'failed', str(e))
+        update_job_status('cleanup_deferred_queue', 'failed', stored_texts.error_text(e))
 
 
 def _run_disabled_feature_cleanup(db: Session) -> None:
@@ -3290,7 +3290,7 @@ async def trend_samples_job():
         update_job_status('trend_samples', 'success')
     except Exception as e:
         logger.error(f"[TRENDS] Sampling failed: {e}")
-        update_job_status('trend_samples', 'failed', str(e))
+        update_job_status('trend_samples', 'failed', stored_texts.error_text(e))
 
 
 async def feature_data_sweep_job(load_spam_blocks: bool = True):
@@ -3316,7 +3316,7 @@ async def feature_data_sweep_job(load_spam_blocks: bool = True):
             update_job_status('feature_data_sweep', 'success')
     except Exception as e:
         logger.error(f"[FEATURES] Sweep failed: {e}", exc_info=True)
-        update_job_status('feature_data_sweep', 'failed', str(e))
+        update_job_status('feature_data_sweep', 'failed', stored_texts.error_text(e))
     return JOB_STATUS_SET
 
 
@@ -3739,7 +3739,7 @@ async def detect_suppressions_job():
 
     except Exception as e:
         logger.error(f"[SUPPRESSION] Detection error: {e}", exc_info=True)
-        update_job_status('detect_suppressions', 'failed', str(e))
+        update_job_status('detect_suppressions', 'failed', stored_texts.error_text(e))
 
 
 async def sync_suppressions_to_rspamd_job():
@@ -3763,7 +3763,7 @@ async def sync_suppressions_to_rspamd_job():
         update_job_status('sync_suppressions', 'success')
     except Exception as e:
         logger.error(f"[SUPPRESSION] Sync error: {e}", exc_info=True)
-        update_job_status('sync_suppressions', 'failed', str(e))
+        update_job_status('sync_suppressions', 'failed', stored_texts.error_text(e))
 
 
 async def expire_suppressions_job():
@@ -3802,7 +3802,7 @@ def _expire_suppressions_sync():
             
     except Exception as e:
         logger.error(f"[SUPPRESSION] Expiry error: {e}", exc_info=True)
-        update_job_status('expire_suppressions', 'failed', str(e))
+        update_job_status('expire_suppressions', 'failed', stored_texts.error_text(e))
 
 
 async def process_quarantine_rules_job():
@@ -3812,7 +3812,7 @@ async def process_quarantine_rules_job():
         )
     except Exception as e:
         logger.error(f"[QUARANTINE RULES] Worker error: {e}", exc_info=True)
-        update_job_status('process_quarantine_rules', 'failed', str(e))
+        update_job_status('process_quarantine_rules', 'failed', stored_texts.error_text(e))
 
 
 def _process_quarantine_rules_worker():
@@ -3958,7 +3958,7 @@ async def _process_quarantine_rules_in_worker():
         
     except Exception as e:
         logger.error(f"[QUARANTINE RULES] Processing error: {e}", exc_info=True)
-        update_job_status('process_quarantine_rules', 'failed', str(e))
+        update_job_status('process_quarantine_rules', 'failed', stored_texts.error_text(e))
 
 
 def stop_scheduler():

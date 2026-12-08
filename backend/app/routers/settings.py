@@ -1650,7 +1650,7 @@ async def trigger_job(job_name: str, background_tasks: BackgroundTasks):
         except Exception as e:
             logger.error(f"Manual job {job_name} failed: {e}")
             if not self_managing:
-                update_job_status(status_key, 'failed', str(e))
+                update_job_status(status_key, 'failed', stored_texts.error_text(e))
     
     background_tasks.add_task(run_job_wrapper)
     

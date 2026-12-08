@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import i18n, scheduler  # noqa: E402
+from app import i18n, scheduler, stored_texts  # noqa: E402
 from app.agent_access import live  # noqa: E402
 from app.config import settings  # noqa: E402
 
@@ -150,7 +150,7 @@ def test_a_job_run_from_a_translated_page_records_its_error_in_english(api, stat
     started = api.post("/api/settings/jobs/check_app_version/run", headers={"X-UI-Language": "de"})
     assert started.status_code == 200, started.text
     assert statuses["check_app_version"]["status"] == "failed"
-    assert statuses["check_app_version"]["error"] == "Boom"
+    assert stored_texts.render(statuses["check_app_version"]["error"]) == "Boom"
 
 
 def test_the_agent_page_texts_are_in_the_key_list():
@@ -175,7 +175,8 @@ def test_the_folder_picker_shows_the_certificate_hint_in_the_page_language(monke
 
     monkeypatch.setattr(connection_test, '_open_imap', refuse)
     english = connection_test.list_imap_folders()
-    assert english['error'] == 'tls' and english['message'] == certificate_error_hint(error, 'DMARC_IMAP_VERIFY_SSL')
+    assert english['error'] == 'tls' and english['message'] == stored_texts.render(
+        certificate_error_hint(error, 'DMARC_IMAP_VERIFY_SSL'))
     key = english["message"].replace("(self-signed certificate)", "({0})").replace("DMARC_IMAP_VERIFY_SSL", "{1}").replace("DMARC & TLS IMAP", "{2}")
     monkeypatch.setitem(i18n._catalogs["de"], key, "Zertifikat: {0} / {1} / {2}")
     assert in_language("de", connection_test.list_imap_folders)['message'] == "Zertifikat: self-signed certificate / DMARC_IMAP_VERIFY_SSL / DMARC & TLS IMAP"

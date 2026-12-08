@@ -666,7 +666,7 @@ function renderSuppressionItem(s) {
                     ${s.is_expired ? uiTag(i18n.t('Expired'), 'fail') : ''}</div>
                 ${s.notes ? `<small title="${escapeHtml(s.notes)}">${escapeHtml(s.notes)}</small>` : ''}
             </div>
-            <span class="ui-td ui-td-wrap">${uiTag(s.reason.replace('_', ' '), REASON_TONE[s.reason] || '')} ${suppressionSourceTag(s.source, SOURCE_TONE)}</span>
+            <span class="ui-td ui-td-wrap">${uiTag(suppressionReasonLabel(s.reason), REASON_TONE[s.reason] || '')} ${suppressionSourceTag(s.source, SOURCE_TONE)}</span>
             <span class="ui-td"><small class="ui-sec-unit">${i18n.th('Bounces')} </small>${s.bounce_count > 0 ? `${escapeHtml(String(s.bounce_count))} <small class="ui-muted">${i18n.th('(H:{0} S:{1})', String(s.hard_bounce_count), String(s.soft_bounce_count))}</small>` : '<span class="ui-muted">-</span>'}</span>
             <span class="ui-td">${expiry}</span>
             <span class="ui-td">${syncBadge}</span>
@@ -716,11 +716,11 @@ const BLOCK_EVENT_TITLES = {
     added_in_rspamd: i18n.t('Added in Rspamd')
 };
 
-const SUPPRESSION_SOURCE_LABELS = { rspamd: i18n.t('From Rspamd') };
+const SUPPRESSION_SOURCE_LABELS = { rspamd: i18n.t('From Rspamd'), auto: i18n.t('Automatic'), manual: i18n.t('Manual'), import: i18n.t('Imported') };
 const SUPPRESSION_SOURCE_TIPS = { rspamd: i18n.t("Added in mailcow to this app's Rspamd section, or loaded back from it. Permanent. Automatic processing does not change this entry; you can edit or delete it.") };
 
 function suppressionSourceTag(source, tones) {
-    const tag = uiTag(SUPPRESSION_SOURCE_LABELS[source] || source || 'manual', tones[source] || '');
+    const tag = uiTag(SUPPRESSION_SOURCE_LABELS[source || 'manual'] || source, tones[source] || '');
     const tip = SUPPRESSION_SOURCE_TIPS[source];
     return tip ? tag.replace('<span class="ui-tag', `<span title="${escapeHtml(tip)}" class="ui-tag`) : tag;
 }
@@ -751,7 +751,7 @@ function blockEventHtml(e) {
             <small class="ui-muted" title="${i18n.th('Recorded')}">${escapeHtml(formatTime(e.recorded_at))}</small></header>
         <dl class="ui-block-fields">
             ${field(i18n.t('Message time'), e.message_time ? formatTime(e.message_time) : null)}
-            ${field(i18n.t('Reason'), e.kind === 'before_upgrade' || !bounce ? e.reason : null)}
+            ${field(i18n.t('Reason'), (e.kind === 'before_upgrade' || !bounce) && e.reason ? suppressionReasonLabel(e.reason) : null)}
             ${field(i18n.t('Server reply'), e.server_reply)}
             ${entityField(i18n.t('From'), e.sender)}${entityField(i18n.t('To'), bounce ? e.recipient : null)}${field(i18n.t('Subject'), e.subject)}
             ${field(i18n.t('Notes'), e.notes)}
@@ -973,8 +973,8 @@ function showEditSuppressionModal(s) {
     suppressionDialog('edit-suppression-modal', i18n.t('Edit Suppression'), `
         <p class="ui-mono ui-muted">${escapeHtml(s.email)}</p>
         <div class="ui-md-ids ui-form-facts">
-            <div class="ui-md-fact"><span>${i18n.th('Reason')}</span><div>${escapeHtml(s.reason.replace('_', ' '))}</div></div>
-            <div class="ui-md-fact"><span>${i18n.th('Source')}</span><div>${escapeHtml(SUPPRESSION_SOURCE_LABELS[s.source] || s.source || 'manual')}</div></div>
+            <div class="ui-md-fact"><span>${i18n.th('Reason')}</span><div>${escapeHtml(suppressionReasonLabel(s.reason))}</div></div>
+            <div class="ui-md-fact"><span>${i18n.th('Source')}</span><div>${escapeHtml(SUPPRESSION_SOURCE_LABELS[s.source || 'manual'] || s.source)}</div></div>
             ${s.bounce_count > 0 ? `<div class="ui-md-fact"><span>${i18n.th('Bounces')}</span><div>${escapeHtml(String(s.bounce_count))}</div></div>` : ''}
             <div class="ui-md-fact"><span>${i18n.th('Created')}</span><div>${formatTime(s.created_at)}</div></div>
         </div>

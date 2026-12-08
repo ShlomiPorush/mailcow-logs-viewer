@@ -45,8 +45,8 @@ test('suppressions are searched in every state and open the list filtered to the
     const result = await context.gsSearchSuppressions('example.org');
     assert.equal(result.count, 2);
     assert.deepEqual(result.items.map(i => i.title), ['gone@example.org', 'old@example.org']);
-    assert.match(result.items[0].sub, /^Active · hard bounce$/);
-    assert.match(result.items[1].sub, /^Expired · soft bounce · by hand$/);
+    assert.match(result.items[0].sub, /^Active · Hard Bounce$/);
+    assert.match(result.items[1].sub, /^Expired · Soft Bounce · by hand$/);
     assert.equal(result.more.label, 'Open in Suppressions');
     const listed = asked.find(url => url.startsWith('/api/suppressions?'));
     assert.match(listed, /search=example\.org/);

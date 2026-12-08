@@ -1666,7 +1666,7 @@ def trigger_manual_sync(background_tasks: BackgroundTasks):
                     update_job_status('dmarc_imap_sync', 'success')
             except Exception as e:
                 logger.error(f"Manual sync background error: {e}")
-                update_job_status('dmarc_imap_sync', 'failed', str(e))
+                update_job_status('dmarc_imap_sync', 'failed', stored_texts.error_text(e))
 
         background_tasks.add_task(manual_sync_wrapper)
         
@@ -1677,7 +1677,7 @@ def trigger_manual_sync(background_tasks: BackgroundTasks):
         
     except Exception as e:
         logger.error(f"Error triggering manual sync: {e}")
-        update_job_status('dmarc_imap_sync', 'failed', str(e))
+        update_job_status('dmarc_imap_sync', 'failed', stored_texts.error_text(e))
         raise HTTPException(status_code=500, detail="Internal Server Error")
 
 

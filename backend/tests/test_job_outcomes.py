@@ -152,7 +152,7 @@ def test_a_weekly_summary_that_was_not_sent_is_failed(summary, monkeypatch):
 def test_a_weekly_summary_without_data_is_failed_and_not_sent(summary, monkeypatch):
     monkeypatch.setattr(reporting, 'get_system_summary_data', AsyncMock(side_effect=RuntimeError('no data')))
     assert _summary_job(monkeypatch) == []
-    assert job_status['send_weekly_summary'] == {**job_status['send_weekly_summary'], 'status': 'failed', 'error': 'no data'}
+    assert job_status['send_weekly_summary'] == {**job_status['send_weekly_summary'], 'status': 'failed', 'error': {'parts': ['no data']}}
 
 
 def test_a_weekly_summary_with_nowhere_to_go_says_what_is_missing(summary, monkeypatch):

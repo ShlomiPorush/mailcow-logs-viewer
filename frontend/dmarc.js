@@ -1121,9 +1121,10 @@ function updateDmarcControls() {
 
         if (dmarcImapStatus.latest_sync) {
             const sync = dmarcImapStatus.latest_sync;
-            const tone = sync.status === 'error' ? 'ui-text-fail' : sync.status === 'running' ? 'ui-text-info' : 'ui-text-ok';
+            const failed = sync.status === 'error' || sync.status === 'failed';
+            const tone = failed ? 'ui-text-fail' : sync.status === 'running' ? 'ui-text-info' : 'ui-text-ok';
             const ago = formatAgo(sync.started_at);
-            const state = sync.status === 'error' ? i18n.th('Last fetch failed: {0}', ago) : sync.status === 'running' ? i18n.th('Last fetch running: {0}', ago) : i18n.th('Last fetch done: {0}', ago);
+            const state = failed ? i18n.th('Last fetch failed: {0}', ago) : sync.status === 'running' ? i18n.th('Last fetch running: {0}', ago) : i18n.th('Last fetch done: {0}', ago);
             lastSyncInfo.innerHTML = `
                 <span class="${tone}" title="${escapeHtml(formatTime(sync.started_at))}">${state}</span>
                 <button type="button" onclick="showDmarcSyncHistory()" class="ui-link-row ui-link">${i18n.th('View History')}</button>
@@ -1209,15 +1210,17 @@ async function showDmarcSyncHistory() {
             return;
         }
 
-        const STATUS_TONE = { success: 'ok', error: 'fail', running: 'info' };
+        const STATUS_TONE = { success: 'ok', error: 'fail', failed: 'fail', running: 'info' };
+        const STATUS_LABELS = { success: i18n.t('success'), error: i18n.t('error'), failed: i18n.t('failed'), running: i18n.t('running') };
+        const TYPE_LABELS = { auto: i18n.t('Automatic'), manual: i18n.t('Manual') };
         content.innerHTML = `
             <div class="ui-table ui-stack" data-sort-at="dmarc-sync-history-sort" data-sort-name="${i18n.th('fetches')}" style="--ui-cols: minmax(150px, 1.4fr) 80px 90px 70px 70px 80px 70px 80px; --ui-table-min: 760px">
                 <div class="ui-tr ui-tr-head"><span data-sort-kind="date">${i18n.th('Date')}</span><span data-sort-kind="text">${i18n.th('Type')}</span><span data-sort-kind="text">${i18n.th('Status')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Emails')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Created')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Duplicate')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Failed')}</span><span data-sort-kind="number">${i18n.th('Duration')}</span></div>
                 ${data.data.map(sync => `
                 <div class="ui-tr">
                     <span class="ui-td">${uiTime(sync.started_at, formatTime(sync.started_at))}</span>
-                    <span class="ui-td">${uiTag(sync.sync_type, sync.sync_type === 'manual' ? 'info' : '')}</span>
-                    <span class="ui-td">${uiTag(sync.status, STATUS_TONE[sync.status] || '')}</span>
+                    <span class="ui-td">${uiTag(TYPE_LABELS[sync.sync_type] || sync.sync_type, sync.sync_type === 'manual' ? 'info' : '')}</span>
+                    <span class="ui-td">${uiTag(STATUS_LABELS[sync.status] || sync.status, STATUS_TONE[sync.status] || '')}</span>
                     <span class="ui-tr-break" aria-hidden="true"></span>
                     <span class="ui-td ui-td-end ui-td-count"><small class="ui-sec-unit">${i18n.th('Emails')} </small>${escapeHtml(String(sync.emails_found || 0))}</span>
                     <span class="ui-td ui-td-end ui-td-count ui-text-ok"><small class="ui-sec-unit">${i18n.th('Created')} </small>${escapeHtml(String(sync.reports_created || 0))}</span>

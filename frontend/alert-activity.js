@@ -258,7 +258,7 @@ function renderAlertActivity() {
     const from = new Date(at.getTime() - lead * 60000);
     const before = data.buckets.filter(b => new Date(b.start) < from).reduce((s, b) => s + b.count, 0);
     const critical = a.severity === 'critical';
-    document.getElementById('alert-activity-title').innerHTML = `<span class="ui-tag ${critical ? 'ui-tag-fail' : 'ui-tag-warn'}">${escapeHtml((a.severity || 'warning').toUpperCase())}</span> ${escapeHtml(a.subject || '')}`;
+    document.getElementById('alert-activity-title').innerHTML = `<span class="ui-tag ${critical ? 'ui-tag-fail' : 'ui-tag-warn'}">${escapeHtml(alertSeverityLabel(a))}</span> ${escapeHtml(a.subject || '')}`;
     const dismiss = document.getElementById('alert-activity-dismiss');
     if (dismiss) {
         dismiss.classList.toggle('hidden', !!a.acknowledged);

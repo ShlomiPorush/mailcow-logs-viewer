@@ -2369,7 +2369,7 @@ function attentionAlertRows(where) {
             <div class="ui-alert${action ? ' ui-alert-go' : ''} ${critical ? 'ui-alert-fail' : 'ui-alert-warn'}" data-key="alert-${id}" data-swipe${action ? ` onclick="if (uiAlertRowClick(event)) { ${action} }"` : ''}>
                 <div class="ui-alert-text">
                     <div class="ui-alert-title">
-                        <span class="ui-tag ${critical ? 'ui-tag-fail' : 'ui-tag-warn'}">${escapeHtml((a.severity || 'warning').toUpperCase())}</span>
+                        <span class="ui-tag ${critical ? 'ui-tag-fail' : 'ui-tag-warn'}">${escapeHtml(alertSeverityLabel(a))}</span>
                         <b>${escapeHtml(a.title)}</b>
                     </div>
                     <p>${escapeHtml(attentionAlertLine(a))}</p>
