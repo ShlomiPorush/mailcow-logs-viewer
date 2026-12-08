@@ -146,7 +146,8 @@ def test_commit_failure_deletes_nothing(monkeypatch, state):
     asyncio.run(scheduler.cleanup_deferred_queue_job())
     scheduler.mailcow_api.delete_queue.assert_not_awaited()
     scheduler.sync_suppressions_to_rspamd_job.assert_not_awaited()
-    scheduler.update_job_status.assert_called_with("cleanup_deferred_queue", "failed", "Commit failed")
+    status = scheduler.update_job_status.call_args.args
+    assert (*status[:2], stored_texts.english(status[2])) == ("cleanup_deferred_queue", "failed", "Commit failed")
 
 
 def test_an_item_with_no_address_to_block_stays_in_the_queue(monkeypatch, state):

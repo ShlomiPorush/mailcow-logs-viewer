@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.services import correlation_jobs
 from app.config import settings
 from app.database import Base, engine
@@ -61,7 +61,7 @@ def test_expiry_reports_database_failure(monkeypatch):
     monkeypatch.setitem(scheduler.job_status, "expire_correlations", {})
     asyncio.run(scheduler.expire_old_correlations())
     assert scheduler.job_status["expire_correlations"]["status"] == "failed"
-    assert scheduler.job_status["expire_correlations"]["error"] == "fixture database failure"
+    assert stored_texts.english(scheduler.job_status["expire_correlations"]["error"]) == "fixture database failure"
 
 
 @pytest.mark.parametrize("extra_rows", [0, 1000])
