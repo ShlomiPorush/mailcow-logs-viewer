@@ -145,9 +145,9 @@ const i18n = (() => {
         const openers = [...document.querySelectorAll('[data-lang-menu]')];
         const save = server ? i18nSaveLanguage : rememberInBrowser;
         const setBusy = busy => openers.forEach(opener => { opener.disabled = busy; });
-        const choose = code => {
+        const choose = (code, opener) => {
             if (code === current) return;
-            Promise.resolve(leave()).then(ok => {
+            Promise.resolve(leave(opener)).then(ok => {
                 if (!ok) return;
                 setBusy(true);
                 return save(code).then(done => {
@@ -164,7 +164,7 @@ const i18n = (() => {
         openers.forEach((opener, index) => {
             i18nLanguageMenu(opener, `ui-lang-menu-${index + 1}`, entries, current, choose);
             opener.querySelectorAll('[data-lang-current]').forEach(label => { label.textContent = currentName; });
-            (opener.closest('[data-lang-field]') || opener).classList.remove('hidden');
+            opener.classList.remove('hidden');
         });
     }
 
@@ -198,19 +198,17 @@ function i18nLanguageMenu(opener, id, entries, current, choose) {
     menu.id = id;
     menu.className = 'ui-menu ui-lang-menu';
     menu.setAttribute('popover', '');
-    menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', i18n.t('Language'));
     menu.replaceChildren(...entries.map(({ code, name }) => {
         const item = document.createElement('button');
         item.type = 'button';
         item.value = code;
-        item.setAttribute('role', 'menuitemradio');
-        item.setAttribute('aria-checked', String(code === current));
+        if (code === current) item.setAttribute('aria-current', 'true');
         item.setAttribute('popovertarget', id);
         item.setAttribute('popovertargetaction', 'hide');
         if (code) item.lang = code;
         item.textContent = name;
-        item.addEventListener('click', () => choose(code));
+        item.addEventListener('click', () => choose(code, opener));
         return item;
     }));
     menu.addEventListener('toggle', event => {
@@ -224,5 +222,4 @@ function i18nLanguageMenu(opener, id, entries, current, choose) {
     });
     opener.after(menu);
     opener.setAttribute('popovertarget', id);
-    opener.setAttribute('aria-haspopup', 'menu');
 }

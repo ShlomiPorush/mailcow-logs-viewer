@@ -41,9 +41,9 @@ function page(body, { lang = 'de', languages = 'en de', catalog = CATALOG, scrip
     return w;
 }
 
-const MENU = '<div class="ui-side-line ui-lang hidden" data-lang-field><button type="button" data-lang-menu aria-label="Language"><span data-lang-current></span></button></div>';
-const menuItems = w => [...w.document.querySelectorAll('[role="menuitemradio"]')];
-const checkedCode = w => w.document.querySelector('[role="menuitemradio"][aria-checked="true"]').value;
+const MENU = '<button type="button" class="ui-icon-btn hidden" data-lang-menu aria-label="Language"><span data-lang-current></span></button>';
+const menuItems = w => [...w.document.querySelectorAll('.ui-lang-menu button')];
+const checkedCode = w => w.document.querySelector('.ui-lang-menu button[aria-current="true"]').value;
 const pick = (w, code) => menuItems(w).find(item => item.value === code).click();
 
 test('the page step translates text and labels once, keeping the spaces around them', () => {
@@ -70,11 +70,11 @@ test('data, code and typed text stay as they are', () => {
 });
 
 test('English pages are left untouched', () => {
-    const w = page('<p>Messages</p><div data-lang-field class="hidden"><button type="button" data-lang-menu></button></div>', { lang: 'en', languages: 'en' });
+    const w = page('<p>Messages</p><button type="button" class="hidden" data-lang-menu></button>', { lang: 'en', languages: 'en' });
     assert.equal(w.document.querySelector('p').textContent, 'Messages');
     assert.equal(w.document.documentElement.style.getPropertyValue('--ui-slow-text'), '');
     w.run('i18n.menus()');
-    assert.ok(w.document.querySelector('[data-lang-field]').classList.contains('hidden'), 'no menu with English alone');
+    assert.ok(w.document.querySelector('[data-lang-menu]').classList.contains('hidden'), 'no menu with English alone');
 });
 
 test('the slow-load message follows the language', () => {
@@ -86,12 +86,12 @@ test('the menu lists each language under its own name, or its code when the brow
     const w = page(MENU, { languages: 'en de ru zz-ZZ' });
     w.run('i18n.menus()');
     const opener = w.document.querySelector('[data-lang-menu]');
-    assert.ok(!opener.closest('[data-lang-field]').classList.contains('hidden'));
-    assert.deepEqual(menuItems(w).map(item => [item.value, item.textContent, item.lang, item.getAttribute('aria-checked')]),
-        [['en', 'English', 'en', 'false'], ['de', 'Deutsch', 'de', 'true'], ['ru', 'Русский', 'ru', 'false'], ['zz-ZZ', 'zz-ZZ', 'zz-ZZ', 'false']]);
+    assert.ok(!opener.classList.contains('hidden'));
+    assert.deepEqual(menuItems(w).map(item => [item.value, item.textContent, item.lang, item.getAttribute('aria-current')]),
+        [['en', 'English', 'en', null], ['de', 'Deutsch', 'de', 'true'], ['ru', 'Русский', 'ru', null], ['zz-ZZ', 'zz-ZZ', 'zz-ZZ', null]]);
     const menu = menuItems(w)[0].parentElement;
-    assert.equal(menu.getAttribute('role'), 'menu');
     assert.equal(opener.getAttribute('popovertarget'), menu.id);
+    assert.equal(opener.nextElementSibling, menu, 'Tab reaches the languages right after the button');
     assert.ok(menuItems(w).every(item => item.getAttribute('popovertarget') === menu.id && item.getAttribute('popovertargetaction') === 'hide'));
     assert.equal(opener.querySelector('[data-lang-current]').textContent, 'Deutsch', 'the opener names the language in use');
 });
@@ -143,9 +143,11 @@ async function choose(w, code, answer) {
 test('switching with unsaved changes asks once: Stay keeps the page and the menu', async () => {
     const w = app();
     w.uiUnsavedRegister('form', { count: () => 1 });
+    w.document.querySelector('[data-lang-menu]').getClientRects = () => [{ width: 1, height: 1 }];
     const opener = await choose(w, 'de', false);
     assert.equal(checkedCode(w), '');
     assert.equal(opener.disabled, false);
+    assert.equal(w.document.activeElement, opener, 'focus comes back to the language button, not to a closed menu');
     assert.deepEqual(w.sent, []);
     assert.equal(w.document.cookie, '');
     assert.equal(w.reloads.length, 0);
