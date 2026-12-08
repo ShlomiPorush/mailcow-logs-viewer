@@ -41,7 +41,10 @@ function page(body, { lang = 'de', languages = 'en de', catalog = CATALOG, scrip
     return w;
 }
 
-const MENU = '<div class="ui-side-line ui-lang hidden" data-lang-field><select data-lang-menu aria-label="Language"></select></div>';
+const MENU = '<div class="ui-side-line ui-lang hidden" data-lang-field><button type="button" data-lang-menu aria-label="Language"><span data-lang-current></span></button></div>';
+const menuItems = w => [...w.document.querySelectorAll('[role="menuitemradio"]')];
+const checkedCode = w => w.document.querySelector('[role="menuitemradio"][aria-checked="true"]').value;
+const pick = (w, code) => menuItems(w).find(item => item.value === code).click();
 
 test('the page step translates text and labels once, keeping the spaces around them', () => {
     const w = page(`<nav><span> Messages </span><input placeholder="Search..." aria-label="Search messages" title="Not in the catalog"></nav>
@@ -67,7 +70,7 @@ test('data, code and typed text stay as they are', () => {
 });
 
 test('English pages are left untouched', () => {
-    const w = page('<p>Messages</p><div data-lang-field class="hidden"><select data-lang-menu></select></div>', { lang: 'en', languages: 'en' });
+    const w = page('<p>Messages</p><div data-lang-field class="hidden"><button type="button" data-lang-menu></button></div>', { lang: 'en', languages: 'en' });
     assert.equal(w.document.querySelector('p').textContent, 'Messages');
     assert.equal(w.document.documentElement.style.getPropertyValue('--ui-slow-text'), '');
     w.run('i18n.menus()');
@@ -82,19 +85,30 @@ test('the slow-load message follows the language', () => {
 test('the menu lists each language under its own name, or its code when the browser has no name', () => {
     const w = page(MENU, { languages: 'en de ru zz-ZZ' });
     w.run('i18n.menus()');
-    const select = w.document.querySelector('select');
-    assert.ok(!select.closest('[data-lang-field]').classList.contains('hidden'));
-    assert.deepEqual([...select.options].map(o => [o.value, o.textContent, o.lang]),
-        [['en', 'English', 'en'], ['de', 'Deutsch', 'de'], ['ru', 'Русский', 'ru'], ['zz-ZZ', 'zz-ZZ', 'zz-ZZ']]);
-    assert.equal(select.value, 'de');
+    const opener = w.document.querySelector('[data-lang-menu]');
+    assert.ok(!opener.closest('[data-lang-field]').classList.contains('hidden'));
+    assert.deepEqual(menuItems(w).map(item => [item.value, item.textContent, item.lang, item.getAttribute('aria-checked')]),
+        [['en', 'English', 'en', 'false'], ['de', 'Deutsch', 'de', 'true'], ['ru', 'Русский', 'ru', 'false'], ['zz-ZZ', 'zz-ZZ', 'zz-ZZ', 'false']]);
+    const menu = menuItems(w)[0].parentElement;
+    assert.equal(menu.getAttribute('role'), 'menu');
+    assert.equal(opener.getAttribute('popovertarget'), menu.id);
+    assert.ok(menuItems(w).every(item => item.getAttribute('popovertarget') === menu.id && item.getAttribute('popovertargetaction') === 'hide'));
+    assert.equal(opener.querySelector('[data-lang-current]').textContent, 'Deutsch', 'the opener names the language in use');
+});
+
+test('choosing the language already in use changes nothing', async () => {
+    const w = page(MENU);
+    w.run('i18n.menus()');
+    pick(w, 'de');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(w.document.cookie, '');
+    assert.equal(w.reloads.length, 0);
 });
 
 test('choosing a language on the login page writes the cookie and reloads', async () => {
     const w = page(MENU);
     w.run('i18n.menus()');
-    const select = w.document.querySelector('select');
-    select.value = 'en';
-    select.dispatchEvent(new w.Event('change'));
+    pick(w, 'en');
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.match(w.document.cookie, /(^|; )lang=en(;|$)/);
     assert.equal(w.reloads.length, 1);
@@ -114,24 +128,24 @@ function app({ answer = { ok: true }, saved = '' } = {}) {
 }
 const settle = w => new Promise(resolve => w.requestAnimationFrame(() => setTimeout(resolve, 0)));
 async function choose(w, code, answer) {
-    const select = w.document.querySelector('select');
-    select.value = code;
-    select.dispatchEvent(new w.Event('change'));
+    const opener = w.document.querySelector('[data-lang-menu]');
+    pick(w, code);
     await settle(w);
-    if (answer === undefined) return select;
+    if (answer === undefined) return opener;
     const modal = w.document.getElementById('app-confirm-modal');
     assert.ok(modal, 'unsaved changes are asked about');
     assert.equal(w.document.cookie, '', 'nothing is written before the answer');
     w.document.getElementById(answer ? 'app-confirm-ok' : 'app-confirm-cancel').click();
     await settle(w);
-    return select;
+    return opener;
 }
 
 test('switching with unsaved changes asks once: Stay keeps the page and the menu', async () => {
     const w = app();
     w.uiUnsavedRegister('form', { count: () => 1 });
-    const select = await choose(w, 'de', false);
-    assert.equal(select.value, '');
+    const opener = await choose(w, 'de', false);
+    assert.equal(checkedCode(w), '');
+    assert.equal(opener.disabled, false);
     assert.deepEqual(w.sent, []);
     assert.equal(w.document.cookie, '');
     assert.equal(w.reloads.length, 0);
@@ -165,24 +179,23 @@ for (const [name, answer] of [['refused', { ok: false }], ['lost', new Error('of
         const w = app({ answer });
         let dropped = 0;
         w.uiUnsavedRegister('form', { count: () => 1, drop: () => { dropped++; } });
-        const select = await choose(w, 'de', true);
+        const opener = await choose(w, 'de', true);
         await settle(w);
         assert.equal(dropped, 0);
         assert.equal(w.reloads.length, 0);
-        assert.equal(select.value, '');
-        assert.equal(select.disabled, false);
+        assert.equal(checkedCode(w), '');
+        assert.equal(opener.disabled, false);
         assert.ok(w.document.body.textContent.includes('The language change was not confirmed. Try again.'));
     });
 }
 
 test('the menu starts on Automatic, or on the saved language, and Automatic sends null', async () => {
     const w = app({ saved: 'de' });
-    const select = w.document.querySelector('select');
-    assert.deepEqual([...select.options].map(o => [o.value, o.textContent]), [['', 'Automatic (English)'], ['en', 'English'], ['de', 'Deutsch']]);
-    assert.equal(select.value, 'de');
+    assert.deepEqual(menuItems(w).map(item => [item.value, item.textContent]), [['', 'Automatic (English)'], ['en', 'English'], ['de', 'Deutsch']]);
+    assert.equal(checkedCode(w), 'de');
     await choose(w, '');
     assert.deepEqual(w.sent, [['PUT', '/api/auth/language', { language: null }]]);
-    assert.equal(app({ saved: 'xx' }).document.querySelector('select').value, '', 'a saved language no longer offered shows Automatic');
+    assert.equal(checkedCode(app({ saved: 'xx' })), '', 'a saved language no longer offered shows Automatic');
 });
 
 test('Escape closes a dialog by its X marker, whatever its label says', async () => {

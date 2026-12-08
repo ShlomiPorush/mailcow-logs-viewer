@@ -1153,11 +1153,11 @@ body { font-family: var(--ui-font); background: var(--ui-bg); color: var(--ui-in
 .ui-utilities { display: flex; flex-wrap: wrap; gap: 2px; margin-block: 8px 0; margin-inline: -6px 0; }
 .ui-utilities .ui-icon-btn { width: 30px; height: 30px; color: var(--ui-side-muted); }
 .ui-utilities .ui-icon-btn svg { width: 16px; height: 16px; }
-.ui-lang-pick { position: relative; }
-.ui-lang-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.ui-lang-pick:has(select:focus-visible) { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
-.ui-mobile-lang { padding: 8px 10px 4px; }
-.ui-login-lang { margin-top: 16px; }
+.ui-lang-current { margin-inline-start: auto; color: var(--ui-side-muted); font-weight: 500; }
+.ui-login-lang { display: flex; width: fit-content; margin: 16px auto 0; }
+.ui-menu.ui-lang-menu button { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ui-menu.ui-lang-menu button[aria-checked="true"] { font-weight: 650; }
+.ui-menu.ui-lang-menu button[aria-checked="true"]::after { content: ""; flex: none; width: 5px; height: 9px; margin-inline-end: 3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
 
 .ui-main { grid-area: main; min-width: 0; }
 .ui-content { padding: 22px 28px 60px; }
