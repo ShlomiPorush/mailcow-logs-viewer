@@ -1214,7 +1214,7 @@ async function showDmarcSyncHistory() {
         const STATUS_LABELS = { success: i18n.t('success'), error: i18n.t('error'), failed: i18n.t('failed'), running: i18n.t('running') };
         const TYPE_LABELS = { auto: i18n.t('Automatic'), manual: i18n.t('Manual') };
         content.innerHTML = `
-            <div class="ui-table ui-stack" data-sort-at="dmarc-sync-history-sort" data-sort-name="${i18n.th('fetches')}" style="--ui-cols: minmax(150px, 1.4fr) 80px 90px 70px 70px 80px 70px 80px; --ui-table-min: 760px">
+            <div class="ui-table ui-stack" data-sort-at="dmarc-sync-history-sort" data-sort-name="${i18n.th('fetches')}" style="--ui-cols: minmax(150px, 1.4fr) 110px 130px 70px 70px 80px 70px 80px; --ui-table-min: 820px">
                 <div class="ui-tr ui-tr-head"><span data-sort-kind="date">${i18n.th('Date')}</span><span data-sort-kind="text">${i18n.th('Type')}</span><span data-sort-kind="text">${i18n.th('Status')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Emails')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Created')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Duplicate')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Failed')}</span><span data-sort-kind="number">${i18n.th('Duration')}</span></div>
                 ${data.data.map(sync => `
                 <div class="ui-tr">
