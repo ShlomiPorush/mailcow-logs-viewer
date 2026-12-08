@@ -4355,7 +4355,10 @@
   "{0} attempts to review": "{0} attempts to review",
   "{0} attempts, {1}": "{0} attempts, {1}",
   "{0} authentication event(s) from the sender's IP within 1 hour of this message": "{0} authentication event(s) from the sender's IP within 1 hour of this message",
-  "{0} authentication failures for '{1}' from {2} source IP(s) in the last {3} minutes.": "{0} authentication failures for '{1}' from {2} source IP(s) in the last {3} minutes.",
+  "{0} authentication failures for '{1}' from {2} source IP(s) in the last {3} minutes.|{0} authentication failures for '{1}' from {2} source IP(s) in the last {3} minutes.": {
+    "one": "{0} authentication failures for '{1}' from {2} source IP(s) in the last {3} minutes.",
+    "other": "{0} authentication failures for '{1}' from {2} source IP(s) in the last {3} minutes."
+  },
   "{0} available": "{0} available",
   "{0} back in Needs attention": "{0} back in Needs attention",
   "{0} back, but Needs attention could not be refreshed.": "{0} back, but Needs attention could not be refreshed.",

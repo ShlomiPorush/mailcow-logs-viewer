@@ -313,7 +313,8 @@ TEXTS: dict[str, Any] = {
         "This can indicate a compromised mailbox sending spam. Review the "
         "mailbox's recent activity and consider resetting its password."),
     "alerts.auth_burst_title": i18n.mark("Authentication failure burst: {0}"),
-    "alerts.auth_burst": i18n.mark(
+    "alerts.auth_burst": i18n.mark_n(
+        "{0} authentication failures for '{1}' from {2} source IP(s) in the last {3} minutes.",
         "{0} authentication failures for '{1}' from {2} source IP(s) in the last {3} minutes."),
     "alerts.auth_burst_advice": i18n.mark(
         "This can indicate a brute-force or credential-stuffing attack. "

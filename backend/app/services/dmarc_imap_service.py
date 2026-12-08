@@ -81,7 +81,7 @@ def _failure_text(error) -> dict:
 def _stored_failure(text) -> str:
     if not isinstance(text, dict):
         text = stored_texts.outside(_plain_text(text))
-    return stored_texts.encode({**text, "limit": _FAILURE_TEXT_CHARS})
+    return stored_texts.encode({**text, "limit": _FAILURE_TEXT_CHARS}, size=2 * _FAILURE_TEXT_CHARS)
 
 
 def _one_line(texts: List) -> dict:

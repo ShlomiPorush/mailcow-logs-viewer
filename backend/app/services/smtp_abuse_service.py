@@ -248,7 +248,7 @@ def _ensure_mailcow_success(email: str, response, action: str) -> None:
     refusal = next((item.get("msg") for item in mailcow_reply(response)
                     if item.get("type") != "success" and item.get("msg")), None)
     if refusal:
-        raise MailcowShownError(stored_texts.text(_REFUSED[action], email, refusal))
+        raise MailcowShownError(stored_texts.text(_REFUSED[action], email, str(refusal)))
     raise MailcowWriteUnknownError(f"{action} for {email}: {response}")
 
 

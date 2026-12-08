@@ -692,7 +692,8 @@ def _spike_texts(sender):
 
 def _burst_texts(name):
     return (text('alerts.auth_burst_title', name),
-            stored_texts.joined(text('alerts.auth_burst', 12, name, 1, 15), '\n\n', text('alerts.auth_burst_advice')))
+            stored_texts.joined(text('alerts.auth_burst', 12, name, 1, 15, count=1), '\n\n',
+                                text('alerts.auth_burst_advice')))
 
 
 @pytest.fixture
@@ -800,3 +801,51 @@ def test_an_odd_user_name_still_stores_the_alert_within_its_column(alert_rows):
     alert = alert_rows.listed()[new_id]
     assert alert['title'].startswith('Authentication failure burst: \\"\\"') and len(alert['title']) <= 255
     assert alert['detail'] == BURST_OLD.format(name)
+
+
+def test_an_unreachable_mailcow_keeps_its_text_in_the_domain_sync_status(open_app, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from app import scheduler
+    from app.mailcow_api import MailcowUnreachableError
+
+    monkeypatch.setattr(scheduler.mailcow_api, 'get_domains', AsyncMock(side_effect=MailcowUnreachableError()))
+    monkeypatch.setitem(scheduler.job_status, 'sync_local_domains', {'status': 'idle', 'last_run': None, 'error': None})
+    asyncio.run(scheduler.sync_local_domains())
+    jobs = open_app.get('/api/settings/info', headers=GERMAN_HEADER).json()['background_jobs']
+    assert jobs['sync_local_domains']['error'] == 'DE:' + MailcowUnreachableError.MESSAGE
+
+
+def test_no_job_status_is_written_from_an_error_string():
+    from pathlib import Path
+
+    sources = Path(stored_texts.__file__).parent.rglob('*.py')
+    found = [f'{path.name}:{number}' for path in sources
+             for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1)
+             if 'update_job_status(' in line and 'str(e' in line]
+    assert found == []
+
+
+def test_a_mailcow_smtp_refusal_reads_as_before_whatever_its_shape(german):
+    from app.mailcow_api import MailcowShownError
+    from app.services import smtp_abuse_service
+
+    for msg, shown in ((['access_denied', 'x'], "['access_denied', 'x']"),
+                       ({'code': 'maxmind.invalid'}, "{'code': 'maxmind.invalid'}"),
+                       ('access_denied', 'access_denied')):
+        with pytest.raises(MailcowShownError) as raised:
+            smtp_abuse_service._ensure_mailcow_success('a@example.test', [{'type': 'danger', 'msg': msg}],
+                                                       'disable SMTP')
+        assert str(raised.value) == f'mailcow did not disable SMTP for a@example.test: {shown}'
+        with i18n.speaking('de'):
+            assert stored_texts.render(raised.value.text) == (
+                f'DE:mailcow did not disable SMTP for a@example.test: {shown}')
+
+
+def test_a_stored_dmarc_failure_stays_small_however_many_files_failed():
+    from app.services import dmarc_imap_service
+
+    texts = [stored_texts.outside('f' * 1000) for _ in range(10)]
+    stored = dmarc_imap_service._stored_failure(dmarc_imap_service._one_line(texts))
+    assert len(stored) <= 2000
+    assert len(stored_texts.render_stored(stored)) == 1000

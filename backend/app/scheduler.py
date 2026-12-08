@@ -2187,7 +2187,7 @@ async def check_all_domains_dns_background():
         return
     except Exception as e:
         logger.error(f"Background DNS check failed: {e}")
-        update_job_status('dns_check', 'failed', str(e), retryable=_transient(e))
+        update_job_status('dns_check', 'failed', stored_texts.error_text(e), retryable=_transient(e))
         return JOB_STATUS_SET
 
 
@@ -2233,7 +2233,7 @@ async def sync_local_domains():
             return JOB_STATUS_SET
     except Exception as e:
         logger.error(f"✗ Failed to sync local domains: {e}")
-        update_job_status('sync_local_domains', 'failed', str(e), retryable=_transient(e))
+        update_job_status('sync_local_domains', 'failed', stored_texts.error_text(e), retryable=_transient(e))
         return JOB_STATUS_SET
 
 def safe_int(value, default=0):
@@ -2712,7 +2712,7 @@ async def sync_transports_job():
 
     except Exception as e:
         logger.error(f"Sync transports failed: {e}")
-        update_job_status('sync_transports', 'failed', str(e), retryable=_transient(e))
+        update_job_status('sync_transports', 'failed', stored_texts.error_text(e), retryable=_transient(e))
     return JOB_STATUS_SET
 
 

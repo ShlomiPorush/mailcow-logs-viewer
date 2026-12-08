@@ -237,15 +237,16 @@ def detect_auth_failure_bursts(db, pending) -> int:
         shown = re.sub(r'[\x00-\x1f\x7f]', ' ', username)
         title = stored_texts.text("alerts.auth_burst_title", shown)
         detail = stored_texts.joined(
-            stored_texts.text("alerts.auth_burst", count, username, distinct_ips, settings.anomaly_check_interval),
+            stored_texts.text("alerts.auth_burst", count, username, distinct_ips, settings.anomaly_check_interval,
+                              count=distinct_ips),
             "\n\n",
             stored_texts.text("alerts.auth_burst_advice"),
         )
         with i18n.speaking(i18n.system_language()):
             notice = (
                 i18n.t("Authentication failure burst: {0}", shown)[:255],
-                i18n.t("{0} authentication failures for '{1}' from {2} source IP(s) in the last {3} minutes.",
-                       count, username, distinct_ips, settings.anomaly_check_interval),
+                i18n.tn_marked(distinct_ips, stored_texts.TEXTS["alerts.auth_burst"],
+                               count, username, distinct_ips, settings.anomaly_check_interval),
                 i18n.t("This can indicate a brute-force or credential-stuffing attack. "
                        "Verify the account is secured and consider blocking the source IPs."),
             )
