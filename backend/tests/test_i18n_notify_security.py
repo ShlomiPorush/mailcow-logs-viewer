@@ -14,7 +14,7 @@ sf.StaticFiles.__init__ = lambda s, *a, **k: _orig_init(s, *a, **{**k, 'check_di
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import database, i18n  # noqa: E402
+from app import database, i18n, stored_texts  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services import notification_channels as nc  # noqa: E402
@@ -162,7 +162,7 @@ def test_the_blocked_mailbox_user_email_keeps_its_english(english, abuse_limits,
     assert "DE:" not in sent["html"]
 
 
-def test_the_stored_abuse_alert_stays_english(german, abuse_limits, monkeypatch):
+def test_the_stored_abuse_alert_reads_the_same_in_english(german, abuse_limits, monkeypatch):
     from app.services import smtp_abuse_service
     added = []
 
@@ -180,8 +180,12 @@ def test_the_stored_abuse_alert_stays_english(german, abuse_limits, monkeypatch)
     monkeypatch.setattr(smtp_abuse_service, "get_db_context", fake_context)
     i18n.use_language(i18n.system_language())
     smtp_abuse_service.record_security_alert("user@example.com", 500, 0, True)
-    assert added[0].title == "SMTP disabled (abuse protection): user@example.com"
-    assert added[0].detail.startswith("SMTP sending was disabled for user@example.com after 500 outbound messages")
+    assert _english(added[0].title) == "SMTP disabled (abuse protection): user@example.com"
+    assert _english(added[0].detail).startswith("SMTP sending was disabled for user@example.com after 500 outbound messages")
+
+
+def _english(value):
+    return stored_texts.english(stored_texts.stored(value))
 
 
 class FakeSMTP:
@@ -358,8 +362,10 @@ def _anomaly_run(monkeypatch, env):
     ours = [s for s in sent if env["marker"] in s["subject"]]
     assert len(ours) == 3 and all(s["language"] == "fr" for s in ours)
     with database.get_db_context() as db:
-        stored = {row.subject: (row.title, row.detail) for row in db.query(SecurityAlert).filter(
+        rows = {row.subject: (row.title, row.detail) for row in db.query(SecurityAlert).filter(
             SecurityAlert.subject.in_([env["sender"], env["long"], env["control"]]))}
+    assert all(len(title) <= 255 for title, _ in rows.values())
+    stored = {subject: (_english(title), _english(detail)) for subject, (title, detail) in rows.items()}
     assert set(stored) == {env["sender"], env["long"], env["control"]}
     return ours, stored
 
@@ -372,11 +378,14 @@ def _stored_burst(name):
             "Verify the account is secured and consider blocking the source IPs.")
 
 
-def test_anomaly_alerts_are_stored_in_english_and_sent_in_the_system_language(german, anomaly_env, monkeypatch):
+def test_anomaly_alerts_read_the_same_in_english_and_are_sent_in_the_system_language(german, anomaly_env,
+                                                                                      monkeypatch):
     env = anomaly_env
     sent, stored = _anomaly_run(monkeypatch, env)
-    for name in (env["long"], env["control"]):
-        assert stored[name] == _stored_burst(name)
+    assert stored[env["control"]] == _stored_burst(env["control"])
+    long_title, long_detail = stored[env["long"]]
+    assert long_detail == _stored_burst(env["long"])[1]
+    assert _stored_burst(env["long"])[0].startswith(long_title) and len(long_title) > 200
     assert stored[env["sender"]][0] == f"Outbound volume spike: {env['sender']}"
     assert stored[env["sender"]][1].startswith(f"Mailbox {env['sender']} sent 30 messages in the last 15 minutes")
 
@@ -411,7 +420,7 @@ def test_anomaly_alerts_keep_their_english(english, anomaly_env, monkeypatch):
     sent, stored = _anomaly_run(monkeypatch, env)
     for subject, (title, detail) in stored.items():
         alert = next(s for s in sent if s["text_content"] == detail)
-        assert alert["subject"] == f"[Security] {title}"
+        assert alert["subject"].startswith(f"[Security] {title}")
         what, _, advice = detail.partition("\n\n")
         assert escape(advice) in alert["html_content"] and "DE:" not in alert["html_content"]
     assert len(next(s for s in sent if env["long"][:40] in s["subject"])["subject"]) == len("[Security] ") + 255

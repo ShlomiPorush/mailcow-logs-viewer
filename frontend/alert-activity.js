@@ -236,7 +236,8 @@ function attentionAlertAdvice(a) {
     if (a.alert_type === 'volume_spike') return i18n.t('Review recent sent messages. If you do not recognize them, reset the mailbox password.');
     if (a.alert_type === 'auth_failure_burst') return i18n.t('Check mail apps for an old password. If the attempts are unfamiliar, reset the account password and consider blocking the source addresses.');
     if (a.alert_type === 'smtp_abuse_block') {
-        const revoked = String(a.detail || '').match(/App passwords revoked: (\d+)/);
+        const revoked = 'app_passwords_revoked' in a ? [null, a.app_passwords_revoked]
+            : String(a.detail || '').match(/App passwords revoked: (\d+)/);
         return revoked && Number(revoked[1]) > 0
             ? i18n.t('Review recent messages and reset the mailbox password. Then re-enable sending in Security > Settings > Outgoing spam and reconnect mail apps with new app passwords.')
             : i18n.t('Review recent messages and reset the mailbox password. Then re-enable sending in Security > Settings > Outgoing spam.');

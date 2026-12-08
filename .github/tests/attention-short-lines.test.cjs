@@ -49,6 +49,19 @@ test('a sign-in burst and a sending block say what happened in one line', () => 
     assert.equal(c.attentionAlertLine({ alert_type: 'something_new', detail: 'x\n\nmore' }), 'x');
 });
 
+test('the window and the revoked count come from the alert fields when the server sends them', () => {
+    const c = load();
+    const translated = 'DE: 140 Nachrichten in 60 Minuten.';
+    assert.equal(c.attentionAlertLine({ alert_type: 'smtp_abuse_block', metric_value: 140, window_minutes: 30, app_passwords_revoked: 2, detail: translated }),
+        'Sending stopped after 140 messages in 30 minutes.');
+    assert.equal(c.attentionAlertLine({ alert_type: 'volume_spike', metric_value: 34, baseline_value: 1, window_minutes: 15, detail: translated }),
+        'Sent 34 messages in 15 minutes, about 136 times usual.');
+    assert.equal(c.attentionAlertLine({ alert_type: 'auth_failure_burst', metric_value: 62, window_minutes: null, detail: spikeDetail }),
+        '62 failed sign-ins.');
+    assert.match(c.attentionAlertAdvice({ alert_type: 'smtp_abuse_block', app_passwords_revoked: 2, detail: translated }), /new app passwords\.$/);
+    assert.match(c.attentionAlertAdvice({ alert_type: 'smtp_abuse_block', app_passwords_revoked: 0, detail: 'App passwords revoked: 2.' }), /Outgoing spam\.$/);
+});
+
 const STORED = [
     ['dns_change', 'domains', 'DNS changes detected for example.com', 'SPF and DKIM changed.', 'Open domain'],
     ['dmarc_import_failed', 'dmarc', 'DMARC & TLS report import errors', 'Could not fully import 3 report emails.', 'Open fetch history'],

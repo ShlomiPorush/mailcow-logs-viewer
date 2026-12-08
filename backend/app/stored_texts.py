@@ -305,6 +305,40 @@ TEXTS: dict[str, Any] = {
     "protection.not_written": i18n.mark("The change could not be written to mailcow"),
     "protection.refused": i18n.mark("mailcow refuses to ban {0}"),
     "protection.not_banned_yet": i18n.mark("Not banned yet: {0}"),
+    "alerts.volume_spike_title": i18n.mark("Outbound volume spike: {0}"),
+    "alerts.volume_spike": i18n.mark(
+        "Mailbox {0} sent {1} messages in the last {2} minutes ({3}/hour), about {4}x its "
+        "baseline of {5}/hour over the past {6} days."),
+    "alerts.volume_spike_advice": i18n.mark(
+        "This can indicate a compromised mailbox sending spam. Review the "
+        "mailbox's recent activity and consider resetting its password."),
+    "alerts.auth_burst_title": i18n.mark("Authentication failure burst: {0}"),
+    "alerts.auth_burst": i18n.mark(
+        "{0} authentication failures for '{1}' from {2} source IP(s) in the last {3} minutes."),
+    "alerts.auth_burst_advice": i18n.mark(
+        "This can indicate a brute-force or credential-stuffing attack. "
+        "Verify the account is secured and consider blocking the source IPs."),
+    "alerts.smtp_block_title": i18n.mark("SMTP disabled (abuse protection): {0}"),
+    "alerts.smtp_block": i18n.mark(
+        "SMTP sending was disabled for {0} after {1} outbound messages in {2} minutes (limit: {3})."),
+    "alerts.smtp_block_revoked": i18n.mark(
+        "Its app passwords were revoked, so mail apps that signed in with one stop working. "
+        "App passwords revoked: {0}."),
+    "alerts.smtp_block_unchanged": i18n.mark("IMAP access is unchanged. App passwords revoked: {0}."),
+    "alerts.smtp_block_advice": i18n.mark(
+        "Review the mailbox, reset its password, then re-enable SMTP from Security → Settings → Outgoing spam."),
+    "alerts.dns_change_title": i18n.mark("DNS changes detected for {0}"),
+    "alerts.dns_one": i18n.mark("{0} changed."),
+    "alerts.dns_two": i18n.mark("{0} and {1} changed."),
+    "alerts.dns_more": i18n.mark("{0}, {1} and {2} more changed."),
+    "alerts.dmarc_import_title": i18n.mark("DMARC & TLS report import errors"),
+    "alerts.dmarc_import": i18n.mark_n("Could not fully import {0} report email.",
+                                       "Could not fully import {0} report emails."),
+    "alerts.breach_title": i18n.mark("Possible stolen password: {0}"),
+    "alerts.breach": i18n.mark("An unusual sign-in may mean someone else has access."),
+    "alerts.ban_failed_title": i18n.mark("Protection rules could not ban addresses"),
+    "alerts.ban_failed": i18n.mark_n("Could not ban {0} address or network.",
+                                     "Could not ban {0} addresses or networks."),
 }
 
 

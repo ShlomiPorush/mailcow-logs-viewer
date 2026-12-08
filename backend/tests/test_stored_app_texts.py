@@ -6,6 +6,7 @@ import types
 
 import httpx
 import pytest
+from sqlalchemy import func
 
 import starlette.staticfiles as sf
 _orig_init = sf.StaticFiles.__init__
@@ -669,3 +670,133 @@ def test_protection_notifications_are_written_in_the_system_language(german, mon
     assert f'{HIT_IP}: {GERMAN_REASON}' in body and f'198.51.100.9: {OLD_REASON}' in body
     assert 'DE:a@example.test logged in from US, a country it did not use in 30 days (192.0.2.1)' in body
     assert GERMAN_REASON in kwargs['html_content']
+
+
+SPIKE_OLD = ('Mailbox {0} sent 30 messages in the last 15 minutes (120/hour), about 120.0x its baseline of '
+             '1.0/hour over the past 7 days.\n\nThis can indicate a compromised mailbox sending spam. Review the '
+             "mailbox's recent activity and consider resetting its password.")
+BURST_OLD = ("12 authentication failures for '{0}' from 1 source IP(s) in the last 15 minutes.\n\n"
+             'This can indicate a brute-force or credential-stuffing attack. '
+             'Verify the account is secured and consider blocking the source IPs.')
+BLOCK_OLD = ('SMTP sending was disabled for {0} after 500 outbound messages in 60 minutes (limit: 100).\n\n'
+             'Its app passwords were revoked, so mail apps that signed in with one stop working. '
+             'App passwords revoked: 2.\nReview the mailbox, reset its password, then re-enable SMTP from '
+             'Security → Settings → Outgoing spam.')
+
+
+def _spike_texts(sender):
+    return (text('alerts.volume_spike_title', sender),
+            stored_texts.joined(text('alerts.volume_spike', sender, 30, 15, 120, 120.0, 1.0, 7), '\n\n',
+                                text('alerts.volume_spike_advice')))
+
+
+def _burst_texts(name):
+    return (text('alerts.auth_burst_title', name),
+            stored_texts.joined(text('alerts.auth_burst', 12, name, 1, 15), '\n\n', text('alerts.auth_burst_advice')))
+
+
+@pytest.fixture
+def alert_rows(open_app, monkeypatch):
+    from app.models import SecurityAlert
+
+    _set(monkeypatch, 'smtp_abuse_window_minutes', 60)
+    _set(monkeypatch, 'smtp_abuse_threshold', 100)
+    with database.get_db_context() as db:
+        start = db.query(func.max(SecurityAlert.id)).scalar() or 0
+
+    def add(alert_type, title, detail, subject=None, at=None):
+        with database.get_db_context() as db:
+            row = SecurityAlert(alert_type=alert_type, severity='warning', subject=subject, title=title,
+                                detail=detail, metric_value=30.0, baseline_value=1.0,
+                                created_at=at or datetime.datetime.utcnow())
+            db.add(row)
+            db.commit()
+            return row.id
+
+    def newest(since):
+        with database.get_db_context() as db:
+            return [row.id for row in db.query(SecurityAlert.id).filter(SecurityAlert.id > since).order_by(
+                SecurityAlert.id)]
+
+    def listed(headers=None):
+        alerts = open_app.get('/api/security-alerts', params={'limit': 500}, headers=headers or {}).json()['alerts']
+        return {a['id']: a for a in alerts}
+
+    yield types.SimpleNamespace(add=add, newest=newest, listed=listed, start=start)
+    with database.get_db_context() as db:
+        db.query(SecurityAlert).filter(SecurityAlert.id > start).delete(synchronize_session=False)
+        db.commit()
+
+
+def _shown(alert):
+    return (alert['title'], alert['detail'], alert['window_minutes'], alert['app_passwords_revoked'])
+
+
+def test_alerts_are_the_same_for_old_and_new_rows(alert_rows):
+    from app.services import smtp_abuse_service, stored_alerts
+
+    sender, name, domain = 'spike@alerts.test', 'burst@alerts.test', 'alerts.test'
+    old = [
+        alert_rows.add('volume_spike', f'Outbound volume spike: {sender}', SPIKE_OLD.format(sender), sender),
+        alert_rows.add('auth_failure_burst', f'Authentication failure burst: {name}', BURST_OLD.format(name), name),
+        alert_rows.add('smtp_abuse_block', f'SMTP disabled (abuse protection): {sender}', BLOCK_OLD.format(sender),
+                       sender),
+        alert_rows.add('dns_change', f'DNS changes detected for {domain}', 'SPF and DKIM changed.', domain),
+        alert_rows.add('dmarc_import_failed', 'DMARC & TLS report import errors',
+                       'Could not fully import 3 report emails.'),
+        alert_rows.add('protection_breach', f'Possible stolen password: {name}',
+                       'An unusual sign-in may mean someone else has access.', name),
+        alert_rows.add('protection_ban_failed', 'Protection rules could not ban addresses',
+                       'Could not ban 1 address or network.'),
+    ]
+    last_old = old[-1]
+    alert_rows.add('volume_spike', *map(stored_texts.encode, _spike_texts(sender)), sender)
+    alert_rows.add('auth_failure_burst', *map(stored_texts.encode, _burst_texts(name)), name)
+    smtp_abuse_service.record_security_alert(sender, 500, 2, True)
+    stored_alerts.record_dns_change(domain, [{'type': 'SPF'}, {'type': 'DKIM'}])
+    stored_alerts.record_dmarc_import_failed([{}, {}, {}])
+    stored_alerts.record_protection_breach('192.0.2.1', [name])
+    stored_alerts.record_protection_ban_failed(['192.0.2.1'])
+    new = alert_rows.newest(last_old)
+    assert len(new) == len(old)
+
+    english, german = alert_rows.listed(), alert_rows.listed(GERMAN_HEADER)
+    for old_id, new_id in zip(old, new):
+        assert _shown(english[old_id]) == _shown(german[old_id]) == _shown(english[new_id])
+        assert german[new_id]['title'].startswith('DE:') and german[new_id]['detail'].startswith('DE:')
+    assert [_shown(english[i])[2:] for i in old[:3]] == [(15, None), (15, None), (60, 2)]
+    assert german[new[2]]['detail'].startswith('DE:SMTP sending was disabled for spike@alerts.test after 500 ')
+    assert '\n\nDE:Its app passwords were revoked' in german[new[2]]['detail']
+    assert german[new[3]]['detail'] == 'DE:SPF and DKIM changed.'
+
+
+def test_the_activity_window_is_the_same_for_old_and_new_rows(alert_rows):
+    sender, name = 'spike@alerts.test', 'burst@alerts.test'
+    at = datetime.datetime.utcnow() - datetime.timedelta(hours=1)
+    pairs = [
+        (alert_rows.add('volume_spike', 't', SPIKE_OLD.format(sender), sender, at),
+         alert_rows.add('volume_spike', *map(stored_texts.encode, _spike_texts(sender)), sender, at)),
+        (alert_rows.add('auth_failure_burst', 't', BURST_OLD.format(name), name, at),
+         alert_rows.add('auth_failure_burst', *map(stored_texts.encode, _burst_texts(name)), name, at)),
+    ]
+    client = TestClient(app, raise_server_exceptions=False)
+    for old_id, new_id in pairs:
+        old, new = (client.get(f'/api/security-alerts/{i}/activity').json() for i in (old_id, new_id))
+        assert (old['window_minutes'], old['baseline_days']) == (new['window_minutes'], new['baseline_days']) == (15, 7)
+        assert old['around']['from'] == new['around']['from'] and old['buckets'][0] == new['buckets'][0]
+
+
+def test_an_odd_user_name_still_stores_the_alert_within_its_column(alert_rows):
+    from app.services import anomaly_service
+
+    name = '\\"' * 127 + 'x'
+    pending = []
+    with database.get_db_context() as db:
+        title, detail = _burst_texts(name)
+        anomaly_service._record_and_notify(db, pending, 'auth_failure_burst', 'warning', name, title, detail,
+                                           ('t', 'what', 'advice'))
+    [new_id] = alert_rows.newest(alert_rows.start)
+    assert pending
+    alert = alert_rows.listed()[new_id]
+    assert alert['title'].startswith('Authentication failure burst: \\"\\"') and len(alert['title']) <= 255
+    assert alert['detail'] == BURST_OLD.format(name)

@@ -150,6 +150,7 @@ def test_the_mailbox_owner_is_told_about_removed_app_passwords_only_when_they_we
 
 @pytest.mark.parametrize('revoked', [0, 2])
 def test_the_dashboard_alert_says_imap_is_unchanged_only_when_no_app_password_was_revoked(monkeypatch, revoked):
+    from app import stored_texts
     from app.services import smtp_abuse_service
     added = []
 
@@ -169,5 +170,5 @@ def test_the_dashboard_alert_says_imap_is_unchanged_only_when_no_app_password_wa
 
     monkeypatch.setattr(smtp_abuse_service, 'get_db_context', FakeContext)
     smtp_abuse_service.record_security_alert('user@example.com', 500, revoked, True)
-    detail = added[0].detail
+    detail = stored_texts.english(stored_texts.stored(added[0].detail))
     assert ('IMAP access is unchanged' in detail) is (revoked == 0)

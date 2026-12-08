@@ -5,10 +5,11 @@ from typing import Iterable, List, NamedTuple, Optional
 
 from sqlalchemy import func
 
-from .. import i18n
+from .. import i18n, stored_texts
 from ..config import settings
 from ..correlation import authenticated_submissions, submitting_mailbox
 from ..database import get_db_context
+from .stored_alerts import TITLE_MAX
 from ..models import (
     MessageCorrelation,
     NetfilterLog,
@@ -48,8 +49,8 @@ def _record_and_notify(db, pending, alert_type, severity, subject, title, detail
         alert_type=alert_type,
         severity=severity,
         subject=subject,
-        title=title,
-        detail=detail,
+        title=stored_texts.encode(title, size=TITLE_MAX),
+        detail=stored_texts.encode(detail),
         metric_value=metric_value,
         baseline_value=baseline_value,
         created_at=datetime.utcnow(),
@@ -180,14 +181,12 @@ def detect_volume_spikes(db, pending) -> int:
             continue
 
         ratio = round(recent_rate / effective_baseline, 1)
-        title = f"Outbound volume spike: {sender}"
-        detail = (
-            f"Mailbox {sender} sent {recent_count} messages in the last "
-            f"{window_minutes} minutes ({round(recent_rate)}/hour), about {ratio}x its "
-            f"baseline of {round(baseline_rate, 1)}/hour over the past "
-            f"{settings.anomaly_baseline_days} days.\n\n"
-            "This can indicate a compromised mailbox sending spam. Review the "
-            "mailbox's recent activity and consider resetting its password."
+        title = stored_texts.text("alerts.volume_spike_title", sender)
+        detail = stored_texts.joined(
+            stored_texts.text("alerts.volume_spike", sender, recent_count, window_minutes, round(recent_rate),
+                              ratio, round(baseline_rate, 1), settings.anomaly_baseline_days),
+            "\n\n",
+            stored_texts.text("alerts.volume_spike_advice"),
         )
         with i18n.speaking(i18n.system_language()):
             notice = (
@@ -205,7 +204,7 @@ def detect_volume_spikes(db, pending) -> int:
                            metric_value=float(recent_count), baseline_value=round(baseline_rate, 2),
                            chart=chart)
         alerts += 1
-        logger.warning(f"[ANOMALY] {title} ({ratio}x baseline)")
+        logger.warning(f"[ANOMALY] {stored_texts.english(title)} ({ratio}x baseline)")
 
     return alerts
 
@@ -236,12 +235,11 @@ def detect_auth_failure_bursts(db, pending) -> int:
         ).scalar() or 0
 
         shown = re.sub(r'[\x00-\x1f\x7f]', ' ', username)
-        title = f"Authentication failure burst: {shown}"[:255]
-        detail = (
-            f"{count} authentication failures for '{username}' from {distinct_ips} "
-            f"source IP(s) in the last {settings.anomaly_check_interval} minutes.\n\n"
-            "This can indicate a brute-force or credential-stuffing attack. "
-            "Verify the account is secured and consider blocking the source IPs."
+        title = stored_texts.text("alerts.auth_burst_title", shown)
+        detail = stored_texts.joined(
+            stored_texts.text("alerts.auth_burst", count, username, distinct_ips, settings.anomaly_check_interval),
+            "\n\n",
+            stored_texts.text("alerts.auth_burst_advice"),
         )
         with i18n.speaking(i18n.system_language()):
             notice = (
@@ -257,7 +255,7 @@ def detect_auth_failure_bursts(db, pending) -> int:
                            metric_value=float(count), baseline_value=float(settings.anomaly_auth_failure_threshold),
                            chart=chart)
         alerts += 1
-        logger.warning(f"[ANOMALY] {title} ({count} failures, {distinct_ips} IPs)")
+        logger.warning(f"[ANOMALY] {stored_texts.english(title)[:255]} ({count} failures, {distinct_ips} IPs)")
 
     return alerts
 

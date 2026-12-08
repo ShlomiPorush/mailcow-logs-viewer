@@ -11,6 +11,10 @@ from app.services import stored_alerts
 DOMAIN = 'alerts-writers.example.com'
 
 
+def _english(value):
+    return stored_texts.english(stored_texts.stored(value))
+
+
 @pytest.fixture
 def recorded(monkeypatch):
     calls = []
@@ -41,7 +45,7 @@ def _commit_fails():
 ])
 def test_a_dns_change_says_which_kinds_changed_in_a_short_line(types, line):
     changes = [{'type': t, 'old': 'v=spf1 -all', 'new': 'v=spf1 include:example.org -all'} for t in types]
-    assert stored_alerts.dns_types_line(changes) == line
+    assert _english(stored_alerts.dns_types_line(changes)) == line
 
 
 def test_a_dns_change_alert_names_the_domain_and_never_a_record_value(recorded):
@@ -50,9 +54,9 @@ def test_a_dns_change_alert_names_the_domain_and_never_a_record_value(recorded):
     assert stored_alerts.record_dns_change(DOMAIN, changes)
     [alert] = recorded
     assert (alert.alert_type, alert.severity, alert.subject, alert.metric_value) == ('dns_change', 'warning', DOMAIN, 2)
-    assert alert.title == f'DNS changes detected for {DOMAIN}'
-    assert alert.detail == 'SPF and DKIM changed.'
-    assert 'p=NEW' not in alert.detail and 'example.org' not in alert.detail
+    assert _english(alert.title) == f'DNS changes detected for {DOMAIN}'
+    assert _english(alert.detail) == 'SPF and DKIM changed.'
+    assert 'p=NEW' not in _english(alert.detail) and 'example.org' not in _english(alert.detail)
 
 
 def test_no_dns_change_alert_without_a_change(recorded):
@@ -65,7 +69,7 @@ def test_no_dns_change_alert_without_a_change(recorded):
 def test_a_dmarc_import_alert_counts_the_emails(recorded, n, line):
     stored_alerts.record_dmarc_import_failed([{'email_id': str(i)} for i in range(n)])
     [alert] = recorded
-    assert (alert.alert_type, alert.title, alert.detail, alert.metric_value, alert.subject) == (
+    assert (alert.alert_type, _english(alert.title), _english(alert.detail), alert.metric_value, alert.subject) == (
         'dmarc_import_failed', 'DMARC & TLS report import errors', line, n, None)
 
 
@@ -80,8 +84,8 @@ def test_a_possible_stolen_password_names_its_account_else_its_address(recorded,
     stored_alerts.record_protection_breach('198.51.100.7', usernames)
     [alert] = recorded
     assert (alert.alert_type, alert.severity, alert.subject) == ('protection_breach', 'critical', subject)
-    assert alert.title == f'Possible stolen password: {subject}'
-    assert alert.detail == 'An unusual sign-in may mean someone else has access.'
+    assert _english(alert.title) == f'Possible stolen password: {subject}'
+    assert _english(alert.detail) == 'An unusual sign-in may mean someone else has access.'
 
 
 @pytest.mark.parametrize('targets, line', [
@@ -91,16 +95,15 @@ def test_a_possible_stolen_password_names_its_account_else_its_address(recorded,
 def test_failed_bans_count_each_address_or_network_once(recorded, targets, line):
     stored_alerts.record_protection_ban_failed(targets)
     [alert] = recorded
-    assert (alert.alert_type, alert.title, alert.detail, alert.metric_value) == (
+    assert (alert.alert_type, _english(alert.title), _english(alert.detail), alert.metric_value) == (
         'protection_ban_failed', 'Protection rules could not ban addresses', line, len(set(targets)))
 
 
 def test_every_line_ends_with_a_period_and_no_title_does():
-    texts = [stored_alerts.dns_types_line([{'type': 'SPF'}]), stored_alerts.BREACH_DETAIL]
-    assert all(t.endswith('.') for t in texts)
-    for title in ('DNS changes detected for example.com', 'DMARC & TLS report import errors',
-                  'Protection rules could not ban addresses'):
-        assert not title.endswith('.')
+    for code, template in stored_texts.TEXTS.items():
+        if code.startswith('alerts.'):
+            for form in template if isinstance(template, tuple) else (template,):
+                assert form.endswith('.') != code.endswith('_title'), code
 
 
 def test_a_long_subject_keeps_the_title_in_its_column_and_is_never_cut(monkeypatch):
@@ -114,11 +117,12 @@ def test_a_long_subject_keeps_the_title_in_its_column_and_is_never_cut(monkeypat
     assert len(long_domain) > 255
     assert stored_alerts.record_dns_change(long_domain, [{'type': 'SPF'}])
     [row] = added
-    assert len(row.title) == 255 and row.title.endswith('...')
+    assert len(row.title) <= 255 and _english(row.title).startswith(f'DNS changes detected for {"a" * 62}.')
     assert row.subject is None
     short = 'b' * 240 + '.example.com'
     stored_alerts.record_dns_change(short, [{'type': 'SPF'}])
-    assert added[1].subject == short and len(added[1].title) == 255
+    assert added[1].subject == short and len(added[1].title) <= 255
+    assert _english(added[1].title).startswith(f'DNS changes detected for {"b" * 100}')
 
 
 def test_an_alert_that_cannot_be_stored_is_logged_and_does_not_raise(monkeypatch, caplog):
@@ -152,7 +156,7 @@ def test_a_dns_change_is_stored_once_with_its_email(monkeypatch, recorded):
     monkeypatch.setattr(notification_service, 'notify', lambda subject, text, **kw: None)
     domains.notify_dns_changes(DOMAIN, [{'type': 'DKIM', 'old': 'p=A', 'new': 'p=B'}])
     domains.notify_dns_changes(DOMAIN, [])
-    assert [(a.alert_type, a.detail) for a in recorded] == [('dns_change', 'DKIM changed.')]
+    assert [(a.alert_type, _english(a.detail)) for a in recorded] == [('dns_change', 'DKIM changed.')]
 
 
 def test_a_dns_check_that_could_not_be_saved_stores_no_alert(monkeypatch, recorded):
@@ -289,7 +293,7 @@ def test_failed_bans_are_stored_once_per_target_and_only_for_rules_that_notify(p
               ('203.0.113.9', 'country', 'From a blocked country', False)]
     protection_run.run(enforce={'banned': [], 'lifted': [], 'failed': failed})
     [row] = protection_run.stored
-    assert (row.alert_type, row.detail, row.metric_value) == (
+    assert (row.alert_type, _english(row.detail), row.metric_value) == (
         'protection_ban_failed', 'Could not ban 2 addresses or networks.', 2)
     assert protection_run.statuses[-1] == 'success'
     [(banned, sent_failed, alerts)] = protection_run.sent
