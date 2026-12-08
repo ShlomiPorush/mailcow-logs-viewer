@@ -699,7 +699,11 @@ function securityWatchMore(more) {
 }
 
 function securityWatchedCountries() {
-    return new Set(((typeof protectionSaved !== 'undefined' && protectionSaved && protectionSaved.country) || {}).countries || []);
+    const rule = typeof protectionSaved !== 'undefined' && protectionSaved && protectionSaved.country;
+    const geoip = typeof protectionCaps !== 'undefined' && protectionCaps.geoip;
+    if (!rule || !rule.enabled || !geoip || !rule.countries.length) return () => false;
+    const listed = new Set(rule.countries);
+    return code => !!code && (rule.list_type === 'allow' ? !listed.has(code) : listed.has(code));
 }
 
 function securityCountryBars() {
@@ -711,7 +715,7 @@ function securityCountryBars() {
         const addresses = `${Number(r.addresses).toLocaleString()} address${r.addresses === 1 ? '' : 'es'}`;
         return `<button type="button" class="ui-sec-bar${securityCountry === r.country_name ? ' is-on' : ''}" onclick="pickSecurityCountry('${escapeJsArg(r.country_name)}')"
                 title="${escapeHtml(`${r.country_name}: ${r.attempts.toLocaleString()} attempts from ${addresses}`)}" aria-pressed="${securityCountry === r.country_name}">
-            <span class="ui-sec-bar-name">${securityFlag(r.country_code)}${escapeHtml(r.country_name)}${watched.has(r.country_code) ? '<i class="ui-sec-watch" title="Watched by the Countries rule"></i>' : ''}</span>
+            <span class="ui-sec-bar-name">${securityFlag(r.country_code)}${escapeHtml(r.country_name)}${watched(r.country_code) ? '<i class="ui-sec-watch" title="Watched by the Countries rule"></i>' : ''}</span>
             <span class="ui-sec-bar-track">${part(r.review, 'is-warn', 'attempts to review')}${part(r.banned, 'is-ban', 'attempts from banned addresses')}</span>
             <small class="ui-muted">${addresses}</small><em>${Number(r.attempts).toLocaleString()}</em></button>`;
     }).join('');
@@ -739,7 +743,7 @@ function renderSecurityCountries() {
             ${rows === null ? '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>'
                 : !rows.length ? '<p id="country-chart-empty" class="ui-empty">No country data for these IPs; check Settings > MaxMind.</p>'
                 : `<div class="ui-sec-bars">${securityCountryBars()}</div>
-                   <p class="ui-sec-legend"><span><i class="is-warn"></i>To review</span><span><i class="is-ban"></i>Banned</span>${watched.size ? '<span><i class="ui-sec-watch"></i>Watched by the Countries rule</span>' : ''}</p>
+                   <p class="ui-sec-legend"><span><i class="is-warn"></i>To review</span><span><i class="is-ban"></i>Banned</span>${rows.some(r => watched(r.country_code)) ? '<span><i class="ui-sec-watch"></i>Watched by the Countries rule</span>' : ''}</p>
                    <p class="ui-sec-note">Select a country to filter the IP list.</p>`}
         </section>
         <section class="ui-panel ui-sec-networks">
@@ -1097,8 +1101,11 @@ function securityRuleSentence(key, edit) {
         unknown_accounts: () => `an IP that tries ${num('threshold', 2, 100, 'Number of accounts', 3)} login names that do not exist within ${num('window_minutes', 5, 1440, 'Minutes', 4)} minutes`,
         repeat_offender: () => `an IP Fail2ban banned ${num('threshold', 2, 50, 'Number of bans', 3)} times within ${num('window_days', 1, 365, 'Days', 3)} days`,
         subnet: () => `a whole network (IPv4 /24) when ${num('threshold', 2, 256, 'Number of addresses', 3)} of its addresses attack within ${num('window_hours', 1, 168, 'Hours', 3)} hours`,
-        country: () => `an IP with a failed login from one of <b>${r.countries.length} countr${r.countries.length === 1 ? 'y' : 'ies'}</b>`,
+        country: () => `an IP with a failed login from ${r.list_type === 'allow' ? 'outside the' : 'one of'} <b>${r.countries.length}${r.list_type === 'allow' ? ' allowed' : ''} countr${r.countries.length === 1 ? 'y' : 'ies'}</b>`,
     }[key];
+    if (key === 'country' && !edit && !r.countries.length) {
+        return `The ${r.list_type === 'allow' ? 'allowlist' : 'denylist'} is empty, so the rule catches nothing.`;
+    }
     if (who) {
         if (edit) return `Ban ${who()} ${securityBanSelect(key, r.ban_hours)}.`;
         if (banning) return `Bans ${who()}. The ban lasts ${securityBanText(r.ban_hours)}.${mail}`;
@@ -1192,10 +1199,18 @@ function securityCardBody(key) {
                 <div class="ui-chip-row">${suggest.map(s => `<button type="button" class="ui-chip" onclick="addTrapName('${escapeJsArg(s.name)}')" title="${escapeHtml(String(s.tries))} tries from ${escapeHtml(String(s.addresses))} address${s.addresses === 1 ? '' : 'es'}">+ ${escapeHtml(s.name)} <small>${escapeHtml(String(s.tries))}</small></button>`).join('')}</div>` : ''}
             <p class="ui-sec-note ui-flush">Existing mailboxes and aliases cannot be trap names.</p>`;
     } else if (key === 'country') {
-        const suggest = protectionCountrySuggestions.filter(s => !r.countries.includes(s.code));
+        const allow = r.list_type === 'allow';
+        const suggest = allow ? [] : protectionCountrySuggestions.filter(s => !r.countries.includes(s.code));
         extra = `
-            <h4>Countries</h4>
-            <div class="ui-chip-row">${r.countries.length ? r.countries.map(code => `<span class="ui-sec-chip">${securityFlag(code)}${escapeHtml(protectionCountryName(code))}<button type="button" onclick="removeProtectionCountry('${escapeJsArg(code)}')" aria-label="Remove ${escapeHtml(code)}" title="Remove">&times;</button></span>`).join('') : '<span class="ui-muted">No countries yet</span>'}</div>
+            <div class="ui-sec-mode">
+                <div class="ui-seg" role="group" aria-label="Which countries the rule catches">
+                    <button type="button" aria-pressed="${!allow}" onclick="setProtectionCountryListType('deny')">Denylist</button>
+                    <button type="button" aria-pressed="${allow}" onclick="setProtectionCountryListType('allow')">Allowlist</button>
+                </div>
+                <span class="ui-muted">${allow ? 'Catches failed logins from every country except the ones below.' : 'Catches failed logins from the countries below.'}</span>
+            </div>
+            <h4>${allow ? 'Allowed countries' : 'Countries to catch'}</h4>
+            <div class="ui-chip-row">${r.countries.length ? r.countries.map(code => `<span class="ui-sec-chip">${securityFlag(code)}${escapeHtml(protectionCountryName(code))}<button type="button" onclick="removeProtectionCountry('${escapeJsArg(code)}')" aria-label="Remove ${escapeHtml(code)}" title="Remove">&times;</button></span>`).join('') : '<span class="ui-muted">No countries yet. The rule catches nothing until you add one.</span>'}</div>
             <form class="ui-sec-ladd ui-flush" onsubmit="event.preventDefault(); if (addProtectionCountry(this.elements.code.value)) this.reset();">
                 <input type="text" name="code" class="ui-input" placeholder="Start typing a country, or its two-letter code" aria-label="Country"
                     list="protection-country-options" autocomplete="off" maxlength="80" oninput="protectionCountryPicked(this)">
@@ -1205,7 +1220,7 @@ function securityCardBody(key) {
             </form>
             ${suggest.length ? `<h4>Countries with failed logins in the last 7 days</h4>
                 <div class="ui-chip-row">${suggest.map(s => `<button type="button" class="ui-chip" onclick="addProtectionCountry('${escapeJsArg(s.code)}')" title="${escapeHtml(String(s.tries))} failed logins">+ ${securityFlag(s.code)}${escapeHtml(s.name)} <small>${escapeHtml(String(s.tries))}</small></button>`).join('')}</div>` : ''}
-            <p class="ui-sec-note ui-flush">Matches failed logins only. Successful logins do not trigger this rule.</p>`;
+            <p class="ui-sec-note ui-flush">Matches failed logins only. Successful logins do not trigger this rule.${allow ? ' IPs with no known country are not caught.' : ''}</p>`;
     } else if (key === 'unknown_accounts') {
         extra = '<p class="ui-sec-note ui-flush">Excludes IPs with a successful login in the last 24 hours.</p>';
     } else if (key === 'subnet') {

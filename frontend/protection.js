@@ -143,6 +143,22 @@ function setProtectionMode(rule, mode) {
     renderProtection();
 }
 
+async function setProtectionCountryListType(listType) {
+    if (!protectionRules || protectionRules.country.list_type === listType) return;
+    const count = protectionRules.country.countries.length;
+    const allow = listType === 'allow';
+    const clear = count > 0 && await showConfirmModal({
+        title: allow ? 'Switch to an allowlist' : 'Switch to a denylist',
+        message: `The list has ${count} countr${count === 1 ? 'y' : 'ies'}. ${allow
+            ? 'On an allowlist they are allowed, and failed logins from every other country are caught.'
+            : 'On a denylist, failed logins from them are caught.'}\nClear the list to start over, or keep these countries.`,
+        confirmText: 'Clear the list', cancelText: 'Keep the countries',
+    });
+    protectionRules.country.list_type = listType;
+    if (clear) protectionRules.country.countries = [];
+    renderProtection();
+}
+
 function addTrapName(value) {
     const name = String(value || '').trim().toLowerCase();
     if (!name || !protectionRules) return;

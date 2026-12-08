@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Literal, Optional, Union
 
 from pydantic import ConfigDict, Field
 
@@ -130,6 +130,8 @@ class SubnetRule(_BanRule):
 
 
 class CountryRule(_BanRule):
+    list_type: Literal["deny", "allow"] = Field(
+        description="deny catches failed logins from the listed countries; allow catches them from every other known country")
     countries: List[str] = Field(description="Country codes")
 
 

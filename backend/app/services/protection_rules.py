@@ -38,7 +38,7 @@ DEFAULT_RULES: Dict[str, dict] = {
     "unknown_accounts": {"enabled": False, "mode": "watch", "threshold": 5, "window_minutes": 60, "ban_hours": 168, "notify": True},
     "repeat_offender": {"enabled": False, "mode": "watch", "threshold": 3, "window_days": 30, "ban_hours": 0, "notify": True},
     "subnet": {"enabled": False, "mode": "watch", "threshold": 5, "window_hours": 24, "ban_hours": 24, "notify": True},
-    "country": {"enabled": False, "mode": "watch", "countries": [], "ban_hours": 168, "notify": True},
+    "country": {"enabled": False, "mode": "watch", "list_type": "deny", "countries": [], "ban_hours": 168, "notify": True},
     "breach": {"enabled": False, "failures": 3, "window_minutes": 60, "new_country": True, "notify": True},
 }
 
@@ -125,9 +125,14 @@ def _is_existing(name: str, known: Set[str], local_parts: Set[str]) -> bool:
 
 def save_rules(db: Session, rules: dict, can_ban: bool = True) -> Dict[str, dict]:
     current = load_rules(db)
+    saved_list_type = current["country"]["list_type"]
     for name in RULE_NAMES:
         if isinstance(rules.get(name), dict):
             current[name].update({k: v for k, v in rules[name].items() if k in current[name]})
+    if current["country"]["list_type"] not in ("deny", "allow"):
+        raise ValueError("The country list is either a denylist or an allowlist")
+    if current["country"]["list_type"] != saved_list_type and "countries" not in rules["country"]:
+        raise ValueError("Send the countries together with a new list type")
 
     for name in RULE_NAMES:
         rule = current[name]
@@ -496,9 +501,13 @@ def _evaluate_netfilter(db: Session, context: ProtectionContext, rules: dict, no
 
         co = rules["country"]
         if co["enabled"] and co["countries"] and context.geoip:
-            wanted = set(co["countries"])
+            from .security_addresses import netfilter_service
+            listed = set(co["countries"])
+            allowlist = co["list_type"] == "allow"
             for row in candidates:
-                if (row.country_code or "").upper() in wanted:
+                code = (row.country_code or "").upper()
+                caught = code not in listed if allowlist else code in listed
+                if code and caught and netfilter_service(row.message)[1]:
                     _record(found, row.ip, "country", f"Failed to log in from {row.country_name or row.country_code}", [row])
 
     created = []

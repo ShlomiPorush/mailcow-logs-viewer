@@ -174,20 +174,20 @@ Generated from the code. Do not edit by hand; run `node .github/scripts/ui-catal
 
 | Behaviour | Count |
 |---|---|
-| [Click to copy](#click-to-copy) | 21 |
-| [Tooltips](#tooltips) | 291 |
+| [Click to copy](#click-to-copy) | 22 |
+| [Tooltips](#tooltips) | 292 |
 | [Toasts](#toasts) | 197 |
-| [Confirmation dialogs](#confirmation-dialogs) | 39 |
-| [Country flags](#country-flags) | 8 |
+| [Confirmation dialogs](#confirmation-dialogs) | 40 |
+| [Country flags](#country-flags) | 7 |
 | [Markdown rendering](#markdown-rendering) | 4 |
-| [Controls wired in JavaScript](#controls-wired-in-javascript) | 81 |
+| [Controls wired in JavaScript](#controls-wired-in-javascript) | 83 |
 | [Filters, sorting and view options](#filters-sorting-and-view-options) | 10 |
 | [Charts](#charts) | 1 |
 | [Colour thresholds](#colour-thresholds) | 0 |
 | [Help topics](#help-topics) | 17 |
-| [Empty states](#empty-states) | 40 |
-| [Loading states](#loading-states) | 28 |
-| [Persisted preferences](#persisted-preferences) | 8 |
+| [Empty states](#empty-states) | 39 |
+| [Loading states](#loading-states) | 29 |
+| [Persisted preferences](#persisted-preferences) | 9 |
 | [Auto refresh and timers](#auto-refresh-and-timers) | 9 |
 | [Address bar and deep links](#address-bar-and-deep-links) | 2 |
 | [Keyboard handling](#keyboard-handling) | 19 |
@@ -205,20 +205,21 @@ Fields that copy their value on click (hover shows a copy icon and "Click to cop
 | Message details | copies: `data.queue_id` | `frontend/message-details.js:959` (renderOverviewTab) |
 | Message details | copies: `data.message_id` | `frontend/message-details.js:960` (renderOverviewTab) |
 | Security | copies: `a.ip` | `frontend/security.js:381` (securityRow) |
-| Outbound | copies: `qid` | `frontend/app.js:3728` (drawQueueRows) |
-| Quarantine | copies: `data.subject \|\| '-'` | `frontend/app.js:4226` (renderQuarantineDetailContent) |
+| Outbound | copies: `qid` | `frontend/app.js:3732` (drawQueueRows) |
+| Quarantine | copies: `data.subject \|\| '-'` | `frontend/app.js:4230` (renderQuarantineDetailContent) |
 | Status | copies: `item.message_id \|\| 'N/A'` | `frontend/app.js:5768` (renderStatusCorrelation) |
 | Domains | copies: `aliasDomain.domain_name` | `frontend/domains.js:344` (renderAliasDomain) |
 | Domains | copies: `check.dkim_domain` | `frontend/domains.js:372` (renderDNSCheck) |
 | Domains | copies: `check.record \|\| check.actual_record` | `frontend/domains.js:373` (renderDNSCheck) |
 | Domains | copies: `check.expected_record` | `frontend/domains.js:395` (renderDNSCheck) |
-| DMARC | copyToClipboard: `'${escapeJsArg(text)}'` | `frontend/dmarc.js:664` (dmarcCopyBlock) |
+| DMARC | copyToClipboard: `'${escapeJsArg(text)}'` | `frontend/dmarc.js:718` (dmarcCopyBlock) |
 | Mailbox stats | copies: `event.qid` | `frontend/rate-limits.js:532` (renderRateLimitEventRow) |
+| Settings | copyToClipboard: `oauth2TestDetailsText(details)` | `frontend/settings.js:281` (showOAuth2VerifyModal) |
 | Shared | copies: `ip` | `frontend/app.js:6032` (renderGeoIPInfo) |
 | Shared | copies: `ip` | `frontend/app.js:6038` (renderGeoIPInfo) |
-| Shared | copyToClipboard: `'${safeText}'` | `frontend/utils.js:810` (copyableText) |
-| Shared | copies: `text` | `frontend/utils.js:871` (uiEntity) |
-| Shared | copyToClipboard: `copy.dataset.entityCopy` | `frontend/utils.js:897` (uiEntityAttr) |
+| Shared | copyToClipboard: `'${safeText}'` | `frontend/utils.js:808` (copyableText) |
+| Shared | copies: `text` | `frontend/utils.js:869` (uiEntity) |
+| Shared | copyToClipboard: `copy.dataset.entityCopy` | `frontend/utils.js:895` (uiEntityAttr) |
 | app.js (mixed) | copyToClipboard: `field.value` | `frontend/users.js:270` (usersWirePassword) |
 
 ### Tooltips
@@ -266,25 +267,25 @@ Native `title` tooltips. Dynamic ones show the expression that builds the text.
 | Shell | set in JS: dynamic: ``Update available: ${data.latest_version}`` | `frontend/app.js:1051` (loadMailcowVersionStatus) |
 | Shell | set in JS: dynamic: ``Update available: ${data.latest_version}`` | `frontend/app.js:1057` (loadMailcowVersionStatus) |
 | Shell | set in JS: dynamic: `label` | `frontend/app.js:6431` (syncNavToggle) |
-| Dashboard | "Earlier" | `frontend/app.js:2992` (mailFlowFoot) |
-| Dashboard | "Zoom out" | `frontend/app.js:2993` (mailFlowFoot) |
-| Dashboard | "Zoom in (or pinch, drag across bars, Ctrl+wheel)" | `frontend/app.js:2994` (mailFlowFoot) |
-| Dashboard | "Later" | `frontend/app.js:2995` (mailFlowFoot) |
-| Dashboard | "Reset zoom" | `frontend/app.js:2996` (mailFlowFoot) |
-| Dashboard | dynamic: `${escapeHtml(mailFlowSpan(b.s, b.e))}: ${Number(b.messages).toLocaleString()}...` | `frontend/app.js:3037` (renderMailFlowChart) |
-| Dashboard | "Logs older than the retention days are cleaned up" | `frontend/app.js:3041` (renderMailFlowChart) |
+| Dashboard | "Earlier" | `frontend/app.js:2996` (mailFlowFoot) |
+| Dashboard | "Zoom out" | `frontend/app.js:2997` (mailFlowFoot) |
+| Dashboard | "Zoom in (or pinch, drag across bars, Ctrl+wheel)" | `frontend/app.js:2998` (mailFlowFoot) |
+| Dashboard | "Later" | `frontend/app.js:2999` (mailFlowFoot) |
+| Dashboard | "Reset zoom" | `frontend/app.js:3000` (mailFlowFoot) |
+| Dashboard | dynamic: `${escapeHtml(mailFlowSpan(b.s, b.e))}: ${Number(b.messages).toLocaleString()}...` | `frontend/app.js:3041` (renderMailFlowChart) |
+| Dashboard | "Logs older than the retention days are cleaned up" | `frontend/app.js:3045` (renderMailFlowChart) |
 | Dashboard | "Dismiss" | `frontend/index.html:559` |
 | Dashboard | "Help - Dashboard" | `frontend/index.html:565` |
 | Dashboard | "Clear" | `frontend/index.html:588` |
 | Dashboard | "Opens these messages. Each message counts once, as on the Messages page; a message to three recipients is o..." | `frontend/index.html:591` |
-| Dashboard | set in JS: "" | `frontend/app.js:2866` (mailFlowFiguresUnknown) |
-| Dashboard | set in JS: dynamic: `text` | `frontend/app.js:3091` (renderMailFlowStats) |
-| Dashboard | set in JS: dynamic: `lines.filter(Boolean).join(', ')` | `frontend/app.js:3108` (renderMailFlowStats) |
+| Dashboard | set in JS: "" | `frontend/app.js:2870` (mailFlowFiguresUnknown) |
+| Dashboard | set in JS: dynamic: `text` | `frontend/app.js:3095` (renderMailFlowStats) |
+| Dashboard | set in JS: dynamic: `lines.filter(Boolean).join(', ')` | `frontend/app.js:3112` (renderMailFlowStats) |
 | Messages | dynamic: `${escapeHtml(msg.sender \|\| '')}` | `frontend/app.js:1331` (renderMessageRow) |
 | Messages | dynamic: `${escapeHtml(msg.recipient \|\| '')}` | `frontend/app.js:1334` (renderMessageRow) |
 | Messages | dynamic: `${escapeHtml(msg.subject \|\| 'No subject')}` | `frontend/app.js:1336` (renderMessageRow) |
-| Messages | "Matched whole, not as a part of a longer value" | `frontend/app.js:4787` (updateMessagesFilterState) |
-| Messages | "Remove this filter" | `frontend/app.js:4788` (updateMessagesFilterState) |
+| Messages | "Matched whole, not as a part of a longer value" | `frontend/app.js:4791` (updateMessagesFilterState) |
+| Messages | "Remove this filter" | `frontend/app.js:4792` (updateMessagesFilterState) |
 | Messages | "Help - Messages" | `frontend/index.html:630` |
 | Messages | "Filter by sender, recipient, user or IP" | `frontend/index.html:670` |
 | Messages | set in JS: dynamic: `messagesNoId ? '' : 'Messages without a usable Message-ID could not be linked...` | `frontend/app.js:1492` (renderMessagesNoId) |
@@ -298,13 +299,13 @@ Native `title` tooltips. Dynamic ones show the expression that builds the text.
 | Message details | dynamic: `${escapeHtml(hasSubject ? data.subject : 'No subject')}` | `frontend/message-details.js:834` (renderMessageHeader) |
 | Message details | "Security events" | `frontend/message-details.js:1233` (updateSecurityTabIndicator) |
 | Message details | set in JS: dynamic: `== step.title) { prev.count = (prev.count \|\| 1) + 1` | `frontend/message-details.js:915` (buildDeliverySteps) |
-| Security | dynamic: `${escapeHtml(place + org)}` | `frontend/app.js:1714` (renderNetfilterData) |
-| Security | dynamic: `Unban ${escapeHtml(log.ip)}` | `frontend/app.js:1716` (renderNetfilterData) |
-| Security | dynamic: `Put ${escapeHtml(fail2banEntry(log.ip))} on the denylist; it stays until removed` | `frontend/app.js:1717` (renderNetfilterData) |
-| Security | "Show the log line" | `frontend/app.js:1718` (renderNetfilterData) |
-| Security | "Matched whole, not as a part of a longer value" | `frontend/app.js:3453` (renderNetfilterExact) |
-| Security | "Remove this filter" | `frontend/app.js:3453` (renderNetfilterExact) |
-| Security | dynamic: `${escapeHtml(item.message \|\| '')}` | `frontend/entity-card.js:840` (entitySecurityRow) |
+| Security | dynamic: `${escapeHtml(log.message \|\| '')}` | `frontend/app.js:1711` (renderNetfilterData) |
+| Security | dynamic: `Unban ${escapeHtml(log.ip)}` | `frontend/app.js:1714` (renderNetfilterData) |
+| Security | dynamic: `Put ${escapeHtml(fail2banEntry(log.ip))} on the denylist; it stays until removed` | `frontend/app.js:1715` (renderNetfilterData) |
+| Security | "Show the log line" | `frontend/app.js:1716` (renderNetfilterData) |
+| Security | "Matched whole, not as a part of a longer value" | `frontend/app.js:3457` (renderNetfilterExact) |
+| Security | "Remove this filter" | `frontend/app.js:3457` (renderNetfilterExact) |
+| Security | dynamic: `${escapeHtml(item.message \|\| '')}` | `frontend/entity-card.js:965` (entitySecurityRow) |
 | Security | "Help - Security" | `frontend/index.html:752` |
 | Security | "Addresses that are not banned" | `frontend/index.html:761` |
 | Security | "Filters" | `frontend/index.html:788` |
@@ -329,66 +330,67 @@ Native `title` tooltips. Dynamic ones show the expression that builds the text.
 | Security | "The oldest log line kept" | `frontend/security.js:647` (renderSecurityOverview) |
 | Security | "Show every country" | `frontend/security.js:656` (renderSecurityOverview) |
 | Security | "Show every network" | `frontend/security.js:657` (renderSecurityOverview) |
-| Security | dynamic: `${Number(n).toLocaleString()} ${label}` | `frontend/security.js:710` (securityCountryBars) |
-| Security | dynamic: `${escapeHtml(`${r.country_name}: ${r.attempts.toLocaleString()} attempts from...` | `frontend/security.js:713` (securityCountryBars) |
-| Security | "Watched by the Countries rule" | `frontend/security.js:714` (securityCountryBars) |
-| Security | dynamic: `Replace it with ${escapeHtml(old.address)}/128` | `frontend/security.js:789` (renderSecurityLists) |
-| Security | "Lift the ban; the rule leaves it alone for a week" | `frontend/security.js:805` (renderSecurityLists) |
-| Security | "Record matching IPs without banning them" | `frontend/security.js:1175` (securityCardBody) |
-| Security | dynamic: `${caps.can_ban ? 'Add matching IPs to the Fail2ban denylist' : 'Banning requi...` | `frontend/security.js:1176` (securityCardBody) |
-| Security | "Remove" | `frontend/security.js:1186` (securityCardBody) |
-| Security | dynamic: `${escapeHtml(String(s.tries))} tries from ${escapeHtml(String(s.addresses))} ...` | `frontend/security.js:1192` (securityCardBody) |
-| Security | "Remove" | `frontend/security.js:1198` (securityCardBody) |
-| Security | dynamic: `${escapeHtml(String(s.tries))} failed logins` | `frontend/security.js:1207` (securityCardBody) |
-| Security | "Help - Outgoing spam" | `frontend/security.js:1242` (securityCardHtml) |
-| Security | dynamic: `${escapeHtml(disabled ? why : on ? `Turn ${name} off` : `Turn ${name} on`)}` | `frontend/security.js:1261` (securityToggle) |
-| Outbound | "Retry delivery of every message in the queue" | `frontend/app.js:3699` (drawQueueRows) |
-| Outbound | dynamic: `Suppress ${escapeHtml(recipients[0].email)}` | `frontend/app.js:3721` (drawQueueRows) |
-| Outbound | dynamic: `${escapeHtml(formatTime(queued))}` | `frontend/app.js:3728` (drawQueueRows) |
-| Outbound | "Retry delivery" | `frontend/app.js:3737` (drawQueueRows) |
-| Outbound | "Release from hold" | `frontend/app.js:3739` (drawQueueRows) |
-| Outbound | "Hold message" | `frontend/app.js:3740` (drawQueueRows) |
-| Outbound | "Delete from queue" | `frontend/app.js:3741` (drawQueueRows) |
+| Security | dynamic: `${Number(n).toLocaleString()} ${label}` | `frontend/security.js:714` (securityCountryBars) |
+| Security | dynamic: `${escapeHtml(`${r.country_name}: ${r.attempts.toLocaleString()} attempts from...` | `frontend/security.js:717` (securityCountryBars) |
+| Security | "Watched by the Countries rule" | `frontend/security.js:718` (securityCountryBars) |
+| Security | dynamic: `Replace it with ${escapeHtml(old.address)}/128` | `frontend/security.js:793` (renderSecurityLists) |
+| Security | "Lift the ban; the rule leaves it alone for a week" | `frontend/security.js:809` (renderSecurityLists) |
+| Security | "Record matching IPs without banning them" | `frontend/security.js:1182` (securityCardBody) |
+| Security | dynamic: `${caps.can_ban ? 'Add matching IPs to the Fail2ban denylist' : 'Banning requi...` | `frontend/security.js:1183` (securityCardBody) |
+| Security | "Remove" | `frontend/security.js:1193` (securityCardBody) |
+| Security | dynamic: `${escapeHtml(String(s.tries))} tries from ${escapeHtml(String(s.addresses))} ...` | `frontend/security.js:1199` (securityCardBody) |
+| Security | "Remove" | `frontend/security.js:1213` (securityCardBody) |
+| Security | dynamic: `${escapeHtml(String(s.tries))} failed logins` | `frontend/security.js:1222` (securityCardBody) |
+| Security | "Help - Outgoing spam" | `frontend/security.js:1257` (securityCardHtml) |
+| Security | dynamic: `${escapeHtml(disabled ? why : on ? `Turn ${name} off` : `Turn ${name} on`)}` | `frontend/security.js:1276` (securityToggle) |
+| Outbound | "Retry delivery of every message in the queue" | `frontend/app.js:3703` (drawQueueRows) |
+| Outbound | dynamic: `Suppress ${escapeHtml(recipients[0].email)}` | `frontend/app.js:3725` (drawQueueRows) |
+| Outbound | dynamic: `${escapeHtml(formatTime(queued))}` | `frontend/app.js:3732` (drawQueueRows) |
+| Outbound | "Retry delivery" | `frontend/app.js:3741` (drawQueueRows) |
+| Outbound | "Release from hold" | `frontend/app.js:3743` (drawQueueRows) |
+| Outbound | "Hold message" | `frontend/app.js:3744` (drawQueueRows) |
+| Outbound | "Delete from queue" | `frontend/app.js:3745` (drawQueueRows) |
 | Outbound | "Help - Outbound" | `frontend/index.html:827` |
 | Outbound | "Filters" | `frontend/index.html:848` |
 | Outbound | "More" | `frontend/index.html:875` |
-| Outbound | "Synced to Rspamd" | `frontend/spam_filter.js:643` (renderSuppressionItem) |
-| Outbound | dynamic: `${suppressionSyncLocked() ? 'Not synced: syncing to Rspamd needs the Read-Wri...` | `frontend/spam_filter.js:644` (renderSuppressionItem) |
-| Outbound | "Waiting to be removed from Rspamd" | `frontend/spam_filter.js:646` (renderSuppressionItem) |
-| Outbound | dynamic: `${escapeHtml(s.email)}` | `frontend/spam_filter.js:658` (renderSuppressionItem) |
-| Outbound | dynamic: `${escapeHtml(s.notes)}` | `frontend/spam_filter.js:661` (renderSuppressionItem) |
-| Outbound | "Edit suppression" | `frontend/spam_filter.js:670` (renderSuppressionItem) |
-| Outbound | dynamic: `${s.active ? 'Deactivate' : 'Reactivate'}` | `frontend/spam_filter.js:671` (renderSuppressionItem) |
-| Outbound | "Delete permanently" | `frontend/spam_filter.js:672` (renderSuppressionItem) |
-| Outbound | dynamic: `${escapeHtml(tip)}` | `frontend/spam_filter.js:718` (suppressionSourceTag) |
-| Outbound | "Recorded" | `frontend/spam_filter.js:744` (blockEventHtml) |
-| Outbound | set in JS: dynamic: `[name, sub && sub !== name ? sub : '', appTitleText].filter(Boolean).join(' · ')` | `frontend/app.js:557` (queueDocumentTitle) |
-| Quarantine | "View details" | `frontend/app.js:3998` (drawQuarantineRows) |
-| Quarantine | dynamic: `${escapeHtml(formatTime(item.created))}` | `frontend/app.js:4004` (drawQuarantineRows) |
-| Quarantine | "Release message" | `frontend/app.js:4007` (drawQuarantineRows) |
-| Quarantine | "Release and train as not spam" | `frontend/app.js:4008` (drawQuarantineRows) |
-| Quarantine | "Delete and train as spam" | `frontend/app.js:4009` (drawQuarantineRows) |
-| Quarantine | "Create an auto-rule from this message" | `frontend/app.js:4010` (drawQuarantineRows) |
-| Quarantine | "Delete message" | `frontend/app.js:4011` (drawQuarantineRows) |
-| Quarantine | "View details" | `frontend/app.js:4012` (drawQuarantineRows) |
-| Quarantine | dynamic: `${escapeHtml(opts)}` | `frontend/app.js:4210` (renderQuarantineDetailContent) |
-| Quarantine | "Delete & train as Spam" | `frontend/app.js:4261` (renderQuarantineDetailContent) |
-| Quarantine | "Release & train as Not Spam" | `frontend/app.js:4262` (renderQuarantineDetailContent) |
-| Quarantine | dynamic: `${escapeHtml(`Look for` | `frontend/app.js:4373` (loadQuarantineRules) |
-| Quarantine | dynamic: `${rule.enabled ? 'Click to disable this rule' : 'Click to enable this rule'}` | `frontend/app.js:4374` (loadQuarantineRules) |
-| Quarantine | "Edit" | `frontend/app.js:4376` (loadQuarantineRules) |
-| Quarantine | "Delete" | `frontend/app.js:4377` (loadQuarantineRules) |
-| Quarantine | dynamic: `${escapeHtml(m.subject \|\| '')}` | `frontend/app.js:4654` (testQuarantineRules) |
-| Quarantine | dynamic: `${escapeHtml(log.sender \|\| '')} → ${escapeHtml(log.recipient \|\| '')}` | `frontend/app.js:4723` (loadQuarantineRuleHistory) |
+| Outbound | "Sync with Rspamd is off" | `frontend/spam_filter.js:645` (renderSuppressionItem) |
+| Outbound | "Synced to Rspamd" | `frontend/spam_filter.js:648` (renderSuppressionItem) |
+| Outbound | dynamic: `${suppressionSyncLocked() ? 'Not synced: syncing to Rspamd needs the Read-Wri...` | `frontend/spam_filter.js:649` (renderSuppressionItem) |
+| Outbound | "Waiting to be removed from Rspamd" | `frontend/spam_filter.js:651` (renderSuppressionItem) |
+| Outbound | dynamic: `${escapeHtml(s.email)}` | `frontend/spam_filter.js:663` (renderSuppressionItem) |
+| Outbound | dynamic: `${escapeHtml(s.notes)}` | `frontend/spam_filter.js:666` (renderSuppressionItem) |
+| Outbound | "Edit suppression" | `frontend/spam_filter.js:675` (renderSuppressionItem) |
+| Outbound | dynamic: `${s.active ? 'Deactivate' : 'Reactivate'}` | `frontend/spam_filter.js:676` (renderSuppressionItem) |
+| Outbound | "Delete permanently" | `frontend/spam_filter.js:677` (renderSuppressionItem) |
+| Outbound | dynamic: `${escapeHtml(tip)}` | `frontend/spam_filter.js:724` (suppressionSourceTag) |
+| Outbound | "Recorded" | `frontend/spam_filter.js:750` (blockEventHtml) |
+| Outbound | set in JS: dynamic: `[name, sub && sub !== name ? sub : '', appTitleText].filter(Boolean).join(' · ')` | `frontend/app.js:556` (queueDocumentTitle) |
+| Quarantine | "View details" | `frontend/app.js:4002` (drawQuarantineRows) |
+| Quarantine | dynamic: `${escapeHtml(formatTime(item.created))}` | `frontend/app.js:4008` (drawQuarantineRows) |
+| Quarantine | "Release message" | `frontend/app.js:4011` (drawQuarantineRows) |
+| Quarantine | "Release and train as not spam" | `frontend/app.js:4012` (drawQuarantineRows) |
+| Quarantine | "Delete and train as spam" | `frontend/app.js:4013` (drawQuarantineRows) |
+| Quarantine | "Create an auto-rule from this message" | `frontend/app.js:4014` (drawQuarantineRows) |
+| Quarantine | "Delete message" | `frontend/app.js:4015` (drawQuarantineRows) |
+| Quarantine | "View details" | `frontend/app.js:4016` (drawQuarantineRows) |
+| Quarantine | dynamic: `${escapeHtml(opts)}` | `frontend/app.js:4214` (renderQuarantineDetailContent) |
+| Quarantine | "Delete & train as Spam" | `frontend/app.js:4265` (renderQuarantineDetailContent) |
+| Quarantine | "Release & train as Not Spam" | `frontend/app.js:4266` (renderQuarantineDetailContent) |
+| Quarantine | dynamic: `${escapeHtml(`Look for` | `frontend/app.js:4377` (loadQuarantineRules) |
+| Quarantine | dynamic: `${rule.enabled ? 'Click to disable this rule' : 'Click to enable this rule'}` | `frontend/app.js:4378` (loadQuarantineRules) |
+| Quarantine | "Edit" | `frontend/app.js:4380` (loadQuarantineRules) |
+| Quarantine | "Delete" | `frontend/app.js:4381` (loadQuarantineRules) |
+| Quarantine | dynamic: `${escapeHtml(m.subject \|\| '')}` | `frontend/app.js:4658` (testQuarantineRules) |
+| Quarantine | dynamic: `${escapeHtml(log.sender \|\| '')} → ${escapeHtml(log.recipient \|\| '')}` | `frontend/app.js:4727` (loadQuarantineRuleHistory) |
 | Quarantine | "Help - Quarantine" | `frontend/index.html:918` |
 | Rspamd | "Help - Rspamd" | `frontend/index.html:985` |
 | Rspamd | dynamic: `${escapeHtml(displayDesc)}` | `frontend/spam_filter.js:118` (renderRspamdMapsList) |
 | Rspamd | "Close" | `frontend/spam_filter.js:187` (openMapEditor) |
 | Status | "Click to view changelog" | `frontend/about.js:124` (aboutVersionPanel) |
-| Status | dynamic: `Stop counting and alerting on ${escapeHtml(c.name)}` | `frontend/app.js:5166` (renderStatusAttention) |
-| Status | dynamic: `Keep checking ${escapeHtml(r.name)} but never count or alert on it` | `frontend/app.js:5173` (renderStatusAttention) |
-| Status | dynamic: `Stop counting and alerting on ${escapeHtml(c.name)}` | `frontend/app.js:5301` (loadStatusContainers) |
-| Status | dynamic: `${escapeHtml(c.ignored ? 'Ignored: shown here but never counted or alerted' :...` | `frontend/app.js:5304` (loadStatusContainers) |
+| Status | dynamic: `Stop counting and alerting on ${escapeHtml(c.name)}` | `frontend/app.js:5170` (renderStatusAttention) |
+| Status | dynamic: `Keep checking ${escapeHtml(r.name)} but never count or alert on it` | `frontend/app.js:5177` (renderStatusAttention) |
+| Status | dynamic: `Stop counting and alerting on ${escapeHtml(c.name)}` | `frontend/app.js:5305` (loadStatusContainers) |
+| Status | dynamic: `${escapeHtml(c.ignored ? 'Ignored: shown here but never counted or alerted' :...` | `frontend/app.js:5308` (loadStatusContainers) |
 | Status | dynamic: `Look up on ${escapeHtml(r.name)}` | `frontend/app.js:5649` (renderBlacklistStatus) |
 | Status | dynamic: `${r.ignored ? 'Count and alert on this list again' : 'Keep checking this list...` | `frontend/app.js:5652` (renderBlacklistStatus) |
 | Status | "Run Check for this Host" | `frontend/app.js:5676` (renderBlacklistStatus) |
@@ -402,26 +404,26 @@ Native `title` tooltips. Dynamic ones show the expression that builds the text.
 | Domains | dynamic: `${escapeHtml(text)}` | `frontend/domains.js:356` (getAliasStatusIcon) |
 | Domains | "Help - Domains Information" | `frontend/index.html:1076` |
 | DMARC | "This domain is not on this server." | `frontend/dmarc.js:30` (dmarcNotOnServer) |
-| DMARC | dynamic: `${escapeHtml(words + maybe)}` | `frontend/dmarc.js:330` (dmarcCalendarCard) |
-| DMARC | dynamic: `${escapeHtml(formatTime(sync.started_at))}` | `frontend/dmarc.js:1052` (updateDmarcControls) |
-| DMARC | "Delete all reports of this domain" | `frontend/dmarc.js:1243` (renderReportsDomains) |
-| DMARC | "Another report has the same report ID and different content." | `frontend/dmarc.js:1375` (renderReportsManagementTable) |
-| DMARC | "Delete report" | `frontend/dmarc.js:1378` (renderReportsManagementTable) |
+| DMARC | dynamic: `${escapeHtml(words + maybe)}` | `frontend/dmarc.js:337` (dmarcCalendarCard) |
+| DMARC | dynamic: `${escapeHtml(formatTime(sync.started_at))}` | `frontend/dmarc.js:1103` (updateDmarcControls) |
+| DMARC | "Delete all reports of this domain" | `frontend/dmarc.js:1294` (renderReportsDomains) |
+| DMARC | "Another report has the same report ID and different content." | `frontend/dmarc.js:1426` (renderReportsManagementTable) |
+| DMARC | "Delete report" | `frontend/dmarc.js:1429` (renderReportsManagementTable) |
 | DMARC | "Help - DMARC Information" | `frontend/index.html:1099` |
 | DMARC | "Upload Report" | `frontend/index.html:1109` |
-| DMARC | set in JS: "Fetching reports needs IMAP set up in Settings" | `frontend/dmarc.js:1036` (updateDmarcControls) |
-| DMARC | set in JS: "" | `frontend/dmarc.js:1044` (updateDmarcControls) |
+| DMARC | set in JS: "Fetching reports needs IMAP set up in Settings" | `frontend/dmarc.js:1087` (updateDmarcControls) |
+| DMARC | set in JS: "" | `frontend/dmarc.js:1095` (updateDmarcControls) |
 | Mailbox stats | "Help - Mailbox Statistics" | `frontend/index.html:1136` |
 | Mailbox stats | "Filters" | `frontend/index.html:1165` |
-| Mailbox stats | "Open these messages" | `frontend/mailbox-stats.js:350` (mailboxStatLink) |
-| Mailbox stats | "mailcow does not let it sign in. Mail is still delivered to it." | `frontend/mailbox-stats.js:382` (mailboxStateTags) |
-| Mailbox stats | "A shared mailbox: people open it from their own mailbox, it has no login of its own" | `frontend/mailbox-stats.js:383` (mailboxStateTags) |
-| Mailbox stats | dynamic: `${escapeHtml(tip)}` | `frontend/mailbox-stats.js:399` (mailboxServices) |
-| Mailbox stats | dynamic: `${escapeHtml(label)}` | `frontend/mailbox-stats.js:411` (mailboxSparkline) |
-| Mailbox stats | dynamic: `${escapeHtml(tip)}` | `frontend/mailbox-stats.js:447` (openMailboxActivity) |
-| Mailbox stats | "When this app first read the mailbox from mailcow" | `frontend/mailbox-stats.js:569` (renderMailboxStatsAccordion) |
-| Mailbox stats | "When this app last read the mailbox from mailcow" | `frontend/mailbox-stats.js:569` (renderMailboxStatsAccordion) |
-| Mailbox stats | "Address on a mailcow alias domain that points at this mailbox" | `frontend/mailbox-stats.js:598` (renderMailboxStatsAccordion) |
+| Mailbox stats | "Open these messages" | `frontend/mailbox-stats.js:355` (mailboxStatLink) |
+| Mailbox stats | "mailcow does not let it sign in. Mail is still delivered to it." | `frontend/mailbox-stats.js:387` (mailboxStateTags) |
+| Mailbox stats | "A shared mailbox: people open it from their own mailbox, it has no login of its own" | `frontend/mailbox-stats.js:388` (mailboxStateTags) |
+| Mailbox stats | dynamic: `${escapeHtml(tip)}` | `frontend/mailbox-stats.js:404` (mailboxServices) |
+| Mailbox stats | dynamic: `${escapeHtml(label)}` | `frontend/mailbox-stats.js:416` (mailboxSparkline) |
+| Mailbox stats | dynamic: `${escapeHtml(tip)}` | `frontend/mailbox-stats.js:452` (openMailboxActivity) |
+| Mailbox stats | "When this app first read the mailbox from mailcow" | `frontend/mailbox-stats.js:574` (renderMailboxStatsAccordion) |
+| Mailbox stats | "When this app last read the mailbox from mailcow" | `frontend/mailbox-stats.js:574` (renderMailboxStatsAccordion) |
+| Mailbox stats | "Address on a mailcow alias domain that points at this mailbox" | `frontend/mailbox-stats.js:603` (renderMailboxStatsAccordion) |
 | Mailbox stats | "Resetting a counter needs the Read-Write API key (MAILCOW_API_KEY_RW)" | `frontend/rate-limits.js:157` |
 | Mailbox stats | set in JS: dynamic: `isRateLimits ? 'Help - Rate Limits' : 'Help - Mailbox Statistics'` | `frontend/mailbox-stats.js:67` (mailboxStatsSwitchView) |
 | Logs | "Help - Logs" | `frontend/index.html:1263` |
@@ -437,49 +439,49 @@ Native `title` tooltips. Dynamic ones show the expression that builds the text.
 | Logs | "To date" | `frontend/index.html:1334` |
 | Logs | "Go to the newest line and turn auto-scroll on" | `frontend/index.html:1354` |
 | Logs | dynamic: `${escapeHtml(f.description \|\| '')}` | `frontend/logs-viewer.js:183` (loadSmartFilters) |
-| Logs | "Clear all filters" | `frontend/logs-viewer.js:1130` (updateFilterBadge) |
+| Logs | "Clear all filters" | `frontend/logs-viewer.js:1134` (updateFilterBadge) |
 | Logs | set in JS: dynamic: `LOGS_NOT_PERMITTED` | `frontend/logs-viewer.js:787` (logsNotPermitted) |
 | Settings | "Help - Settings" | `frontend/index.html:1392` |
 | Settings | "Last delivery succeeded" | `frontend/notifications.js:59` (renderNotificationChannels) |
 | Settings | "Last delivery failed" | `frontend/notifications.js:61` (renderNotificationChannels) |
 | Settings | "Not used yet" | `frontend/notifications.js:62` (renderNotificationChannels) |
 | Settings | dynamic: `${escapeHtml(ch.last_error)}` | `frontend/notifications.js:70` (renderNotificationChannels) |
-| Settings | "Set by an environment variable, change it there" | `frontend/settings.js:610` (settingsBounceChoice) |
-| Settings | "Differs from the default" | `frontend/settings.js:611` (settingsBounceChoice) |
-| Settings | "Set by an environment variable, change it there" | `frontend/settings.js:907` (settingsBounceCodes) |
-| Settings | "Differs from the default" | `frontend/settings.js:908` (settingsBounceCodes) |
-| Settings | "Remove" | `frontend/settings.js:946` (settingsShowCodes) |
-| Settings | "Set by an environment variable, change it there" | `frontend/settings.js:1698` (renderSettingsEditField) |
-| Settings | "Differs from the default" | `frontend/settings.js:1749` (renderSettingsEditField) |
-| Settings | "Differs from the default" | `frontend/settings.js:1783` (renderSettingsEditField) |
-| Settings | dynamic: `${escapeHtml(known[1])}` | `frontend/settings.js:2953` (renderCredentialStatus) |
-| Settings | dynamic: `${escapeHtml(CREDENTIAL_CHECKS[name].missing)}` | `frontend/settings.js:2963` (credentialValidateButton) |
-| Settings | "Add a MaxMind account ID and license key first" | `frontend/settings.js:3026` (maxmindValidateButton) |
-| Settings | "' + uiEntityAttr(e.name) + '" | `frontend/settings.js:3175` (settingsFolderRows) |
-| Settings | "' + uiEntityAttr(f.name) + '" | `frontend/settings.js:3316` (settingsFolderPicker) |
-| Settings | set in JS: dynamic: `locked ? why : ''` | `frontend/settings.js:1557` (settingsLockPasswordRemove) |
+| Settings | "Set by an environment variable, change it there" | `frontend/settings.js:744` (settingsBounceChoice) |
+| Settings | "Differs from the default" | `frontend/settings.js:745` (settingsBounceChoice) |
+| Settings | "Set by an environment variable, change it there" | `frontend/settings.js:1041` (settingsBounceCodes) |
+| Settings | "Differs from the default" | `frontend/settings.js:1042` (settingsBounceCodes) |
+| Settings | "Remove" | `frontend/settings.js:1080` (settingsShowCodes) |
+| Settings | "Set by an environment variable, change it there" | `frontend/settings.js:1826` (renderSettingsEditField) |
+| Settings | "Differs from the default" | `frontend/settings.js:1876` (renderSettingsEditField) |
+| Settings | "Differs from the default" | `frontend/settings.js:1910` (renderSettingsEditField) |
+| Settings | dynamic: `${escapeHtml(known[1])}` | `frontend/settings.js:3084` (renderCredentialStatus) |
+| Settings | dynamic: `${escapeHtml(CREDENTIAL_CHECKS[name].missing)}` | `frontend/settings.js:3094` (credentialValidateButton) |
+| Settings | "Add a MaxMind account ID and license key first" | `frontend/settings.js:3157` (maxmindValidateButton) |
+| Settings | "' + uiEntityAttr(e.name) + '" | `frontend/settings.js:3306` (settingsFolderRows) |
+| Settings | "' + uiEntityAttr(f.name) + '" | `frontend/settings.js:3447` (settingsFolderPicker) |
+| Settings | set in JS: dynamic: `locked ? why : ''` | `frontend/settings.js:1685` (settingsLockPasswordRemove) |
 | Shared | dynamic: `${direction}` | `frontend/utils.js:121` (uiDirectionTag) |
 | Shared | dynamic: `${escapeHtml(title)}` | `frontend/utils.js:137` (uiCorrelationTag) |
 | Shared | dynamic: `${escapeHtml(label)}` | `frontend/utils.js:443` (uiMenu) |
-| Shared | dynamic: `${escapeHtml(title)}` | `frontend/utils.js:740` (uiTime) |
-| Shared | dynamic: `Open the card of this ${what}` | `frontend/utils.js:879` (uiEntity) |
-| Shared | "Copy" | `frontend/utils.js:880` (uiEntity) |
-| Shared | "Close" | `frontend/utils.js:945` (uiEntityAttr) |
-| Shared | "Close" | `frontend/utils.js:1036` (uiEntityAttr) |
-| Shared | "The feature this job belongs to is turned off in Settings" | `frontend/utils.js:1314` (uiEntityAttr) |
-| Shared | dynamic: `${escapeHtml(job.disabled_reason \|\| 'This job is turned off in its settings...` | `frontend/utils.js:1316` (uiEntityAttr) |
-| Shared | dynamic: `${escapeHtml(job.description)}` | `frontend/utils.js:1341` (uiEntityAttr) |
-| Shared | dynamic: `${job.last_run ? escapeHtml(formatTime(job.last_run)) : ''}` | `frontend/utils.js:1343` (uiEntityAttr) |
-| Shared | dynamic: `${isRunning ? 'Job is running' : 'Run this job now'}` | `frontend/utils.js:1347` (uiEntityAttr) |
-| Shared | dynamic: `${escapeHtml(job.disabled_reason \|\| '')}` | `frontend/utils.js:1350` (uiEntityAttr) |
-| Shared | dynamic: `${said}` | `frontend/utils.js:1360` (uiEntityAttr) |
-| Shared | "Close" | `frontend/utils.js:1976` (uiEntityAttr) |
-| Shared | dynamic: `${escapeHtml(label)}` | `frontend/utils.js:2795` (uiEntityAttr) |
-| Shared | set in JS: dynamic: `formatTime(iso)` | `frontend/utils.js:562` (uiAgo) |
-| Shared | set in JS: dynamic: `job.cut ? job.full : job.btn.dataset.fitTitle` | `frontend/utils.js:1407` (uiEntityAttr) |
-| Shared | set in JS: dynamic: `said` | `frontend/utils.js:1781` (uiEntityAttr) |
-| Shared | set in JS: "Copy line" | `frontend/utils.js:1874` (uiEntityAttr) |
-| Shared | set in JS: dynamic: `name` | `frontend/utils.js:2224` (uiEntityAttr) |
+| Shared | dynamic: `${escapeHtml(title)}` | `frontend/utils.js:738` (uiTime) |
+| Shared | dynamic: `Open the card of this ${what}` | `frontend/utils.js:877` (uiEntity) |
+| Shared | "Copy" | `frontend/utils.js:878` (uiEntity) |
+| Shared | "Close" | `frontend/utils.js:943` (uiEntityAttr) |
+| Shared | "Close" | `frontend/utils.js:1034` (uiEntityAttr) |
+| Shared | "The feature this job belongs to is turned off in Settings" | `frontend/utils.js:1311` (uiEntityAttr) |
+| Shared | dynamic: `${escapeHtml(job.disabled_reason \|\| 'This job is turned off in its settings...` | `frontend/utils.js:1313` (uiEntityAttr) |
+| Shared | dynamic: `${escapeHtml(job.description)}` | `frontend/utils.js:1338` (uiEntityAttr) |
+| Shared | dynamic: `${job.last_run ? escapeHtml(formatTime(job.last_run)) : ''}` | `frontend/utils.js:1340` (uiEntityAttr) |
+| Shared | dynamic: `${isRunning ? 'Job is running' : 'Run this job now'}` | `frontend/utils.js:1344` (uiEntityAttr) |
+| Shared | dynamic: `${escapeHtml(job.disabled_reason \|\| '')}` | `frontend/utils.js:1347` (uiEntityAttr) |
+| Shared | dynamic: `${said}` | `frontend/utils.js:1357` (uiEntityAttr) |
+| Shared | "Close" | `frontend/utils.js:1972` (uiEntityAttr) |
+| Shared | dynamic: `${escapeHtml(label)}` | `frontend/utils.js:2782` (uiEntityAttr) |
+| Shared | set in JS: dynamic: `formatTime(iso)` | `frontend/utils.js:560` (uiAgo) |
+| Shared | set in JS: dynamic: `job.cut ? job.full : job.btn.dataset.fitTitle` | `frontend/utils.js:1404` (uiEntityAttr) |
+| Shared | set in JS: dynamic: `said` | `frontend/utils.js:1778` (uiEntityAttr) |
+| Shared | set in JS: "Copy line" | `frontend/utils.js:1870` (uiEntityAttr) |
+| Shared | set in JS: dynamic: `name` | `frontend/utils.js:2215` (uiEntityAttr) |
 | app.js (mixed) | dynamic: `${escapeHtml(`Details from ${agent.publisher}`)}` | `frontend/agents.js:63` (agentsIdentity) |
 | app.js (mixed) | dynamic: `${escapeHtml(row.detail)}` | `frontend/agents.js:177` (agentsActivityRow) |
 | app.js (mixed) | dynamic: `${escapeHtml(tip)}` | `frontend/alert-activity.js:139` (alertActivityChart) |
@@ -489,16 +491,16 @@ Native `title` tooltips. Dynamic ones show the expression that builds the text.
 | app.js (mixed) | "Later" | `frontend/alert-activity.js:153` (alertActivityChart) |
 | app.js (mixed) | "Reset zoom" | `frontend/alert-activity.js:154` (alertActivityChart) |
 | app.js (mixed) | dynamic: `${escapeHtml(r.name)}` | `frontend/alert-activity.js:220` (alertActivityList) |
-| app.js (mixed) | "What happened before and around this alert" | `frontend/app.js:2364` (attentionAlertRows) |
-| app.js (mixed) | "Dismiss alert" | `frontend/app.js:2376` (attentionAlertRows) |
-| app.js (mixed) | "Close" | `frontend/app.js:2691` (attnWindowOpen) |
-| app.js (mixed) | dynamic: `Look up on ${escapeHtml(r.name)}` | `frontend/app.js:5155` (blocklistLookupLink) |
-| app.js (mixed) | dynamic: `${escapeHtml(titles[act])}` | `frontend/entity-card.js:366` (entityCardActionsHtml) |
-| app.js (mixed) | "Turned off" | `frontend/entity-card.js:551` (entityTabCount) |
-| app.js (mixed) | "Could not be read" | `frontend/entity-card.js:552` (entityTabCount) |
-| app.js (mixed) | dynamic: `${escapeHtml(gsActTitle(item, act))}` | `frontend/search.js:378` (gsActsHtml) |
-| app.js (mixed) | set in JS: dynamic: `label` | `frontend/app.js:402` (setNavTabLabel) |
-| app.js (mixed) | set in JS: dynamic: `title \|\| ''` | `frontend/app.js:776` (setNavCount) |
+| app.js (mixed) | "What happened before and around this alert" | `frontend/app.js:2362` (attentionAlertRows) |
+| app.js (mixed) | "Dismiss alert" | `frontend/app.js:2374` (attentionAlertRows) |
+| app.js (mixed) | "Close" | `frontend/app.js:2695` (attnWindowOpen) |
+| app.js (mixed) | dynamic: `Look up on ${escapeHtml(r.name)}` | `frontend/app.js:5159` (blocklistLookupLink) |
+| app.js (mixed) | dynamic: `${escapeHtml(titles[act])}` | `frontend/entity-card.js:417` (entityCardActionsHtml) |
+| app.js (mixed) | "Turned off" | `frontend/entity-card.js:630` (entityTabCount) |
+| app.js (mixed) | "Could not be read" | `frontend/entity-card.js:631` (entityTabCount) |
+| app.js (mixed) | dynamic: `${escapeHtml(gsActTitle(item, act))}` | `frontend/search.js:379` (gsActsHtml) |
+| app.js (mixed) | set in JS: dynamic: `label` | `frontend/app.js:401` (setNavTabLabel) |
+| app.js (mixed) | set in JS: dynamic: `title \|\| ''` | `frontend/app.js:775` (setNavCount) |
 | app.js (mixed) | set in JS: dynamic: ``Connect an agent - ${data.app_title \|\| 'mailcow Logs Viewer'}`` | `frontend/authorize.js:144` (consentRender) |
 | Not rendered (possible dead code) | "Close" | `frontend/session-guard.js:396` (sessionGuardNotice) |
 | about | "Help - About" | `frontend/index.html:1378` |
@@ -526,28 +528,28 @@ Transient notifications from `showToast(message, type)` (utils.js). Type default
 | Page | What | Code |
 |---|---|---|
 | Shell | dynamic: ``The card could not be read again. ${problem \|\| ''}`.trim()` [error] | `frontend/entity-card.js:102` (entityCardLoad) |
-| Messages | "Please select both start and end dates" [warning] | `frontend/app.js:4892` (applyMessagesCustomDateRange) |
-| Messages | "Start date must be before end date" [warning] | `frontend/app.js:4900` (applyMessagesCustomDateRange) |
-| Security | dynamic: `lifted.map(fail2banBare).join(', ') + ' queued for unbanning'` [success] | `frontend/app.js:1765` (unbanIP) |
-| Security | dynamic: `'Could not unban the IP: ' + actionErrorText(res, result)` [error] | `frontend/app.js:1772` (unbanIP) |
-| Security | dynamic: `'Could not unban the IP: ' + uiErrorText(err)` [error] | `frontend/app.js:1779` (unbanIP) |
-| Security | dynamic: `result.msg` [success] | `frontend/app.js:1819` (unbanAllFail2ban) |
-| Security | dynamic: `'Unban all: ' + result.msg` [error] | `frontend/app.js:1820` (unbanAllFail2ban) |
-| Security | dynamic: `result.already ? result.msg : `IP ${ip} added to the denylist`` [success] | `frontend/app.js:1853` (banIP) |
-| Security | dynamic: `'Could not ban the IP: ' + actionErrorText(response, result)` [error] | `frontend/app.js:1860` (banIP) |
-| Security | dynamic: `'Could not ban the IP: ' + uiErrorText(err)` [error] | `frontend/app.js:1867` (banIP) |
-| Security | "Already dismissed" [info] | `frontend/app.js:3176` (acknowledgeSecurityAlert) |
-| Security | dynamic: ``Could not dismiss the alert: ${uiSentence(uiErrorText(e))}`` [error] | `frontend/app.js:3179` (acknowledgeSecurityAlert) |
-| Security | "Already dismissed" [info] | `frontend/app.js:3198` (acknowledgeAllSecurityAlerts) |
-| Security | dynamic: ``Could not dismiss the alerts: ${uiSentence(uiErrorText(e))}`` [error] | `frontend/app.js:3202` (acknowledgeAllSecurityAlerts) |
+| Messages | "Please select both start and end dates" [warning] | `frontend/app.js:4896` (applyMessagesCustomDateRange) |
+| Messages | "Start date must be before end date" [warning] | `frontend/app.js:4904` (applyMessagesCustomDateRange) |
+| Security | dynamic: `lifted.map(fail2banBare).join(', ') + ' queued for unbanning'` [success] | `frontend/app.js:1763` (unbanIP) |
+| Security | dynamic: `'Could not unban the IP: ' + actionErrorText(res, result)` [error] | `frontend/app.js:1770` (unbanIP) |
+| Security | dynamic: `'Could not unban the IP: ' + uiErrorText(err)` [error] | `frontend/app.js:1777` (unbanIP) |
+| Security | dynamic: `result.msg` [success] | `frontend/app.js:1817` (unbanAllFail2ban) |
+| Security | dynamic: `'Unban all: ' + result.msg` [error] | `frontend/app.js:1818` (unbanAllFail2ban) |
+| Security | dynamic: `result.already ? result.msg : `IP ${ip} added to the denylist`` [success] | `frontend/app.js:1851` (banIP) |
+| Security | dynamic: `'Could not ban the IP: ' + actionErrorText(response, result)` [error] | `frontend/app.js:1858` (banIP) |
+| Security | dynamic: `'Could not ban the IP: ' + uiErrorText(err)` [error] | `frontend/app.js:1865` (banIP) |
+| Security | "Already dismissed" [info] | `frontend/app.js:3180` (acknowledgeSecurityAlert) |
+| Security | dynamic: ``Could not dismiss the alert: ${uiSentence(uiErrorText(e))}`` [error] | `frontend/app.js:3183` (acknowledgeSecurityAlert) |
+| Security | "Already dismissed" [info] | `frontend/app.js:3202` (acknowledgeAllSecurityAlerts) |
+| Security | dynamic: ``Could not dismiss the alerts: ${uiSentence(uiErrorText(e))}`` [error] | `frontend/app.js:3206` (acknowledgeAllSecurityAlerts) |
 | Security | dynamic: ``Could not load the history: ${uiErrorText(error)}`` [error] | `frontend/security.js:95` (loadSecurityHistory) |
-| Security | dynamic: ``${entry} removed from the ${label}`` [success] | `frontend/security.js:848` (securityRemoveFromList) |
-| Security | dynamic: ``Could not remove ${entry}: ${uiErrorText(error)}`` [error] | `frontend/security.js:852` (securityRemoveFromList) |
-| Security | dynamic: ``${entry} replaced with ${single} on the ${label}`` [success] | `frontend/security.js:874` (securityRepairListEntry) |
-| Security | dynamic: ``Could not repair ${entry}: ${uiErrorText(error)}`` [error] | `frontend/security.js:876` (securityRepairListEntry) |
-| Security | dynamic: ``Saved ${list}`` [success] | `frontend/security.js:1027` (saveSecuritySettings) |
-| Security | dynamic: ``Could not save Fail2ban settings: ${uiErrorText(error)}`` [error] | `frontend/security.js:1046` (saveSecurityF2b) |
-| Security | dynamic: ``Could not save outgoing spam settings: ${uiErrorText(error)}`` [error] | `frontend/security.js:1065` (saveSecurityAbuse) |
+| Security | dynamic: ``${entry} removed from the ${label}`` [success] | `frontend/security.js:852` (securityRemoveFromList) |
+| Security | dynamic: ``Could not remove ${entry}: ${uiErrorText(error)}`` [error] | `frontend/security.js:856` (securityRemoveFromList) |
+| Security | dynamic: ``${entry} replaced with ${single} on the ${label}`` [success] | `frontend/security.js:878` (securityRepairListEntry) |
+| Security | dynamic: ``Could not repair ${entry}: ${uiErrorText(error)}`` [error] | `frontend/security.js:880` (securityRepairListEntry) |
+| Security | dynamic: ``Saved ${list}`` [success] | `frontend/security.js:1031` (saveSecuritySettings) |
+| Security | dynamic: ``Could not save Fail2ban settings: ${uiErrorText(error)}`` [error] | `frontend/security.js:1050` (saveSecurityF2b) |
+| Security | dynamic: ``Could not save outgoing spam settings: ${uiErrorText(error)}`` [error] | `frontend/security.js:1069` (saveSecurityAbuse) |
 | Security | dynamic: ``Could not ${action} SMTP: ${uiHttpErrorText(response.status, detail)}`` [error] | `frontend/smtp-abuse.js:193` (smtpAbuseAction) |
 | Security | dynamic: `action === 'block' ? 'SMTP disabled' : 'SMTP re-enabled'` [success] | `frontend/smtp-abuse.js:196` (smtpAbuseAction) |
 | Security | dynamic: ``Could not ${action} SMTP: ${uiErrorText(e)}`` [error] | `frontend/smtp-abuse.js:199` (smtpAbuseAction) |
@@ -556,39 +558,39 @@ Transient notifications from `showToast(message, type)` (utils.js). Type default
 | Security | dynamic: ``Could not save the allowlist: ${uiErrorText(e)}`` [error] | `frontend/smtp-abuse.js:236` (saveSmtpAbuseWhitelist) |
 | Security | "Allowlist entry removed" [success] | `frontend/smtp-abuse.js:251` (removeSmtpAbuseWhitelist) |
 | Security | dynamic: ``Could not remove the allowlist entry: ${uiErrorText(e)}`` [error] | `frontend/smtp-abuse.js:254` (removeSmtpAbuseWhitelist) |
-| Outbound | dynamic: `mailcowWords(result.msg) \|\| `${labels[action] \|\| action} completed`` [success] | `frontend/app.js:3848` (queueAction) |
-| Outbound | dynamic: ``Queue action failed: ` + actionErrorText(res, result)` [error] | `frontend/app.js:3852` (queueAction) |
-| Outbound | dynamic: ``Queue action failed: ` + uiErrorText(err)` [error] | `frontend/app.js:3855` (queueAction) |
-| Outbound | dynamic: `mailcowWords(result.msg) \|\| 'Message deleted from queue'` [success] | `frontend/app.js:3878` (queueDeleteRequest) |
-| Outbound | dynamic: `'Failed to delete from queue: ' + actionErrorText(res, result)` [error] | `frontend/app.js:3882` (queueDeleteRequest) |
-| Outbound | dynamic: `'Failed to delete from queue: ' + uiErrorText(err)` [error] | `frontend/app.js:3885` (queueDeleteRequest) |
-| Outbound | "This address is already suppressed" [error] | `frontend/spam_filter.js:935` (createSuppression) |
-| Outbound | dynamic: ``Suppression added: ${email}`` [success] | `frontend/spam_filter.js:941` (createSuppression) |
-| Outbound | dynamic: `uiErrorText(error)` [error] | `frontend/spam_filter.js:951` (createSuppression) |
-| Outbound | "Please set an expiry date" [error] | `frontend/spam_filter.js:1037` (saveEditSuppression) |
-| Outbound | "Suppression updated" [success] | `frontend/spam_filter.js:1053` (saveEditSuppression) |
-| Outbound | dynamic: `uiErrorText(error)` [error] | `frontend/spam_filter.js:1059` (saveEditSuppression) |
-| Outbound | dynamic: ``Suppression ${newActive ? 'activated' : 'deactivated'}`` [success] | `frontend/spam_filter.js:1077` (toggleSuppression) |
-| Outbound | dynamic: `uiErrorText(error)` [error] | `frontend/spam_filter.js:1082` (toggleSuppression) |
-| Outbound | dynamic: ``Suppression deleted: ${email}`` [success] | `frontend/spam_filter.js:1094` (deleteSuppression) |
-| Outbound | dynamic: `uiErrorText(error)` [error] | `frontend/spam_filter.js:1099` (deleteSuppression) |
-| Outbound | dynamic: `text` [info] | `frontend/spam_filter.js:1115` (autoSyncToRspamd) |
-| Outbound | dynamic: ``Imported ${result.imported} suppressions (${result.skipped} skipped)`` [success] | `frontend/spam_filter.js:1151` (importSuppressions) |
-| Outbound | dynamic: `'Import failed: ' + uiErrorText(error)` [error] | `frontend/spam_filter.js:1156` (importSuppressions) |
-| Quarantine | dynamic: `mailcowWords(result.msg) \|\| `Message(s) ${actionLabels[action] \|\| action}...` [success] | `frontend/app.js:4140` (quarantineAction) |
-| Quarantine | dynamic: ``Failed to ${action} message(s): ` + actionErrorText(res, result)` [error] | `frontend/app.js:4144` (quarantineAction) |
-| Quarantine | dynamic: ``Failed to ${action} message(s): ` + uiErrorText(err)` [error] | `frontend/app.js:4147` (quarantineAction) |
-| Quarantine | "Rule not found" [error] | `frontend/app.js:4394` (showEditQuarantineRuleModal) |
-| Quarantine | dynamic: `doneMessage \|\| (isEdit ? 'Rule updated' : 'Rule created')` [success] | `frontend/app.js:4574` (_submitQuarantineRule) |
-| Quarantine | dynamic: `'Failed to save rule: ' + uiErrorText(err)` [error] | `frontend/app.js:4577` (_submitQuarantineRule) |
-| Quarantine | "Rule not found" [error] | `frontend/app.js:4584` (repairQuarantineRule) |
-| Quarantine | "Rule deleted" [success] | `frontend/app.js:4599` (deleteQuarantineRule) |
-| Quarantine | dynamic: `'Failed to delete rule: ' + uiErrorText(err)` [error] | `frontend/app.js:4602` (deleteQuarantineRule) |
-| Quarantine | dynamic: ``Rule ${rule.enabled ? 'enabled' : 'disabled'}`` [success] | `frontend/app.js:4616` (toggleQuarantineRule) |
-| Quarantine | dynamic: `'Failed to toggle rule: ' + uiErrorText(err)` [error] | `frontend/app.js:4619` (toggleQuarantineRule) |
-| Quarantine | "Testing rules against quarantine..." [info] | `frontend/app.js:4629` (testQuarantineRules) |
-| Quarantine | dynamic: ``No matches found (${data.total_quarantine} quarantine items checked)`` [info] | `frontend/app.js:4636` (testQuarantineRules) |
-| Quarantine | dynamic: `'Test failed: ' + uiErrorText(err)` [error] | `frontend/app.js:4688` (testQuarantineRules) |
+| Outbound | dynamic: `mailcowWords(result.msg) \|\| `${labels[action] \|\| action} completed`` [success] | `frontend/app.js:3852` (queueAction) |
+| Outbound | dynamic: ``Queue action failed: ` + actionErrorText(res, result)` [error] | `frontend/app.js:3856` (queueAction) |
+| Outbound | dynamic: ``Queue action failed: ` + uiErrorText(err)` [error] | `frontend/app.js:3859` (queueAction) |
+| Outbound | dynamic: `mailcowWords(result.msg) \|\| 'Message deleted from queue'` [success] | `frontend/app.js:3882` (queueDeleteRequest) |
+| Outbound | dynamic: `'Failed to delete from queue: ' + actionErrorText(res, result)` [error] | `frontend/app.js:3886` (queueDeleteRequest) |
+| Outbound | dynamic: `'Failed to delete from queue: ' + uiErrorText(err)` [error] | `frontend/app.js:3889` (queueDeleteRequest) |
+| Outbound | "This address is already suppressed" [error] | `frontend/spam_filter.js:941` (createSuppression) |
+| Outbound | dynamic: ``Suppression added: ${email}`` [success] | `frontend/spam_filter.js:947` (createSuppression) |
+| Outbound | dynamic: `uiErrorText(error)` [error] | `frontend/spam_filter.js:957` (createSuppression) |
+| Outbound | "Please set an expiry date" [error] | `frontend/spam_filter.js:1043` (saveEditSuppression) |
+| Outbound | "Suppression updated" [success] | `frontend/spam_filter.js:1059` (saveEditSuppression) |
+| Outbound | dynamic: `uiErrorText(error)` [error] | `frontend/spam_filter.js:1065` (saveEditSuppression) |
+| Outbound | dynamic: ``Suppression ${newActive ? 'activated' : 'deactivated'}`` [success] | `frontend/spam_filter.js:1083` (toggleSuppression) |
+| Outbound | dynamic: `uiErrorText(error)` [error] | `frontend/spam_filter.js:1088` (toggleSuppression) |
+| Outbound | dynamic: ``Suppression deleted: ${email}`` [success] | `frontend/spam_filter.js:1100` (deleteSuppression) |
+| Outbound | dynamic: `uiErrorText(error)` [error] | `frontend/spam_filter.js:1105` (deleteSuppression) |
+| Outbound | dynamic: `text` [info] | `frontend/spam_filter.js:1121` (autoSyncToRspamd) |
+| Outbound | dynamic: ``Imported ${result.imported} suppressions (${result.skipped} skipped)`` [success] | `frontend/spam_filter.js:1157` (importSuppressions) |
+| Outbound | dynamic: `'Import failed: ' + uiErrorText(error)` [error] | `frontend/spam_filter.js:1162` (importSuppressions) |
+| Quarantine | dynamic: `mailcowWords(result.msg) \|\| `Message(s) ${actionLabels[action] \|\| action}...` [success] | `frontend/app.js:4144` (quarantineAction) |
+| Quarantine | dynamic: ``Failed to ${action} message(s): ` + actionErrorText(res, result)` [error] | `frontend/app.js:4148` (quarantineAction) |
+| Quarantine | dynamic: ``Failed to ${action} message(s): ` + uiErrorText(err)` [error] | `frontend/app.js:4151` (quarantineAction) |
+| Quarantine | "Rule not found" [error] | `frontend/app.js:4398` (showEditQuarantineRuleModal) |
+| Quarantine | dynamic: `doneMessage \|\| (isEdit ? 'Rule updated' : 'Rule created')` [success] | `frontend/app.js:4578` (_submitQuarantineRule) |
+| Quarantine | dynamic: `'Failed to save rule: ' + uiErrorText(err)` [error] | `frontend/app.js:4581` (_submitQuarantineRule) |
+| Quarantine | "Rule not found" [error] | `frontend/app.js:4588` (repairQuarantineRule) |
+| Quarantine | "Rule deleted" [success] | `frontend/app.js:4603` (deleteQuarantineRule) |
+| Quarantine | dynamic: `'Failed to delete rule: ' + uiErrorText(err)` [error] | `frontend/app.js:4606` (deleteQuarantineRule) |
+| Quarantine | dynamic: ``Rule ${rule.enabled ? 'enabled' : 'disabled'}`` [success] | `frontend/app.js:4620` (toggleQuarantineRule) |
+| Quarantine | dynamic: `'Failed to toggle rule: ' + uiErrorText(err)` [error] | `frontend/app.js:4623` (toggleQuarantineRule) |
+| Quarantine | "Testing rules against quarantine..." [info] | `frontend/app.js:4633` (testQuarantineRules) |
+| Quarantine | dynamic: ``No matches found (${data.total_quarantine} quarantine items checked)`` [info] | `frontend/app.js:4640` (testQuarantineRules) |
+| Quarantine | dynamic: `'Test failed: ' + uiErrorText(err)` [error] | `frontend/app.js:4692` (testQuarantineRules) |
 | Rspamd | dynamic: ``Could not check the map: ${uiErrorText(error)}`` [error] | `frontend/spam_filter.js:306` (validateMapContent) |
 | Rspamd | dynamic: ``Cannot save: ${valData.errors.length} validation error(s). Fix them first.`` [error] | `frontend/spam_filter.js:347` (saveMapContentOnce) |
 | Rspamd | dynamic: `'Validation failed: ' + uiErrorText(e)` [error] | `frontend/spam_filter.js:352` (saveMapContentOnce) |
@@ -597,14 +599,14 @@ Transient notifications from `showToast(message, type)` (utils.js). Type default
 | Rspamd | dynamic: ``Map saved (${entries}). ${result.normalized_entries} bare address entr${resu...` [success] | `frontend/spam_filter.js:399` (saveMapContentOnce) |
 | Rspamd | dynamic: ``Map saved successfully (${entries})`` [success] | `frontend/spam_filter.js:401` (saveMapContentOnce) |
 | Rspamd | dynamic: `'Failed to save map: ' + uiErrorText(error)` [error] | `frontend/spam_filter.js:409` (saveMapContentOnce) |
-| Rspamd | dynamic: ``Pattern added: ${pattern}`` [success] | `frontend/spam_filter.js:1289` (regexWizardAdd) |
-| Status | dynamic: `ignored ? `${container.replace('-mailcow', '')} is ignored. It no longer coun...` [success] | `frontend/app.js:5254` (setContainerIgnored) |
-| Status | dynamic: ``Could not change the container: ${uiErrorText(e)}`` [error] | `frontend/app.js:5258` (setContainerIgnored) |
-| Status | "Starting blacklist check..." [info] | `frontend/app.js:5465` (checkBlacklists) |
-| Status | "Blacklist check completed" [success] | `frontend/app.js:5506` (checkBlacklists) |
-| Status | dynamic: `body.message \|\| 'A blocklist check is already running. Try again when it is...` [warning] | `frontend/app.js:5528` (checkBlacklists) |
-| Status | dynamic: ``Check completed for ${host}`` [success] | `frontend/app.js:5540` (checkBlacklists) |
-| Status | dynamic: ``Failed to check: ${uiErrorText(error)}`` [error] | `frontend/app.js:5549` (checkBlacklists) |
+| Rspamd | dynamic: ``Pattern added: ${pattern}`` [success] | `frontend/spam_filter.js:1295` (regexWizardAdd) |
+| Status | dynamic: `ignored ? `${container.replace('-mailcow', '')} is ignored. It no longer coun...` [success] | `frontend/app.js:5258` (setContainerIgnored) |
+| Status | dynamic: ``Could not change the container: ${uiErrorText(e)}`` [error] | `frontend/app.js:5262` (setContainerIgnored) |
+| Status | "Starting blacklist check..." [info] | `frontend/app.js:5469` (checkBlacklists) |
+| Status | "Blacklist check completed" [success] | `frontend/app.js:5510` (checkBlacklists) |
+| Status | dynamic: `body.message \|\| 'A blocklist check is already running. Try again when it is...` [warning] | `frontend/app.js:5532` (checkBlacklists) |
+| Status | dynamic: ``Check completed for ${host}`` [success] | `frontend/app.js:5544` (checkBlacklists) |
+| Status | dynamic: ``Failed to check: ${uiErrorText(error)}`` [error] | `frontend/app.js:5553` (checkBlacklists) |
 | Status | dynamic: ``Job "${displayName}" is already running`` [warning] | `frontend/app.js:5951` (runBackgroundJob) |
 | Status | dynamic: ``Job "${displayName}" cannot run now. ${detail.replace(/^The job cannot run\\...` [warning] | `frontend/app.js:5955` (runBackgroundJob) |
 | Status | dynamic: ``Job "${displayName}" started successfully`` [success] | `frontend/app.js:5961` (runBackgroundJob) |
@@ -618,25 +620,25 @@ Transient notifications from `showToast(message, type)` (utils.js). Type default
 | Domains | dynamic: ``DNS checked for ${domainName}`` [success] | `frontend/domains.js:463` (checkSingleDomainDNS) |
 | Domains | dynamic: ``Failed to check DNS for ${domainName}: ${uiApiErrorText(result, result.messa...` [error] | `frontend/domains.js:477` (checkSingleDomainDNS) |
 | Domains | dynamic: ``Failed to check DNS for ${domainName}: ${uiErrorText(error)}`` [error] | `frontend/domains.js:481` (checkSingleDomainDNS) |
-| DMARC | "Manual upload is disabled" [error] | `frontend/dmarc.js:974` (uploadDmarcReport) |
-| DMARC | dynamic: ``${reportType} report uploaded: ${count} ${countLabel}`` [success] | `frontend/dmarc.js:987` (uploadDmarcReport) |
-| DMARC | dynamic: ``${reportType} report already exists`` [warning] | `frontend/dmarc.js:991` (uploadDmarcReport) |
-| DMARC | dynamic: ``Failed to upload report: ${uiErrorText(error)}`` [error] | `frontend/dmarc.js:996` (uploadDmarcReport) |
-| DMARC | "Fetching reports needs IMAP set up in Settings" [error] | `frontend/dmarc.js:1072` (triggerDmarcSync) |
-| DMARC | "Reports are already being fetched" [info] | `frontend/dmarc.js:1088` (triggerDmarcSync) |
-| DMARC | "Fetching reports from the mailbox" [success] | `frontend/dmarc.js:1090` (triggerDmarcSync) |
-| DMARC | dynamic: ``Could not start fetching reports: ${uiErrorText(error)}`` [error] | `frontend/dmarc.js:1104` (triggerDmarcSync) |
-| DMARC | "Report deletion is disabled" [error] | `frontend/dmarc.js:1266` (deleteDomainReports) |
-| DMARC | dynamic: ``Deleted ${reportsCount(result.dmarc_reports, 'DMARC')} and ${reportsCount(re...` [success] | `frontend/dmarc.js:1272` (deleteDomainReports) |
-| DMARC | dynamic: ``${domain} has no reports left`` [info] | `frontend/dmarc.js:1274` (deleteDomainReports) |
-| DMARC | dynamic: ``Failed to delete the reports: ${uiErrorText(error)}`` [error] | `frontend/dmarc.js:1279` (deleteDomainReports) |
-| DMARC | "Report deletion is disabled" [error] | `frontend/dmarc.js:1397` (deleteReport) |
-| DMARC | dynamic: ``${reportType.toUpperCase()} report deleted`` [success] | `frontend/dmarc.js:1405` (deleteReport) |
-| DMARC | dynamic: ``Failed to delete report: ${uiErrorText(error)}`` [error] | `frontend/dmarc.js:1410` (deleteReport) |
-| Mailbox stats | "The mailbox could not be loaded. Try again in a moment." [error] | `frontend/mailbox-stats.js:498` (openMailboxFor) |
-| Mailbox stats | "This mailbox is not in Mailbox Stats yet. Its statistics are fetched from mailcow every few minutes." [warning] | `frontend/mailbox-stats.js:504` (openMailboxFor) |
-| Mailbox stats | "Please select both start and end dates" [error] | `frontend/mailbox-stats.js:699` (applyCustomDateRange) |
-| Mailbox stats | "Start date must be before end date" [error] | `frontend/mailbox-stats.js:707` (applyCustomDateRange) |
+| DMARC | "Manual upload is disabled" [error] | `frontend/dmarc.js:1025` (uploadDmarcReport) |
+| DMARC | dynamic: ``${reportType} report uploaded: ${count} ${countLabel}`` [success] | `frontend/dmarc.js:1038` (uploadDmarcReport) |
+| DMARC | dynamic: ``${reportType} report already exists`` [warning] | `frontend/dmarc.js:1042` (uploadDmarcReport) |
+| DMARC | dynamic: ``Failed to upload report: ${uiErrorText(error)}`` [error] | `frontend/dmarc.js:1047` (uploadDmarcReport) |
+| DMARC | "Fetching reports needs IMAP set up in Settings" [error] | `frontend/dmarc.js:1123` (triggerDmarcSync) |
+| DMARC | "Reports are already being fetched" [info] | `frontend/dmarc.js:1139` (triggerDmarcSync) |
+| DMARC | "Fetching reports from the mailbox" [success] | `frontend/dmarc.js:1141` (triggerDmarcSync) |
+| DMARC | dynamic: ``Could not start fetching reports: ${uiErrorText(error)}`` [error] | `frontend/dmarc.js:1155` (triggerDmarcSync) |
+| DMARC | "Report deletion is disabled" [error] | `frontend/dmarc.js:1317` (deleteDomainReports) |
+| DMARC | dynamic: ``Deleted ${reportsCount(result.dmarc_reports, 'DMARC')} and ${reportsCount(re...` [success] | `frontend/dmarc.js:1323` (deleteDomainReports) |
+| DMARC | dynamic: ``${domain} has no reports left`` [info] | `frontend/dmarc.js:1325` (deleteDomainReports) |
+| DMARC | dynamic: ``Failed to delete the reports: ${uiErrorText(error)}`` [error] | `frontend/dmarc.js:1330` (deleteDomainReports) |
+| DMARC | "Report deletion is disabled" [error] | `frontend/dmarc.js:1448` (deleteReport) |
+| DMARC | dynamic: ``${reportType.toUpperCase()} report deleted`` [success] | `frontend/dmarc.js:1456` (deleteReport) |
+| DMARC | dynamic: ``Failed to delete report: ${uiErrorText(error)}`` [error] | `frontend/dmarc.js:1461` (deleteReport) |
+| Mailbox stats | "The mailbox could not be loaded. Try again in a moment." [error] | `frontend/mailbox-stats.js:503` (openMailboxFor) |
+| Mailbox stats | "This mailbox is not in Mailbox Stats yet. Its statistics are fetched from mailcow every few minutes." [warning] | `frontend/mailbox-stats.js:509` (openMailboxFor) |
+| Mailbox stats | "Please select both start and end dates" [error] | `frontend/mailbox-stats.js:704` (applyCustomDateRange) |
+| Mailbox stats | "Start date must be before end date" [error] | `frontend/mailbox-stats.js:712` (applyCustomDateRange) |
 | Mailbox stats | dynamic: ``Could not reset the counter: ${uiHttpErrorText(response.status, detail)}`` [error] | `frontend/rate-limits.js:560` (resetRateLimitCounter) |
 | Mailbox stats | dynamic: ``${user} can send again`` [success] | `frontend/rate-limits.js:564` (resetRateLimitCounter) |
 | Mailbox stats | dynamic: ``Could not reset the counter: ${uiErrorText(error)}`` [error] | `frontend/rate-limits.js:571` (resetRateLimitCounter) |
@@ -654,39 +656,39 @@ Transient notifications from `showToast(message, type)` (utils.js). Type default
 | Settings | dynamic: ``Could not save the destination: ${uiErrorText(e)}`` [error] | `frontend/notifications.js:229` (saveNotificationChannel) |
 | Settings | "Destination deleted" [success] | `frontend/notifications.js:245` (deleteNotificationChannel) |
 | Settings | dynamic: ``Could not delete the destination: ${uiErrorText(e)}`` [error] | `frontend/notifications.js:248` (deleteNotificationChannel) |
-| Settings | "Save your mailcow or Rspamd connection changes first. Then change Sync with Rspamd." [error] | `frontend/settings.js:1098` (settingsRspamdTransition) |
-| Settings | dynamic: `bad.length === 1 ? `${name}: ${first.validationMessage}` : `${bad.length} fie...` [error] | `frontend/settings.js:1888` (settingsCheckFields) |
-| Settings | "Set a password before enabling Basic Auth." [error] | `frontend/settings.js:2445` (renderSettings) |
-| Settings | dynamic: ``Sync with Rspamd is still off. ${settingsErrorText(res, body)}`` [error] | `frontend/settings.js:2487` (renderSettings) |
-| Settings | dynamic: ``Sync with Rspamd is still off: ${uiErrorText(freshErr)}`` [error] | `frontend/settings.js:2491` (renderSettings) |
-| Settings | dynamic: `...checkToast` [info] | `frontend/settings.js:2523` (renderSettings) |
-| Settings | "Basic Auth enabled." [success] | `frontend/settings.js:2525` (renderSettings) |
-| Settings | dynamic: ``Purging data for ${purgeableNewlyDisabled.length} disabled feature(s)...`` [info] | `frontend/settings.js:2536` (renderSettings) |
-| Settings | dynamic: `featuresChanged ? 'Features updated - reloading...' : 'Settings saved - reloa...` [success] | `frontend/settings.js:2583` (renderSettings) |
-| Settings | "Settings saved" [success] | `frontend/settings.js:2588` (renderSettings) |
-| Settings | dynamic: `'Could not save settings: ' + uiErrorText(err)` [error] | `frontend/settings.js:2592` (renderSettings) |
-| Settings | dynamic: `'Could not migrate settings: ' + uiErrorText(err)` [error] | `frontend/settings.js:2609` (renderSettings) |
-| Settings | "MaxMind license is valid" [success] | `frontend/settings.js:2816` (validateMaxMindLicense) |
-| Settings | dynamic: `'Could not validate the MaxMind license: ' + (result.failure \|\| result.error)` [error] | `frontend/settings.js:2818` (validateMaxMindLicense) |
-| Settings | dynamic: `'Could not validate the MaxMind license: ' + uiErrorText(error)` [error] | `frontend/settings.js:2827` (validateMaxMindLicense) |
-| Settings | "GeoIP download check started..." [info] | `frontend/settings.js:2884` (repairGeoIPDatabase) |
-| Settings | "The repair is taking longer than expected. Check Status for progress." [warning] | `frontend/settings.js:2886` (repairGeoIPDatabase) |
-| Settings | dynamic: `run.error + (result && result.valid ? ' Previously installed data is still in...` [error] | `frontend/settings.js:2900` (repairGeoIPDatabase) |
-| Settings | "GeoIP database check passed." [success] | `frontend/settings.js:2902` (repairGeoIPDatabase) |
-| Settings | "Database check still failed after the download. Check the application logs." [error] | `frontend/settings.js:2904` (repairGeoIPDatabase) |
-| Settings | dynamic: `'Could not repair the GeoIP databases: ' + uiErrorText(error)` [error] | `frontend/settings.js:2909` (repairGeoIPDatabase) |
-| Settings | dynamic: `...toast` [info] | `frontend/settings.js:2992` (validateCredential) |
-| Settings | dynamic: `...toast` [info] | `frontend/settings.js:2999` (validateCredential) |
-| Settings | dynamic: `String(toast[0])` [toast[1] === 'suc...] | `frontend/settings.js:3013` (showSettingsToastAfterReload) |
+| Settings | "Save your mailcow or Rspamd connection changes first. Then change Sync with Rspamd." [error] | `frontend/settings.js:1233` (settingsRspamdTransition) |
+| Settings | dynamic: `bad.length === 1 ? `${name}: ${first.validationMessage}` : `${bad.length} fie...` [error] | `frontend/settings.js:2047` (settingsCheckFields) |
+| Settings | "Set a password before enabling Basic Auth." [error] | `frontend/settings.js:2591` (renderSettings) |
+| Settings | dynamic: ``Sync with Rspamd is still off. ${settingsErrorText(res, body)}`` [error] | `frontend/settings.js:2641` (renderSettings) |
+| Settings | dynamic: ``Sync with Rspamd is still off: ${uiErrorText(freshErr)}`` [error] | `frontend/settings.js:2645` (renderSettings) |
+| Settings | dynamic: `...checkToast` [info] | `frontend/settings.js:2672` (renderSettings) |
+| Settings | "Basic Auth enabled." [success] | `frontend/settings.js:2674` (renderSettings) |
+| Settings | dynamic: ``Purging data for ${purgeableNewlyDisabled.length} disabled feature(s)...`` [info] | `frontend/settings.js:2685` (renderSettings) |
+| Settings | dynamic: `featuresChanged ? 'Features updated - reloading...' : 'Settings saved - reloa...` [success] | `frontend/settings.js:2714` (renderSettings) |
+| Settings | "Settings saved" [success] | `frontend/settings.js:2719` (renderSettings) |
+| Settings | dynamic: `'Could not save settings: ' + uiErrorText(err)` [error] | `frontend/settings.js:2723` (renderSettings) |
+| Settings | dynamic: `'Could not migrate settings: ' + uiErrorText(err)` [error] | `frontend/settings.js:2740` (renderSettings) |
+| Settings | "MaxMind license is valid" [success] | `frontend/settings.js:2947` (validateMaxMindLicense) |
+| Settings | dynamic: `'Could not validate the MaxMind license: ' + (result.failure \|\| result.error)` [error] | `frontend/settings.js:2949` (validateMaxMindLicense) |
+| Settings | dynamic: `'Could not validate the MaxMind license: ' + uiErrorText(error)` [error] | `frontend/settings.js:2958` (validateMaxMindLicense) |
+| Settings | "GeoIP download check started..." [info] | `frontend/settings.js:3015` (repairGeoIPDatabase) |
+| Settings | "The repair is taking longer than expected. Check Status for progress." [warning] | `frontend/settings.js:3017` (repairGeoIPDatabase) |
+| Settings | dynamic: `run.error + (result && result.valid ? ' Previously installed data is still in...` [error] | `frontend/settings.js:3031` (repairGeoIPDatabase) |
+| Settings | "GeoIP database check passed." [success] | `frontend/settings.js:3033` (repairGeoIPDatabase) |
+| Settings | "Database check still failed after the download. Check the application logs." [error] | `frontend/settings.js:3035` (repairGeoIPDatabase) |
+| Settings | dynamic: `'Could not repair the GeoIP databases: ' + uiErrorText(error)` [error] | `frontend/settings.js:3040` (repairGeoIPDatabase) |
+| Settings | dynamic: `...toast` [info] | `frontend/settings.js:3123` (validateCredential) |
+| Settings | dynamic: `...toast` [info] | `frontend/settings.js:3130` (validateCredential) |
+| Settings | dynamic: `String(toast[0])` [toast[1] === 'suc...] | `frontend/settings.js:3144` (showSettingsToastAfterReload) |
 | Shared | "Download started." [success] | `frontend/export.js:30` (exportCSV) |
 | Shared | dynamic: `uiErrorText(error)` [error] | `frontend/export.js:33` (exportCSV) |
 | Shared | "Your access changed." [info] | `frontend/utils.js:192` (appAccessCheck) |
 | Shared | dynamic: `UI_NOT_PERMITTED` [error] | `frontend/utils.js:218` (uiNotPermitted) |
-| Shared | "Copying needs HTTPS. Select the text and copy it yourself." [error] | `frontend/utils.js:783` (copyToClipboard) |
-| Shared | dynamic: `label ? `${label} copied` : 'Copied: ' + text` [success] | `frontend/utils.js:787` (copyToClipboard) |
-| Shared | "Failed to copy" [error] | `frontend/utils.js:801` (copyToClipboard) |
-| Shared | "Could not copy. Press Ctrl+C to copy the selected line." [error] | `frontend/utils.js:1917` (uiEntityAttr) |
-| Shared | "Line copied" [success] | `frontend/utils.js:1918` (uiEntityAttr) |
+| Shared | "Copying needs HTTPS. Select the text and copy it yourself." [error] | `frontend/utils.js:781` (copyToClipboard) |
+| Shared | dynamic: `label ? `${label} copied` : 'Copied: ' + text` [success] | `frontend/utils.js:785` (copyToClipboard) |
+| Shared | "Failed to copy" [error] | `frontend/utils.js:799` (copyToClipboard) |
+| Shared | "Could not copy. Press Ctrl+C to copy the selected line." [error] | `frontend/utils.js:1913` (uiEntityAttr) |
+| Shared | "Line copied" [success] | `frontend/utils.js:1914` (uiEntityAttr) |
 | app.js (mixed) | dynamic: ``Could not save the change: ${text}`` [error] | `frontend/agents.js:277` (saveAgentAccess) |
 | app.js (mixed) | "Access changed" [success] | `frontend/agents.js:284` (saveAgentAccess) |
 | app.js (mixed) | "Agent disconnected" [success] | `frontend/agents.js:303` (disconnectAgent) |
@@ -694,25 +696,25 @@ Transient notifications from `showToast(message, type)` (utils.js). Type default
 | app.js (mixed) | "All agents disconnected" [success] | `frontend/agents.js:322` (disconnectAllAgents) |
 | app.js (mixed) | dynamic: ``Could not disconnect all agents: ${uiErrorText(e)}`` [error] | `frontend/agents.js:324` (disconnectAllAgents) |
 | app.js (mixed) | "Could not sign out. Try again in a moment." [error] | `frontend/app.js:135` (handleLogout) |
-| app.js (mixed) | dynamic: `result.already ? result.msg : `IP ${ip} added to the allowlist`` [success] | `frontend/app.js:1892` (allowIP) |
-| app.js (mixed) | dynamic: `'Could not add the IP to the allowlist: ' + actionErrorText(res, result)` [error] | `frontend/app.js:1898` (allowIP) |
-| app.js (mixed) | dynamic: `'Could not add the IP to the allowlist: ' + uiErrorText(err)` [error] | `frontend/app.js:1900` (allowIP) |
-| app.js (mixed) | dynamic: ``${name} is not in the domain list any more.`` [info] | `frontend/app.js:2406` (showAlertDomain) |
-| app.js (mixed) | dynamic: `message` [success] | `frontend/app.js:3207` (offerAlertUndo) |
-| app.js (mixed) | dynamic: `message` [warning] | `frontend/app.js:3211` (offerAlertsRefresh) |
-| app.js (mixed) | "Needs attention is up to date" [success] | `frontend/app.js:3213` (offerAlertsRefresh) |
-| app.js (mixed) | dynamic: `back ? `${back} in Needs attention` : 'Nothing to undo: dismissed again, or y...` [back ? 'success' ...] | `frontend/app.js:3237` (undoAlertDismissal) |
-| app.js (mixed) | dynamic: ``Could not undo: ${uiSentence(uiErrorText(e))}`` [error] | `frontend/app.js:3239` (undoAlertDismissal) |
+| app.js (mixed) | dynamic: `result.already ? result.msg : `IP ${ip} added to the allowlist`` [success] | `frontend/app.js:1890` (allowIP) |
+| app.js (mixed) | dynamic: `'Could not add the IP to the allowlist: ' + actionErrorText(res, result)` [error] | `frontend/app.js:1896` (allowIP) |
+| app.js (mixed) | dynamic: `'Could not add the IP to the allowlist: ' + uiErrorText(err)` [error] | `frontend/app.js:1898` (allowIP) |
+| app.js (mixed) | dynamic: ``${name} is not in the domain list any more.`` [info] | `frontend/app.js:2404` (showAlertDomain) |
+| app.js (mixed) | dynamic: `message` [success] | `frontend/app.js:3211` (offerAlertUndo) |
+| app.js (mixed) | dynamic: `message` [warning] | `frontend/app.js:3215` (offerAlertsRefresh) |
+| app.js (mixed) | "Needs attention is up to date" [success] | `frontend/app.js:3217` (offerAlertsRefresh) |
+| app.js (mixed) | dynamic: `back ? `${back} in Needs attention` : 'Nothing to undo: dismissed again, or y...` [back ? 'success' ...] | `frontend/app.js:3241` (undoAlertDismissal) |
+| app.js (mixed) | dynamic: ``Could not undo: ${uiSentence(uiErrorText(e))}`` [error] | `frontend/app.js:3243` (undoAlertDismissal) |
 | app.js (mixed) | dynamic: `ignored ? `${data.name} is ignored for every address.` : `${data.name} counts...` [success] | `frontend/app.js:5720` (setBlocklistIgnored) |
 | app.js (mixed) | dynamic: ``Could not change the blocklist: ${uiErrorText(e)}`` [error] | `frontend/app.js:5724` (setBlocklistIgnored) |
-| app.js (mixed) | dynamic: `result.message \|\| 'A blocklist check is already running. Try again when it ...` [warning] | `frontend/entity-card.js:524` (entityCardCheckRbl) |
-| app.js (mixed) | dynamic: ``Could not check ${value} against the blocklists. ${problem \|\| (result && r...` [error] | `frontend/entity-card.js:529` (entityCardCheckRbl) |
-| app.js (mixed) | dynamic: ``Blocklist check done for ${value}`` [success] | `frontend/entity-card.js:531` (entityCardCheckRbl) |
-| app.js (mixed) | "No such country. Pick one from the list, or type its two-letter code." [error] | `frontend/protection.js:167` (addProtectionCountry) |
-| app.js (mixed) | "Protection rules saved" [success] | `frontend/protection.js:194` (saveProtectionRules) |
-| app.js (mixed) | dynamic: ``Could not save the rules: ${uiErrorText(error)}`` [error] | `frontend/protection.js:197` (saveProtectionRules) |
-| app.js (mixed) | dynamic: `done(data)` [success] | `frontend/protection.js:210` (protectionHitAction) |
-| app.js (mixed) | dynamic: ``Could not ${action === 'ban' ? 'ban' : action}: ${uiErrorText(error)}`` [error] | `frontend/protection.js:217` (protectionHitAction) |
+| app.js (mixed) | dynamic: `result.message \|\| 'A blocklist check is already running. Try again when it ...` [warning] | `frontend/entity-card.js:604` (entityCardCheckRbl) |
+| app.js (mixed) | dynamic: ``Could not check ${value} against the blocklists. ${problem \|\| (result && r...` [error] | `frontend/entity-card.js:609` (entityCardCheckRbl) |
+| app.js (mixed) | dynamic: ``Blocklist check done for ${value}`` [success] | `frontend/entity-card.js:611` (entityCardCheckRbl) |
+| app.js (mixed) | "No such country. Pick one from the list, or type its two-letter code." [error] | `frontend/protection.js:179` (addProtectionCountry) |
+| app.js (mixed) | "Protection rules saved" [success] | `frontend/protection.js:206` (saveProtectionRules) |
+| app.js (mixed) | dynamic: ``Could not save the rules: ${uiErrorText(error)}`` [error] | `frontend/protection.js:209` (saveProtectionRules) |
+| app.js (mixed) | dynamic: `done(data)` [success] | `frontend/protection.js:222` (protectionHitAction) |
+| app.js (mixed) | dynamic: ``Could not ${action === 'ban' ? 'ban' : action}: ${uiErrorText(error)}`` [error] | `frontend/protection.js:229` (protectionHitAction) |
 | app.js (mixed) | dynamic: ``Could not change the access: ${uiHttpErrorText(response.status, body)}`` [error] | `frontend/users.js:520` (setUsersDefault) |
 | app.js (mixed) | dynamic: `value === 'none' ? 'Only users on the list can sign in now' : 'Access changed'` [success] | `frontend/users.js:532` (setUsersDefault) |
 | app.js (mixed) | "Someone else changed this access since. It is shown as it is now." [info] | `frontend/users.js:533` (setUsersDefault) |
@@ -729,43 +731,44 @@ Every action that asks before it acts. Losing one turns a guarded action into a 
 
 | Page | What | Code |
 |---|---|---|
-| Security | showConfirmModal: dynamic: `{ title: 'Unban IP', message: 'Unban ' + ip + '? If it is part of a network b...` | `frontend/app.js:1751` (unbanIP) |
-| Security | showConfirmModal: dynamic: `{ title: 'Unban all?', message: `Fail2ban lifts its ${bans}, and those addres...` | `frontend/app.js:1800` (unbanAllFail2ban) |
-| Security | showConfirmModal: dynamic: `{ title: 'Ban IP', message: `Add ${ipWithMask} to the Fail2ban denylist? It s...` | `frontend/app.js:1836` (banIP) |
-| Security | showConfirmModal: dynamic: `{ title: `Remove from the ${label}`, message: `Remove ${entry} from the Fail2...` | `frontend/security.js:840` (securityRemoveFromList) |
-| Security | showConfirmModal: dynamic: `{ title: 'Repair the entry', message: `Replace ${entry} with ${single} on the...` | `frontend/security.js:866` (securityRepairListEntry) |
+| Security | showConfirmModal: dynamic: `{ title: 'Unban IP', message: 'Unban ' + ip + '? If it is part of a network b...` | `frontend/app.js:1749` (unbanIP) |
+| Security | showConfirmModal: dynamic: `{ title: 'Unban all?', message: `Fail2ban lifts its ${bans}, and those addres...` | `frontend/app.js:1798` (unbanAllFail2ban) |
+| Security | showConfirmModal: dynamic: `{ title: 'Ban IP', message: `Add ${ipWithMask} to the Fail2ban denylist? It s...` | `frontend/app.js:1834` (banIP) |
+| Security | showConfirmModal: dynamic: `{ title: `Remove from the ${label}`, message: `Remove ${entry} from the Fail2...` | `frontend/security.js:844` (securityRemoveFromList) |
+| Security | showConfirmModal: dynamic: `{ title: 'Repair the entry', message: `Replace ${entry} with ${single} on the...` | `frontend/security.js:870` (securityRepairListEntry) |
 | Security | showConfirmModal: dynamic: `{ title: action === 'block' ? 'Disable SMTP' : 'Re-enable SMTP', message: `${...` | `frontend/smtp-abuse.js:177` (smtpAbuseAction) |
 | Security | showConfirmModal: dynamic: `{ title: 'Remove from the allowlist', message: `Remove ${email} from the allo...` | `frontend/smtp-abuse.js:246` (removeSmtpAbuseWhitelist) |
-| Outbound | showConfirmModal: dynamic: `{ title: 'Retry delivery', message: `Retry delivery of ${ids.length} message(...` | `frontend/app.js:3794` (queueBulkRetry) |
-| Outbound | showConfirmModal: dynamic: `{ title: 'Delete messages', message: `Permanently delete ${ids.length} messag...` | `frontend/app.js:3801` (queueBulkDelete) |
-| Outbound | showConfirmModal: dynamic: `{ title: 'Delete message', message: 'Delete this message from the queue? This...` | `frontend/app.js:3818` (queueDeleteItem) |
-| Outbound | showConfirmModal: dynamic: `{ title: 'Flush queue', message: 'Flush (retry delivery of) ALL messages in t...` | `frontend/app.js:3823` (queueFlushAll) |
-| Outbound | showConfirmModal: dynamic: `{ title: 'Delete all', message: 'Permanently delete ALL messages from the que...` | `frontend/app.js:3828` (queueDeleteAll) |
-| Outbound | showConfirmModal: dynamic: `{ title: 'Delete suppression', message: `Delete suppression for ${email}? Thi...` | `frontend/spam_filter.js:1088` (deleteSuppression) |
-| Quarantine | showConfirmModal: dynamic: `{ title: 'Delete message', message: 'Delete this quarantined message permanen...` | `frontend/app.js:4061` (quarantineDelete) |
-| Quarantine | showConfirmModal: dynamic: `{ title: 'Not spam', message: 'Release this message and train Rspamd that it ...` | `frontend/app.js:4066` (quarantineLearnHam) |
-| Quarantine | showConfirmModal: dynamic: `{ title: 'Mark as spam', message: 'Delete this message and train Rspamd that ...` | `frontend/app.js:4071` (quarantineLearnSpam) |
-| Quarantine | showConfirmModal: dynamic: `{ title: 'Release messages', message: `Release ${ids.length} quarantined mess...` | `frontend/app.js:4078` (quarantineBulkRelease) |
-| Quarantine | showConfirmModal: dynamic: `{ title: 'Delete messages', message: `Permanently delete ${ids.length} quaran...` | `frontend/app.js:4085` (quarantineBulkDelete) |
-| Quarantine | showConfirmModal: dynamic: `{ title: 'Not spam', message: `Release ${ids.length} message(s) and train Rsp...` | `frontend/app.js:4092` (quarantineBulkLearnHam) |
-| Quarantine | showConfirmModal: dynamic: `{ title: 'Mark as spam', message: `Delete ${ids.length} message(s) and train ...` | `frontend/app.js:4099` (quarantineBulkLearnSpam) |
-| Quarantine | showConfirmModal: dynamic: `{ title: 'Release all', message: `Release ALL ${allIds.length} quarantined me...` | `frontend/app.js:4106` (quarantineReleaseAll) |
-| Quarantine | showConfirmModal: dynamic: `{ title: 'Delete all', message: `Permanently delete ALL ${allIds.length} quar...` | `frontend/app.js:4113` (quarantineDeleteAll) |
-| Quarantine | showConfirmModal: dynamic: `{ title: 'Delete rule', message: `Delete rule "${ruleName}"? This cannot be u...` | `frontend/app.js:4593` (deleteQuarantineRule) |
-| Status | showConfirmModal: dynamic: `{ title: `Run ${job.name}`, message: `${job.name} runs once now, outside its ...` | `frontend/search.js:602` (gsRunJob) |
-| DMARC | showConfirmModal: dynamic: `{ title: 'Delete all reports', message: `Delete all reports for ${domain}?\\n...` | `frontend/dmarc.js:1255` (deleteDomainReports) |
-| DMARC | showConfirmModal: dynamic: `{ title: 'Delete report', message: `Delete this ${reportType.toUpperCase()} r...` | `frontend/dmarc.js:1387` (deleteReport) |
+| Outbound | showConfirmModal: dynamic: `{ title: 'Retry delivery', message: `Retry delivery of ${ids.length} message(...` | `frontend/app.js:3798` (queueBulkRetry) |
+| Outbound | showConfirmModal: dynamic: `{ title: 'Delete messages', message: `Permanently delete ${ids.length} messag...` | `frontend/app.js:3805` (queueBulkDelete) |
+| Outbound | showConfirmModal: dynamic: `{ title: 'Delete message', message: 'Delete this message from the queue? This...` | `frontend/app.js:3822` (queueDeleteItem) |
+| Outbound | showConfirmModal: dynamic: `{ title: 'Flush queue', message: 'Flush (retry delivery of) ALL messages in t...` | `frontend/app.js:3827` (queueFlushAll) |
+| Outbound | showConfirmModal: dynamic: `{ title: 'Delete all', message: 'Permanently delete ALL messages from the que...` | `frontend/app.js:3832` (queueDeleteAll) |
+| Outbound | showConfirmModal: dynamic: `{ title: 'Delete suppression', message: `Delete suppression for ${email}? Thi...` | `frontend/spam_filter.js:1094` (deleteSuppression) |
+| Quarantine | showConfirmModal: dynamic: `{ title: 'Delete message', message: 'Delete this quarantined message permanen...` | `frontend/app.js:4065` (quarantineDelete) |
+| Quarantine | showConfirmModal: dynamic: `{ title: 'Not spam', message: 'Release this message and train Rspamd that it ...` | `frontend/app.js:4070` (quarantineLearnHam) |
+| Quarantine | showConfirmModal: dynamic: `{ title: 'Mark as spam', message: 'Delete this message and train Rspamd that ...` | `frontend/app.js:4075` (quarantineLearnSpam) |
+| Quarantine | showConfirmModal: dynamic: `{ title: 'Release messages', message: `Release ${ids.length} quarantined mess...` | `frontend/app.js:4082` (quarantineBulkRelease) |
+| Quarantine | showConfirmModal: dynamic: `{ title: 'Delete messages', message: `Permanently delete ${ids.length} quaran...` | `frontend/app.js:4089` (quarantineBulkDelete) |
+| Quarantine | showConfirmModal: dynamic: `{ title: 'Not spam', message: `Release ${ids.length} message(s) and train Rsp...` | `frontend/app.js:4096` (quarantineBulkLearnHam) |
+| Quarantine | showConfirmModal: dynamic: `{ title: 'Mark as spam', message: `Delete ${ids.length} message(s) and train ...` | `frontend/app.js:4103` (quarantineBulkLearnSpam) |
+| Quarantine | showConfirmModal: dynamic: `{ title: 'Release all', message: `Release ALL ${allIds.length} quarantined me...` | `frontend/app.js:4110` (quarantineReleaseAll) |
+| Quarantine | showConfirmModal: dynamic: `{ title: 'Delete all', message: `Permanently delete ALL ${allIds.length} quar...` | `frontend/app.js:4117` (quarantineDeleteAll) |
+| Quarantine | showConfirmModal: dynamic: `{ title: 'Delete rule', message: `Delete rule "${ruleName}"? This cannot be u...` | `frontend/app.js:4597` (deleteQuarantineRule) |
+| Status | showConfirmModal: dynamic: `{ title: `Run ${job.name}`, message: `${job.name} runs once now, outside its ...` | `frontend/search.js:603` (gsRunJob) |
+| DMARC | showConfirmModal: dynamic: `{ title: 'Delete all reports', message: `Delete all reports for ${domain}?\\n...` | `frontend/dmarc.js:1306` (deleteDomainReports) |
+| DMARC | showConfirmModal: dynamic: `{ title: 'Delete report', message: `Delete this ${reportType.toUpperCase()} r...` | `frontend/dmarc.js:1438` (deleteReport) |
 | Mailbox stats | showConfirmModal: dynamic: `{ title: 'Reset rate limit counter', message: `Let ${user} send again straigh...` | `frontend/rate-limits.js:544` (resetRateLimitCounter) |
 | Mailbox stats | showConfirmModal: dynamic: `{ title: value === 0 ? 'Remove rate limits' : 'Apply rate limit', message: va...` | `frontend/rate-limits.js:850` (applyRateLimitBulk) |
 | Mailbox stats | showConfirmModal: dynamic: `{ title: 'Remove rate limit', message: `Remove the rate limit on ${name}? It ...` | `frontend/rate-limits.js:1023` (removeRateLimit) |
 | Settings | showConfirmModal: dynamic: `{ title: 'Delete destination', message: `Delete "${channel ? channel.name : '...` | `frontend/notifications.js:235` (deleteNotificationChannel) |
-| Settings | showFeatureDisableConfirmModal: dynamic: `confirmNewlyDisabled` | `frontend/settings.js:2472` (renderSettings) |
-| Settings | showConfirmModal: dynamic: `{ title: 'Migrate settings from ENV', message: 'Copy the current environment ...` | `frontend/settings.js:2598` (renderSettings) |
-| Shared | showConfirmModal: dynamic: `{ title: 'Discard your changes?', message: 'What you changed in this window i...` | `frontend/utils.js:1163` (uiEntityAttr) |
-| Shared | showConfirmModal: dynamic: `{ title: 'Leave without saving?', message: `You have ${changes}. Leaving drop...` | `frontend/utils.js:1281` (uiEntityAttr) |
+| Settings | showFeatureDisableConfirmModal: dynamic: `confirmNewlyDisabled` | `frontend/settings.js:2626` (renderSettings) |
+| Settings | showConfirmModal: dynamic: `{ title: 'Migrate settings from ENV', message: 'Copy the current environment ...` | `frontend/settings.js:2729` (renderSettings) |
+| Shared | showConfirmModal: dynamic: `{ title: 'Discard your changes?', message: 'What you changed in this window i...` | `frontend/utils.js:1161` (uiEntityAttr) |
+| Shared | showConfirmModal: dynamic: `{ title: 'Leave without saving?', message: `You have ${changes}. Leaving drop...` | `frontend/utils.js:1278` (uiEntityAttr) |
 | app.js (mixed) | showConfirmModal: dynamic: `{ title: 'Disconnect agent', message: `Disconnect "${agent ? agent.name : 'th...` | `frontend/agents.js:293` (disconnectAgent) |
 | app.js (mixed) | showConfirmModal: dynamic: `{ title: 'Disconnect all agents', message: `Disconnect ${uiCountLabel(count, ...` | `frontend/agents.js:312` (disconnectAllAgents) |
-| app.js (mixed) | showConfirmModal: dynamic: `{ title: 'Allow IP', message: `Add ${ipWithMask} to the Fail2ban allowlist? I...` | `frontend/app.js:1879` (allowIP) |
+| app.js (mixed) | showConfirmModal: dynamic: `{ title: 'Allow IP', message: `Add ${ipWithMask} to the Fail2ban allowlist? I...` | `frontend/app.js:1877` (allowIP) |
+| app.js (mixed) | showConfirmModal: dynamic: `{ title: allow ? 'Switch to an allowlist' : 'Switch to a denylist', message: ...` | `frontend/protection.js:150` (setProtectionCountryListType) |
 | app.js (mixed) | showConfirmModal: dynamic: `{ title: 'Your own access', message: warning.message, confirmText: warning.co...` | `frontend/users.js:406` (usersAskSelf) |
 | app.js (mixed) | showConfirmModal: dynamic: `{ title: 'Delete user', message: `${self ? self.message : message} This canno...` | `frontend/users.js:744` (deleteUser) |
 
@@ -777,7 +780,6 @@ PNG flags served locally from `frontend/assets/flags/<size>/<cc>.png` (sizes 16x
 |---|---|---|
 | Message details | getFlagUrl(place.country_code, '16x12') | `frontend/message-details.js:951` (renderOverviewTab) |
 | Message details | getFlagUrl(place.country_code, '16x12') | `frontend/message-details.js:951` (renderOverviewTab) |
-| Security | getFlagUrl(log.country_code, '16x12') | `frontend/app.js:1703` (renderNetfilterData) |
 | Security | getFlagUrl(code, '16x12') | `frontend/security.js:103` (securityFlag) |
 | Shared | getFlagUrl(rspamdData.country_code, size) | `frontend/app.js:6035` (renderGeoIPInfo) |
 | Shared | getFlagUrl(record.country_code, size) | `frontend/app.js:6074` (renderGeoIPForDMARC) |
@@ -791,7 +793,7 @@ Places that render Markdown (help pages, changelogs) through `renderMarkdown` (m
 | Page | What | Code |
 |---|---|---|
 | Status | renders `versionInfo.changelog` | `frontend/about.js:182` (wireVersionPanel) |
-| Settings | renders `versionInfo.changelog` | `frontend/settings.js:1999` (updateVersionInfoUI) |
+| Settings | renders `versionInfo.changelog` | `frontend/settings.js:2158` (updateVersionInfoUI) |
 | Modal: changelog-modal | renders `markdownContent` | `frontend/app.js:984` (showMarkdownModal) |
 | Modal: changelog-modal | renders `changelog` | `frontend/app.js:5988` (showChangelogModal) |
 
@@ -801,62 +803,64 @@ Buttons, tabs and fields whose behavior is attached with `addEventListener` inst
 
 | Page | What | Code |
 |---|---|---|
+| Shell | change on `px)')` | `frontend/app.js:618` (loadAppInfo) |
 | Shell | change on `px)')` | `frontend/app.js:619` (loadAppInfo) |
-| Shell | change on `px)')` | `frontend/app.js:620` (loadAppInfo) |
 | Shell | click on `document` | `frontend/router.js:658` |
-| Messages | click on `document` | `frontend/app.js:4919` |
-| Messages | input on `input` | `frontend/search.js:814` (initGlobalSearch) |
-| Messages | click on `panel` | `frontend/search.js:862` (initGlobalSearch) |
+| Messages | click on `document` | `frontend/app.js:4923` |
+| Messages | input on `input` | `frontend/search.js:815` (initGlobalSearch) |
+| Messages | click on `panel` | `frontend/search.js:863` (initGlobalSearch) |
 | Message details | click on `messageModal` | `frontend/message-details.js:1258` |
-| DMARC | click on `modal` | `frontend/dmarc.js:1124` (showDmarcSyncHistory) |
-| Settings | click on `cancelBtn` | `frontend/settings.js:201` (showBasicAuthVerifyModal) |
-| Settings | click on `confirmBtn` | `frontend/settings.js:202` (showBasicAuthVerifyModal) |
-| Settings | click on `cancelBtn` | `frontend/settings.js:240` (showFeatureDisableConfirmModal) |
-| Settings | click on `confirmBtn` | `frontend/settings.js:241` (showFeatureDisableConfirmModal) |
-| Settings | click on `overlay` | `frontend/settings.js:247` (showFeatureDisableConfirmModal) |
-| Settings | input on `el` | `frontend/settings.js:1872` (settingsCheckFields) |
-| Settings | click on `btn` | `frontend/settings.js:2285` (renderSettings) |
-| Settings | change on `tabSelect` | `frontend/settings.js:2304` (renderSettings) |
-| Settings | click on `btn` | `frontend/settings.js:2310` (renderSettings) |
-| Settings | change on `cb` | `frontend/settings.js:2337` (renderSettings) |
-| Settings | input on `form` | `frontend/settings.js:2383` (renderSettings) |
-| Settings | change on `form` | `frontend/settings.js:2384` (renderSettings) |
-| Settings | input on `form` | `frontend/settings.js:2387` (renderSettings) |
-| Settings | change on `form` | `frontend/settings.js:2392` (renderSettings) |
-| Settings | input on `form` | `frontend/settings.js:2393` (renderSettings) |
-| Settings | change on `form` | `frontend/settings.js:2395` (renderSettings) |
-| Settings | input on `form` | `frontend/settings.js:2396` (renderSettings) |
-| Settings | change on `form` | `frontend/settings.js:2403` (renderSettings) |
-| Settings | input on `form` | `frontend/settings.js:2410` (renderSettings) |
-| Settings | click on `btn` | `frontend/settings.js:2411` (renderSettings) |
-| Settings | click on `closeBtn` | `frontend/settings.js:2670` (showGeoIPSetupModal) |
-| Settings | click on `foot.querySelector('[data-folders-close]')` | `frontend/settings.js:3201` (settingsChooseFolders) |
-| Settings | click on `foot.querySelector('[data-folders-close]')` | `frontend/settings.js:3205` (settingsChooseFolders) |
-| Settings | click on `foot.querySelector('[data-folders-close]')` | `frontend/settings.js:3332` (settingsFolderPicker) |
-| Settings | change on `tree` | `frontend/settings.js:3349` (settingsFolderPicker) |
-| Settings | click on `apply` | `frontend/settings.js:3375` (settingsFolderPicker) |
-| Shared | click on `document` | `frontend/utils.js:501` (uiInitHelp) |
-| Shared | click on `document` | `frontend/utils.js:905` (uiEntityAttr) |
-| Shared | click on `button` | `frontend/utils.js:951` (uiEntityAttr) |
-| Shared | click on `dialog.querySelector('[data-dialog-x]')` | `frontend/utils.js:1045` (uiEntityAttr) |
-| Shared | click on `backdrop` | `frontend/utils.js:1046` (uiEntityAttr) |
-| Shared | click on `overlay` | `frontend/utils.js:1109` (uiEntityAttr) |
-| Shared | click on `cancelBtn` | `frontend/utils.js:1110` (uiEntityAttr) |
-| Shared | click on `okBtn` | `frontend/utils.js:1111` (uiEntityAttr) |
-| Shared | click on `overlay` | `frontend/utils.js:1137` (uiEntityAttr) |
-| Shared | click on `overlay.querySelector('[data-cancel]')` | `frontend/utils.js:1138` (uiEntityAttr) |
-| Shared | click on `btn` | `frontend/utils.js:1139` (uiEntityAttr) |
-| Shared | input on `field` | `frontend/utils.js:1197` (uiEntityAttr) |
-| Shared | click on `document` | `frontend/utils.js:1671` (uiEntityAttr) |
-| Shared | click on `document` | `frontend/utils.js:1860` (uiEntityAttr) |
-| Shared | click on `copy` | `frontend/utils.js:1878` (uiEntityAttr) |
-| Shared | click on `document` | `frontend/utils.js:2152` (uiEntityAttr) |
-| Shared | click on `box` | `frontend/utils.js:2396` (uiEntityAttr) |
-| Shared | click on `document` | `frontend/utils.js:2970` (uiEntityAttr) |
-| Shared | input on `document` | `frontend/utils.js:2992` (uiEntityAttr) |
+| DMARC | click on `modal` | `frontend/dmarc.js:1175` (showDmarcSyncHistory) |
+| Settings | click on `cancelBtn` | `frontend/settings.js:202` (showBasicAuthVerifyModal) |
+| Settings | click on `confirmBtn` | `frontend/settings.js:203` (showBasicAuthVerifyModal) |
+| Settings | click on `document.getElementById('oauth2-verify-cancel')` | `frontend/settings.js:339` (showOAuth2VerifyModal) |
+| Settings | click on `confirmBtn` | `frontend/settings.js:340` (showOAuth2VerifyModal) |
+| Settings | click on `cancelBtn` | `frontend/settings.js:372` (showFeatureDisableConfirmModal) |
+| Settings | click on `confirmBtn` | `frontend/settings.js:373` (showFeatureDisableConfirmModal) |
+| Settings | click on `overlay` | `frontend/settings.js:379` (showFeatureDisableConfirmModal) |
+| Settings | input on `el` | `frontend/settings.js:2031` (settingsCheckFields) |
+| Settings | click on `btn` | `frontend/settings.js:2444` (renderSettings) |
+| Settings | change on `tabSelect` | `frontend/settings.js:2463` (renderSettings) |
+| Settings | click on `btn` | `frontend/settings.js:2469` (renderSettings) |
+| Settings | change on `cb` | `frontend/settings.js:2496` (renderSettings) |
+| Settings | input on `form` | `frontend/settings.js:2542` (renderSettings) |
+| Settings | change on `form` | `frontend/settings.js:2543` (renderSettings) |
+| Settings | input on `form` | `frontend/settings.js:2546` (renderSettings) |
+| Settings | change on `form` | `frontend/settings.js:2551` (renderSettings) |
+| Settings | input on `form` | `frontend/settings.js:2552` (renderSettings) |
+| Settings | change on `form` | `frontend/settings.js:2554` (renderSettings) |
+| Settings | input on `form` | `frontend/settings.js:2555` (renderSettings) |
+| Settings | change on `form` | `frontend/settings.js:2562` (renderSettings) |
+| Settings | input on `form` | `frontend/settings.js:2569` (renderSettings) |
+| Settings | click on `btn` | `frontend/settings.js:2570` (renderSettings) |
+| Settings | click on `closeBtn` | `frontend/settings.js:2801` (showGeoIPSetupModal) |
+| Settings | click on `foot.querySelector('[data-folders-close]')` | `frontend/settings.js:3332` (settingsChooseFolders) |
+| Settings | click on `foot.querySelector('[data-folders-close]')` | `frontend/settings.js:3336` (settingsChooseFolders) |
+| Settings | click on `foot.querySelector('[data-folders-close]')` | `frontend/settings.js:3463` (settingsFolderPicker) |
+| Settings | change on `tree` | `frontend/settings.js:3480` (settingsFolderPicker) |
+| Settings | click on `apply` | `frontend/settings.js:3506` (settingsFolderPicker) |
+| Shared | click on `document` | `frontend/utils.js:500` (uiInitHelp) |
+| Shared | click on `document` | `frontend/utils.js:903` (uiEntityAttr) |
+| Shared | click on `button` | `frontend/utils.js:949` (uiEntityAttr) |
+| Shared | click on `dialog.querySelector('[data-dialog-x]')` | `frontend/utils.js:1043` (uiEntityAttr) |
+| Shared | click on `backdrop` | `frontend/utils.js:1044` (uiEntityAttr) |
+| Shared | click on `overlay` | `frontend/utils.js:1107` (uiEntityAttr) |
+| Shared | click on `cancelBtn` | `frontend/utils.js:1108` (uiEntityAttr) |
+| Shared | click on `okBtn` | `frontend/utils.js:1109` (uiEntityAttr) |
+| Shared | click on `overlay` | `frontend/utils.js:1135` (uiEntityAttr) |
+| Shared | click on `overlay.querySelector('[data-cancel]')` | `frontend/utils.js:1136` (uiEntityAttr) |
+| Shared | click on `btn` | `frontend/utils.js:1137` (uiEntityAttr) |
+| Shared | input on `field` | `frontend/utils.js:1195` (uiEntityAttr) |
+| Shared | click on `document` | `frontend/utils.js:1668` (uiEntityAttr) |
+| Shared | click on `document` | `frontend/utils.js:1856` (uiEntityAttr) |
+| Shared | click on `copy` | `frontend/utils.js:1874` (uiEntityAttr) |
+| Shared | click on `document` | `frontend/utils.js:2143` (uiEntityAttr) |
+| Shared | click on `box` | `frontend/utils.js:2387` (uiEntityAttr) |
+| Shared | click on `document` | `frontend/utils.js:2957` (uiEntityAttr) |
+| Shared | input on `document` | `frontend/utils.js:2979` (uiEntityAttr) |
 | app.js (mixed) | change on `modal.querySelector('.ui-consent-areas')` | `frontend/agents.js:233` (editAgentAccess) |
-| app.js (mixed) | change on `px)')` | `frontend/app.js:2665` (startAttention) |
-| app.js (mixed) | click on `el` | `frontend/app.js:2693` (attnWindowOpen) |
+| app.js (mixed) | change on `px)')` | `frontend/app.js:2669` (startAttention) |
+| app.js (mixed) | click on `el` | `frontend/app.js:2697` (attnWindowOpen) |
 | app.js (mixed) | click on `changelogModal` | `frontend/app.js:6156` |
 | app.js (mixed) | click on `changelogContent` | `frontend/app.js:6164` |
 | app.js (mixed) | click on `el` | `frontend/app.js:6379` (showNavFlyout) |
@@ -867,7 +871,7 @@ Buttons, tabs and fields whose behavior is attached with `addEventListener` inst
 | app.js (mixed) | click on `consentEl('consent-deny')` | `frontend/authorize.js:252` (consentLoad) |
 | app.js (mixed) | click on `consentEl('consent-view-all')` | `frontend/authorize.js:253` (consentLoad) |
 | app.js (mixed) | click on `consentEl('consent-clear')` | `frontend/authorize.js:254` (consentLoad) |
-| app.js (mixed) | click on `card` | `frontend/entity-card.js:933` |
+| app.js (mixed) | click on `card` | `frontend/entity-card.js:1071` |
 | app.js (mixed) | click on `stay` | `frontend/session-guard.js:330` (sessionGuardAsk) |
 | app.js (mixed) | click on `signOut` | `frontend/session-guard.js:331` (sessionGuardAsk) |
 | app.js (mixed) | click on `user-edit-pw-generate')` | `frontend/users.js:258` (usersWirePassword) |
@@ -924,7 +928,7 @@ In-app help buttons; the topic is the Markdown file name under documentation/Hel
 | Dashboard | topic "Dashboard" | `frontend/index.html:565` |
 | Messages | topic "Messages" | `frontend/index.html:630` |
 | Security | topic "Security" | `frontend/index.html:752` |
-| Security | topic "Abuse_Protection" | `frontend/security.js:1242` (securityCardHtml) |
+| Security | topic "Abuse_Protection" | `frontend/security.js:1257` (securityCardHtml) |
 | Outbound | topic "Outbound" | `frontend/index.html:827` |
 | Quarantine | topic "Quarantine" | `frontend/index.html:918` |
 | Rspamd | topic "Rspamd" | `frontend/index.html:985` |
@@ -952,35 +956,34 @@ Text shown when a list or panel has nothing to show.
 | Message details | "No Postfix delivery logs available" | `frontend/message-details.js:984` (renderPostfixTab) |
 | Message details | "No Postfix delivery logs available" | `frontend/message-details.js:991` (renderPostfixTab) |
 | Message details | "No spam analysis data available" | `frontend/message-details.js:1127` (renderSpamTab) |
-| Security | "No trap names yet" | `frontend/security.js:1186` (securityCardBody) |
-| Security | "No countries yet" | `frontend/security.js:1198` (securityCardBody) |
+| Security | "No trap names yet" | `frontend/security.js:1193` (securityCardBody) |
 | Security | "No matching entries" | `frontend/smtp-abuse.js:156` (renderSmtpAbusePanel) |
-| Quarantine | "No actions recorded yet" | `frontend/app.js:4716` (loadQuarantineRuleHistory) |
+| Quarantine | "No actions recorded yet" | `frontend/app.js:4720` (loadQuarantineRuleHistory) |
 | Status | "No changelog available" | `frontend/about.js:168` (wireVersionPanel) |
-| Status | "No container information available" | `frontend/app.js:5315` (loadStatusContainers) |
-| Status | "No changelog available" | `frontend/app.js:5348` (loadStatusSystem) |
+| Status | "No container information available" | `frontend/app.js:5319` (loadStatusContainers) |
+| Status | "No changelog available" | `frontend/app.js:5352` (loadStatusSystem) |
 | Domains | "No domains with DNS issues found" | `frontend/domains.js:194` (filterDomains) |
 | Domains | "No domains found matching" | `frontend/domains.js:195` (filterDomains) |
-| DMARC | "No mail in the last 30 days', dmarcTag('mut', 'No data" | `frontend/dmarc.js:557` (dmarcRecordsCard) |
-| DMARC | "No signed mail in the reports" | `frontend/dmarc.js:561` (dmarcRecordsCard) |
-| DMARC | "No mail in the last 30 days, so the reports cannot tell yet" | `frontend/dmarc.js:700` (dmarcPolicyPlan) |
-| DMARC | "No signed mail in the reports" | `frontend/dmarc.js:760` (dmarcDmarcRecord) |
-| DMARC | "No fetches yet" | `frontend/dmarc.js:1132` (showDmarcSyncHistory) |
-| DMARC | "No reports found" | `frontend/dmarc.js:1349` (renderReportsManagementTable) |
+| DMARC | "No mail in the last 30 days', dmarcTag('mut', 'No data" | `frontend/dmarc.js:612` (dmarcRecordsCard) |
+| DMARC | "No signed mail in the reports" | `frontend/dmarc.js:616` (dmarcRecordsCard) |
+| DMARC | "No mail in the last 30 days, so the reports cannot tell yet" | `frontend/dmarc.js:752` (dmarcPolicyPlan) |
+| DMARC | "No signed mail in the reports" | `frontend/dmarc.js:812` (dmarcDmarcRecord) |
+| DMARC | "No fetches yet" | `frontend/dmarc.js:1183` (showDmarcSyncHistory) |
+| DMARC | "No reports found" | `frontend/dmarc.js:1400` (renderReportsManagementTable) |
 | Logs | "No log services available" | `frontend/logs-viewer.js:72` (loadLogViewer) |
 | Logs | "No log entries found" | `frontend/logs-viewer.js:428` (renderLogEntries) |
 | Settings | "No destinations added yet" | `frontend/notifications.js:85` (renderNotificationChannels) |
 | Settings | "No logs available" | `frontend/notifications.js:258` (testNotificationChannel) |
 | Settings | "No logs available" | `frontend/notifications.js:276` (testNotificationChannelDraft) |
-| Settings | "No passing DKIM signature found" | `frontend/settings.js:817` |
-| Settings | "No acceptable DKIM signature found" | `frontend/settings.js:818` |
-| Settings | "No valid author-matched DKIM signature found" | `frontend/settings.js:818` |
-| Settings | "No logs available" | `frontend/settings.js:3064` (testSmtpConnection) |
-| Settings | "No logs available" | `frontend/settings.js:3089` (testImapConnection) |
+| Settings | "No passing DKIM signature found" | `frontend/settings.js:951` |
+| Settings | "No acceptable DKIM signature found" | `frontend/settings.js:952` |
+| Settings | "No valid author-matched DKIM signature found" | `frontend/settings.js:952` |
+| Settings | "No logs available" | `frontend/settings.js:3195` (testSmtpConnection) |
+| Settings | "No logs available" | `frontend/settings.js:3220` (testImapConnection) |
 | app.js (mixed) | "No agents connected yet" | `frontend/agents.js:146` (renderAgentsPanel) |
 | app.js (mixed) | "No activity yet" | `frontend/agents.js:191` (loadAgentActivity) |
 | app.js (mixed) | "No changelog available" | `frontend/app.js:973` (showAppUpdateModal) |
-| app.js (mixed) | "No changelog available" | `frontend/app.js:2591` (attentionCheckItems) |
+| app.js (mixed) | "No changelog available" | `frontend/app.js:2594` (attentionCheckItems) |
 | app.js (mixed) | "No users yet" | `frontend/users.js:497` (usersPanelHtml) |
 | Devices | "No ActiveSync devices yet" | `frontend/devices.js:95` (renderDevicesList) |
 | Modal: changelog-modal | "No changelog available" | `frontend/app.js:5990` (showChangelogModal) |
@@ -993,32 +996,33 @@ Functions that render a spinner or "Loading..." while data is fetched.
 | Page | What | Code |
 |---|---|---|
 | Shell | 1 loading indicator(s) | `frontend/entity-card.js:37` (openEntityCard) |
-| Dashboard | 1 loading indicator(s) | `frontend/app.js:2879` (loadMailFlowChart) |
-| Messages | 1 loading indicator(s) | `frontend/app.js:5038` (loadMessages) |
+| Dashboard | 1 loading indicator(s) | `frontend/app.js:2883` (loadMailFlowChart) |
+| Messages | 1 loading indicator(s) | `frontend/app.js:5042` (loadMessages) |
 | Message details | 1 loading indicator(s) | `frontend/message-details.js:97` (viewMessageDetails) |
-| Security | 1 loading indicator(s) | `frontend/app.js:3487` (loadNetfilterLogs) |
+| Security | 1 loading indicator(s) | `frontend/app.js:3491` (loadNetfilterLogs) |
 | Security | 1 loading indicator(s) | `frontend/security.js:423` (securityDetail) |
 | Security | 1 loading indicator(s) | `frontend/security.js:571` (securityNetworkPanel) |
 | Security | 1 loading indicator(s) | `frontend/security.js:583` (securityHistoryRows) |
 | Security | 1 loading indicator(s) | `frontend/security.js:635` (renderSecurityOverview) |
-| Security | 1 loading indicator(s) | `frontend/security.js:723` (securityCountryPanel) |
-| Security | 1 loading indicator(s) | `frontend/security.js:739` (renderSecurityCountries) |
-| Security | 1 loading indicator(s) | `frontend/security.js:767` (renderSecurityLists) |
-| Security | 2 loading indicator(s) | `frontend/security.js:1230` (securityCardHtml) |
+| Security | 1 loading indicator(s) | `frontend/security.js:727` (securityCountryPanel) |
+| Security | 1 loading indicator(s) | `frontend/security.js:743` (renderSecurityCountries) |
+| Security | 1 loading indicator(s) | `frontend/security.js:771` (renderSecurityLists) |
+| Security | 2 loading indicator(s) | `frontend/security.js:1245` (securityCardHtml) |
 | Security | 1 loading indicator(s) | `frontend/smtp-abuse.js:56` (renderSmtpAbusePanel) |
-| Outbound | 1 loading indicator(s) | `frontend/app.js:3583` (loadQueue) |
-| Quarantine | 1 loading indicator(s) | `frontend/app.js:3916` (loadQuarantine) |
-| Quarantine | 1 loading indicator(s) | `frontend/app.js:4708` (loadQuarantineRuleHistory) |
+| Outbound | 1 loading indicator(s) | `frontend/app.js:3587` (loadQueue) |
+| Quarantine | 1 loading indicator(s) | `frontend/app.js:3920` (loadQuarantine) |
+| Quarantine | 1 loading indicator(s) | `frontend/app.js:4712` (loadQuarantineRuleHistory) |
 | Status | 3 loading indicator(s) | `frontend/about.js:200` (wireVersionPanel) |
-| Status | 1 loading indicator(s) | `frontend/app.js:5185` (renderStatusAttention) |
-| Status | 2 loading indicator(s) | `frontend/app.js:5457` (checkBlacklists) |
+| Status | 1 loading indicator(s) | `frontend/app.js:5189` (renderStatusAttention) |
+| Status | 2 loading indicator(s) | `frontend/app.js:5461` (checkBlacklists) |
 | Status | 1 loading indicator(s) | `frontend/app.js:5927` (triggerBackgroundJob) |
-| DMARC | 1 loading indicator(s) | `frontend/dmarc.js:648` (openDmarcRecord) |
-| Logs | 1 loading indicator(s) | `frontend/logs-viewer.js:1027` (loadDateRangeLogs) |
-| Settings | 2 loading indicator(s) | `frontend/settings.js:2630` (showGeoIPSetupModal) |
-| Settings | 1 loading indicator(s) | `frontend/settings.js:2792` (validateMaxMindLicense) |
-| Settings | 1 loading indicator(s) | `frontend/settings.js:2874` (repairGeoIPDatabase) |
+| DMARC | 1 loading indicator(s) | `frontend/dmarc.js:702` (openDmarcRecord) |
+| Logs | 1 loading indicator(s) | `frontend/logs-viewer.js:1031` (loadDateRangeLogs) |
+| Settings | 2 loading indicator(s) | `frontend/settings.js:2761` (showGeoIPSetupModal) |
+| Settings | 1 loading indicator(s) | `frontend/settings.js:2923` (validateMaxMindLicense) |
+| Settings | 1 loading indicator(s) | `frontend/settings.js:3005` (repairGeoIPDatabase) |
 | Shared | 1 loading indicator(s) | `frontend/utils.js:274` (uiRetrying) |
+| app.js (mixed) | 1 loading indicator(s) | `frontend/entity-card.js:1041` (entityDmarc) |
 | Modal: alert-activity-modal | 1 loading indicator(s) | `frontend/alert-activity.js:20` (openAlertActivity) |
 
 ### Persisted preferences
@@ -1035,6 +1039,7 @@ Settings the browser remembers between visits.
 | app.js (mixed) | localStorage getItem "theme" | `frontend/api-docs.html:12` |
 | app.js (mixed) | localStorage setItem "navCollapsed" | `frontend/app.js:6437` (toggleNavCollapsed) |
 | app.js (mixed) | localStorage getItem "theme" | `frontend/authorize.html:15` |
+| app.js (mixed) | localStorage getItem "theme" | `frontend/updating.html:11` |
 
 ### Auto refresh and timers
 
@@ -1042,12 +1047,12 @@ Background refreshes and polling.
 
 | Page | What | Code |
 |---|---|---|
-| Status | every 1000 ms | `frontend/app.js:5489` (checkBlacklists) |
-| Shared | every 30000 ms | `frontend/utils.js:564` (uiAgo) |
+| Status | every 1000 ms | `frontend/app.js:5493` (checkBlacklists) |
+| Shared | every 30000 ms | `frontend/utils.js:562` (uiAgo) |
 | app.js (mixed) | every PAGE_REFRESH_TICK ms | `frontend/app.js:817` (startNavCounters) |
 | app.js (mixed) | every PAGE_REFRESH_TICK ms | `frontend/app.js:1133` (startPageRefresh) |
-| app.js (mixed) | every ATTENTION_ALERTS_EVERY ms | `frontend/app.js:2663` (startAttention) |
-| app.js (mixed) | every ENTITY_RBL_POLL.every ms | `frontend/entity-card.js:486` (entityCardCheckRbl) |
+| app.js (mixed) | every ATTENTION_ALERTS_EVERY ms | `frontend/app.js:2667` (startAttention) |
+| app.js (mixed) | every ENTITY_RBL_POLL.every ms | `frontend/entity-card.js:566` (entityCardCheckRbl) |
 | app.js (mixed) | every 1000 ms | `frontend/session-guard.js:348` (sessionGuardAsk) |
 | app.js (mixed) | every SESSION_GUARD_TICK ms | `frontend/session-guard.js:429` (sessionGuardInit) |
 | Modal: container-logs-modal | every 2000 ms | `frontend/app.js:6306` (loadContainerLogs) |
@@ -1069,19 +1074,19 @@ Key handlers; the keys are read from the handler body.
 |---|---|---|
 | Shell | keydown | `frontend/router.js:274` |
 | Shell | keydown | `frontend/router.js:293` |
-| Messages | keydown | `frontend/search.js:815` (initGlobalSearch) |
-| Messages | keydown | `frontend/search.js:891` (initGlobalSearch) |
+| Messages | keydown | `frontend/search.js:816` (initGlobalSearch) |
+| Messages | keydown | `frontend/search.js:892` (initGlobalSearch) |
 | Message details | keydown | `frontend/message-details.js:1265` |
-| Settings | keydown: Enter | `frontend/settings.js:204` (showBasicAuthVerifyModal) |
-| Settings | keydown: Enter | `frontend/settings.js:243` (showFeatureDisableConfirmModal) |
-| Shared | keydown | `frontend/utils.js:508` (uiInitHelp) |
-| Shared | keydown | `frontend/utils.js:1053` (uiEntityAttr) |
-| Shared | keyup | `frontend/utils.js:1054` (uiEntityAttr) |
-| Shared | keydown | `frontend/utils.js:1092` (uiEntityAttr) |
-| Shared | keyup | `frontend/utils.js:1093` (uiEntityAttr) |
-| Shared | keydown | `frontend/utils.js:1679` (uiEntityAttr) |
-| Shared | keydown | `frontend/utils.js:2635` (uiEntityAttr) |
-| Shared | keydown: ArrowDown, ArrowUp, Escape | `frontend/utils.js:3000` (uiEntityAttr) |
+| Settings | keydown: Enter | `frontend/settings.js:205` (showBasicAuthVerifyModal) |
+| Settings | keydown: Enter | `frontend/settings.js:375` (showFeatureDisableConfirmModal) |
+| Shared | keydown | `frontend/utils.js:507` (uiInitHelp) |
+| Shared | keydown | `frontend/utils.js:1051` (uiEntityAttr) |
+| Shared | keyup | `frontend/utils.js:1052` (uiEntityAttr) |
+| Shared | keydown | `frontend/utils.js:1090` (uiEntityAttr) |
+| Shared | keyup | `frontend/utils.js:1091` (uiEntityAttr) |
+| Shared | keydown | `frontend/utils.js:1676` (uiEntityAttr) |
+| Shared | keydown | `frontend/utils.js:2623` (uiEntityAttr) |
+| Shared | keydown: ArrowDown, ArrowUp, Escape | `frontend/utils.js:2987` (uiEntityAttr) |
 | app.js (mixed) | keydown: ArrowDown, ArrowUp, Escape | `frontend/app.js:6356` (showNavFlyout) |
 | app.js (mixed) | keydown | `frontend/app.js:6403` (initNavFlyouts) |
 | app.js (mixed) | keydown | `frontend/authorize.js:116` (consentRenderPeriods) |

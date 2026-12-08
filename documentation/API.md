@@ -2639,7 +2639,7 @@ Every rule has `enabled` (default false) and `notify` (default true). Ban rules 
 | `unknown_accounts` | `threshold: 5`, `window_minutes: 60`, `ban_hours: 168` | Threshold 2 through 100; window 5 through 1440 minutes. |
 | `repeat_offender` | `threshold: 3`, `window_days: 30`, `ban_hours: 0` | Threshold 2 through 50; window 1 through 365 days. |
 | `subnet` | `threshold: 5`, `window_hours: 24`, `ban_hours: 24` | Threshold 2 through 256 addresses; window 1 through 168 hours. |
-| `country` | `countries: []`, `ban_hours: 168` | Two-letter country codes; country matching needs GeoIP. |
+| `country` | `list_type: "deny"`, `countries: []`, `ban_hours: 168` | `list_type` is `deny` (catch failed logins from the listed countries) or `allow` (catch them from every other known country). A request that changes `list_type` must also send `countries`. Two-letter country codes; an empty list catches nothing; country matching needs GeoIP. |
 | `breach` | `failures: 3`, `window_minutes: 60`, `new_country: true` | Failures 1 through 50; window 5 through 1440 minutes. Alerts only; has no ban mode. |
 
 ### GET /api/protection/hits
