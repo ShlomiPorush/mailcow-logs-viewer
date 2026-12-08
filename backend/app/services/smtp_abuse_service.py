@@ -5,7 +5,7 @@ from typing import Dict, List, Optional
 
 from sqlalchemy import func
 
-from .. import i18n
+from .. import i18n, stored_texts
 from ..config import settings
 from ..correlation import authenticated_submissions, submitting_mailbox
 from ..database import get_db_context
@@ -240,13 +240,16 @@ async def _notify_user_blocked(email: str, count: int, revoked: int = 0) -> None
     await asyncio.to_thread(send_notification_email, email, subject, text, html)
 
 
+_REFUSED = {"disable SMTP": "mailcow.smtp_off_refused", "re-enable SMTP": "mailcow.smtp_on_refused"}
+
+
 def _ensure_mailcow_success(email: str, response, action: str) -> None:
     if mailcow_handled_items(response, [email]):
         return
     refusal = next((item.get("msg") for item in mailcow_reply(response)
                     if item.get("type") != "success" and item.get("msg")), None)
     if refusal:
-        raise MailcowShownError(f"mailcow did not {action} for {email}: {refusal}")
+        raise MailcowShownError(stored_texts.text(_REFUSED[action], email, refusal))
     raise MailcowWriteUnknownError(f"{action} for {email}: {response}")
 
 

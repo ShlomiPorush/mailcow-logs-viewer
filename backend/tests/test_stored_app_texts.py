@@ -363,3 +363,82 @@ def test_an_unreadable_destination_keeps_its_fixed_text(german, monkeypatch):
     with i18n.speaking('de'):
         assert stored_texts.render(error) == (
             'DE:HTTP 502: DE:Could not send the notification. Check the destination URL and credentials.')
+
+
+EXTRA_GERMAN['The last run failed.'] = 'DE:The last run failed.'
+EXTRA_GERMAN['Rspamd password'] = 'DE:Rspamd password'
+
+
+def _credentials_message(monkeypatch, results):
+    from app import scheduler
+    from app.services.job_status import job_status
+
+    checks = {name: {'configured': lambda: True} for name in results}
+
+    async def validate(name):
+        if isinstance(results[name], Exception):
+            raise results[name]
+        return results[name]
+
+    monkeypatch.setattr(settings_router, '_CREDENTIAL_CHECKS', checks)
+    monkeypatch.setattr(settings_router, '_validate_credential', validate)
+    monkeypatch.setitem(job_status, 'check_credentials', dict(job_status['check_credentials']))
+    asyncio.run(scheduler.check_credentials_job())
+    return job_status['check_credentials']['error']
+
+
+def test_the_credential_check_says_the_same_in_english(german, monkeypatch):
+    one = _credentials_message(monkeypatch, {'rspamd_password': {'configured': True, 'valid': False,
+                                                                 'error': 'connection'}})
+    assert stored_texts.english(one) == 'The Rspamd password could not be reached. See Settings > Mailcow.'
+    both = _credentials_message(monkeypatch, {
+        'mailcow_rw_key': RuntimeError('boom'),
+        'rspamd_password': {'configured': True, 'valid': False, 'error': 'odd'}})
+    assert stored_texts.english(both) == ('The Read-Write API key could not be checked; the Rspamd password was not '
+                                          'accepted. See Settings > Mailcow.')
+    with i18n.speaking('de'):
+        assert stored_texts.render(one) == (
+            'DE:{0}. See Settings > Mailcow.'.format('DE:The {0} could not be reached'.format('DE:Rspamd password')))
+
+
+def test_job_errors_are_shown_in_the_reader_language(open_app, monkeypatch):
+    from app import scheduler
+
+    for job, error in (('dns_check', text('jobs.alias_domains_unread', text('mailcow.unreachable'))),
+                       ('update_geoip', text('geoip.download_failed_both'))):
+        monkeypatch.setitem(scheduler.job_status, job, {'status': 'failed', 'last_run': None, 'error': error})
+    jobs = open_app.get('/api/settings/info').json()['background_jobs']
+    assert jobs['dns_check']['error'] == (
+        'Alias domains could not be read: mailcow cannot be reached. It is tried again within 30 seconds.')
+    jobs = open_app.get('/api/settings/info', headers=GERMAN_HEADER).json()['background_jobs']
+    assert jobs['dns_check']['error'] == (
+        'DE:Alias domains could not be read: DE:mailcow cannot be reached. It is tried again within 30 seconds.')
+    geoip = open_app.get('/api/settings/geoip/status', headers=GERMAN_HEADER).json()
+    assert geoip['job_error'] == 'DE:' + stored_texts.english(text('geoip.download_failed_both'))
+    monkeypatch.setitem(scheduler.job_status, 'dns_check', {'status': 'failed', 'last_run': None, 'error': 'raw'})
+    assert open_app.get('/api/settings/info', headers=GERMAN_HEADER).json()['background_jobs']['dns_check'][
+        'error'] == 'raw'
+
+
+def test_a_reader_without_settings_sees_only_that_the_run_failed(german, monkeypatch):
+    from app import user_access
+
+    monkeypatch.setattr(user_access, 'caller_may', lambda request, area, level: False)
+    with i18n.speaking('de'):
+        assert user_access.job_error(None, text('jobs.no_domains')) == 'DE:The last run failed.'
+        assert user_access.job_error(None, None) is None
+    assert user_access.job_error(None, text('jobs.no_domains')) == 'The last run failed.'
+
+
+def test_an_app_error_keeps_its_text_through_the_exits(german):
+    from app.mailcow_api import MailcowAPIError, MailcowRwKeyError, MailcowUnreachableError
+    from app.utils import internal_error
+
+    error = MailcowUnreachableError()
+    assert str(error) == 'mailcow cannot be reached. It is tried again within 30 seconds.'
+    assert error.transient is True and isinstance(error, MailcowAPIError)
+    assert MailcowRwKeyError('rejected').transient is False
+    with i18n.speaking('de'):
+        assert internal_error(error).detail == 'DE:mailcow cannot be reached. It is tried again within 30 seconds.'
+        assert stored_texts.render(stored_texts.error_text(error)) == (
+            'DE:mailcow cannot be reached. It is tried again within 30 seconds.')

@@ -1376,7 +1376,7 @@ def get_geoip_detailed_status():
         "db_valid": get_geoip_db_valid(),
         "databases": geoip_status,
         "job_status": geoip_job.get('status', 'idle'),
-        "job_error": geoip_job.get('error'),
+        "job_error": stored_texts.render(geoip_job.get('error')),
         "job_last_run": _precise_utc(geoip_job.get('last_run')),
     }
 

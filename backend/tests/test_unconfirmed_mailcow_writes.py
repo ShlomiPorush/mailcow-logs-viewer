@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import HTTPException
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.config import settings
 from app.mailcow_api import MailcowShownError, MailcowWriteUnknownError
 from app.services import smtp_abuse_service
@@ -135,7 +135,7 @@ def test_the_smtp_abuse_job_fails_when_a_mailbox_could_not_be_blocked(monkeypatc
             raise MailcowShownError('mailcow did not disable SMTP for a@example.com: access_denied')
     monkeypatch.setattr(smtp_abuse_service, 'block_mailbox', block)
     assert asyncio.run(scheduler.smtp_abuse_job()) == scheduler.JOB_STATUS_SET
-    assert job_status['smtp_abuse']['status'] == 'failed' and 'a@example.com' in job_status['smtp_abuse']['error']
+    assert job_status['smtp_abuse']['status'] == 'failed' and 'a@example.com' in stored_texts.english(job_status['smtp_abuse']['error'])
     assert 'b@example.com' not in job_status['smtp_abuse']['error']
 
 

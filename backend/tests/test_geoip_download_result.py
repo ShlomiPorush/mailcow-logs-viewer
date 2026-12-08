@@ -6,7 +6,7 @@ sf.StaticFiles.__init__ = lambda s, *a, **k: _orig_init(s, *a, **{**k, 'check_di
 
 import pytest  # noqa: E402
 
-from app import scheduler  # noqa: E402
+from app import scheduler, stored_texts  # noqa: E402
 from app.services import geoip_downloader, geoip_service  # noqa: E402
 
 
@@ -29,15 +29,16 @@ def _run(monkeypatch, result):
 def test_a_failed_download_with_an_older_file_fails_the_run(monkeypatch):
     entry, marked = _run(monkeypatch, {'City': _db(True, False, True), 'ASN': _db(True, False, False)})
     assert entry['status'] == 'failed'
-    assert 'location database' in entry['error'] and 'network' not in entry['error']
-    assert 'Settings > MaxMind' in entry['error']
+    error = stored_texts.english(entry['error'])
+    assert 'location database' in error and 'network' not in error
+    assert 'Settings > MaxMind' in error
     assert marked is False
 
 
 def test_both_downloads_failing_without_files_fail_the_run(monkeypatch):
     entry, marked = _run(monkeypatch, {'City': _db(False, False, True), 'ASN': _db(False, False, True)})
     assert entry['status'] == 'failed'
-    assert 'location and network information databases' in entry['error']
+    assert 'location and network information databases' in stored_texts.english(entry['error'])
     assert marked is False
 
 
@@ -83,7 +84,7 @@ def test_run_on_the_status_page_keeps_a_failed_download_failed(monkeypatch):
     assert res.status_code == 200, res.text
     entry = scheduler.job_status['update_geoip']
     assert entry['status'] == 'failed'
-    assert 'location database' in entry['error']
+    assert 'location database' in stored_texts.english(entry['error'])
 
 
 def test_the_status_tells_two_runs_in_one_second_apart(monkeypatch):

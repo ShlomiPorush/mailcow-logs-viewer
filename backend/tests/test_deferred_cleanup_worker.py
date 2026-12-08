@@ -7,8 +7,11 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.config import settings
+
+def _shown_calls(mock):
+    return [(*call.args[:2], stored_texts.english(call.args[2])) for call in mock.call_args_list if len(call.args) > 2]
 
 
 @pytest.fixture
@@ -108,7 +111,7 @@ def test_delete_failure_keeps_the_stored_block_and_still_syncs(monkeypatch, stat
     asyncio.run(scheduler.cleanup_deferred_queue_job())
     state.commit.assert_called_once()
     scheduler.sync_suppressions_to_rspamd_job.assert_awaited_once()
-    scheduler.update_job_status.assert_called_with(
+    assert _shown_calls(scheduler.update_job_status)[-1] == (
         "cleanup_deferred_queue", "failed", "Queue delete failed: Delete failed")
 
 
@@ -117,7 +120,7 @@ def test_a_refused_delete_in_a_200_reply_is_a_failure(monkeypatch, state):
     scheduler.mailcow_api.delete_queue.return_value = [{"type": "danger", "msg": "access_denied"}]
     asyncio.run(scheduler.cleanup_deferred_queue_job())
     status = scheduler.update_job_status.call_args.args
-    assert status[:2] == ("cleanup_deferred_queue", "failed") and "access_denied" in status[2]
+    assert status[:2] == ("cleanup_deferred_queue", "failed") and "access_denied" in stored_texts.english(status[2])
 
 
 @pytest.mark.parametrize("reply, ok", [

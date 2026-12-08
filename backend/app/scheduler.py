@@ -192,7 +192,7 @@ async def check_app_version_update():
                 logger.warning(f"GitHub API returned status {response.status_code}")
                 app_version_cache["latest_version"] = "unknown"
                 app_version_cache["update_available"] = False
-                update_job_status('check_app_version', 'failed', f"GitHub API returned {response.status_code}")
+                update_job_status('check_app_version', 'failed', stored_texts.text("jobs.github_status", response.status_code))
                 
     except Exception as e:
         logger.error(f"Failed to check GitHub for app updates: {e}")
@@ -1049,7 +1049,7 @@ async def fetch_all_logs():
         failed = [f"{name}: {result}" for name, result in zip(importers, results) if isinstance(result, Exception)]
         logger.debug("[FETCH] Completed fetch_all_logs")
         if failed:
-            update_job_status('fetch_logs', 'failed', "Could not import " + '; '.join(failed))
+            update_job_status('fetch_logs', 'failed', stored_texts.text("jobs.import_failed", '; '.join(failed)))
         else:
             update_job_status('fetch_logs', 'success')
 
@@ -1531,7 +1531,23 @@ def _persist_geoip_license_status():
 
 CREDENTIAL_CHECK_HOURS = 6
 _credential_check_runs = 0
-_CREDENTIAL_LABELS = {'mailcow_rw_key': 'Read-Write API key', 'rspamd_password': 'Rspamd password'}
+_CREDENTIAL_LABELS = {'mailcow_rw_key': i18n.mark('Read-Write API key'), 'rspamd_password': i18n.mark('Rspamd password')}
+_CREDENTIAL_FAILURES = {
+    'unchecked': ("credentials.unchecked_first", "credentials.unchecked"),
+    'connection': ("credentials.unreachable_first", "credentials.unreachable"),
+    'rejected': ("credentials.rejected_first", "credentials.rejected"),
+    'read_only': ("credentials.read_only_first", "credentials.read_only"),
+    'other': ("credentials.not_accepted_first", "credentials.not_accepted"),
+}
+
+
+def _credential_failures_text(failed) -> dict:
+    parts = []
+    for reason, name in failed:
+        codes = _CREDENTIAL_FAILURES[reason]
+        parts += ["; "] if parts else []
+        parts.append(stored_texts.text(codes[1] if parts else codes[0], stored_texts.marked(_CREDENTIAL_LABELS[name])))
+    return stored_texts.text("credentials.see_settings", stored_texts.joined(*parts))
 
 
 async def check_credentials_job():
@@ -1550,16 +1566,14 @@ async def check_credentials_job():
             result = await _validate_credential(name)
         except Exception as e:
             logger.warning(f"[CREDENTIALS] Could not check the {_CREDENTIAL_LABELS[name]}: {e}")
-            failed.append(f"the {_CREDENTIAL_LABELS[name]} could not be checked")
+            failed.append(('unchecked', name))
             refused = True
             continue
         if result.get("stale"):
             continue
         if result.get("configured") and not result.get("valid"):
             error = result.get("error")
-            reason = {'connection': 'could not be reached', 'rejected': 'was rejected',
-                      'read_only': 'has no write access'}.get(error, 'was not accepted')
-            failed.append(f"the {_CREDENTIAL_LABELS[name]} {reason}")
+            failed.append((error if error in ('connection', 'rejected', 'read_only') else 'other', name))
             http_status = result.get("http_status")
             if error in ('rejected', 'read_only'):
                 refused = True
@@ -1568,20 +1582,19 @@ async def check_credentials_job():
     if run != _credential_check_runs:
         return JOB_STATUS_SET
     if failed:
-        message = '; '.join(failed)
-        update_job_status('check_credentials', 'failed', message[0].upper() + message[1:] + '. See Settings > Mailcow.',
+        update_job_status('check_credentials', 'failed', _credential_failures_text(failed),
                           retryable=unanswered and not refused)
     else:
         update_job_status('check_credentials', 'success')
     return JOB_STATUS_SET
 
 
-def geoip_download_error(names) -> str:
-    plain = {'City': 'location', 'ASN': 'network information'}
-    which = ' and '.join(plain.get(name, name) for name in names)
-    return (f"Could not download the {which} database{'s' if len(names) > 1 else ''} from MaxMind. "
-            "Check your account ID and license key in Settings > MaxMind, then try again. "
-            "If it still fails, check the application logs for details.")
+def geoip_download_error(names) -> dict:
+    if 'City' in names and 'ASN' in names:
+        return stored_texts.text("geoip.download_failed_both")
+    if 'City' in names:
+        return stored_texts.text("geoip.download_failed_location")
+    return stored_texts.text("geoip.download_failed_network")
 
 
 async def update_geoip_database():
@@ -1594,7 +1607,7 @@ async def update_geoip_database():
         update_job_status('update_geoip', 'running')
         
         if not is_license_configured():
-            update_job_status('update_geoip', 'idle', 'Add a MaxMind account ID and license key in Settings > MaxMind.')
+            update_job_status('update_geoip', 'idle', stored_texts.text("jobs.geoip_not_configured"))
             return JOB_STATUS_SET
         
         loop = asyncio.get_event_loop()
@@ -1707,7 +1720,7 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
 
         if not monitored_hosts:
             logger.warning("Cannot check blacklists: No monitored hosts available")
-            update_job_status('blacklist_check', 'failed', 'No monitored hosts available')
+            update_job_status('blacklist_check', 'failed', stored_texts.text("jobs.no_monitored_hosts"))
             return
 
         listed_hosts = []
@@ -2159,7 +2172,9 @@ async def check_all_domains_dns_background():
         
         logger.info(f"DNS check completed: {checked_count} domains")
         if alias_error is not None and _transient(alias_error):
-            update_job_status('dns_check', 'failed', f"Alias domains could not be read: {alias_error}", retryable=True)
+            update_job_status('dns_check', 'failed',
+                              stored_texts.text("jobs.alias_domains_unread", stored_texts.error_text(alias_error)),
+                              retryable=True)
         else:
             update_job_status('dns_check', 'success')
         return JOB_STATUS_SET
@@ -2211,7 +2226,7 @@ async def sync_local_domains():
             if hosted or not (local_domains_complete(source) and cached_domains_known()):
                 set_cached_active_domains([], complete_for=complete_for, hosted=hosted)
             logger.warning("⚠ No active domains retrieved")
-            update_job_status('sync_local_domains', 'failed', "No domains")
+            update_job_status('sync_local_domains', 'failed', stored_texts.text("jobs.no_domains"))
             return JOB_STATUS_SET
     except Exception as e:
         logger.error(f"✗ Failed to sync local domains: {e}")
@@ -2607,7 +2622,7 @@ async def sync_transports_job():
     try:
         if not settings.mailcow_api_key or not settings.mailcow_url:
             logger.warning("mailcow API not configured, skipping transport sync")
-            update_job_status('sync_transports', 'failed', 'API not configured')
+            update_job_status('sync_transports', 'failed', stored_texts.text("jobs.api_not_configured"))
             return JOB_STATUS_SET
 
         wan_ip = None
@@ -2707,7 +2722,7 @@ async def smtp_abuse_job():
         result = await run_abuse_protection()
         failed = result.get('failed')
         if failed:
-            update_job_status('smtp_abuse', 'failed', f"Could not turn SMTP off for {', '.join(failed)}")
+            update_job_status('smtp_abuse', 'failed', stored_texts.text("jobs.smtp_not_turned_off", list(failed)))
         else:
             update_job_status('smtp_abuse', 'success')
         return JOB_STATUS_SET
@@ -2741,8 +2756,7 @@ async def send_weekly_summary_email_job():
             update_job_status('send_weekly_summary', 'skipped')
             return
         if not settings.admin_email or not settings.notification_smtp_configured:
-            update_job_status('send_weekly_summary', 'idle',
-                              'Set an admin email in Settings > Notifications and a mail server in Settings > SMTP.')
+            update_job_status('send_weekly_summary', 'idle', stored_texts.text("jobs.summary_not_set_up"))
             return
 
         await generate_and_send_email()
@@ -2988,7 +3002,7 @@ def _queue_delete_confirmed(reply) -> None:
     entries = reply if isinstance(reply, list) else [reply]
     if not entries or any(not isinstance(e, dict) or e.get('type') != 'success' for e in entries):
         refused = next((e.get('msg') for e in entries if isinstance(e, dict) and e.get('type') != 'success'), None)
-        raise RuntimeError(f"mailcow did not confirm the deletion: {refused or reply}")
+        raise stored_texts.TextError(stored_texts.text("jobs.queue_delete_not_confirmed", str(refused or reply)))
 
 
 def _left_alone(addresses) -> bool:
@@ -2998,7 +3012,7 @@ def _left_alone(addresses) -> bool:
 
 _LOCAL_DELIVERY_AGENTS = ('lmtp', 'local', 'virtual')
 _BOUNCE_AGENTS = tuple(a for a in POSTFIX_DELIVERY_AGENTS if a not in _LOCAL_DELIVERY_AGENTS)
-_DOMAINS_WAIT = "Waiting for the list of this server's domains, so mail to them is never blocked or deleted"
+_DOMAINS_WAIT = stored_texts.text("jobs.domains_wait")
 
 
 async def _local_domains_known(job: str) -> Optional[str]:
@@ -3054,15 +3068,14 @@ async def _spam_blocks_loaded(job: str) -> bool:
             return settings.is_feature_enabled('suppressions')
         result = await loop.run_in_executor(get_thread_pool_executor(), import_managed_worker)
         if result.get('reason') == 'no_password':
-            update_job_status(job, 'failed', "Waiting to load this app's Rspamd blocks into the list: "
-                                             "the Rspamd password is not set.")
+            update_job_status(job, 'failed', stored_texts.text("jobs.spam_blocks_no_password"))
             return False
         if result.get('sync_off'):
             return settings.is_feature_enabled('suppressions')
         return not result.get('pending') and not result.get('feature_off') and settings.is_feature_enabled('suppressions')
     except Exception as e:
         logger.warning(f"[SUPPRESSION] This app's Rspamd blocks could not be loaded into the list yet: {e}")
-        update_job_status(job, 'failed', f"Waiting to load this app's Rspamd blocks into the list: {e}")
+        update_job_status(job, 'failed', stored_texts.text("jobs.spam_blocks_wait", stored_texts.error_text(e)))
         return False
 
 
@@ -3183,7 +3196,8 @@ async def cleanup_deferred_queue_job():
                 logger.warning(f"[QUEUE CLEANUP] Rspamd sync failed (will retry on schedule): {e}")
 
         if delete_error is not None:
-            update_job_status('cleanup_deferred_queue', 'failed', f"Queue delete failed: {delete_error}")
+            update_job_status('cleanup_deferred_queue', 'failed',
+                              stored_texts.text("jobs.queue_delete_failed", stored_texts.error_text(delete_error)))
             return
         update_job_status('cleanup_deferred_queue', 'success')
 
@@ -3286,14 +3300,15 @@ async def feature_data_sweep_job(load_spam_blocks: bool = True):
             try:
                 await protection_rules.release_temporary_bans(mailcow_api)
             except Exception as e:
-                errors.append(f"Security's temporary bans could not be taken out of Fail2ban: {e}")
+                errors.append(stored_texts.text("jobs.temporary_bans_kept", stored_texts.error_text(e)))
         failed = await loop.run_in_executor(get_thread_pool_executor(), cleanup_disabled_feature_data)
-        errors.extend(f"The data of {part} could not be deleted: {error}" for part, error in failed.items())
+        errors.extend(stored_texts.text("jobs.feature_data_kept", part, error) for part, error in failed.items())
         if load_spam_blocks and settings.is_feature_enabled('suppressions') \
                 and not await _spam_blocks_loaded('feature_data_sweep') and settings.is_feature_enabled('suppressions'):
             return JOB_STATUS_SET
         if errors:
-            update_job_status('feature_data_sweep', 'failed', '; '.join(errors))
+            update_job_status('feature_data_sweep', 'failed',
+                              stored_texts.joined(*[part for error in errors for part in ("; ", error)][1:]))
         else:
             update_job_status('feature_data_sweep', 'success')
     except Exception as e:
@@ -3714,7 +3729,8 @@ async def detect_suppressions_job():
                 logger.warning(f"[SUPPRESSION] Queue cleanup failed: {e}")
 
         if delete_error is not None:
-            update_job_status('detect_suppressions', 'failed', f"Queue delete failed: {delete_error}")
+            update_job_status('detect_suppressions', 'failed',
+                              stored_texts.text("jobs.queue_delete_failed", stored_texts.error_text(delete_error)))
             return
         update_job_status('detect_suppressions', 'success')
 
@@ -3873,7 +3889,7 @@ async def _process_quarantine_rules_in_worker():
                                        f"{len(release_ids) - len(done['release'])} item(s): {reply}")
                 except Exception as e:
                     if isinstance(e, MailcowWriteUnknownError):
-                        unconfirmed = str(e)
+                        unconfirmed = stored_texts.error_text(e)
                     logger.error(f"[QUARANTINE RULES] Release failed: {e}")
 
             if delete_items and settings.is_feature_enabled('quarantine'):
@@ -3886,7 +3902,7 @@ async def _process_quarantine_rules_in_worker():
                                        f"{len(delete_ids) - len(done['delete'])} item(s): {reply}")
                 except Exception as e:
                     if isinstance(e, MailcowWriteUnknownError):
-                        unconfirmed = str(e)
+                        unconfirmed = stored_texts.error_text(e)
                     logger.error(f"[QUARANTINE RULES] Delete failed: {e}")
             released_count = len(done['release'])
             deleted_count = len(done['delete'])

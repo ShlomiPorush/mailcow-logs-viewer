@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi.testclient import TestClient
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.config import settings
 from app.main import app
 from app.mailcow_api import MailcowAPIError
@@ -33,7 +33,7 @@ def test_a_run_in_which_an_import_failed_is_failed_and_names_it(imports, monkeyp
     monkeypatch.setattr(scheduler, 'fetch_and_store_rspamd', AsyncMock(side_effect=MailcowAPIError('no answer')))
     asyncio.run(scheduler.fetch_all_logs())
     assert job_status['fetch_logs']['status'] == 'failed'
-    assert 'Rspamd: no answer' in job_status['fetch_logs']['error']
+    assert 'Rspamd: no answer' in stored_texts.english(job_status['fetch_logs']['error'])
     assert 'Postfix' not in job_status['fetch_logs']['error']
 
 
@@ -48,7 +48,7 @@ def test_security_turned_off_during_a_failed_import_still_names_the_import(impor
         raise MailcowAPIError('no answer')
     monkeypatch.setattr(scheduler, 'fetch_and_store_netfilter', off_and_fail)
     asyncio.run(scheduler.fetch_all_logs())
-    assert 'Netfilter: no answer' in job_status['fetch_logs']['error']
+    assert 'Netfilter: no answer' in stored_texts.english(job_status['fetch_logs']['error'])
 
 
 @pytest.mark.parametrize('name', ['postfix', 'rspamd', 'netfilter'])
@@ -159,7 +159,7 @@ def test_a_weekly_summary_with_nowhere_to_go_says_what_is_missing(summary, monke
     monkeypatch.setattr(settings._inner, 'admin_email', '')
     assert _summary_job(monkeypatch) == []
     assert job_status['send_weekly_summary']['status'] == 'idle'
-    assert 'admin email' in job_status['send_weekly_summary']['error']
+    assert 'admin email' in stored_texts.english(job_status['send_weekly_summary']['error'])
 
 
 @pytest.mark.parametrize('broken', ['get_mailbox_stats_summary', 'get_all_mailbox_stats'])

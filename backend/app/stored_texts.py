@@ -195,6 +195,61 @@ TEXTS: dict[str, Any] = {
         "HTTP {0}: the server redirected the request, and redirects are not followed. "
         "Enter the final URL of the service."),
     "channels.http_error": i18n.mark("HTTP {0}: {1}"),
+    "jobs.github_status": i18n.mark("GitHub API returned {0}"),
+    "jobs.import_failed": i18n.mark("Could not import {0}"),
+    "credentials.see_settings": i18n.mark("{0}. See Settings > Mailcow."),
+    "credentials.unchecked_first": i18n.mark("The {0} could not be checked"),
+    "credentials.unchecked": i18n.mark("the {0} could not be checked"),
+    "credentials.unreachable_first": i18n.mark("The {0} could not be reached"),
+    "credentials.unreachable": i18n.mark("the {0} could not be reached"),
+    "credentials.rejected_first": i18n.mark("The {0} was rejected"),
+    "credentials.rejected": i18n.mark("the {0} was rejected"),
+    "credentials.read_only_first": i18n.mark("The {0} has no write access"),
+    "credentials.read_only": i18n.mark("the {0} has no write access"),
+    "credentials.not_accepted_first": i18n.mark("The {0} was not accepted"),
+    "credentials.not_accepted": i18n.mark("the {0} was not accepted"),
+    "geoip.download_failed_location": i18n.mark(
+        "Could not download the location database from MaxMind. Check your account ID and license key in "
+        "Settings > MaxMind, then try again. If it still fails, check the application logs for details."),
+    "geoip.download_failed_network": i18n.mark(
+        "Could not download the network information database from MaxMind. Check your account ID and license key "
+        "in Settings > MaxMind, then try again. If it still fails, check the application logs for details."),
+    "geoip.download_failed_both": i18n.mark(
+        "Could not download the location and network information databases from MaxMind. Check your account ID "
+        "and license key in Settings > MaxMind, then try again. If it still fails, check the application logs for "
+        "details."),
+    "jobs.geoip_not_configured": i18n.mark("Add a MaxMind account ID and license key in Settings > MaxMind."),
+    "jobs.no_monitored_hosts": i18n.mark("No monitored hosts available"),
+    "jobs.alias_domains_unread": i18n.mark("Alias domains could not be read: {0}"),
+    "jobs.no_domains": i18n.mark("No domains"),
+    "jobs.api_not_configured": i18n.mark("API not configured"),
+    "jobs.smtp_not_turned_off": i18n.mark("Could not turn SMTP off for {0}"),
+    "jobs.summary_not_set_up": i18n.mark(
+        "Set an admin email in Settings > Notifications and a mail server in Settings > SMTP."),
+    "jobs.domains_wait": i18n.mark(
+        "Waiting for the list of this server's domains, so mail to them is never blocked or deleted"),
+    "jobs.spam_blocks_no_password": i18n.mark(
+        "Waiting to load this app's Rspamd blocks into the list: the Rspamd password is not set."),
+    "jobs.spam_blocks_wait": i18n.mark("Waiting to load this app's Rspamd blocks into the list: {0}"),
+    "jobs.queue_delete_failed": i18n.mark("Queue delete failed: {0}"),
+    "jobs.queue_delete_not_confirmed": i18n.mark("mailcow did not confirm the deletion: {0}"),
+    "jobs.temporary_bans_kept": i18n.mark("Security's temporary bans could not be taken out of Fail2ban: {0}"),
+    "jobs.feature_data_kept": i18n.mark("The data of {0} could not be deleted: {1}"),
+    "mailcow.rw_key_rejected": i18n.mark(
+        "mailcow rejected the Read-Write API key. Check in mailcow under "
+        "System → Configuration → Access → Administrators → API "
+        "that the key is correct and active, and that the IP address of this server is allowed. "
+        "A key from mailcow.conf has its allowed IPs there (API_ALLOW_FROM). "
+        "Settings → Mailcow can check the key."),
+    "mailcow.rw_key_read_only": i18n.mark(
+        "The Read-Write API key is a read-only key in mailcow. "
+        "Put a key with Read-Write Access from System → Configuration → Access → Administrators → API "
+        "in Settings → Mailcow."),
+    "mailcow.write_unknown": i18n.mark(
+        "mailcow did not confirm the change. It may still be running. Check the result before trying again."),
+    "mailcow.unreachable": i18n.mark("mailcow cannot be reached. It is tried again within 30 seconds."),
+    "mailcow.smtp_off_refused": i18n.mark("mailcow did not disable SMTP for {0}: {1}"),
+    "mailcow.smtp_on_refused": i18n.mark("mailcow did not re-enable SMTP for {0}: {1}"),
 }
 
 

@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, func
 from sqlalchemy.orm import Session
 
-from .. import i18n
+from .. import i18n, stored_texts
 from ..config import get_cached_active_domains, settings
 from ..database import SessionLocal, get_db
 from ..mailcow_api import (MailcowAPIError, MailcowShownError, MailcowWriteUnknownError, mailcow_api,
@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 def _write_failed(e: MailcowAPIError, detail: str) -> HTTPException:
-    return HTTPException(status_code=502, detail=i18n.t(str(e)) if isinstance(e, MailcowShownError) else detail)
+    return HTTPException(status_code=502, detail=stored_texts.render(e.text) if isinstance(e, MailcowShownError) else detail)
 
 
 def _not_applied(response) -> HTTPException:

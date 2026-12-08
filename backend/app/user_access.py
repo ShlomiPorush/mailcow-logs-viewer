@@ -8,7 +8,7 @@ from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
 
-from . import i18n
+from . import i18n, stored_texts
 from . import session as sessions
 from .agent_access import scopes as policy
 from .agent_access.context import agent_call
@@ -328,13 +328,13 @@ def caller_is_admin(request) -> bool:
     return principal.is_admin
 
 
-FAILED_RUN = "The last run failed."
+FAILED_RUN = i18n.mark("The last run failed.")
 
 
 def job_error(request, error):
     if not error or caller_may(request, SETTINGS_AREA, policy.READ):
-        return error
-    return FAILED_RUN
+        return stored_texts.render(error)
+    return i18n.t(FAILED_RUN)
 
 
 PUBLIC = "public"

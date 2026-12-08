@@ -15,7 +15,7 @@ from fastapi import HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from starlette.background import BackgroundTasks  # noqa: E402
 
-from app import database, scheduler  # noqa: E402
+from app import database, scheduler, stored_texts  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.mailcow_api import MailcowAPIError, MailcowUnreachableError  # noqa: E402
 from app.routers import domains  # noqa: E402
@@ -182,7 +182,7 @@ def test_a_mailcow_without_domains_is_not_run_again_early(monkeypatch):
     monkeypatch.setattr(scheduler, "set_cached_active_domains", Mock())
     run(scheduler.sync_local_domains())
     state = scheduler.job_status['sync_local_domains']
-    assert (state['status'], state['error'], state['retryable']) == ('failed', 'No domains', False)
+    assert (state['status'], stored_texts.english(state['error']), state['retryable']) == ('failed', 'No domains', False)
 
 
 @pytest.fixture
