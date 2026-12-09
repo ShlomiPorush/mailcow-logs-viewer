@@ -1,7 +1,7 @@
 import logging
 from fastapi import APIRouter, Depends, Query, HTTPException, Request
 from sqlalchemy.orm import Session, aliased
-from sqlalchemy import or_, and_, desc, exists, func, select, tuple_, literal
+from sqlalchemy import Integer, and_, case, cast, desc, exists, func, literal, or_, select, true, tuple_
 from datetime import datetime, timedelta, timezone
 import re
 from typing import List, Optional
@@ -168,20 +168,24 @@ def _filtered_messages_query(db, search=None, sender=None, recipient=None, direc
     query = (base if base is not None else db.query(MessageCorrelation)).filter(excluded_addresses.correlation_visible())
 
     if search:
-        search_term = f"%{search}%"
+        lowered_term = func.lower(f"%{search}%")
+
+        def contains_term(column):
+            return func.lower(column).like(lowered_term)
+
         correlation_filters = or_(
-            MessageCorrelation.sender.ilike(search_term),
-            MessageCorrelation.recipient.ilike(search_term),
-            written_recipients.any_value(MessageCorrelation.written_recipients, lambda v: v.ilike(search_term)),
-            MessageCorrelation.subject.ilike(search_term),
-            MessageCorrelation.message_id.ilike(search_term),
-            MessageCorrelation.queue_id.ilike(search_term)
+            contains_term(MessageCorrelation.sender),
+            contains_term(MessageCorrelation.recipient),
+            written_recipients.any_value(MessageCorrelation.written_recipients, contains_term),
+            contains_term(MessageCorrelation.subject),
+            contains_term(MessageCorrelation.message_id),
+            contains_term(MessageCorrelation.queue_id)
         )
-        
+
         rspamd_subquery = select(RspamdLog.id).where(
             or_(
-                RspamdLog.ip.ilike(search_term),
-                RspamdLog.user.ilike(search_term)
+                contains_term(RspamdLog.ip),
+                contains_term(RspamdLog.user)
             )
         )
         
@@ -214,55 +218,57 @@ def _filtered_messages_query(db, search=None, sender=None, recipient=None, direc
         query = query.filter(MessageCorrelation.direction == direction)
     
     if status:
-        if status == 'spam':
-            # An inner join would drop spam messages that have no Rspamd log
-            query = query.outerjoin(
-                RspamdLog,
-                MessageCorrelation.rspamd_log_id == RspamdLog.id
-            ).filter(
-                or_(
-                    MessageCorrelation.final_status == 'spam',
-                    RspamdLog.is_spam == True
-                )
-            )
-        else:
-            query = query.filter(MessageCorrelation.final_status == status)
-    
-    if start_date:
-        query = query.filter(MessageCorrelation.first_seen >= start_date)
-    
-    if end_date:
-        query = query.filter(MessageCorrelation.first_seen <= end_date)
-    
-    has_rspamd_join = status == 'spam'
+        query = query.filter(_status_is(status))
+
+    query = query.filter(*_first_seen_within(start_date, end_date))
+
+    if user or ip:
+        query = query.join(RspamdLog, MessageCorrelation.rspamd_log_id == RspamdLog.id)
     if user:
-        if not has_rspamd_join:
-            query = query.join(
-                RspamdLog,
-                MessageCorrelation.rspamd_log_id == RspamdLog.id
-            )
-            has_rspamd_join = True
         query = query.filter(_address_match(RspamdLog.user, user, exact))
-    
     if ip:
-        if not has_rspamd_join:
-            query = query.join(
-                RspamdLog,
-                MessageCorrelation.rspamd_log_id == RspamdLog.id
-            )
         query = query.filter(_ip_match(RspamdLog.ip, ip, exact or exact_ip))
     return query
 
 
+def _status_is(status: str):
+    if status == 'spam':
+        spam_scanned = select(RspamdLog.id).where(RspamdLog.is_spam.is_(True))
+        return or_(MessageCorrelation.final_status == 'spam', MessageCorrelation.rspamd_log_id.in_(spam_scanned))
+    return MessageCorrelation.final_status == status
+
+
+def _first_seen_within(start_date, end_date) -> list:
+    bounds = []
+    if start_date:
+        bounds.append(MessageCorrelation.first_seen >= start_date)
+    if end_date:
+        bounds.append(MessageCorrelation.first_seen <= end_date)
+    return bounds
+
+
+def _shared_message_key():
+    return case((MessageCorrelation.shares_message_id, message_group_key()))
+
+
 def _count_messages(query):
-    group_key = func.coalesce(func.nullif(MessageCorrelation.message_id, ""), MessageCorrelation.correlation_key)
-    legs = query.with_entities(
-        func.row_number().over(
-            partition_by=group_key,
-            order_by=(MessageCorrelation.first_seen.asc(), MessageCorrelation.id.asc())
-        ).label("leg_rank")
-    ).subquery()
-    return query.session.query(func.count()).select_from(legs).filter(legs.c.leg_rank == 1).scalar() or 0
+    return _count_messages_matching(query, {"all": true()})["all"]
+
+
+def _count_messages_matching(query, conditions: dict) -> dict:
+    keys = list(conditions)
+    shared_key = _shared_message_key()
+    per_message = query.with_entities(
+        shared_key.label("shared_key"),
+        *(func.count().filter(conditions[key]).label(f"c{i}") for i, key in enumerate(keys))
+    ).group_by(shared_key).subquery()
+    whole_messages = per_message.c.shared_key.is_(None)
+    counts = query.session.query(*(
+        cast(func.coalesce(func.sum(case((whole_messages, per_message.c[f"c{i}"]),
+                                         else_=func.least(per_message.c[f"c{i}"], 1))), 0), Integer)
+        for i in range(len(keys))
+    )).one()
+    return dict(zip(keys, counts))
 
 
 def since_ranges(since) -> list:
@@ -310,28 +316,28 @@ def get_message_facets(
     choosing that facet would show.
     """
     try:
-        common = dict(search=search, sender=sender, recipient=recipient, user=user, ip=ip,
-                      start_date=start_date, end_date=end_date, exact=exact, address=address, domain=domain,
-                      exact_ip=exact_ip)
-        by_status = {
-            value: _count_messages(_filtered_messages_query(db, direction=direction, status=value, **common))
-            for value in FACET_STATUSES
-        }
-        by_direction = {
-            value: _count_messages(_filtered_messages_query(db, direction=value, status=status, **common))
-            for value in FACET_DIRECTIONS
-        }
-        result = {
-            "status": {"all": _count_messages(_filtered_messages_query(db, direction=direction, **common)), **by_status},
-            "direction": {"all": _count_messages(_filtered_messages_query(db, status=status, **common)), **by_direction},
-        }
+        query = _filtered_messages_query(db, search=search, sender=sender, recipient=recipient, user=user, ip=ip,
+                                         exact=exact, address=address, domain=domain, exact_ip=exact_ip)
+        in_range = and_(true(), *_first_seen_within(start_date, end_date))
+        if not since:
+            query = query.filter(in_range)
+        chosen_direction = MessageCorrelation.direction == direction if direction else true()
+        chosen_status = _status_is(status) if status else true()
+
+        facets = {("status", "all"): and_(in_range, chosen_direction),
+                  ("direction", "all"): and_(in_range, chosen_status)}
+        for value in FACET_STATUSES:
+            facets[("status", value)] = and_(in_range, chosen_direction, _status_is(value))
+        for value in FACET_DIRECTIONS:
+            facets[("direction", value)] = and_(in_range, chosen_status, MessageCorrelation.direction == value)
         if since:
-            undated = dict(search=search, sender=sender, recipient=recipient, user=user, ip=ip, exact=exact,
-                           address=address, domain=domain, exact_ip=exact_ip)
-            by_time = {"all": _count_messages(_filtered_messages_query(db, direction=direction, status=status, **undated))}
+            facets[("time", "all")] = and_(chosen_direction, chosen_status)
             for name, start in since_ranges(since):
-                by_time[name] = _count_messages(_filtered_messages_query(db, direction=direction, status=status, start_date=start, **undated))
-            result["time"] = by_time
+                facets[("time", name)] = and_(chosen_direction, chosen_status, MessageCorrelation.first_seen >= start)
+
+        result = {}
+        for (group, name), count in _count_messages_matching(query, facets).items():
+            result.setdefault(group, {})[name] = count
         return result
     except Exception as e:
         logger.error(f"Error counting message facets: {e}")
@@ -424,13 +430,12 @@ def get_unified_messages(
                                          exact=exact, address=address, domain=domain, exact_ip=exact_ip)
         query = query.filter(MessageCorrelation.id <= watermark)
 
-        group_key = message_group_key()
         legs = query.with_entities(
             MessageCorrelation.id.label("leg_id"),
-            MessageCorrelation.first_seen.label("first_seen"),
+            MessageCorrelation.shares_message_id.label("shares_message_id"),
             message_sort_time().label("sort_time"),
             func.row_number().over(
-                partition_by=group_key,
+                partition_by=_shared_message_key(),
                 order_by=(
                     message_sort_time().asc(),
                     MessageCorrelation.id.asc()
@@ -438,24 +443,25 @@ def get_unified_messages(
             ).label("leg_rank")
         ).subquery()
 
-        total_before_filter = db.query(func.count()).select_from(legs).filter(
-            legs.c.leg_rank == 1
-        ).scalar() or 0
+        def in_order(columns):
+            return (columns.sort_time.asc(), columns.leg_id.asc()) if order == "asc" \
+                else (desc(columns.sort_time), desc(columns.leg_id))
 
-        rows = db.query(MessageCorrelation, legs.c.sort_time).join(
-            legs, MessageCorrelation.id == legs.c.leg_id
-        ).filter(
-            legs.c.leg_rank == 1
-        )
+        first_legs = select(legs.c.leg_id, legs.c.sort_time, func.count().over().label("total")).where(
+            or_(legs.c.shares_message_id.is_(False), legs.c.leg_rank == 1)).subquery()
+        page_legs = select(first_legs)
         if after:
-            mark = tuple_(legs.c.sort_time, legs.c.leg_id)
-            rows = rows.filter(mark > tuple_(*after) if order == "asc" else mark < tuple_(*after))
-        found = rows.order_by(
-            *((legs.c.sort_time.asc(), legs.c.leg_id.asc()) if order == "asc" else (desc(legs.c.sort_time), desc(legs.c.leg_id)))
-        ).offset(0 if after else (page - 1) * limit).limit(limit + 1).all()
+            mark = tuple_(first_legs.c.sort_time, first_legs.c.leg_id)
+            page_legs = page_legs.where(mark > tuple_(*after) if order == "asc" else mark < tuple_(*after))
+        on_page = page_legs.order_by(*in_order(first_legs.c)).offset(
+            0 if after else (page - 1) * limit).limit(limit + 1).subquery()
+        found = db.query(MessageCorrelation, on_page.c.sort_time, on_page.c.total).join(
+            on_page, MessageCorrelation.id == on_page.c.leg_id
+        ).order_by(*in_order(on_page.c)).all()
+        total_before_filter = found[0][2] if found else (_count_messages(query) if after or page > 1 else 0)
         more = len(found) > limit
         found = found[:limit]
-        messages = [msg for msg, _ in found]
+        messages = [row[0] for row in found]
 
         message_ids = {msg.message_id for msg in messages if msg.message_id}
         legs_of = {}
@@ -562,7 +568,10 @@ def get_messages_without_message_id(
                    end=end_date if isinstance(end_date, datetime) else None,
                    search=search if isinstance(search, str) else None)
     try:
-        total = no_message_id.count(db, **filters)
+        if since:
+            total, by_time = no_message_id.counts_since(db, since_ranges(since), **filters)
+        else:
+            total = no_message_id.count(db, **filters)
         found, more = no_message_id.page(db, limit=limit, order=order, cursor=after, **filters)
         instances = no_message_id.instance_lines(db, found)
         rows = [no_message_id.summary(anchor, instances[anchor.id][1], instances[anchor.id][0], format_datetime_utc)
@@ -574,9 +583,6 @@ def get_messages_without_message_id(
             "next_cursor": f"{last.time.isoformat()}|{last.id}" if more and last else None,
         }
         if since:
-            by_time = {"all": no_message_id.count(db, search=filters["search"])}
-            for name, start in since_ranges(since):
-                by_time[name] = no_message_id.count(db, start=start, search=filters["search"])
             result["time"] = by_time
         return result
     except Exception as e:

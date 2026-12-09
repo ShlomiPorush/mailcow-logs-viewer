@@ -970,7 +970,7 @@ def _apply_target(db: Session, target: str) -> None:
     db.query(SpamSuppression).filter(SpamSuppression.active == True).update(  # noqa: E712
         {SpamSuppression.synced_to_rspamd: False}, synchronize_session=False)
     if stored is None:
-        logger.info("[SUPPRESSION] First sync with this mailcow: every active block waits to be written there")
+        logger.info("[SUPPRESSION] First sync with this server: every active block waits to be written there")
     else:
         db.query(SpamSuppression).filter(SpamSuppression.active == False).update(  # noqa: E712
             {SpamSuppression.synced_to_rspamd: True}, synchronize_session=False)

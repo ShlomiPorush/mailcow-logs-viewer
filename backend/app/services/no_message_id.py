@@ -3,7 +3,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
-from sqlalchemy import and_, exists, func, not_, or_, select, tuple_
+from sqlalchemy import and_, exists, func, not_, or_, select, true, tuple_
 from sqlalchemy.orm import Session, aliased
 
 from ..models import NetfilterLog, PostfixLog
@@ -75,11 +75,7 @@ def _search(anchor, reused, text: str):
 def anchors_query(db: Session, *, start=None, end=None, search: Optional[str] = None):
     anchor = aliased(PostfixLog, name="anchor")
     reused = _reused(anchor)
-    query = db.query(anchor, reused.label("reused")).filter(_is_anchor(anchor))
-    if start:
-        query = query.filter(anchor.time >= _naive(start))
-    if end:
-        query = query.filter(anchor.time <= _naive(end))
+    query = db.query(anchor, reused.label("reused")).filter(_is_anchor(anchor), *_within(anchor, start, end))
     visible = _visible(anchor)
     if visible is not None:
         query = query.filter(visible)
@@ -94,9 +90,29 @@ def _naive(value: datetime) -> datetime:
     return value
 
 
+def _within(anchor, start, end) -> list:
+    bounds = []
+    if start:
+        bounds.append(anchor.time >= _naive(start))
+    if end:
+        bounds.append(anchor.time <= _naive(end))
+    return bounds
+
+
 def count(db: Session, **filters) -> int:
     query, _ = anchors_query(db, **filters)
     return query.order_by(None).count()
+
+
+def counts_since(db: Session, since, *, start=None, end=None, search: Optional[str] = None):
+    query, anchor = anchors_query(db, search=search)
+    conditions = [and_(true(), *_within(anchor, start, end)), true()] + [anchor.time >= _naive(at) for _, at in since]
+    total, everything, *in_ranges = query.with_entities(
+        *(func.count(anchor.id).filter(condition) for condition in conditions)).order_by(None).one()
+    by_time = {"all": everything}
+    for (name, _), counted in zip(since, in_ranges):
+        by_time[name] = counted
+    return total, by_time
 
 
 def page(db: Session, *, limit: int, order: str = "desc", cursor=None, **filters):

@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- **Every dependency pinned and checked** - The image installs each Python package, including the ones they pull in, from a lock file that records its SHA-256 hash, and only as a ready-built wheel. The base image is pinned by digest, the build actions by commit, and the libraries the pages load by hash. A new release is taken only once it is a week old. [#616](https://github.com/ShlomiPorush/mailcow-logs-viewer/pull/616). Thanks to [@DEV-F0x](https://github.com/DEV-F0x).
+
+### Changed
+
+- **Current libraries** - FastAPI 0.165, SQLAlchemy 2.1, cryptography 50 and the other Python packages, and Chart.js 4.6.2, marked 18.3.0, DOMPurify 3.5.0 and the Scalar API reference 1.84.0 in the pages.
+
 ## [3.0.0] - 2026-11-30
 
 Version 3.0 was months in the making: an all-new interface, a layout that works just as well on your phone, more features, and better visibility into security events, with protection rules that ban attackers for you.
@@ -22,6 +32,8 @@ Thanks to everyone who reported issues and suggested ideas along the way.
 
 - **Users with their own access** - Add people under Settings > Users. Each person signs in with a password or through OAuth2 and gets a role: Admin, Operator, Viewer or Custom. People who already sign in through OAuth2 stay Admin until you change them. [#544](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/544), [#573](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/573). Thanks to [@mumsa5054-source](https://github.com/mumsa5054-source) and [@rglauco](https://github.com/rglauco).
 - **OAuth2 sign-in test** - Turning on OAuth2 in Settings first asks you to sign in with your provider, and shows who signed in and the access they would get.
+- **Recovery command** - If you lock yourself out, or the app does not start because of its sign-in settings, `docker compose run --rm app python -m app.recover` sets a new password for the built-in admin. You do not need to edit `.env`.
+- **Trust unverified email addresses** - Some OAuth2 providers mark every email address as unverified. A new setting lets people with those addresses sign in with the access set for them in Users.
 - **AI agents** - Let AI agents such as Claude Code or Codex work with the app. A signed-in person approves each agent and decides whether it can only look or also take action. Off by default.
 - **Protection rules** - The Security page can ban attackers for you. Rules catch addresses that try trap accounts or unknown accounts, fail from a country you watch, fail many times from one network, or keep coming back, and each rule has its own ban length.
 - **Cards for addresses, domains and IPs** - Click an IP address, an email address or a domain to see what the app knows about it, with quick actions such as Ban, Allow or Open messages.
@@ -88,9 +100,7 @@ Thanks to everyone who reported issues and suggested ideas along the way.
 - **Safer requests to mailcow and domains** - Domain names and quarantine IDs are encoded in requests to mailcow, and DNS checks limit how long and how much they read from a domain's own servers.
 - **Limits for quarantine regex rules** - Regex rules look at the first 1,000 characters, refuse nested repetition such as `(a+)+`, and stop each match after 0.1 seconds.
 - **MaxMind license key kept out of the logs** - A failed GeoIP download no longer writes the key to the log.
-- **Hardened image** - The image has no test tools or unused Python packages, the shipped `docker-compose.yml` runs it read-only, the build actions are pinned, and the browser may not run `eval`.
-- **Current libraries** - Every Python package is on its latest release (among them FastAPI 0.165, SQLAlchemy 2.1, uvicorn 0.54 and cryptography 50), and so are the files the pages load: DOMPurify 3.5.0, which cleans the help pages and changelogs before they are shown, Chart.js 4.6.2, marked 18.3.0 and the Scalar API reference 1.84.0.
-- **Every dependency pinned and checked on install** - The image installs its Python packages from a lock file that pins every package, including the ones they pull in, with its SHA-256 hash, so a package that is not in the lock file or whose download does not match fails the build; nothing is built from source. The base image and the other build images are pinned by digest, every GitHub Action by commit, the build tools by an npm lock file, and every library the pages load by its SHA-256 (`frontend/assets/libs/vendored.json`). Dependabot proposes updates for all of them.
+- **Hardened image** - The image has no test tools or unused Python packages, the shipped `docker-compose.yml` runs it read-only, the build actions are pinned to exact versions, and the page's security policy blocks `eval`.
 
 ### Fixed
 

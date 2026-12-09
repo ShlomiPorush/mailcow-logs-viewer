@@ -34,10 +34,23 @@ class MessageItem(Fixed):
     final_status: Optional[str]
 
 
+class Trend(Fixed):
+    unit: str = Field(description="hour when the range is 2 days or less, else day")
+    start: str = Field(description="Where the first slot starts: the start of the range, " + TIME)
+
+
+class MessagesTrend(Trend):
+    count: List[int] = Field(description="Messages per slot, each counted in the slot of its earliest delivery")
+    sent: List[int] = Field(None, description="Sent by the address or domain (address and domain cards)")
+    received: List[int] = Field(None, description="Sent to the address or domain (address and domain cards)")
+
+
 class MessagesSource(Source):
     count: int = Field(None, description="Messages in the range, not deliveries (excluded addresses left out)")
     sent: int = Field(None, description="Of them, sent by the address or domain (address and domain cards)")
     received: int = Field(None, description="Of them, sent to the address or domain (address and domain cards)")
+    trend: MessagesTrend = Field(None, description="The same figures per hour or day from the start of the range, "
+                                                   "oldest first; the last slot ends at the range end")
     items: List[MessageItem] = Field(None, description="The newest, at most 50")
 
 
@@ -53,7 +66,14 @@ class SecurityItem(Fixed):
     message: Optional[str] = Field(description="The line as Netfilter wrote it")
 
 
+class SecurityTrend(Trend):
+    events: List[int] = Field(description="Netfilter lines per slot")
+    rule_matches: List[int] = Field(description="Rule matches (failed attempts) per slot")
+
+
 class SecuritySource(Source):
+    trend: SecurityTrend = Field(None, description="Lines and rule matches per hour or day from the start of the range, "
+                                                   "oldest first; the last slot ends at the range end")
     events: int = Field(None, description="Netfilter lines in the range")
     rule_matches: int = Field(None, description="Of them, rule matches (failed attempts)")
     bans: int = Field(None, description="Of them, bans")
@@ -192,12 +212,12 @@ class AliasFacts(Fixed):
     address: str
     goto: Optional[str] = Field(description="Where it delivers, comma separated")
     primary_mailbox: Optional[str]
-    local_mailbox: Optional[str] = Field(description="The mailbox here the alias delivers to, as stored: primary_mailbox when it is a mailbox on this mailcow, else null")
+    local_mailbox: Optional[str] = Field(description="The mailbox here the alias delivers to, as stored: primary_mailbox when it is a mailbox on this server, else null")
     active: Optional[bool]
 
 
 class MailboxSource(Source):
-    local: bool = Field(None, description="A mailbox on this mailcow")
+    local: bool = Field(None, description="A mailbox on this server")
     mailbox: Optional[MailboxFacts] = None
     alias: Optional[AliasFacts] = None
 
@@ -276,7 +296,7 @@ class AddressCard(Fixed):
     value: str = Field(description="The address in lower case, its domain in ASCII")
     display: str = Field(description="The address as it was asked for")
     domain: str
-    hosted_domain: Optional[bool] = Field(description="Its domain is on this mailcow; null while that is not known")
+    hosted_domain: Optional[bool] = Field(description="Its domain is on this server; null while that is not known")
     excluded: bool = Field(description="One of the excluded addresses")
     range: Range
     sources: AddressSources
@@ -298,6 +318,6 @@ class DomainCard(Fixed):
     kind: str = Field(description="domain")
     value: str = Field(description="The domain in ASCII (IDNA), lower case, without a trailing dot")
     display: str = Field(description="The domain in Unicode when it is an IDN")
-    hosted: Optional[bool] = Field(description="On this mailcow; null while that is not known")
+    hosted: Optional[bool] = Field(description="On this server; null while that is not known")
     range: Range
     sources: DomainSources

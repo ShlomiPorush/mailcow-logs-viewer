@@ -13,6 +13,7 @@ from typing import Set, Optional, List, Dict, Any, NamedTuple
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from apscheduler.triggers.cron import CronTrigger
+from packaging.version import Version
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, or_, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -133,23 +134,7 @@ app_version_cache = {
 }
 
 def is_version_newer(latest_version: str, current_version: str) -> bool:
-    try:
-        from packaging.version import Version
-        return Version(latest_version) > Version(current_version)
-    except ImportError:
-        logger.warning("packaging module not available, using fallback version comparison")
-        try:
-            def parse_version(version_str: str) -> tuple:
-                version_str = re.sub(r'[^0-9.].*$', '', version_str)
-                parts = version_str.split('.')
-                return tuple(int(part) for part in parts[:3] + ['0'] * (3 - len(parts[:3])))
-            
-            latest_parts = parse_version(latest_version)
-            current_parts = parse_version(current_version)
-            return latest_parts > current_parts
-        except (ValueError, AttributeError) as e:
-            logger.error(f"Failed to compare versions '{latest_version}' and '{current_version}': {e}")
-            return False
+    return Version(latest_version) > Version(current_version)
 
 async def check_app_version_update():
     update_job_status('check_app_version', 'running')
@@ -635,7 +620,7 @@ async def fetch_and_store_rspamd():
     if not local_domains_complete(mailcow_api.base_url):
         await sync_local_domains()
         if not local_domains_complete(mailcow_api.base_url):
-            logger.warning("[RSPAMD] Waiting for the list of this mailcow's domains, not importing this run")
+            logger.warning("[RSPAMD] Waiting for the list of this server's domains, not importing this run")
             return
     last_fetch_run_time['rspamd'] = datetime.now(timezone.utc)
     
@@ -2976,7 +2961,7 @@ def _left_alone(addresses) -> bool:
 
 _LOCAL_DELIVERY_AGENTS = ('lmtp', 'local', 'virtual')
 _BOUNCE_AGENTS = tuple(a for a in POSTFIX_DELIVERY_AGENTS if a not in _LOCAL_DELIVERY_AGENTS)
-_DOMAINS_WAIT = "Waiting for the list of this mailcow's domains, so mail to them is never blocked or deleted"
+_DOMAINS_WAIT = "Waiting for the list of this server's domains, so mail to them is never blocked or deleted"
 
 
 async def _local_domains_known(job: str) -> Optional[str]:

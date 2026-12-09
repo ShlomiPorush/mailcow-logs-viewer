@@ -3,28 +3,36 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
 import ipaddress
+import re
 
 from sqlalchemy import case, desc, distinct, func
 from sqlalchemy.orm import Session
 
 from ..models import NetfilterLog, ProtectionHit
-from . import protection_rules
+from . import geoip_service, protection_rules
 from .netfilter_address import mailcowauth_failure
 
 LISTS = ("review", "banned")
 CACHE_SECONDS = 10
 
-_NETFILTER_SERVICES = (
-    ('SASL ', 'SMTP auth', True),
-    ('non-SMTP command', 'SMTP probe', False),
-    ('Protocol error', 'SMTP probe', False),
-    ('imap-login', 'IMAP', True),
-    ('pop3-login', 'POP3', True),
-    ('managesieve-login', 'Sieve', True),
-    ('SOGo', 'SOGo', True),
-    ('mailcow UI', 'mailcow UI', True),
-    ('Rspamd UI', 'Rspamd UI', True),
-)
+_LINE_START = r'(?s)^(?:\S+ matched rule id \d+ \()?'
+_NETFILTER_SERVICES = tuple((_LINE_START + start, service, is_login) for start, service, is_login in (
+    (r'(?:warning: non-SMTP command from |NOQUEUE: reject: RCPT from )', 'SMTP probe', False),
+    (r'warning: \S*\[[0-9a-f.:]+\]: SASL \S+ authentication failed(?!: Connection lost to authentication server)',
+     'SMTP auth', True),
+    (r'warning: \S*\[[0-9a-f.:]+\]: SASL ', 'SMTP auth', False),
+    (r'(?:dovecot: )?imap-login: (?:Disconnected|Aborted login)[^<]*\(auth failed', 'IMAP', True),
+    (r'(?:dovecot: )?pop3-login: (?:Disconnected|Aborted login)[^<]*\(auth failed', 'POP3', True),
+    (r'(?:dovecot: )?managesieve-login: (?:Disconnected|Aborted login)[^<]*\(auth failed', 'Sieve', True),
+    (r'(?:dovecot: )?imap-login: ', 'IMAP', False),
+    (r'(?:dovecot: )?pop3-login: ', 'POP3', False),
+    (r'(?:dovecot: )?managesieve-login: ', 'Sieve', False),
+    (r'(?:\[\d+\]: )?SOGo', 'SOGo', True),
+    (r'(?:auth: )?[A-Za-z0-9_-]+\([^,]*,[0-9a-f.:]+,', 'Master user', True),
+    (r'mailcow UI: ', 'mailcow UI', True),
+    (r'Rspamd UI: ', 'Rspamd UI', True),
+    (r'.*"GET /SOGo/', 'SOGo', False),
+))
 
 
 _MAILCOWAUTH_SERVICES = {'imap': 'IMAP', 'pop3': 'POP3', 'sieve': 'Sieve', 'smtp': 'SMTP auth'}
@@ -41,10 +49,34 @@ def netfilter_service(message: Optional[str]):
     if failure:
         return _MAILCOWAUTH_SERVICES.get(failure[1], _MAILCOWAUTH_OTHER), True
     text = message or ''
-    for needle, service, is_login in _NETFILTER_SERVICES:
-        if needle in text:
+    for pattern, service, is_login in _NETFILTER_SERVICES:
+        if re.match(pattern, text):
             return service, is_login
     return None, False
+
+
+_LOGIN_NAMES = {'SMTP auth': 'SMTP', 'Mail login': 'Mail'}
+_RULE_NUMBER = re.compile(r'^\S+ matched rule id (\d+) \(')
+_BAN_MINUTES = re.compile(r'^Banning \S+ for (\d+) minutes')
+
+
+def netfilter_description(message: Optional[str], attempts_left: Optional[int]) -> str:
+    service, is_login = netfilter_service(message)
+    if is_login:
+        return f"{_LOGIN_NAMES.get(service, service)} login failed"
+    if service == 'SMTP probe':
+        return 'SMTP probe'
+    if service == 'SOGo':
+        return 'SOGo request refused'
+    if attempts_left is not None:
+        return f"{attempts_left} {'attempt' if attempts_left == 1 else 'attempts'} left before a ban"
+    rule = _RULE_NUMBER.match(message or '')
+    if rule:
+        return f"Matched rule {rule.group(1)}"
+    ban = _BAN_MINUTES.match(message or '')
+    if ban:
+        return f"Banned for {ban.group(1)} minutes"
+    return message or ''
 
 
 def netfilter_sources(db: Session, hours: int, now: Optional[datetime] = None) -> Tuple[Dict[str, dict], dict]:
@@ -100,10 +132,10 @@ def attempt_sources(db: Session, hours: int, now: Optional[datetime] = None) -> 
     text = NetfilterLog.message
     mailcowauth = [(text.op('~')(_mailcowauth_pattern(token)), name) for token, name in _MAILCOWAUTH_SERVICES.items()]
     mailcowauth.append((text.op('~')(_mailcowauth_pattern('[a-z0-9]*')), _MAILCOWAUTH_OTHER))
-    service = case(*mailcowauth, *[(text.like(f'%{needle}%'), name) for needle, name, _ in _NETFILTER_SERVICES],
+    service = case(*mailcowauth, *[(text.op('~')(pattern), name) for pattern, name, _ in _NETFILTER_SERVICES],
                    else_=None)
     login = case(*[(condition, 1) for condition, _ in mailcowauth],
-                 *[(text.like(f'%{needle}%'), 1 if is_login else 0) for needle, _, is_login in _NETFILTER_SERVICES],
+                 *[(text.op('~')(pattern), 1 if is_login else 0) for pattern, _, is_login in _NETFILTER_SERVICES],
                  else_=0)
     rows = db.query(
         NetfilterLog.ip, func.count(NetfilterLog.id), func.sum(login), func.max(NetfilterLog.time),
@@ -317,6 +349,14 @@ def collect(db: Session, f2b: Optional[dict], now: Optional[datetime] = None, ho
         for ip, name, code, org in rows:
             a = addresses[ip]
             a.update(country=name or "", country_code=code or "", org=a["org"] or org or "")
+        for ip in missing:
+            a = addresses[ip]
+            if a["country"] or "/" in ip:
+                continue
+            geo = geoip_service.lookup_ip(ip)
+            if geo["country_code"]:
+                a.update(country=geo["country_name"] or "", country_code=geo["country_code"],
+                         org=a["org"] or geo["asn_org"] or "")
 
     out = []
     for a in addresses.values():

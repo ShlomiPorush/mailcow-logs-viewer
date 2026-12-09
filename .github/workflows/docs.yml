@@ -38,14 +38,10 @@ jobs:
           cache: pip
           cache-dependency-path: website/requirements.txt
 
-      # From the lock file (website/requirements.txt, generated from
-      # website/requirements.in): only pinned packages with matching hashes,
-      # only from wheels.
       - name: Install MkDocs
         run: |
           pip install --disable-pip-version-check \
-            --require-hashes --no-deps --only-binary=:all: \
-            -r website/requirements.txt
+            --require-hashes --no-deps --only-binary=:all: -r website/requirements.txt
           pip check
 
       - name: Build the site

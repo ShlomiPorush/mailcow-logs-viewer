@@ -192,7 +192,10 @@ async function loadDmarcSettings() {
 
 function dmarcLoadControls() {
     const loads = [loadDmarcImapStatus(), loadDmarcSettings()];
-    if (!dmarcState.domains) dmarcGet('/api/dmarc/domains').then(list => dmarcUpdateManageButton(list.domains || [])).catch(() => {});
+    if (!dmarcState.domains && dmarcState.currentView !== 'domains') {
+        const seq = dmarcLoadSeq;
+        dmarcGet('/api/dmarc/domains').then(list => { if (seq === dmarcLoadSeq) dmarcUpdateManageButton(list.domains || []); }).catch(() => {});
+    }
     return Promise.all(loads).then(updateDmarcControls);
 }
 
@@ -226,13 +229,14 @@ async function loadDmarcDomains({ quiet = false } = {}) {
     const read = dmarcQuietRead(quiet);
     try {
         const insightsRead = dmarcGet('/api/dmarc/insights', read.timeout);
-        const [list, insights] = await Promise.all([dmarcGet('/api/dmarc/domains', read.timeout), read.strict ? insightsRead : insightsRead.catch(() => null)]);
+        const listRead = dmarcGet('/api/dmarc/domains', read.timeout);
+        listRead.then(list => { if (seq === dmarcLoadSeq) dmarcUpdateManageButton(list.domains || []); }).catch(() => {});
+        const [list, insights] = await Promise.all([listRead, read.strict ? insightsRead : insightsRead.catch(() => null)]);
         if (seq !== dmarcLoadSeq) return;
         dmarcState.domains = list.domains || [];
         dmarcState.daily = list.daily || [];
         dmarcState.insights = insights;
         dmarcState.domain = null;
-        dmarcUpdateManageButton(dmarcState.domains);
         if (dmarcState.currentView === 'domains' && !(quiet && dmarcBusy())) renderDmarcHome(quiet);
     } catch (error) {
         if (quiet || seq !== dmarcLoadSeq) return;

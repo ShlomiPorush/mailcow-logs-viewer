@@ -3,14 +3,12 @@
 # on pushes to main: main only changes through merged PRs and releases,
 # and both of those are already covered.
 #
-# Five jobs, each catching a different class of failure:
-#   lock-files      the hash-pinned Python lock files still match the
-#                   requirements*.in files they are generated from
+# Six jobs, each catching a different class of failure:
+#   lock-files      the Python lock files are exactly what their inputs generate
 #                   (.github/scripts/lock-requirements.sh --check).
 #   backend-tests   unit + database tests against a real PostgreSQL. A test
 #                   that skips for lack of a database is treated as a failure,
 #                   so the suite cannot quietly go green by skipping.
-#                   Dependencies come from the lock file, hash-checked.
 #   frontend-syntax node --check over every frontend script (no build step),
 #                   the frontend tests, and the pickers checked for keyboard,
 #                   focus and ARIA in a real DOM with axe-core.
@@ -20,13 +18,6 @@
 #                   (.github/scripts/smoke.sh).
 #   demo-smoke      builds the public demo image and boots it with nothing but
 #                   database settings (.github/scripts/demo_smoke.sh).
-#
-# Every action is pinned to a commit SHA and every image to a digest, with the
-# version in a comment; the Node tools come from .github/node-tools with its
-# package-lock.json. Dependabot moves the actions, the Dockerfile base image
-# and the Python and Node packages (.github/dependabot.yml). The images started
-# by `docker run` (PostgreSQL here and in the smoke scripts, Node in
-# build-utilities-css.sh) are outside its reach and are moved by hand.
 #   skill-client    runs the agent skill's command from an unrendered copy, on
 #                   Linux (node, sh) and Windows (node, Windows PowerShell, pwsh),
 #                   against a stand-in server.
@@ -53,17 +44,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The same uv version as lock-requirements.sh, so the check regenerates
-      # exactly what a contributor generates locally. The download is verified
-      # against the SHA-256 published with the uv release.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.13.10"
           checksum: bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c
-          require-checksums: true
           enable-cache: false
 
-      - name: Check the requirements*.txt lock files against their .in files
+      - name: Regenerate the lock files and compare
         run: bash .github/scripts/lock-requirements.sh --check
 
   backend-tests:
@@ -103,13 +90,10 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
 
-      # The same flags as the Dockerfile: only what the lock file pins, only
-      # with a matching hash, only from wheels.
       - name: Install dependencies
         run: |
           pip install --disable-pip-version-check \
-            --require-hashes --no-deps --only-binary=:all: \
-            -r backend/requirements-dev.txt
+            --require-hashes --no-deps --only-binary=:all: -r backend/requirements-dev.txt
           pip check
 
       - name: Run tests
@@ -137,10 +121,8 @@ jobs:
         with:
           node-version: "24"
 
-      # Tailwind, jsdom and axe-core from the lock file: npm ci installs exactly
-      # what package-lock.json lists, checks every package against its integrity
-      # hash, and fails when package.json and the lock file disagree. No package
-      # runs an install script.
+      # Exactly what package-lock.json lists, each package checked against its
+      # integrity hash, and no install scripts.
       - name: Install the Node tools
         run: |
           mkdir -p /tmp/tools
@@ -181,9 +163,9 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
 

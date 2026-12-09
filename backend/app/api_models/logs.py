@@ -107,6 +107,7 @@ class NetfilterRow(Fixed):
     time: Optional[str] = Field(description=TIME)
     priority: Optional[str]
     message: Optional[str]
+    description: str = Field(description="The line in a few words, such as \"SMTP login failed\"")
     ip: Optional[str]
     rule_id: Optional[int] = Field(description="The netfilter rule matched; null on ban, unban and info lines")
     attempts_left: Optional[int]

@@ -43,6 +43,15 @@ def test_the_trickle_rate_is_steady_at_any_hour():
     assert 10 <= messages <= 60
 
 
+def test_every_live_minute_brings_postfix_lines():
+    for day in range(20):
+        start = NOW + day * 86400 + 3 * 3600
+        traffic = Traffic(seed=start // 86400)
+        traffic.generate(start - 7 * 86400 + 3600, start)
+        for lo, hi, batch in _windows(traffic, start, 10):
+            assert batch["postfix"], (day, lo)
+
+
 def test_queue_ids_stay_unique_across_history_and_live():
     traffic = Traffic(seed=11)
     history = traffic.generate(NOW - 2 * 86400, NOW)

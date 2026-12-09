@@ -571,6 +571,7 @@ def get_netfilter_logs(
                     "time": format_datetime_utc(log.time),
                     "priority": log.priority,
                     "message": log.message,
+                    "description": security_addresses.netfilter_description(log.message, log.attempts_left),
                     "ip": log.ip,
                     "rule_id": log.rule_id,
                     "attempts_left": log.attempts_left,

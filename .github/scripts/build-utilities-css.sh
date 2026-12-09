@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Rebuild frontend/assets/css/utilities.css from the markup. Tailwind comes from
-# .github/node-tools/package-lock.json (npm ci: exact versions, integrity-checked,
-# no install scripts), the same tools CI uses to check the committed file.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && (pwd -W 2>/dev/null || pwd))"
 MSYS_NO_PATHCONV=1 docker run --rm -v "${ROOT}:/repo" -w /repo \

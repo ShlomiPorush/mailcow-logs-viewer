@@ -1,20 +1,14 @@
-# Weekly, grouped update PRs for everything that is pinned. Pinned versions
-# only stay safe while something moves them; CI checks each PR like any other.
+# Weekly, grouped update PRs for the GitHub Actions (pinned to commit SHAs, with
+# the version in a comment) and for the Dockerfile base image (pinned by digest).
+# A release is proposed only once it is 7 days old.
 #
-#   github-actions  actions are pinned to commit SHAs with the version in a
-#                   comment; Dependabot moves the SHA and the comment together.
-#   pip             backend/ and website/: the requirements*.in files and the
-#                   hash-pinned lock files generated from them. The lock-files
-#                   CI job fails a PR whose lock files no longer match their
-#                   inputs; regenerate with bash .github/scripts/lock-requirements.sh
-#   npm             .github/node-tools: Tailwind, jsdom and axe-core for CI and
-#                   build-utilities-css.sh, with package-lock.json.
-#   docker          the digest-pinned base image in the Dockerfile.
-#
-# Every ecosystem has a 7-day cooldown: Dependabot only proposes a release once
-# it has been public for a week, so a version that is withdrawn or found broken
-# in its first days never reaches a PR. Security updates are not delayed; the
-# cooldown applies to version updates only.
+# Moved by hand, because Dependabot does not regenerate them under the 7-day rule:
+#   Python lock files   set EXCLUDE_NEWER in .github/scripts/lock-requirements.sh
+#                       to a time at least 7 days ago, then run that script.
+#   Node CI tools       in .github/node-tools, run
+#                       npm install --package-lock-only --ignore-scripts --before=<at least 7 days ago>
+#   Images in scripts   the postgres and node digests that `docker run` uses in
+#                       ci.yml, smoke.sh, demo_smoke.sh and build-utilities-css.sh.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -27,34 +21,6 @@ updates:
       github-actions:
         patterns:
           - "*"
-
-  - package-ecosystem: "pip"
-    directories:
-      - "/backend"
-      - "/website"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
-    groups:
-      python-dependencies:
-        patterns:
-          - "*"
-
-  - package-ecosystem: "npm"
-    directory: "/.github/node-tools"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
-    groups:
-      node-tools:
-        patterns:
-          - "*"
-    ignore:
-      # utilities.css is built with Tailwind 3; version 4 is a different tool
-      - dependency-name: "tailwindcss"
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "docker"
     directory: "/"

@@ -230,6 +230,13 @@ function entityCardFacts(data) {
         }
         const seen = entityCardSeen(data);
         if (seen) facts.push(['Seen', seen]);
+        const lists = entitySrc(data, 'lists');
+        if (entityOk(lists) && !lists.ban && !lists.denylisted_as && !lists.allowlisted_as) facts.push(['Fail2ban', 'Not on the allowlist or denylist']);
+        if (!entityRblListed(data)) facts.push(['Blocklists', entityRblTile(data)]);
+        if (entityShows(data, 'dmarc')) {
+            const dmarc = entitySrc(data, 'dmarc');
+            facts.push(['DMARC', entityOk(dmarc) ? `${uiCountLabel(dmarc.messages, 'message', 'messages')} in ${uiCountLabel(dmarc.reports, 'report', 'reports')}` : entityStateText(dmarc)]);
+        }
     } else if (data.kind === 'address') {
         const mailbox = entitySrc(data, 'mailbox');
         if (entityOk(mailbox) && mailbox.mailbox && mailbox.mailbox.name) facts.push(['Name', `<bdi>${escapeHtml(mailbox.mailbox.name)}</bdi>`]);
@@ -240,12 +247,59 @@ function entityCardFacts(data) {
         if (data.domain) facts.push(['Domain', entityCardValue('domain', data.domain)]);
         const seen = entityCardSeen(data);
         if (seen) facts.push(['Seen', seen]);
+        if (entityShows(data, 'devices')) {
+            const devices = entitySrc(data, 'devices');
+            const shown = !entityOk(devices) ? entityStateText(devices) : devices.count ? uiCountLabel(devices.count, 'device', 'devices') : `None in ${escapeHtml(entityRangeText(data))}`;
+            facts.push(['Devices', `<button type="button" class="ui-link-row ui-link" onclick="entityCardTab('devices')">${shown}</button>`]);
+        }
     } else {
-        const hosted = data.hosted === true ? 'This mailcow' : data.hosted === false ? 'Elsewhere' : '<span class="ui-muted">Not known yet</span>';
-        facts.push(['Hosted', hosted]);
+        const hosted = data.hosted === true ? 'This server' : data.hosted === false ? 'External' : '<span class="ui-muted">Not known yet</span>';
+        if (data.hosted == null || entityDomainSuppressed(data)) facts.push(['Hosted', hosted]);
         if (data.display && data.value && data.display !== data.value) facts.push(['ASCII', `<span class="ui-mono">${escapeHtml(data.value)}</span>`]);
+        if (entityOwn(data)) {
+            const boxes = entitySrc(data, 'mailboxes');
+            facts.push(['Mailboxes', entityOk(boxes)
+                ? `${uiCountLabel(boxes.mailboxes, 'mailbox', 'mailboxes')}, ${entityNum(boxes.active_mailboxes)} active, ${uiCountLabel(boxes.aliases, 'alias', 'aliases')}`
+                : entityStateText(boxes)]);
+        }
+        if (entityShows(data, 'dmarc')) {
+            const dmarc = entitySrc(data, 'dmarc');
+            const shown = dmarc.messages
+                ? `${Math.round((Number(dmarc.dmarc_pass) || 0) * 100 / dmarc.messages)}% of ${uiCountLabel(dmarc.messages, 'message', 'messages')} passed`
+                : `${uiCountLabel(dmarc.reports, 'report', 'reports')}, no messages`;
+            facts.push(['DMARC', entityOk(dmarc) ? `<button type="button" class="ui-link-row ui-link" onclick="entityCardTab('dmarc')">${shown}</button>` : entityStateText(dmarc)]);
+        }
+        const dns = entitySrc(data, 'dns');
+        if (entityOwn(data) && !entityOk(dns)) facts.push(['DNS', entityStateText(dns)]);
+        else if (entityOwn(data) && !dns.checked) facts.push(['DNS', '<span class="ui-muted">Not checked</span>']);
+        else if (entityOwn(data) && !Object.values(entityDnsProblems(dns)).some(Boolean)) {
+            facts.push(['DNS', `No errors or warnings${dns.checked_at ? `. <span class="ui-muted">Checked ${uiTime(dns.checked_at, formatAgo(dns.checked_at), { title: formatTime(dns.checked_at) })}</span>` : ''}`]);
+        }
     }
     return facts;
+}
+
+function entityDomainSuppressed(data) {
+    const suppression = entitySrc(data, 'suppression');
+    return entityOk(suppression) && !!suppression.entry && !!suppression.entry.active;
+}
+
+function entityOwn(data) {
+    if (data.kind === 'ip') return true;
+    if (data.kind === 'domain') return data.hosted !== false;
+    const box = entitySrc(data, 'mailbox');
+    return entityOk(box) ? !!box.mailbox : data.hosted_domain !== false;
+}
+
+function entityShows(data, name) {
+    const src = entitySrc(data, name);
+    const count = name === 'security' ? src.events : name === 'dmarc' ? (data.kind === 'ip' ? src.messages : src.reports) : src.count;
+    const protection = entitySrc(data, 'protection');
+    const some = (entityOk(src) && Number(count) > 0) || (name === 'security' && entityOk(protection) && Number(protection.count) > 0);
+    if (data.kind === 'ip') return name === 'security' || some || (name === 'dmarc' && !entityOk(src));
+    if (name === 'dmarc' && data.kind === 'domain') return some || src.state === 'error';
+    if (name === 'dmarc') return false;
+    return entityOwn(data) || some;
 }
 
 function entityCardVerdict(data) {
@@ -285,20 +339,15 @@ function entityCardVerdict(data) {
             return { tone: suppressed ? 'warn' : active ? 'ok' : 'warn', text, note: supNote };
         }
         if (entityOk(mailbox) && mailbox.alias) {
-            return { tone: suppressed ? 'warn' : 'info', text: mailbox.alias.active === false ? 'Inactive alias' : 'Alias on this mailcow', note: supNote };
+            return { tone: suppressed ? 'warn' : 'info', text: mailbox.alias.active === false ? 'Inactive alias' : 'Alias on this server', note: supNote };
         }
         if (!entityOk(mailbox) && data.hosted_domain !== false) return { tone: 'info', text: 'Mailbox not known', note: [mailbox.reason, supNote].filter(Boolean).join(' ') };
-        const text = data.hosted_domain === true ? 'Not a mailbox here' : data.hosted_domain === false ? 'Outside address' : 'Address';
+        const text = data.hosted_domain === true ? 'Not a mailbox here' : data.hosted_domain === false ? 'External address' : 'Address';
         return { tone: suppressed ? 'warn' : 'info', text, note: supNote };
     }
-    const suppression = entitySrc(data, 'suppression');
-    const suppressed = entityOk(suppression) && suppression.entry && suppression.entry.active;
-    if (suppressed) return { tone: 'warn', text: 'Domain on the suppression list', note: 'Mail to its addresses is not sent.' };
-    if (data.hosted === true) {
-        const boxes = entitySrc(data, 'mailboxes');
-        return { tone: 'ok', text: 'Hosted on this mailcow', note: entityOk(boxes) ? `${uiCountLabel(boxes.mailboxes, 'mailbox', 'mailboxes')}, ${entityNum(boxes.aliases)} aliases.` : '' };
-    }
-    return { tone: 'info', text: data.hosted === false ? 'Outside domain' : 'Domain', note: '' };
+    if (entityDomainSuppressed(data)) return { tone: 'warn', text: 'Domain on the suppression list', note: 'Mail to its addresses is not sent.' };
+    if (data.hosted === true) return { tone: 'ok', text: 'Hosted on this server', note: '' };
+    return { tone: 'info', text: data.hosted === false ? 'External domain' : 'Domain', note: '' };
 }
 
 let entityRwAsked = false;
@@ -341,7 +390,9 @@ function entityCanAct(data, act) {
     const lists = src('lists');
     switch (act) {
         case 'messages': return on('messages');
-        case 'security': return on('security');
+        case 'security': return on('security') && (entityOwn(data) || (entityOk(src('security')) && src('security').events > 0));
+        case 'dns': return data.kind === 'domain' && typeof showAlertDomain === 'function';
+        case 'dmarc': return data.kind === 'domain';
         case 'ban': return data.kind === 'ip' && on('lists') && entityRw() && userCan('security', 'write') && !(entityOk(lists) && lists.denylisted_as);
         case 'allow': return data.kind === 'ip' && on('lists') && entityRw() && userCan('security', 'write') && !(entityOk(lists) && lists.allowlisted_as);
         case 'rbl': return data.kind === 'ip' && entityOk(src('rbl')) && userCan('status', 'write');
@@ -424,6 +475,13 @@ async function entityCardAct(act, button) {
             return;
         case 'rbl':
             return entityCardCheckRbl();
+        case 'dmarc':
+            return entityCardLeave(navigateTo('dmarc', { domain: shown }));
+        case 'dns':
+            if (!(await navigateTo('domains'))) return;
+            closeEntityCard();
+            entityCardCloseViews();
+            return showAlertDomain(value);
         case 'mailbox': {
             const range = period.preset ? { preset: period.preset } : { startDay: period.startDay, endDay: period.endDay };
             return openMailboxFor(entityMailboxOf(data), { ...range, onMoved: () => { closeEntityCard(); entityCardCloseViews(); } });
@@ -433,26 +491,47 @@ async function entityCardAct(act, button) {
     }
 }
 
+function entityRblListed(data) {
+    const r = entitySrc(data, 'rbl');
+    return entityOk(r) && !!r.checked && r.status === 'listed';
+}
+
 function entityRblTile(data) {
     const can = entityCanAct(data, 'rbl');
     const run = entityRblCheck && entityRblCheck.value === data.value ? entityRblCheck : null;
     const button = can ? `<button type="button" class="ui-btn ui-btn-sm" data-ent-act="rbl-tile"${run ? ' aria-disabled="true"' : ''} onclick="entityCardAct('rbl', this)">${run ? 'Checking...' : 'Check now'}</button>` : '';
+    const meter = run ? `<span class="ui-meter ui-meter-info ui-ent-meter" role="progressbar" aria-label="Blocklist check" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${run.percent}"><i style="width: ${run.percent}%"></i></span>` : '';
+    const r = entitySrc(data, 'rbl');
+    let title;
+    let note;
     if (run) {
-        const meter = `<span class="ui-meter ui-meter-info ui-ent-meter" role="progressbar" aria-label="Blocklist check" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${run.percent}"><i style="width: ${run.percent}%"></i></span>`;
-        return entityTile('Blocklists', { id: 'entity-rbl-tile', value: '<span class="ui-muted">Checking...</span>', note: escapeHtml(run.text), action: meter + button });
-    }
-    return entitySourceTile('Blocklists', entitySrc(data, 'rbl'), r => {
-        let shown;
-        if (!r.checked) shown = { value: '<span class="ui-muted">Not checked</span>', note: r.monitored ? 'Waiting for its first check' : 'This address was never checked' };
-        else {
-            const when = r.checked_at ? `Checked ${uiTime(r.checked_at, formatAgo(r.checked_at), { title: formatTime(r.checked_at) })}` : '';
-            if (r.status === 'listed') shown = { value: `Listed on ${entityNum(r.listed_count)} of ${entityNum(r.total_blacklists)}`, tone: 'fail', note: [escapeHtml((r.listed || []).slice(0, 3).join(', ')), when].filter(Boolean).join('. ') };
-            else if (r.status === 'error') shown = { value: 'Check failed', tone: 'warn', note: when };
-            else shown = { value: 'Not listed', note: [`On none of ${entityNum(r.total_blacklists)}`, when].filter(Boolean).join('. ') };
+        title = '<span class="ui-muted">Checking...</span>';
+        note = escapeHtml(run.text);
+    } else if (!entityOk(r)) {
+        title = entityStateText(r);
+        note = escapeHtml(r.reason || '');
+    } else if (!r.checked) {
+        title = '<span class="ui-muted">Not checked</span>';
+        note = r.monitored ? 'Waiting for its first check' : 'This address was never checked';
+    } else {
+        const when = r.checked_at ? `Checked ${uiTime(r.checked_at, formatAgo(r.checked_at), { title: formatTime(r.checked_at) })}` : '';
+        if (r.status === 'listed') {
+            title = `Listed on ${entityNum(r.listed_count)} of ${entityNum(r.total_blacklists)} blocklists`;
+            note = [escapeHtml((r.listed || []).slice(0, 3).join(', ')), when].filter(Boolean).join('. ');
+        } else if (r.status === 'error') {
+            title = '<span class="ui-text-warn">Check failed</span>';
+            note = when;
+        } else {
+            title = 'Not listed';
+            note = [`On none of ${entityNum(r.total_blacklists)}`, when].filter(Boolean).join('. ');
         }
-        if (entityRblBusy === data.value) shown.note = `${shown.note}. <span class="ui-text-warn">A blocklist check is already running.</span> Try again when it is done.`;
-        return { ...shown, action: button };
-    }, '', 'entity-rbl-tile');
+    }
+    if (!run && entityRblBusy === data.value) note = `${note}. <span class="ui-text-warn">A blocklist check is already running.</span> Try again when it is done.`;
+    if (entityRblListed(data)) {
+        const tag = run ? '' : '<span class="ui-tag ui-tag-fail">CRITICAL</span>';
+        return `<div class="ui-alert ui-alert-fail" id="entity-rbl-tile"><div class="ui-alert-text"><div class="ui-alert-title">${tag}<b>${title}</b></div>${meter}<p><small>${note}</small></p></div>${button}</div>`;
+    }
+    return `<div id="entity-rbl-tile" class="ui-ent-rbl"><span>${title}</span>${meter}${note ? `<small>${note}</small>` : ''}${button}</div>`;
 }
 
 function entityRblRedraw(whole = false) {
@@ -478,6 +557,7 @@ async function entityCardCheckRbl() {
     if (!uiMayAct('status')) return;
     const data = entityCardState && entityCardState.data;
     if (!data || data.kind !== 'ip' || entityRblCheck) return;
+    if (entityCardState.tab !== 'overview') entityCardShowTab('overview');
     const value = data.value;
     entityRblBusy = null;
     const check = { run: ++entityRblRuns, value, percent: 0, text: 'Starting the check...', started: Date.now(), poll: null, asking: false };
@@ -539,10 +619,9 @@ function entityCardTabList(data) {
     const tabs = [['overview', 'Overview', null]];
     if (data.kind !== 'domain' && timeline) tabs.push(['timeline', 'Timeline', { state: 'ok', n: timeline.items.length, more: timeline.truncated }]);
     tabs.push(['messages', 'Messages', { ...s('messages'), n: s('messages').count }]);
-    tabs.push(['security', 'Security', { ...s('security'), n: s('security').events }]);
-    tabs.push(['devices', 'Devices', { ...s('devices'), n: s('devices').count }]);
-    if (data.kind === 'ip') tabs.push(['dmarc', 'DMARC', { ...s('dmarc'), n: s('dmarc').messages }]);
-    if (data.kind === 'domain') tabs.push(['dmarc', 'DMARC', { ...s('dmarc'), n: s('dmarc').reports }]);
+    if (entityShows(data, 'security')) tabs.push(['security', 'Security', { ...s('security'), n: s('security').events }]);
+    if (entityShows(data, 'devices')) tabs.push(['devices', 'Devices', { ...s('devices'), n: s('devices').count }]);
+    if (entityShows(data, 'dmarc')) tabs.push(['dmarc', 'DMARC', { ...s('dmarc'), n: data.kind === 'ip' ? s('dmarc').messages : s('dmarc').reports }]);
     return tabs;
 }
 
@@ -597,82 +676,128 @@ function entitySourceState(src, what) {
     return `<div class="ui-empty" role="status"><b class="ui-text-fail">Could not read ${escapeHtml(what.toLowerCase())}</b>${escapeHtml(src && src.reason ? src.reason : 'The details are in the container log.')}</div>`;
 }
 
-function entityTile(label, { value = '', note = '', tone = '', tab = '', off = false, action = '', id = '' } = {}) {
-    const open = tab && !off && !action;
-    const tag = open ? `button type="button" onclick="entityCardTab('${tab}')"` : 'div';
-    return `<${tag}${id ? ` id="${id}"` : ''} class="ui-st-card${off ? ' is-off' : ''}"><span class="ui-st-card-label">${escapeHtml(label)}</span><b${tone ? ` class="ui-${tone}"` : ''}>${value}</b>${note ? `<small>${note}</small>` : ''}${action ? `<span class="ui-ent-tile-act">${action}</span>` : ''}</${open ? 'button' : 'div'}>`;
+function entityStateText(src) {
+    if (src && src.state === 'disabled') return `<span class="ui-muted">${src.disabled === true ? 'Disabled in Settings' : 'Not shown'}</span>`;
+    return '<span class="ui-text-fail">Could not be read</span>';
 }
 
-function entitySourceTile(label, src, ok, tab = '', id = '') {
-    if (!src || src.state === 'error') return entityTile(label, { value: 'Could not be read', note: escapeHtml(src && src.reason ? src.reason : ''), tone: 'fail', off: true, id });
-    if (src.state === 'disabled') {
-        const inSettings = src.disabled === true;
-        return entityTile(label, { value: `<span class="ui-muted">${inSettings ? 'Disabled in Settings' : 'Not shown'}</span>`, note: escapeHtml(src.reason || ''), off: true, id });
+function entityDnsProblems(dns) {
+    const checks = Object.values(dns.checks || {}).filter(Boolean);
+    return { errors: checks.filter(c => c === 'error').length, warnings: checks.filter(c => c === 'warning').length };
+}
+
+function entityAlertRow(tone, title, note, [label, onclick]) {
+    return `<div class="ui-alert ui-alert-${tone}"><div class="ui-alert-text"><div class="ui-alert-title"><span class="ui-tag ui-tag-${tone}">${tone === 'fail' ? 'CRITICAL' : 'WARNING'}</span><b>${escapeHtml(title)}</b></div>${note ? `<p>${note}</p>` : ''}</div><button type="button" class="ui-btn ui-btn-sm" onclick="${onclick}">${escapeHtml(label)}</button></div>`;
+}
+
+function entityAttention(data) {
+    const security = entitySrc(data, 'security');
+    const protection = entitySrc(data, 'protection');
+    const dns = entitySrc(data, 'dns');
+    const rows = [];
+    if (data.kind !== 'ip' && entityOk(security) && security.rule_matches > 0) {
+        rows.push(entityAlertRow('warn', `${uiCountLabel(security.rule_matches, 'failed login', 'failed logins')} in ${entityRangeText(data)}`,
+            security.ips ? `From ${uiCountLabel(security.ips, 'address', 'addresses')}.` : '', ['Show events', "entityCardTab('security')"]));
     }
-    return entityTile(label, { ...ok(src), tab, id });
+    if (entityOk(protection) && protection.open > 0) {
+        rows.push(entityAlertRow('warn', uiCountLabel(protection.open, 'open protection catch', 'open protection catches'), '',
+            ['Show events', "entityCardTab('security')"]));
+    }
+    if (data.kind === 'domain' && entityOk(dns) && dns.checked) {
+        const { errors, warnings } = entityDnsProblems(dns);
+        if (errors || warnings) {
+            const title = [errors && uiCountLabel(errors, 'DNS error', 'DNS errors'), warnings && uiCountLabel(warnings, errors ? 'warning' : 'DNS warning', errors ? 'warnings' : 'DNS warnings')].filter(Boolean).join(' and ');
+            const when = dns.checked_at ? `Checked ${uiTime(dns.checked_at, formatAgo(dns.checked_at), { title: formatTime(dns.checked_at) })}.` : '';
+            rows.push(entityAlertRow(errors ? 'fail' : 'warn', title, when, ['Open domain', "entityCardAct('dns', this)"]));
+        }
+    }
+    if (entityRblListed(data)) rows.push(entityRblTile(data));
+    if (!rows.length) return '';
+    return `<section><div class="ui-md-card-head"><h4 class="ui-md-h">Needs attention</h4></div><div class="ui-panel ui-ent-attn">${rows.join('')}</div></section>`;
 }
 
-function entityMessageOutcomes(src) {
-    const items = Array.isArray(src.items) ? src.items : [];
-    if (!items.length || items.length < (Number(src.count) || 0)) return '';
-    const counts = {};
-    items.forEach(m => { const s = m.final_status || 'pending'; counts[s] = (counts[s] || 0) + 1; });
-    return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s, n]) => `${n} ${s}`).join(', ');
+function entitySlotText(unit, at, short) {
+    if (unit === 'hour') return short ? writeClock(zonedOrNull(at)) : formatTime(at, { seconds: false });
+    return formatDay(at, { year: !short });
+}
+
+function entityActivity(data) {
+    const messages = entitySrc(data, 'messages');
+    const security = entitySrc(data, 'security');
+    const series = data.kind === 'ip'
+        ? [{ label: 'Messages', tone: 'ink', src: messages, name: 'count' }, { label: 'Failed logins', tone: 'fail', src: security, name: 'rule_matches' }]
+        : [{ label: 'Received', tone: 'ink', src: messages, name: 'received' }, { label: 'Sent', tone: 'info', src: messages, name: 'sent' }];
+    const range = entityRangeText(data);
+    const head = `<div class="ui-md-card-head"><h4 class="ui-md-h">Activity, ${escapeHtml(range.replace(/^the /, ''))}</h4></div>`;
+    const shown = series.filter(s => entityOk(s.src));
+    const line = s => (s.src.trend && Array.isArray(s.src.trend[s.name]) ? s.src.trend[s.name] : []);
+    const legend = series.map(s => `<span><i class="is-${s.tone}"></i><span class="ui-muted">${escapeHtml(s.label)}</span>${shown.includes(s) ? `<b>${entityNum(s.src[s.name])}</b>` : entityStateText(s.src)}</span>`).join('');
+    const drawn = shown.filter(s => line(s).length > 1 && line(s).some(Boolean));
+    if (!drawn.length && (shown.length < series.length || shown.some(s => Number(s.src[s.name]) > 0))) return `<section>${head}<div class="ui-ent-legend">${legend}</div></section>`;
+    if (!drawn.length) {
+        const nothing = data.kind === 'ip' ? `No messages or failed logins in ${range}.` : `No mail in ${range}.`;
+        return `<section>${head}<div class="ui-ent-legend">${legend}</div><p class="ui-muted ui-ent-note">${escapeHtml(nothing)}</p></section>`;
+    }
+    const trend = drawn[0].src.trend;
+    const slots = line(drawn[0]).length;
+    const size = trend.unit === 'hour' ? 3600000 : 86400000;
+    const at = i => new Date(Date.parse(trend.start) + i * size).toISOString();
+    const W = 600, H = 80, pad = 3;
+    const hi = Math.max(1, ...drawn.flatMap(line));
+    const x = i => pad + i * (W - 2 * pad) / (slots - 1);
+    const y = v => H - pad - v / hi * (H - 2 * pad);
+    const paths = drawn.map(s => `<path class="is-${s.tone}" d="${line(s).map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')}"/>`).join('');
+    entityChartSlots = Array.from({ length: slots }, (_, i) => ({
+        x: x(i) / W * 100,
+        title: entitySlotText(trend.unit, at(i), false),
+        items: drawn.map(s => ({ tone: s.tone, label: s.label, value: line(s)[i], y: y(line(s)[i]) / H * 100 })),
+    }));
+    const peaks = drawn.map(s => {
+        const top = Math.max(...line(s));
+        return `${s.label} per ${trend.unit}, highest ${entityNum(top)} on ${entitySlotText(trend.unit, at(line(s).indexOf(top)), false)}`;
+    }).join('; ');
+    const ticks = [0, slots - 1].map(i => `<span>${escapeHtml(entitySlotText(trend.unit, at(i), true))}</span>`).join('');
+    return `<section>${head}<div class="ui-ent-legend">${legend}</div>
+        <div class="ui-ent-plot" onpointermove="entityChartTip(event)" onpointerdown="entityChartTip(event)" onpointerleave="entityChartTipHide(event)">
+            <svg class="ui-ent-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(peaks)}"><line class="is-base" x1="0" y1="${H - pad}" x2="${W}" y2="${H - pad}"/>${paths}</svg>
+            <div class="ui-ent-marks"></div><div class="ui-dm-flow-tip ui-ent-tip" role="tooltip" hidden></div>
+        </div>
+        <div class="ui-ent-axis">${ticks}</div></section>`;
+}
+
+let entityChartSlots = [];
+let entityChartTipTimer = null;
+function entityChartTip(event) {
+    const plot = event.currentTarget;
+    const tip = plot.querySelector('.ui-ent-tip');
+    const marks = plot.querySelector('.ui-ent-marks');
+    if (!tip || !marks || !entityChartSlots.length) return;
+    const box = plot.getBoundingClientRect();
+    const at = (event.clientX - box.left) / box.width * 100;
+    const slot = entityChartSlots.reduce((best, s) => (Math.abs(s.x - at) < Math.abs(best.x - at) ? s : best));
+    marks.innerHTML = `<span class="ui-ent-guide" style="left: ${slot.x}%"></span>`
+        + slot.items.map(item => `<span class="ui-ent-dot is-${item.tone}" style="left: ${slot.x}%; top: ${item.y}%"></span>`).join('');
+    tip.innerHTML = `<b>${escapeHtml(slot.title)}</b>`
+        + slot.items.map(item => `<span><i class="is-${item.tone}"></i>${escapeHtml(item.label)} ${entityNum(item.value)}</span>`).join('');
+    tip.hidden = false;
+    const half = tip.offsetWidth / 2;
+    tip.style.left = `${Math.min(Math.max(slot.x / 100 * box.width, half), box.width - half)}px`;
+    tip.style.top = `${Math.min(...slot.items.map(item => item.y)) / 100 * box.height - 10}px`;
+    clearTimeout(entityChartTipTimer);
+    if (event.pointerType !== 'mouse') entityChartTipTimer = setTimeout(() => entityChartTipHide({ currentTarget: plot }), 2500);
+}
+
+function entityChartTipHide(event) {
+    if (event.pointerType && event.pointerType !== 'mouse') return;
+    const plot = event.currentTarget;
+    const tip = plot && plot.querySelector('.ui-ent-tip');
+    const marks = plot && plot.querySelector('.ui-ent-marks');
+    if (tip) tip.hidden = true;
+    if (marks) marks.innerHTML = '';
 }
 
 function entityOverview(data) {
-    const s = name => entitySrc(data, name);
-    const days = entityRangeShort(data);
-    let tiles = [];
-    if (data.kind === 'ip') {
-        tiles = [
-            entitySourceTile(`Messages, ${days}`, s('messages'), m => ({ value: entityNum(m.count), note: escapeHtml(entityMessageOutcomes(m) || 'Sent from this address') }), 'messages'),
-            entitySourceTile(`Security events, ${days}`, s('security'), e => ({ value: entityNum(e.events), note: `${uiCountLabel(e.rule_matches, 'failed login', 'failed logins')}, ${uiCountLabel(e.bans, 'ban', 'bans')}` }), 'security'),
-            entitySourceTile('Protection catches', s('protection'), p => ({ value: entityNum(p.count), note: p.count ? `${entityNum(p.open)} open` : 'None' }), 'security'),
-            entitySourceTile('Allowlist and denylist', s('lists'), l => (
-                l.ban ? { value: 'Banned', tone: 'fail', note: `Fail2ban bans ${escapeHtml(l.ban.network)}` }
-                    : l.denylisted_as ? { value: 'On the denylist', tone: 'fail', note: `As ${escapeHtml(l.denylisted_as)}` }
-                        : l.allowlisted_as ? { value: 'On the allowlist', note: `As ${escapeHtml(l.allowlisted_as)}` }
-                            : { value: 'Not listed', note: 'On neither list' })),
-            entityRblTile(data),
-            entitySourceTile('DMARC reports', s('dmarc'), d => ({ value: entityNum(d.messages), note: d.reports ? `Messages in ${uiCountLabel(d.reports, 'report', 'reports')} for ${uiCountLabel(d.domains, 'domain', 'domains')}` : 'No report names it' }), 'dmarc'),
-        ];
-    } else if (data.kind === 'address') {
-        const supTile = entitySourceTile('Suppressions', s('suppression'), sup => {
-            if (sup.entry) return { value: sup.entry.active ? 'Suppressed' : 'Suppression ended', tone: sup.entry.active ? 'warn' : '', note: `<bdi>${escapeHtml(sup.entry.reason || sup.entry.source || '')}</bdi>` };
-            if (sup.domain_entry && sup.domain_entry.active) return { value: 'Domain suppressed', tone: 'warn', note: `${escapeHtml(sup.domain_entry.email)} is on the list` };
-            return { value: 'Not suppressed', note: 'Mail to it is sent' };
-        });
-        tiles = [
-            entitySourceTile(`Sent, ${days}`, s('messages'), m => ({ value: entityNum(m.sent), note: 'Messages from it' }), 'messages'),
-            entitySourceTile(`Received, ${days}`, s('messages'), m => ({ value: entityNum(m.received), note: 'Messages to it' }), 'messages'),
-            entitySourceTile(`Failed logins, ${days}`, s('security'), e => ({ value: entityNum(e.rule_matches), note: e.ips ? `From ${entityNum(e.ips)} ${e.ips === 1 ? 'address' : 'addresses'}` : 'None' }), 'security'),
-            entitySourceTile('Devices', s('devices'), d => ({ value: entityNum(d.count), note: `Seen in ${entityRangeText(data)}` }), 'devices'),
-            entitySourceTile('Protection catches', s('protection'), p => ({ value: entityNum(p.count), note: p.count ? `${entityNum(p.open)} open` : 'None' }), 'security'),
-            supTile,
-        ];
-    } else {
-        tiles = [
-            entitySourceTile(`Messages, ${days}`, s('messages'), m => ({ value: entityNum(m.count), note: `${entityNum(m.sent)} sent, ${entityNum(m.received)} received` }), 'messages'),
-            entitySourceTile(`Failed logins, ${days}`, s('security'), e => ({ value: entityNum(e.rule_matches), note: e.ips ? `From ${entityNum(e.ips)} ${e.ips === 1 ? 'address' : 'addresses'}` : 'None' }), 'security'),
-            entitySourceTile('Mailboxes', s('mailboxes'), b => ({ value: entityNum(b.mailboxes), note: `${entityNum(b.active_mailboxes)} active, ${uiCountLabel(b.aliases, 'alias', 'aliases')}` })),
-            entitySourceTile(`DMARC reports, ${days}`, s('dmarc'), d => ({ value: entityNum(d.reports), note: d.messages ? `${Math.round((Number(d.dmarc_pass) || 0) * 100 / d.messages)}% of ${entityNum(d.messages)} messages passed` : 'No messages reported' }), 'dmarc'),
-            entitySourceTile('DNS check', s('dns'), d => {
-                if (!d.checked) return { value: '<span class="ui-muted">Not checked</span>', note: 'No DNS check stored' };
-                const checks = Object.values(d.checks || {}).filter(Boolean);
-                const errors = checks.filter(c => c === 'error').length;
-                const warnings = checks.filter(c => c === 'warning').length;
-                const when = d.checked_at ? `Checked ${uiTime(d.checked_at, formatAgo(d.checked_at), { title: formatTime(d.checked_at) })}` : '';
-                if (errors) return { value: `${errors} ${errors === 1 ? 'error' : 'errors'}`, tone: 'fail', note: when };
-                if (warnings) return { value: `${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`, tone: 'warn', note: when };
-                return { value: 'All good', note: when };
-            }),
-            entitySourceTile('Suppressions', s('suppression'), sup => (sup.entry
-                ? { value: sup.entry.active ? 'Suppressed' : 'Suppression ended', tone: sup.entry.active ? 'warn' : '', note: `<bdi>${escapeHtml(sup.entry.reason || sup.entry.source || '')}</bdi>` }
-                : { value: 'Not suppressed', note: 'Mail to it is sent' })),
-        ];
-    }
-    return `<div class="ui-md-stack"><div class="ui-st-cards ui-ent-tiles">${tiles.join('')}</div>${entityRecent(data)}</div>`;
+    return `<div class="ui-md-stack">${entityAttention(data)}${entityActivity(data)}${entityRecent(data)}</div>`;
 }
 
 function entityRecent(data) {
@@ -891,16 +1016,29 @@ function entityDevices(data) {
 
 const entityPct = (part, whole) => (whole ? `${Math.round((Number(part) || 0) * 100 / whole)}%` : '-');
 
+async function entityDmarcDays(data) {
+    if (!data.dmarcDays) {
+        const days = Math.max(1, Math.round((Date.parse(data.range.end) - Date.parse(data.range.start)) / 86400000));
+        data.dmarcDays = authenticatedFetch(`/api/dmarc/domains/${encodeURIComponent(data.value)}/overview?days=${days}`)
+            .then(response => (response.ok ? response.json() : null)).catch(() => null);
+    }
+    const overview = await data.dmarcDays;
+    const box = document.getElementById('entity-dmarc-days');
+    if (!box || !entityCardState || entityCardState.data !== data || entityCardState.tab !== 'dmarc') return;
+    const src = entitySrc(data, 'dmarc');
+    const daily = overview && Array.isArray(overview.daily_stats) ? overview.daily_stats : null;
+    const chart = !daily ? '<div class="ui-empty" role="status"><b class="ui-text-fail">Could not read the reports per day</b>The details are in the container log.</div>'
+        : daily.length ? dmarcChart(daily, { open: null, h: 140 }) : `<p class="ui-muted ui-ent-note">No reports in ${escapeHtml(entityRangeText(data))}.</p>`;
+    const passed = src.messages ? `<p class="ui-muted ui-ent-note">SPF passed for ${entityPct(src.spf_pass, src.messages)} and DKIM for ${entityPct(src.dkim_pass, src.messages)} of ${uiCountLabel(src.messages, 'message', 'messages')}.</p>` : '';
+    box.innerHTML = `<section class="ui-ent-dmarc"><div class="ui-md-card-head"><h4 class="ui-md-h">Messages per day</h4><button type="button" class="ui-link-row ui-link ui-ent-link" data-ent-act="dmarc" onclick="entityCardAct('dmarc', this)">Open in DMARC</button></div>${chart}${passed}</section>`;
+}
+
 function entityDmarc(data) {
     const src = entitySrc(data, 'dmarc');
     if (!entityOk(src)) return `<div class="ui-md-stack">${entitySourceState(src, 'DMARC reports')}</div>`;
     if (data.kind === 'domain') {
-        const last = src.last_received ? `Last stored ${uiTime(src.last_received, formatAgo(src.last_received), { title: formatTime(src.last_received) })}` : 'No report stored';
-        return `<div class="ui-md-stack"><div class="ui-st-cards ui-ent-tiles">
-            ${entityTile('Reports', { value: entityNum(src.reports), note: last })}
-            ${entityTile('Messages reported', { value: entityNum(src.messages), note: `From ${entityNum(src.sources)} sending ${src.sources === 1 ? 'address' : 'addresses'}` })}
-            ${entityTile('Passed DMARC', { value: entityPct(src.dmarc_pass, src.messages), note: `SPF ${entityPct(src.spf_pass, src.messages)}, DKIM ${entityPct(src.dkim_pass, src.messages)}` })}
-        </div><p class="ui-muted ui-ent-note">Reports whose period overlaps ${escapeHtml(entityRangeText(data))}.</p></div>`;
+        entityDmarcDays(data);
+        return '<div class="ui-md-stack" id="entity-dmarc-days"><div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div></div>';
     }
     const byDomain = Array.isArray(src.by_domain) ? src.by_domain : [];
     const records = Array.isArray(src.records) ? src.records : [];

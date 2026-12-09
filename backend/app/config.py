@@ -650,7 +650,7 @@ class Settings(BaseSettings):
     blacklist_source_manual_hosts: str = Field(
         default='',
         env='BLACKLIST_SOURCE_MANUAL_HOSTS',
-        description='Comma-separated IPv4/IPv6 addresses and hostnames to monitor on spam blacklists in addition to the sources above. May also be hosts unrelated to this mailcow server.'
+        description='Comma-separated IPv4/IPv6 addresses and hostnames to monitor on spam blacklists in addition to the sources above. May also be hosts unrelated to this server.'
     )
 
     domain_spf_source_server_ip: bool = Field(
@@ -1061,8 +1061,6 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
-        # The driver is named explicitly: SQLAlchemy 2.1 maps a bare
-        # postgresql:// to psycopg 3, and this app ships psycopg2.
         return (
             f"postgresql+psycopg2://{self.postgres_user}:{self.postgres_password}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"

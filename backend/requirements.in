@@ -1,22 +1,12 @@
-# Direct runtime dependencies of the application.
-#
-# This file is the one to edit. requirements.txt is generated from it: every
-# package, including transitive ones, pinned with its SHA-256 hashes. The image
-# installs requirements.txt with pip --require-hashes, so a package that is not
-# in the lock file, or whose download does not match a recorded hash, fails the
-# build. After changing this file run, from the repository root:
-#
-#     bash .github/scripts/lock-requirements.sh
-#
-# CI fails when requirements.txt no longer matches this file.
+# Direct runtime dependencies. requirements.txt is generated from this file by
+# .github/scripts/lock-requirements.sh, with every package pinned by hash.
 
-# Packaging tools in the image (the base image ships older ones)
+# Packaging tools in the image
 pip==26.3
 setuptools==84.2.1
 
-# Web Framework
+# Web framework
 fastapi==0.165.0
-# Pin the parser/security fixes as well as FastAPI's broad compatible range.
 starlette==1.10.0
 uvicorn[standard]==0.54.0
 python-multipart==0.0.34
@@ -26,10 +16,10 @@ sqlalchemy==2.1.9
 psycopg2-binary==2.9.13
 alembic==1.20.1
 
-# Background Jobs
+# Background jobs
 apscheduler==3.11.3
 
-# HTTP Client
+# HTTP client
 httpx==0.28.1
 
 # Configuration
@@ -38,9 +28,10 @@ pydantic==2.14.4
 pydantic-settings==2.16.3
 
 # Utilities
+packaging==26.4
 tenacity==9.2.1
 
-# DNS Queries - Required for domains management
+# DNS queries
 dnspython[doh]==2.9.2
 # TLSA matching for DANE checks
 cryptography==50.0.2
@@ -48,7 +39,7 @@ cryptography==50.0.2
 # Secure XML parsing (DMARC reports are untrusted input)
 defusedxml==0.7.1
 
-# Quarantine rule regexes run with a time limit (the re module has none)
+# Quarantine rule regexes run with a time limit
 regex==2026.11.25
 
 # MaxMind

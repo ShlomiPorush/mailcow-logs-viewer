@@ -76,17 +76,15 @@ async def storage_figure() -> dict:
 def linking_figure(db: Session) -> dict:
     from ..models import MessageCorrelation
     try:
-        total = db.query(func.count(MessageCorrelation.id)).scalar() or 0
-        complete = db.query(func.count(MessageCorrelation.id)).filter(
-            MessageCorrelation.is_complete == True,  # noqa: E712
-            MessageCorrelation.final_status != 'expired',
-        ).scalar() or 0
-        incomplete = db.query(func.count(MessageCorrelation.id)).filter(
-            MessageCorrelation.is_complete == False  # noqa: E712
-        ).scalar() or 0
-        expired = db.query(func.count(MessageCorrelation.id)).filter(
-            MessageCorrelation.final_status == 'expired'
-        ).scalar() or 0
+        total, complete, incomplete, expired = db.query(
+            func.count(MessageCorrelation.id),
+            func.count(MessageCorrelation.id).filter(
+                MessageCorrelation.is_complete == True,  # noqa: E712
+                MessageCorrelation.final_status != 'expired',
+            ),
+            func.count(MessageCorrelation.id).filter(MessageCorrelation.is_complete == False),  # noqa: E712
+            func.count(MessageCorrelation.id).filter(MessageCorrelation.final_status == 'expired'),
+        ).one()
     except Exception as e:
         logger.warning(f"Linking figure: {e}")
         return {'value': None, 'of': 100.0, 'valid': False, 'as_of': _now(), 'total': 0, 'complete': 0, 'incomplete': 0, 'expired': 0}

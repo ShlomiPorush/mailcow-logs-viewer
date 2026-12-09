@@ -287,11 +287,11 @@ def test_a_message_without_a_message_id_never_gets_a_correlation(api, monkeypatc
         assert db.query(MessageCorrelation).filter(MessageCorrelation.sender == SCANNER).count() == 0
 
 
-def _revision():
+def _revision(number):
     import importlib.util
     import pathlib
-    path = next((pathlib.Path(__file__).resolve().parent.parent / 'alembic' / 'versions').glob('0026_*.py'))
-    spec = importlib.util.spec_from_file_location('postfix_no_message_id_index', path)
+    path = next((pathlib.Path(__file__).resolve().parent.parent / 'alembic' / 'versions').glob(f'{number}_*.py'))
+    spec = importlib.util.spec_from_file_location(f'revision_{number}', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -328,36 +328,70 @@ def _indexes(engine):
     return {index['name'] for index in inspect(engine).get_indexes('postfix_logs')}
 
 
-def test_a_new_install_has_the_index_and_the_migration_passes(isolated_engine):
+def test_a_new_install_ends_with_only_the_anchor_index(isolated_engine):
     from app.database import Base
     from app.models import PostfixLog
     Base.metadata.create_all(isolated_engine, tables=[PostfixLog.__table__])
-    revision = _revision()
-    assert revision.INDEX in _indexes(isolated_engine)
-    _run(isolated_engine, revision.upgrade)
-    _run(isolated_engine, revision.upgrade)
-    assert revision.INDEX in _indexes(isolated_engine)
+    first, anchor = _revision('0026'), _revision('0035')
+    assert anchor.INDEX in _indexes(isolated_engine)
+    _run(isolated_engine, first.upgrade)
+    _run(isolated_engine, anchor.upgrade)
+    assert anchor.INDEX in _indexes(isolated_engine) and first.INDEX not in _indexes(isolated_engine)
 
 
-def test_an_existing_install_gets_the_index_and_keeps_its_lines(isolated_engine):
+def test_an_existing_install_swaps_the_index_and_keeps_its_lines(isolated_engine):
     from sqlalchemy import text
     from app.database import Base
     from app.models import PostfixLog
-    revision = _revision()
+    first, anchor = _revision('0026'), _revision('0035')
     Base.metadata.create_all(isolated_engine, tables=[PostfixLog.__table__])
     with isolated_engine.begin() as conn:
-        conn.execute(text(f'DROP INDEX {revision.INDEX}'))
+        conn.execute(text(f'DROP INDEX {anchor.INDEX}'))
         conn.execute(text("INSERT INTO postfix_logs (time, program, message, queue_id) VALUES "
                           "(now(), 'postfix/cleanup', 'D1: message-id=', 'D1'), "
                           "(now(), 'postfix/qmgr', 'D1: removed', 'D1')"))
-    assert revision.INDEX not in _indexes(isolated_engine)
-    _run(isolated_engine, revision.upgrade)
-    assert revision.INDEX in _indexes(isolated_engine)
+    _run(isolated_engine, first.upgrade)
+    assert first.INDEX in _indexes(isolated_engine) and anchor.INDEX not in _indexes(isolated_engine)
+    _run(isolated_engine, anchor.upgrade)
+    assert anchor.INDEX in _indexes(isolated_engine) and first.INDEX not in _indexes(isolated_engine)
     with isolated_engine.connect() as conn:
         assert conn.execute(text('SELECT count(*) FROM postfix_logs')).scalar() == 2
-    _run(isolated_engine, revision.downgrade)
-    assert revision.INDEX not in _indexes(isolated_engine)
-    _run(isolated_engine, revision.downgrade)
+    _run(isolated_engine, anchor.downgrade)
+    assert first.INDEX in _indexes(isolated_engine) and anchor.INDEX not in _indexes(isolated_engine)
+    _run(isolated_engine, anchor.upgrade)
+    assert anchor.INDEX in _indexes(isolated_engine) and first.INDEX not in _indexes(isolated_engine)
+
+
+def test_the_count_of_messages_without_a_message_id_can_read_the_anchor_index(isolated_engine):
+    from sqlalchemy import event
+    from sqlalchemy.orm import Session
+    from app.database import Base
+    from app.models import PostfixLog
+    from app.services import no_message_id
+    Base.metadata.create_all(isolated_engine, tables=[PostfixLog.__table__])
+    sent = []
+
+    def note(conn, cursor, statement, parameters, *args):
+        if 'count(' in statement:
+            sent.append((statement, parameters))
+
+    event.listen(isolated_engine, 'before_cursor_execute', note)
+    try:
+        with Session(isolated_engine) as db:
+            no_message_id.count(db)
+    finally:
+        event.remove(isolated_engine, 'before_cursor_execute', note)
+    statement, parameters = sent[-1]
+    connection = isolated_engine.raw_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute('SET LOCAL enable_seqscan = off')
+        cursor.execute('EXPLAIN ' + statement, parameters)
+        plan = '\n'.join(row[0] for row in cursor.fetchall())
+    finally:
+        connection.rollback()
+        connection.close()
+    assert _revision('0035').INDEX in plan, plan
 
 
 @pytest.mark.parametrize('path', ['/api/messages/without-message-id', '/api/messages/facets'])
@@ -386,3 +420,22 @@ def test_a_geoip_fault_does_not_keep_the_message_from_opening(api, monkeypatch):
     assert response.status_code == 200, response.text
     client = response.json()['client']
     assert client['ip'] == '192.0.2.40' and client['country_code'] is None
+
+
+def test_the_total_and_the_time_ranges_are_counted_together(api):
+    from sqlalchemy import event
+    from app.database import engine
+    _ingest(*_message(_q(41), NOW))
+    since = [f'recent:{(NOW - timedelta(days=1)).isoformat()}', f'week:{(NOW - timedelta(days=7)).isoformat()}']
+    statements = []
+
+    def note(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(engine, 'before_cursor_execute', note)
+    try:
+        body = api.get('/api/messages/without-message-id', params={'search': MARK, 'limit': 1, 'since': since}).json()
+    finally:
+        event.remove(engine, 'before_cursor_execute', note)
+    assert body['total'] == 1 and body['time'] == {'all': 1, 'recent': 1, 'week': 1}
+    assert len([s for s in statements if 'count(' in s]) == 1

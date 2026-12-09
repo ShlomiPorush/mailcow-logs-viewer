@@ -1,5 +1,6 @@
-from sqlalchemy import Column, Integer, BigInteger, String, Float, DateTime, Boolean, Text, Index, JSON, UniqueConstraint, ForeignKey, CheckConstraint, func, text, Uuid
+from sqlalchemy import Column, Integer, BigInteger, String, Float, DateTime, Boolean, Text, Index, JSON, UniqueConstraint, ForeignKey, CheckConstraint, event, func, inspect, select, text, update, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Session
 from datetime import datetime
 
 from .database import Base
@@ -34,8 +35,9 @@ class PostfixLog(Base):
         Index('idx_postfix_sender_recipient', 'sender', 'recipient'),
         Index('idx_postfix_correlation', 'correlation_key'),
         Index('idx_postfix_message_id', 'message_id'),
-        Index('idx_postfix_cleanup_no_message_id', 'time',
-              postgresql_where=text("message_id IS NULL AND program LIKE '%/cleanup'")),
+        Index('idx_postfix_no_message_id_anchor', 'time',
+              postgresql_where=text("message_id IS NULL AND program LIKE '%/cleanup' AND queue_id IS NOT NULL "
+                                    "AND message ~ '^[0-9A-F]+: message-id='")),
         UniqueConstraint('time', 'program', 'queue_id', 'message', name='uq_postfix_log'),
     )
     
@@ -155,6 +157,7 @@ class MessageCorrelation(Base):
     dovecot_detail = Column(Text)
 
     is_complete = Column(Boolean, default=False, index=True)
+    shares_message_id = Column(Boolean, nullable=False, server_default=text("false"))
     
     first_seen = Column(DateTime, index=True)
     last_seen = Column(DateTime)
@@ -172,6 +175,20 @@ class MessageCorrelation(Base):
     
     def __repr__(self):
         return f"<MessageCorrelation(message_id={self.message_id}, status={self.final_status})>"
+
+
+@event.listens_for(Session, "after_flush")
+def mark_shared_message_ids(session, _flush_context):
+    written = {leg.message_id for leg in session.new | session.dirty
+               if isinstance(leg, MessageCorrelation) and leg.message_id
+               and (leg in session.new or inspect(leg).attrs.message_id.history.has_changes())}
+    if not written:
+        return
+    legs = MessageCorrelation.__table__
+    shared = (select(legs.c.message_id).where(legs.c.message_id.in_(written))
+              .group_by(legs.c.message_id).having(func.count() > 1))
+    session.connection().execute(update(legs).where(legs.c.message_id.in_(shared), legs.c.shares_message_id.is_(False))
+                                 .values(shares_message_id=True, updated_at=legs.c.updated_at))
 
 
 class DomainDNSCheck(Base):

@@ -140,8 +140,19 @@ test('an action that does not apply, or whose source is off, is not offered', as
         suppression: turnedOff('Sync with Rspamd is off, so the suppression list is not shown here.'),
         messages: off('This address is excluded, so Messages does not keep or show its mail.'),
     }));
-    assert.deepEqual(acts(w), ['Show security events']);
+    assert.deepEqual(acts(w), [], 'not a mailbox here and nothing in Security');
+    assert.equal($(w, '#entity-tab-security'), null);
+    assert.equal($(w, '#entity-tab-devices'), null);
+    await openCard(w, 'address', 'ann@example.org', addressCard('ann@example.org', {
+        mailbox: ok({ local: false, mailbox: null, alias: null }),
+        suppression: turnedOff('Sync with Rspamd is off, so the suppression list is not shown here.'),
+        messages: off('This address is excluded, so Messages does not keep or show its mail.'),
+        security: ok({ events: 2, rule_matches: 2, bans: 0, unbans: 0, ips: 1, items: [] }),
+    }));
+    assert.deepEqual(acts(w), ['Show security events'], 'someone tried it as a login');
     assert.deepEqual(menu(w), []);
+    assert.ok($(w, '#entity-tab-security'));
+    assert.equal($(w, '#entity-tab-devices'), null);
     await openCard(w, 'address', 'bob@example.net', addressCard('bob@example.net', {
         suppression: ok({ entry: { active: true, reason: 'manual' }, domain_entry: null }),
         mailbox: { state: 'error', reason: 'Could not read the mailboxes.' },
@@ -415,6 +426,33 @@ test('without the Read-Write key Ban and Allow are locked, not hidden, and a lis
     await openCard(w, 'ip', '203.0.113.45', ipCard({ lists: { state: 'error', reason: 'mailcow did not answer.' } }));
     assert.deepEqual(acts(w), ['Show messages', 'Show security events', 'Ban', 'Allow']);
     assert.match($(w, '#entity-card-header').textContent, /ban state not known/);
+});
+
+test('a domain shows DMARC only when it has reports, hosted or not', async () => {
+    const w = page();
+    await openCard(w, 'domain', 'example.net', domainCard());
+    assert.equal($(w, '#entity-tab-dmarc'), null, 'a hosted domain without reports');
+    assert.doesNotMatch($(w, '#entity-card-header').textContent, /DMARC/);
+    const reported = ok({ reports: 2, messages: 10, dmarc_pass: 9, spf_pass: 9, dkim_pass: 8, sources: 1 });
+    await openCard(w, 'domain', 'example.net', { ...domainCard({ dmarc: reported }), hosted: false });
+    assert.ok($(w, '#entity-tab-dmarc'), 'an external domain whose reports come here');
+    assert.match($(w, '#entity-card-header').textContent, /90% of 10 messages passed/);
+});
+
+test('an open protection catch keeps the Security tab its row opens, and Check now shows the overview its result lands in', async () => {
+    const w = page();
+    await openCard(w, 'address', 'ann@example.org', addressCard('ann@example.org', {
+        mailbox: ok({ local: false, mailbox: null, alias: null }),
+        protection: ok({ count: 1, open: 1, items: [] }),
+    }));
+    assert.ok($(w, '#entity-tab-security'), 'the catch is listed in Security');
+    assert.match($(w, '#entity-card-content .ui-ent-attn').textContent, /1 open protection catch/);
+    w.reply = (url, method) => (url.startsWith('/api/blacklist/check') && method === 'POST' ? new Promise(() => {}) : {});
+    await openCard(w, 'ip', '203.0.113.45', ipCard());
+    w.entityCardTab('messages');
+    $(w, '[data-ent-act="rbl-tile"]').click();
+    await settle(w);
+    assert.equal($(w, '#entity-tab-overview').getAttribute('aria-selected'), 'true');
 });
 
 test('Check now posts the address and force in the URL, shows the progress and then the stored result', async () => {

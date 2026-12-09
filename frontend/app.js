@@ -836,7 +836,7 @@ async function loadNavCounters() {
         off('dmarc', 'dmarc') ? null : get('/api/dmarc/insights'),
         off('', 'status') ? null : get('/api/status/summary'),
         off('blacklist', 'status') ? null : get('/api/blacklist/summary'),
-        off('', 'status') ? null : get('/api/settings/info'),
+        off('', 'status') ? null : get('/api/info'),
     ]);
 
     if (dashboard !== READ_FAILED) {
@@ -881,7 +881,7 @@ async function loadNavCounters() {
     if (pip && (problems.length || !unchecked)) pip.classList.toggle('hidden', problems.length === 0);
 
     const host = document.getElementById('ui-server-host');
-    const url = info && info.configuration ? info.configuration.mailcow_url : '';
+    const url = info && info.mailcow_url ? info.mailcow_url : '';
     if (host && url) {
         try { host.textContent = new URL(url).hostname; } catch (e) { host.textContent = url; }
     }
@@ -1693,25 +1693,23 @@ function renderNetfilterData(data) {
     container.innerHTML = `
         ${lockedNote}
         <div class="ui-ev-list">
-            <div class="ui-ev-row ui-ev-head"><span>When</span><span>Address</span><span>Account</span><span>Action</span><span>Where</span><span></span></div>
+            <div class="ui-ev-row ui-ev-head"><span>When</span><span>Address</span><span>Account</span><span>Description</span><span>Action</span><span></span></div>
             ${uniqueLogs.map((log, index) => {
                 const isBan = log.action === 'ban' || log.action === 'banned';
                 const isWarningOrUnban = log.action === 'warning' || log.action === 'unban';
                 const ipInBlacklist = log.ip && fail2banBlacklist.some(entry => entry === log.ip || entry === fail2banEntry(log.ip));
                 const showUnban = mayBan && log.ip && (isBan || ipInBlacklist);
                 const showBan = mayBan && log.ip && isWarningOrUnban && !ipInBlacklist;
-                const flagUrl = log.country_code ? getFlagUrl(log.country_code, '16x12') : '';
                 const place = [log.country_name, log.city].filter(Boolean).join(', ');
                 const org = log.asn_org ? ` (${log.asn_org})` : '';
-                const account = log.username && log.username !== '-' ? uiEntity('address', log.username)
-                    : (log.attempts_left !== null && log.attempts_left !== undefined ? `<span class="ui-muted">${escapeHtml(String(log.attempts_left))} attempts left</span>` : '<span class="ui-muted">-</span>');
+                const account = log.username && log.username !== '-' ? uiEntity('address', log.username) : '<span class="ui-muted">-</span>';
                 return `
                 <div class="ui-ev-row ui-msg-${uiActionTone(log.action)}">
                     ${uiTime(log.time, formatListTime(log.time), { title: formatTime(log.time), cls: 'ui-muted' })}
-                    <b class="ui-mono">${log.ip ? uiEntity('ip', log.ip, { mono: true }) : '-'}</b>
+                    <span class="ui-ev-addr">${securityPlaceFlag(log.country_code, log.country_name)}<b class="ui-mono">${log.ip ? uiEntity('ip', log.ip, { mono: true }) : '-'}</b></span>
                     <span class="ui-ev-account">${account}</span>
+                    <span class="ui-ev-desc" title="${escapeHtml(log.message || '')}">${escapeHtml(log.description || log.message || '-')}</span>
                     <span>${uiActionTag(log.action)}</span>
-                    <span class="ui-ev-where" title="${escapeHtml(place + org)}">${flagUrl ? `<img src="${flagUrl}" alt="" width="16" height="12" onerror="this.style.display='none'">` : ''}${escapeHtml(place || '-')}</span>
                     <span class="ui-st-acts">
                         ${showUnban ? `<button data-acts="security" onclick="unbanIP('${escapeJsArg(log.ip)}', this)" class="ui-btn ui-btn-sm" title="Unban ${escapeHtml(log.ip)}">Unban</button>` : ''}
                         ${showBan ? `<button data-acts="security" onclick="banIP('${escapeJsArg(log.ip)}', this)" class="ui-btn ui-btn-sm ui-btn-danger" title="Put ${escapeHtml(fail2banEntry(log.ip))} on the denylist; it stays until removed">Ban permanently</button>` : ''}

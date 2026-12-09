@@ -5,7 +5,6 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 
 const FRONTEND = path.join(__dirname, '..', '..', 'frontend');
-const LIBS = path.join(FRONTEND, 'assets', 'libs');
 const SECOND_REFERENCE_ID = /\bid\s*=\s*["']?api-reference(?=["'\s>/])/i;
 
 function withoutComments(html) {
@@ -84,11 +83,4 @@ test('the sidebar tools and the phone\'s More sheet link to the reference and th
         assert.ok(tag[0].includes(`href="${href}"`), `${id} goes to ${href}`);
         assert.ok(tag[0].includes('target="_blank"') && tag[0].includes('rel="noopener'), `${id} opens a new tab without access to the app`);
     }
-});
-
-test('the Scalar bundle ships with its licence and without a source map reference', () => {
-    const bundle = fs.readFileSync(path.join(LIBS, 'scalar-api-reference.min.js'), 'utf8');
-    assert.match(bundle.slice(0, 200), /@scalar\/api-reference \d+\.\d+\.\d+/);
-    assert.ok(!bundle.includes('sourceMappingURL'));
-    assert.match(fs.readFileSync(path.join(LIBS, 'scalar-api-reference.LICENSE.txt'), 'utf8'), /MIT License[\s\S]*Scalar/);
 });

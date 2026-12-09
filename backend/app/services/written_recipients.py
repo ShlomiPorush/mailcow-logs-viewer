@@ -167,6 +167,6 @@ def _value_rows(column):
     return func.jsonb_each_text(obj).table_valued('key', 'value').alias('written')
 
 
-def any_value(column, condition) -> 'exists':
+def any_value(column, condition):
     rows = _value_rows(column)
-    return exists(select(literal(1)).select_from(rows).where(condition(rows.c.value)))
+    return and_(column.isnot(None), exists(select(literal(1)).select_from(rows).where(condition(rows.c.value))))

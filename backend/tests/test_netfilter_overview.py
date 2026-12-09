@@ -61,6 +61,36 @@ def test_service_comes_from_the_log_text():
     assert netfilter_service(None) == (None, False)
 
 
+@pytest.mark.parametrize('message, attempts_left, description', [
+    ('1.2.3.4 matched rule id 3 (MAILCOWAUTH: Login failed for user a with service imap from IP 1.2.3.4)', None,
+     'IMAP login failed'),
+    ('1.2.3.4 matched rule id 3 (MAILCOWAUTH: Login failed for user a with service smtp from IP 1.2.3.4)', None,
+     'SMTP login failed'),
+    ('1.2.3.4 matched rule id 3 (warning: unknown[1.2.3.4]: SASL LOGIN authentication failed: x)', None,
+     'SMTP login failed'),
+    ('1.2.3.4 matched rule id 1 (mailcow UI: Invalid password for admin by 1.2.3.4)', None, 'mailcow UI login failed'),
+    ('1.2.3.4 matched rule id 4 (warning: non-SMTP command from unknown[1.2.3.4]: GET / HTTP/1.1)', None, 'SMTP probe'),
+    ('1.2.3.4 matched rule id 7 (1.2.3.4 "GET /SOGo/so/ HTTP/1.1" 403 0)', None, 'SOGo request refused'),
+    ('6 more attempts in the next 600 seconds until 1.2.3.4/32 is banned', 6, '6 attempts left before a ban'),
+    ('1 more attempts in the next 600 seconds until 1.2.3.4/32 is banned', 1, '1 attempt left before a ban'),
+    ('1.2.3.4 matched rule id 12 (custom line)', None, 'Matched rule 12'),
+    ('Banning 1.2.3.4/32 for 30 minutes', None, 'Banned for 30 minutes'),
+    ('Unbanning 1.2.3.4/32', None, 'Unbanning 1.2.3.4/32'),
+    ('Address 1.2.3.4 is allowlisted by rule 1.2.3.0/24', None, 'Address 1.2.3.4 is allowlisted by rule 1.2.3.0/24'),
+    (None, None, ''),
+])
+def test_a_line_is_described_in_a_few_words(message, attempts_left, description):
+    from app.services.security_addresses import netfilter_description
+    assert netfilter_description(message, attempts_left) == description
+
+
+def test_the_events_list_describes_each_line(client):
+    _add(IP_A, f'{IP_A} matched rule id 3 (MAILCOWAUTH: Login failed for user a with service pop3 from IP {IP_A})',
+         rule_id=3)
+    rows = client.get('/api/logs/netfilter', params={'ip': IP_A, 'exact_ip': True}).json()['data']
+    assert [r['description'] for r in rows] == ['POP3 login failed']
+
+
 def test_attempts_are_grouped_by_address(client):
     sasl = f'{IP_A} matched rule id 3 (warning: unknown[{IP_A}]: SASL LOGIN authentication failed: (reason unavailable), sasl_username=admin@example.com)'
     for minutes in (5, 10, 15):
