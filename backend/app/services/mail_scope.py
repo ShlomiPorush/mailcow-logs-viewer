@@ -118,7 +118,7 @@ def owns_recipient(scope: Scope, column):
 def _indexed_recipient_key(scope: Scope, column):
     keys = []
     if scope.addresses:
-        keys.append(plus_free_address(column).in_([plus_free_address(literal(a, String)) for a in scope.addresses]))
+        keys.append(plus_free_address(column).in_([plus_free_address(a) for a in scope.addresses]))
     if scope.domains:
         keys.append(address_domain(column).in_(_lowered(scope.domains)))
     return or_(*keys) if keys else false()
