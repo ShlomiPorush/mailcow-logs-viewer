@@ -95,7 +95,7 @@ def test_a_connection_never_made_fails_as_mailcow_not_answering(mailcow, error, 
     lambda request: httpx.Response(500, text="PHP fatal error"),
     lambda request: httpx.Response(504, text="gateway timeout"),
     lambda request: httpx.Response(200, text="<html>", headers={"content-type": "application/json"}),
-    lambda request: httpx.Response(200, content=b"[" * 5000 + b"]" * 5000,
+    lambda request: httpx.Response(200, content=b"[" * 1_000_000 + b"]" * 1_000_000,
                                    headers={"content-type": "application/json"}),
 ], ids=["read-timeout", "write-timeout", "write-error", "dropped-after-sending", "read-error", "500", "504",
         "not-json", "nested-too-deep"])
