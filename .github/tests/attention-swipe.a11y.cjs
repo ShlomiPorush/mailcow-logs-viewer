@@ -12,7 +12,7 @@ const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
 const alert = (id, alert_type = 'volume_spike') => ({ id, alert_type, severity: 'warning', title: `Alert ${id}`, detail: 'detail', created_at: '2026-10-22T10:00:00Z' });
 
 function page({ still = false } = {}) {
-    const dom = new JSDOM('<!doctype html><html lang="en"><head><title>t</title><style>.hidden { display: none; }</style></head><body><span id="theme-toggle-light-icon" class="hidden"></span><span id="theme-toggle-dark-icon" class="hidden"></span><main><div id="list"></div></main></body></html>',
+    const dom = new JSDOM('<!doctype html><html lang="en"><head><title>t</title><style>.hidden { display: none; }</style></head><body><main><div id="list"></div></main></body></html>',
         { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/dashboard' });
     const w = dom.window;
     w.Element.prototype.getClientRects = function () { return this.isConnected && !this.closest('.hidden') ? [{}] : []; };

@@ -15,7 +15,6 @@ const BODY = `
         <header id="ui-topbar" class="ui-topbar"><div id="ui-topbar-title"></div>
             <button type="button" id="ui-bell" class="ui-icon-btn ui-bell" aria-haspopup="dialog" aria-expanded="false" aria-label="Needs attention" title="Needs attention" onclick="attnWindowOpen(this)"><span class="ui-bell-n is-none" aria-hidden="true"></span></button>
         </header>
-        <span id="theme-toggle-light-icon" class="hidden"></span><span id="theme-toggle-dark-icon" class="hidden"></span>
         <section class="ui-page" id="content-security"><h1>Security</h1><button type="button" id="other">Other</button></section>
         <section class="ui-page hidden" id="content-dashboard"><h1>Dashboard</h1>
             <section id="dashboard-attention-panel"><div>Needs attention <span id="dashboard-attention-count"></span>

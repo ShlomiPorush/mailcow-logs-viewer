@@ -215,8 +215,21 @@ function i18nLanguageMenu(opener, id, entries, current, choose) {
         if (event.newState !== 'open') return;
         const box = opener.getBoundingClientRect();
         const rtl = getComputedStyle(opener).direction === 'rtl';
+        const fit = (value, room) => Math.max(8, Math.min(value, room - 8));
+        const parent = opener.closest('.ui-menu');
+        if (parent) {
+            const side = parent.getBoundingClientRect();
+            const after = side.right + 4;
+            const before = side.left - menu.offsetWidth - 4;
+            const roomAfter = after + menu.offsetWidth <= window.innerWidth - 8;
+            const roomBefore = before >= 8;
+            const left = rtl ? (roomBefore || !roomAfter ? before : after) : (roomAfter || !roomBefore ? after : before);
+            menu.style.left = `${fit(left, window.innerWidth - menu.offsetWidth)}px`;
+            menu.style.top = `${fit(box.top - 4, window.innerHeight - menu.offsetHeight)}px`;
+            return;
+        }
         const left = rtl ? box.left : box.right - menu.offsetWidth;
-        menu.style.left = `${Math.max(8, Math.min(left, window.innerWidth - menu.offsetWidth - 8))}px`;
+        menu.style.left = `${fit(left, window.innerWidth - menu.offsetWidth)}px`;
         const below = box.bottom + 4;
         menu.style.top = `${below + menu.offsetHeight > window.innerHeight - 8 ? Math.max(8, box.top - menu.offsetHeight - 4) : below}px`;
     });

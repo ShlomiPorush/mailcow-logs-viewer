@@ -557,15 +557,18 @@ function uiInitMenus() {
         if (!button) return;
         const r = button.getBoundingClientRect();
         const rtl = getComputedStyle(button).direction === 'rtl';
-        const left = rtl ? r.left : r.right - menu.offsetWidth;
+        const fromLeft = rtl !== (menu.dataset.align === 'start');
+        const left = fromLeft ? r.left : r.right - menu.offsetWidth;
         menu.style.left = `${Math.max(8, Math.min(left, window.innerWidth - menu.offsetWidth - 8))}px`;
         const below = r.bottom + 4;
         menu.style.top = `${below + menu.offsetHeight > window.innerHeight - 8 ? Math.max(8, r.top - menu.offsetHeight - 4) : below}px`;
     }, true);
 
     window.addEventListener('scroll', event => {
-        if (event.target instanceof Element && event.target.closest('.ui-field-help-panel')) return;
-        document.querySelectorAll('.ui-menu:popover-open, .ui-field-help-panel:popover-open').forEach(menu => menu.hidePopover());
+        const scrolled = event.target instanceof Element ? event.target : null;
+        document.querySelectorAll('.ui-menu:popover-open, .ui-field-help-panel:popover-open').forEach(menu => {
+            if (!scrolled || !menu.contains(scrolled)) menu.hidePopover();
+        });
     }, true);
 }
 
