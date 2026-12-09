@@ -338,9 +338,7 @@ def cookie_access(request) -> str:
 
 
 def limited_viewer(request) -> Optional[Principal]:
-    if request is None or agent_call(request.scope) is not None:
-        return None
-    principal = getattr(request.state, "principal", None)
+    principal = getattr(getattr(request, "state", None), "principal", None)
     return principal if principal is not None and principal.limited else None
 
 

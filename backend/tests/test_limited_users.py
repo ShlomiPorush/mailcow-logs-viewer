@@ -442,7 +442,8 @@ def test_details_of_a_key_that_is_not_the_users_answer_404(mail):
     client = _viewer()
     key = _rows(client)[0]["key"]
     epoch = key.split("-")[0]
-    for other in (f"{epoch}-{'0' * 32}", f"{int(epoch) - 7}-{key.split('-')[1]}", "not-a-key", "1-2", "x" * 70):
+    for other in (f"{epoch}-{'0' * 32}", f"{int(epoch) - 7}-{key.split('-')[1]}", "not-a-key", "noid-" + "0" * 32,
+                  "1-2", "x" * 70):
         assert client.get(f"/api/message/{other}/details").status_code == 404
     assert _admin().get(f"/api/message/{key}/details").status_code == 404
 
