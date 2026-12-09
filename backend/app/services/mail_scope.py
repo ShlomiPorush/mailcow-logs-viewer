@@ -160,14 +160,21 @@ def _own_delivery(scope: Scope, line):
 def owned_leg(scope: Scope, leg=MessageCorrelation):
     scan = aliased(RspamdLog)
     rcpt = _scan_recipients(scan, "owned_rcpt")
+    owned_scans = select(scan.id).where(or_(
+        and_(scan.user.isnot(None), func.lower(scan.user) != "unknown", owns(scope, scan.user)),
+        exists(select(literal(1)).select_from(rcpt).where(owns(scope, rcpt.c.value)))))
+    return or_(leg.rspamd_log_id.in_(owned_scans), leg.id.in_(union_all(
+        _legs_delivered(scope, lambda line: and_(line.recipient.isnot(None), owns_recipient(scope, line.recipient))),
+        _legs_delivered(scope, lambda line: and_(line.message.like(POSTFIX_ALIAS_LINE),
+                                                 owns(scope, delivery_orig_to(line))))).subquery().select()))
+
+
+def _legs_delivered(scope: Scope, named):
     line = aliased(PostfixLog)
-    ids = _elements(leg.postfix_log_ids, "owned_line_ids")
-    return or_(
-        sent_by(scope, leg),
-        exists(select(literal(1)).select_from(scan).join(rcpt, true()).where(
-            scan.id == leg.rspamd_log_id, owns(scope, rcpt.c.value))),
-        exists(select(literal(1)).select_from(ids).join(line, line.id == cast(ids.c.value, Integer)).where(
-            _own_delivery(scope, line))))
+    holder = aliased(MessageCorrelation)
+    return select(holder.id).select_from(line).join(holder, and_(
+        holder.queue_id == line.queue_id, holder.postfix_log_ids.op("@>")(func.to_jsonb(line.id)))).where(
+        named(line), _own_delivery(scope, line))
 
 
 def owned_leg_addresses(db, scope: Scope, leg_ids: Iterable[int]) -> Dict[int, List[str]]:
