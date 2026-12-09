@@ -1,13 +1,30 @@
-# Weekly update PRs for the GitHub Actions used in .github/workflows. The
-# docker/* actions are pinned to commit SHAs; Dependabot moves the SHA and the
-# version comment together. All action updates arrive as one grouped PR.
+# Weekly, grouped update PRs for the GitHub Actions (pinned to commit SHAs, with
+# the version in a comment) and for the Dockerfile base image (pinned by digest).
+# A release is proposed only once it is 7 days old.
+#
+# Moved by hand, because Dependabot does not regenerate them under the 7-day rule:
+#   Python lock files   set EXCLUDE_NEWER in .github/scripts/lock-requirements.sh
+#                       to a time at least 7 days ago, then run that script.
+#   Node CI tools       in .github/node-tools, run
+#                       npm install --package-lock-only --ignore-scripts --before=<at least 7 days ago>
+#   Images in scripts   the postgres and node digests that `docker run` uses in
+#                       ci.yml, smoke.sh, demo_smoke.sh and build-utilities-css.sh.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns:
           - "*"
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
