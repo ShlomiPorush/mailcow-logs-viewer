@@ -1235,12 +1235,6 @@ async function smartRefreshMessages() {
             return;
         }
         if (userIsLimited()) {
-            if (messagesOrder === 'asc' && free()) {
-                messagesRefreshing = false;
-                await messagesShowNew({ quiet: true });
-                return;
-            }
-            messagesReloadAtTop = true;
             loadMessageFacets(filters, gen);
             return;
         }
@@ -1267,13 +1261,6 @@ async function smartRefreshMessages() {
 }
 
 const messagesNew = { watermark: null, count: 0 };
-
-let messagesReloadAtTop = false;
-document.addEventListener('scroll', () => {
-    if (!messagesReloadAtTop || currentTab !== 'messages' || !messagesAtNewEdge()) return;
-    messagesReloadAtTop = false;
-    pageRefreshNow();
-}, { capture: true, passive: true });
 
 function messagesSameAsShown(data) {
     const shown = lastDataCache.messages;

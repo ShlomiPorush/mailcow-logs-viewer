@@ -248,12 +248,6 @@ function usersLimitProblem(modal) {
     return long ? i18n.t('{0} is not an email address or a domain. Enter one such as alice@example.com or example.com.', long.slice(0, 80)) : '';
 }
 
-function usersIsLimitAnswer(modal, text) {
-    if (modal.querySelector('#user-edit-level-value').value !== 'limited') return false;
-    if (text.includes(USERS_LIMIT_EMPTY) || text.includes(i18n.t('Enter at most {0} addresses and domains.', USERS_LIMIT_MAX))) return true;
-    return usersLimitEntries(modal).some(entry => text.includes(entry.slice(0, 80)));
-}
-
 function usersValidate(modal) {
     const problem = usersFormProblem(modal);
     modal.querySelector('#user-edit-save')?.setAttribute('aria-disabled', String(!!problem));
@@ -763,7 +757,6 @@ async function saveUser(event, userId) {
                 loadUsersPanel();
                 return;
             }
-            if (response.status === 422 && usersIsLimitAnswer(modal, text)) return sayLimit(text);
             return say(text);
         }
         const saved = await response.json().catch(() => ({}));
