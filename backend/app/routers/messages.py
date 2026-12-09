@@ -337,7 +337,7 @@ def get_message_facets(
     try:
         query = _filtered_messages_query(db, search=search, sender=sender, recipient=recipient, user=user, ip=ip,
                                          exact=exact, address=address, domain=domain, exact_ip=exact_ip,
-                                         scope=limited.viewer_scope(request))
+                                         scope=limited.viewer_scope(request, db))
         in_range = and_(true(), *_first_seen_within(start_date, end_date))
         if not since:
             query = query.filter(in_range)
@@ -397,7 +397,7 @@ def count_new_messages(
     received and without queue ids.
     """
     try:
-        own = limited.viewer_scope(request)
+        own = limited.viewer_scope(request, db)
         query = _filtered_messages_query(db, search, sender, recipient, direction, status, user, ip, start_date, end_date,
                                          exact=exact, address=address, domain=domain, exact_ip=exact_ip, scope=own)
         fresh = query.filter(MessageCorrelation.id > after_id).with_entities(
@@ -455,7 +455,7 @@ def get_unified_messages(
         except ValueError:
             raise HTTPException(status_code=422, detail=i18n.t("Invalid cursor"))
     try:
-        own = limited.viewer_scope(request)
+        own = limited.viewer_scope(request, db)
         watermark = upto_id if isinstance(upto_id, int) else messages_watermark(db)
         query = _filtered_messages_query(db, search, sender, recipient, direction, status, user, ip, start_date, end_date,
                                          exact=exact, address=address, domain=domain, exact_ip=exact_ip, scope=own)

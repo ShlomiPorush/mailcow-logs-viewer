@@ -323,7 +323,7 @@ def export_messages_csv(
     received and without queue ids.
     """
     try:
-        own = limited.viewer_scope(request)
+        own = limited.viewer_scope(request, db)
         scan = aliased(RspamdLog)
         query = db.query(MessageCorrelation, scan).outerjoin(
             scan, MessageCorrelation.rspamd_log_id == scan.id,

@@ -32,9 +32,12 @@ def scope(principal) -> mail_scope.Scope:
     return mail_scope.scope_of(principal.limit_to)
 
 
-def viewer_scope(request) -> Optional[mail_scope.Scope]:
+def viewer_scope(request, db) -> Optional[mail_scope.Scope]:
     viewer = limited_viewer(request)
-    return scope(viewer) if viewer is not None else None
+    if viewer is None:
+        return None
+    without_jit(db)
+    return scope(viewer)
 
 
 def without_jit(db) -> None:
@@ -79,6 +82,7 @@ class OpenedMessage:
 
 
 def opened_message(db, principal, key: str) -> OpenedMessage:
+    without_jit(db)
     own = scope(principal)
     leg = db.query(MessageCorrelation).filter(
         MessageCorrelation.correlation_key == key, excluded_addresses.correlation_visible(),

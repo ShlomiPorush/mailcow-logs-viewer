@@ -414,14 +414,22 @@ def test_the_alias_step_reads_only_the_indexed_alias_lines(app_schema):
     assert "idx_postfix_alias_time" in plan
 
 
-def test_limited_reads_run_without_jit(mail):
+@pytest.mark.parametrize("read", ["mailbox summary", "messages", "message details"])
+def test_limited_reads_run_without_jit(mail, read):
     from app.database import SessionLocal
     principal = user_access.Principal("local", False, user_access.LIMITED_SCOPES, limit_to=(ANN,))
+    key = mail.message([ANN], "plain")["key"]
+    reads = {
+        "mailbox summary": lambda db: limited.mailbox_summary(db, principal, "7days", mail.clock - timedelta(days=7),
+                                                              mail.clock),
+        "messages": lambda db: limited.viewer_scope(SimpleNamespace(state=SimpleNamespace(principal=principal)), db),
+        "message details": lambda db: limited.opened_message(db, principal, key),
+    }
     db = SessionLocal()
     try:
         db.execute(text("SET jit = on"))
         db.commit()
-        limited.mailbox_summary(db, principal, "7days", mail.clock - timedelta(days=7), mail.clock)
+        reads[read](db)
         assert db.execute(text("SHOW jit")).scalar() == "off"
         db.rollback()
         assert db.execute(text("SHOW jit")).scalar() == "on"
