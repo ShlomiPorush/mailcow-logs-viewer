@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- **Every dependency pinned and checked** - The image installs each Python package, including the ones they pull in, from a lock file that records its SHA-256 hash, and only as a ready-built wheel. The base image is pinned by digest, the build actions by commit, and the libraries the pages load by hash. A new release is taken only once it is a week old. [#616](https://github.com/ShlomiPorush/mailcow-logs-viewer/pull/616). Thanks to [@DEV-F0x](https://github.com/DEV-F0x).
+
+### Changed
+
+- **Current libraries** - FastAPI 0.165, SQLAlchemy 2.1, cryptography 50 and the other Python packages, and Chart.js 4.6.2, marked 18.3.0, DOMPurify 3.5.0 and the Scalar API reference 1.84.0 in the pages.
+
 ## [3.0.0] - 2026-11-30
 
 Version 3.0 was months in the making: an all-new interface, a layout that works just as well on your phone, more features, and better visibility into security events, with protection rules that ban attackers for you.

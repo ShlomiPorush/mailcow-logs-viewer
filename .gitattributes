@@ -1,1 +1,4 @@
 backend/app/agent_access/skill_files/** text eol=lf
+backend/requirements*.txt text eol=lf
+website/requirements.txt text eol=lf
+frontend/assets/libs/** -text
