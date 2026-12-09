@@ -10,8 +10,8 @@ set -euo pipefail
 UV_VERSION="0.13.10"
 EXCLUDE_NEWER="2026-11-26T04:55:00Z"
 LOCKS=(
-    "backend requirements.in requirements.txt 3.11"
-    "backend requirements-dev.in requirements-dev.txt 3.11"
+    "backend requirements.in requirements.txt 3.14"
+    "backend requirements-dev.in requirements-dev.txt 3.14"
     "website requirements.in requirements.txt 3.12"
 )
 

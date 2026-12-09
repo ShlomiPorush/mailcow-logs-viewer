@@ -87,8 +87,11 @@ def test_a_start_that_fails_while_the_app_stops_only_logs(services, monkeypatch)
         stopping = asyncio.Event()
         loop = asyncio.get_running_loop()
 
+        async def stop():
+            stopping.set()
+
         def broken():
-            loop.call_soon_threadsafe(stopping.set)
+            asyncio.run_coroutine_threadsafe(stop(), loop).result()
             raise RuntimeError("database closed")
         monkeypatch.setattr(main, "prepare_app", broken)
         async with AsyncExitStack() as started:
