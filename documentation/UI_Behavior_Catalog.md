@@ -258,8 +258,7 @@ Native `title` tooltips. Dynamic ones show the expression that builds the text.
 | Shell | set in JS: "Not connected to mailcow" | `frontend/app.js:916` (loadMailcowConnectionStatus) |
 | Shell | set in JS: "Connection status unknown" | `frontend/app.js:931` (loadMailcowConnectionStatus) |
 | Shell | set in JS: dynamic: ``Update available: v${data.latest_version}`` | `frontend/app.js:952` (loadAppVersionStatus) |
-| Shell | set in JS: dynamic: ``Update available: ${data.latest_version}`` | `frontend/app.js:1051` (loadMailcowVersionStatus) |
-| Shell | set in JS: dynamic: ``Update available: ${data.latest_version}`` | `frontend/app.js:1057` (loadMailcowVersionStatus) |
+| Shell | set in JS: dynamic: ``Update available: ${data.latest_version}`` | `frontend/app.js:1054` (loadMailcowVersionStatus) |
 | Shell | set in JS: dynamic: `label` | `frontend/app.js:6431` (syncNavToggle) |
 | Dashboard | "Earlier" | `frontend/app.js:2992` (mailFlowFoot) |
 | Dashboard | "Zoom out" | `frontend/app.js:2993` (mailFlowFoot) |
