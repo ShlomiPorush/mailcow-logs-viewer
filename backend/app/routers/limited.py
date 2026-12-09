@@ -70,9 +70,7 @@ def messages(db, principal, page: int, limit: int, search, status, start, end, a
 
 
 def facets(db, principal, search, status, start, end, ranges, address) -> dict:
-    starts = [s for s in [start] + [at for _, at in ranges] if s is not None]
-    base_start = (min(starts) if start is not None else None) if ranges else start
-    mail = mail_scope.annotated(scope(principal), base_start, None if ranges else end, every_status=True)
+    mail = mail_scope.annotated(scope(principal), None if ranges else start, None if ranges else end, every_status=True)
     in_range = and_(true(), *([mail.c.time >= start] if start else []), *([mail.c.time <= end] if end else []))
     chosen = mail.c.status == status if status else true()
     counts = {("status", "all"): in_range}

@@ -401,6 +401,9 @@ def test_facets_count_the_users_rows(mail):
     since = (mail.clock - timedelta(seconds=10)).isoformat() + "Z"
     facets = client.get("/api/messages/facets", params={"since": f"recent:{since}", "status": "bounced"}).json()
     assert facets["time"] == {"all": 1, "recent": 0}
+    later = (mail.clock + timedelta(seconds=1)).isoformat() + "Z"
+    facets = client.get("/api/messages/facets", params={"since": f"recent:{since}", "start_date": later}).json()
+    assert facets["status"]["all"] == 0 and facets["time"] == {"all": 3, "recent": 1}
 
 
 def test_an_address_excluded_after_storage_hides_its_mail(mail, monkeypatch):

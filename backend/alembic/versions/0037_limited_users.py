@@ -1,7 +1,4 @@
-"""Limit a user to their own mail (issue #656).
-
-Adds users.limit_to, the addresses and domains a limited user may see, and
-lets the access check accept limited.
+"""Keep the addresses and domains a limited user may see.
 
 Revision ID: 0037
 Revises: 0036
