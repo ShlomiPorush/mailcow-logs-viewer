@@ -192,7 +192,8 @@ def test_info_gives_a_limited_user_only_display_fields(people, monkeypatch):
     monkeypatch.setattr(settings._inner, "auth_enabled", True)
     public = set(_client().get("/api/info").json())
     info = _viewer().get("/api/info").json()
-    assert set(info) == public | {"timezone", "timezone_valid", "timezone_configured", "date_format", "time_format"}
+    assert set(info) == public | {"timezone", "timezone_valid", "timezone_configured", "date_format", "time_format",
+                                  "disabled_features"}
     admin_info = _admin().get("/api/info").json()
     assert {"version", "mailcow_url", "local_domains", "disabled_features"} <= set(admin_info)
 
