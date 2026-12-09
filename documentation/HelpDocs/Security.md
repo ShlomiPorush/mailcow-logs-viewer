@@ -121,10 +121,15 @@ Default: 5 addresses within 24 hours, banned for 1 day. Allowed: 2 to 256 addres
 
 #### Countries
 
-Catches failed logins from selected countries and requires MaxMind GeoIP. Successful logins are not caught. Default ban length: 7 days.
+Catches failed logins by country and requires MaxMind GeoIP. Successful logins are not caught. Default ban length: 7 days.
+
+- **Denylist** catches failed logins from the countries on the list.
+- **Allowlist** catches failed logins from every other country. Addresses with no known country are not caught.
+
+An empty list catches nothing. When you switch between the two, you choose whether to clear the list or keep its countries.
 
 > [!WARNING]
-> In **Ban** mode this rule bans every address of the picked countries that fails a single login, including your own users who mistype a password while traveling. Start with **Watch first**.
+> In **Ban** mode this rule bans an address after a single failed login, including your own users who mistype a password while traveling. With an allowlist, that covers every country you did not list. Start with **Watch first**.
 
 #### Possible stolen password
 

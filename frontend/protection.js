@@ -83,9 +83,12 @@ function protectionCountryName(code) {
 
 function protectionCountryCode(value) {
     const text = String(value || '').trim();
-    const picked = text.match(/\(([A-Za-z]{2})\)$/);
-    if (picked) return picked[1].toUpperCase();
-    if (/^[A-Za-z]{2}$/.test(text)) return text.toUpperCase();
+    const typed = (text.match(/\(([A-Za-z]{2})\)$/) || [])[1] || (/^[A-Za-z]{2}$/.test(text) ? text : '');
+    if (typed) {
+        const code = typed.toUpperCase();
+        const known = protectionCountries().some(c => c.code === code) || protectionCountrySuggestions.some(s => s.code === code);
+        return known ? code : '';
+    }
     const named = protectionCountries().find(c => c.name.toLowerCase() === text.toLowerCase());
     return named ? named.code : '';
 }
@@ -143,6 +146,28 @@ function setProtectionMode(rule, mode) {
     renderProtection();
 }
 
+const protectionListedKey = rule => rule.list_type === 'allow' ? 'allowed_countries' : 'countries';
+const protectionListed = rule => rule[protectionListedKey(rule)];
+
+async function setProtectionCountryListType(listType) {
+    if (!protectionRules || protectionRules.country.list_type === listType) return;
+    const rule = protectionRules.country;
+    const countries = protectionListed(rule);
+    const count = countries.length;
+    const allow = listType === 'allow';
+    const clear = count > 0 && await showConfirmModal({
+        title: allow ? i18n.t('Switch to an allowlist') : i18n.t('Switch to a denylist'),
+        message: `${i18n.tn(count, 'The list has {0} country.', 'The list has {0} countries.', count)} ${allow
+            ? i18n.t('On an allowlist they are allowed, and failed logins from every other country are caught.')
+            : i18n.t('On a denylist, failed logins from them are caught.')}\n${i18n.t('Clear the list to start over, or keep these countries.')}`,
+        confirmText: i18n.t('Clear the list'), cancelText: i18n.t('Keep the countries'),
+    });
+    rule[protectionListedKey(rule)] = [];
+    rule.list_type = listType;
+    rule[protectionListedKey(rule)] = clear ? [] : countries;
+    renderProtection();
+}
+
 function addTrapName(value) {
     const name = String(value || '').trim().toLowerCase();
     if (!name || !protectionRules) return;
@@ -163,7 +188,8 @@ function addProtectionCountry(value) {
         showToast(i18n.t('No such country. Pick one from the list, or type its two-letter code.'), 'error');
         return false;
     }
-    if (!protectionRules.country.countries.includes(code)) protectionRules.country.countries.push(code);
+    const listed = protectionListed(protectionRules.country);
+    if (!listed.includes(code)) listed.push(code);
     renderProtection();
     const field = document.querySelector('#security-card-country input[name="code"]');
     if (field) field.focus();
@@ -172,7 +198,8 @@ function addProtectionCountry(value) {
 
 function removeProtectionCountry(code) {
     if (!protectionRules) return;
-    protectionRules.country.countries = protectionRules.country.countries.filter(c => c !== code);
+    const rule = protectionRules.country;
+    rule[protectionListedKey(rule)] = protectionListed(rule).filter(c => c !== code);
     renderProtection();
 }
 

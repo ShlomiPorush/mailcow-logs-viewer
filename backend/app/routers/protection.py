@@ -70,6 +70,8 @@ def get_rules(db: Session = Depends(get_db)):
 
 @router.put("/rules", responses=documented(m.SavedRulesResponse, errors={400: None, 422: Invalid, 500: None}))
 def put_rules(payload: dict = Body(...), db: Session = Depends(get_db)):
+    """Save {"rules": {...}}; omitted rules and fields keep their values. The country rule's list_type is deny
+    (catch the countries in countries) or allow (catch every known country not in allowed_countries); saving empties the other list."""
     try:
         return {"rules": rules_service.save_rules(db, payload.get("rules") or {}, can_ban=bool(mailcow_api.has_rw_key))}
     except ValueError as e:

@@ -722,7 +722,11 @@ function securityWatchMore(more) {
 }
 
 function securityWatchedCountries() {
-    return new Set(((typeof protectionSaved !== 'undefined' && protectionSaved && protectionSaved.country) || {}).countries || []);
+    const rule = typeof protectionSaved !== 'undefined' && protectionSaved && protectionSaved.country;
+    const geoip = typeof protectionCaps !== 'undefined' && protectionCaps.geoip;
+    if (!rule || !rule.enabled || !geoip || !protectionListed(rule).length) return () => false;
+    const listed = new Set(protectionListed(rule));
+    return code => !!code && (rule.list_type === 'allow' ? !listed.has(code) : listed.has(code));
 }
 
 function securityCountryBars() {
@@ -734,7 +738,7 @@ function securityCountryBars() {
         const addresses = securityAddressCount(r.addresses);
         return `<button type="button" class="ui-sec-bar${securityCountry === r.country_name ? ' is-on' : ''}" onclick="pickSecurityCountry('${escapeJsArg(r.country_name)}')"
                 title="${i18n.th('{0}: {1} attempts from {2}', r.country_name, r.attempts.toLocaleString(), addresses)}" aria-pressed="${securityCountry === r.country_name}">
-            <span class="ui-sec-bar-name">${securityFlag(r.country_code)}${escapeHtml(r.country_name)}${watched.has(r.country_code) ? `<i class="ui-sec-watch" title="${i18n.th('Watched by the Countries rule')}"></i>` : ''}</span>
+            <span class="ui-sec-bar-name">${securityFlag(r.country_code)}${escapeHtml(r.country_name)}${watched(r.country_code) ? `<i class="ui-sec-watch" title="${i18n.th('Watched by the Countries rule')}"></i>` : ''}</span>
             <span class="ui-sec-bar-track">${part(r.review, 'is-warn', i18n.mark('{0} attempts to review'))}${part(r.banned, 'is-ban', i18n.mark('{0} attempts from banned addresses'))}</span>
             <small class="ui-muted">${escapeHtml(addresses)}</small><em>${Number(r.attempts).toLocaleString()}</em></button>`;
     }).join('');
@@ -762,7 +766,7 @@ function renderSecurityCountries() {
             ${rows === null ? `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`
                 : !rows.length ? `<p id="country-chart-empty" class="ui-empty">${i18n.th('No country data for these IPs; check Settings > MaxMind.')}</p>`
                 : `<div class="ui-sec-bars">${securityCountryBars()}</div>
-                   <p class="ui-sec-legend"><span><i class="is-warn"></i>${i18n.th('To review')}</span><span><i class="is-ban"></i>${i18n.th('Banned')}</span>${watched.size ? `<span><i class="ui-sec-watch"></i>${i18n.th('Watched by the Countries rule')}</span>` : ''}</p>
+                   <p class="ui-sec-legend"><span><i class="is-warn"></i>${i18n.th('To review')}</span><span><i class="is-ban"></i>${i18n.th('Banned')}</span>${rows.some(r => watched(r.country_code)) ? `<span><i class="ui-sec-watch"></i>${i18n.th('Watched by the Countries rule')}</span>` : ''}</p>
                    <p class="ui-sec-note">${i18n.th('Select a country to filter the IP list.')}</p>`}
         </section>
         <section class="ui-panel ui-sec-networks">
@@ -1128,8 +1132,13 @@ function securityRuleSentence(key, edit) {
             num('threshold', 2, 50, i18n.t('Number of bans'), 3), num('window_days', 1, 365, i18n.t('Days'), 3)),
         subnet: () => i18n.th('a whole network (IPv4 /24) when {0} of its addresses attack within {1} hours',
             num('threshold', 2, 256, i18n.t('Number of addresses'), 3), num('window_hours', 1, 168, i18n.t('Hours'), 3)),
-        country: () => i18n.th('an IP with a failed login from one of {0}', securityBold(i18n.tn(r.countries.length, '{0} country', '{0} countries', r.countries.length))),
+        country: () => r.list_type === 'allow'
+            ? i18n.th('an IP with a failed login from outside the {0}', securityBold(i18n.tn(protectionListed(r).length, '{0} allowed country', '{0} allowed countries', protectionListed(r).length)))
+            : i18n.th('an IP with a failed login from one of {0}', securityBold(i18n.tn(protectionListed(r).length, '{0} country', '{0} countries', protectionListed(r).length))),
     }[key];
+    if (key === 'country' && !edit && !protectionListed(r).length) {
+        return r.list_type === 'allow' ? i18n.th('The allowlist is empty, so the rule catches nothing.') : i18n.th('The denylist is empty, so the rule catches nothing.');
+    }
     if (who) {
         const target = i18n.markup(who());
         if (edit) return i18n.th('Ban {0} {1}.', target, i18n.markup(securityBanSelect(key, r.ban_hours)));
@@ -1240,20 +1249,28 @@ function securityCardBody(key) {
                 <div class="ui-chip-row">${suggest.map(s => `<button type="button" class="ui-chip" onclick="addTrapName('${escapeJsArg(s.name)}')" title="${escapeHtml(i18n.tn(Number(s.addresses), '{0} tries from {1} address', '{0} tries from {1} addresses', String(s.tries), String(s.addresses)))}">+ ${escapeHtml(s.name)} <small>${escapeHtml(String(s.tries))}</small></button>`).join('')}</div>` : ''}
             <p class="ui-sec-note ui-flush">${i18n.th('Existing mailboxes and aliases cannot be trap names.')}</p>`;
     } else if (key === 'country') {
-        const suggest = protectionCountrySuggestions.filter(s => !r.countries.includes(s.code));
+        const allow = r.list_type === 'allow';
+        const suggest = allow ? [] : protectionCountrySuggestions.filter(s => !protectionListed(r).includes(s.code));
         extra = `
-            <h4>${i18n.th('Countries')}</h4>
-            <div class="ui-chip-row">${r.countries.length ? r.countries.map(code => `<span class="ui-sec-chip">${securityFlag(code)}${escapeHtml(protectionCountryName(code))}<button type="button" onclick="removeProtectionCountry('${escapeJsArg(code)}')" aria-label="${i18n.th('Remove {0}', code)}" title="${i18n.th('Remove')}">&times;</button></span>`).join('') : `<span class="ui-muted">${i18n.th('No countries yet')}</span>`}</div>
+            <div class="ui-sec-mode">
+                <div class="ui-seg" role="group" aria-label="${i18n.th('Which countries the rule catches')}">
+                    <button type="button" aria-pressed="${!allow}" onclick="setProtectionCountryListType('deny')">${i18n.th('Denylist')}</button>
+                    <button type="button" aria-pressed="${allow}" onclick="setProtectionCountryListType('allow')">${i18n.th('Allowlist')}</button>
+                </div>
+                <span class="ui-muted">${allow ? i18n.th('Catches failed logins from every country except the ones below.') : i18n.th('Catches failed logins from the countries below.')}</span>
+            </div>
+            <h4>${allow ? i18n.th('Allowed countries') : i18n.th('Countries to catch')}</h4>
+            <div class="ui-chip-row">${protectionListed(r).length ? protectionListed(r).map(code => `<span class="ui-sec-chip">${securityFlag(code)}${escapeHtml(protectionCountryName(code))}<button type="button" onclick="removeProtectionCountry('${escapeJsArg(code)}')" aria-label="${i18n.th('Remove {0}', code)}" title="${i18n.th('Remove')}">&times;</button></span>`).join('') : `<span class="ui-muted">${i18n.th('No countries yet. The rule catches nothing until you add one.')}</span>`}</div>
             <form class="ui-sec-ladd ui-flush" onsubmit="event.preventDefault(); if (addProtectionCountry(this.elements.code.value)) this.reset();">
                 <input type="text" name="code" class="ui-input" placeholder="${i18n.th('Start typing a country, or its two-letter code')}" aria-label="${i18n.th('Country')}"
                     list="protection-country-options" autocomplete="off" maxlength="80" oninput="protectionCountryPicked(this)">
-                <datalist id="protection-country-options">${protectionCountries().filter(c => !r.countries.includes(c.code))
+                <datalist id="protection-country-options">${protectionCountries().filter(c => !protectionListed(r).includes(c.code))
                     .map(c => `<option value="${escapeHtml(`${c.name} (${c.code})`)}"></option>`).join('')}</datalist>
                 <button type="submit" class="ui-btn">${i18n.th('Add')}</button>
             </form>
             ${suggest.length ? `<h4>${i18n.th('Countries with failed logins in the last 7 days')}</h4>
                 <div class="ui-chip-row">${suggest.map(s => `<button type="button" class="ui-chip" onclick="addProtectionCountry('${escapeJsArg(s.code)}')" title="${i18n.th('{0} failed logins', String(s.tries))}">+ ${securityFlag(s.code)}${escapeHtml(s.name)} <small>${escapeHtml(String(s.tries))}</small></button>`).join('')}</div>` : ''}
-            <p class="ui-sec-note ui-flush">${i18n.th('Matches failed logins only. Successful logins do not trigger this rule.')}</p>`;
+            <p class="ui-sec-note ui-flush">${i18n.th('Matches failed logins only. Successful logins do not trigger this rule.')}${allow ? ` ${i18n.th('IPs with no known country are not caught.')}` : ''}</p>`;
     } else if (key === 'unknown_accounts') {
         extra = `<p class="ui-sec-note ui-flush">${i18n.th('Excludes IPs with a successful login in the last 24 hours.')}</p>`;
     } else if (key === 'subnet') {

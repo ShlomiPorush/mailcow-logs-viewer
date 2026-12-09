@@ -39,7 +39,8 @@ DEFAULT_RULES: Dict[str, dict] = {
     "unknown_accounts": {"enabled": False, "mode": "watch", "threshold": 5, "window_minutes": 60, "ban_hours": 168, "notify": True},
     "repeat_offender": {"enabled": False, "mode": "watch", "threshold": 3, "window_days": 30, "ban_hours": 0, "notify": True},
     "subnet": {"enabled": False, "mode": "watch", "threshold": 5, "window_hours": 24, "ban_hours": 24, "notify": True},
-    "country": {"enabled": False, "mode": "watch", "countries": [], "ban_hours": 168, "notify": True},
+    "country": {"enabled": False, "mode": "watch", "list_type": "deny", "countries": [], "allowed_countries": [],
+                "ban_hours": 168, "notify": True},
     "breach": {"enabled": False, "failures": 3, "window_minutes": 60, "new_country": True, "notify": True},
 }
 
@@ -129,6 +130,8 @@ def save_rules(db: Session, rules: dict, can_ban: bool = True) -> Dict[str, dict
     for name in RULE_NAMES:
         if isinstance(rules.get(name), dict):
             current[name].update({k: v for k, v in rules[name].items() if k in current[name]})
+    if current["country"]["list_type"] not in ("deny", "allow"):
+        raise ValueError("The country list is either a denylist or an allowlist")
 
     for name in RULE_NAMES:
         rule = current[name]
@@ -165,14 +168,17 @@ def save_rules(db: Session, rules: dict, can_ban: bool = True) -> Dict[str, dict
     sn = current["subnet"]
     sn["threshold"] = _int(sn["threshold"], 2, 256, "The number of addresses")
     sn["window_hours"] = _int(sn["window_hours"], 1, 168, "The time window")
-    countries = []
-    for raw in current["country"]["countries"] or []:
-        code = str(raw).strip().upper()
-        if not _COUNTRY_RE.match(code):
-            raise ValueError(f"{code} is not a two-letter country code")
-        if code not in countries:
-            countries.append(code)
-    current["country"]["countries"] = countries
+    co = current["country"]
+    for key in ("countries", "allowed_countries"):
+        countries = []
+        for raw in co[key] or []:
+            code = str(raw).strip().upper()
+            if not _COUNTRY_RE.match(code):
+                raise ValueError(f"{code} is not a two-letter country code")
+            if code not in countries:
+                countries.append(code)
+        co[key] = countries
+    co["allowed_countries" if co["list_type"] == "deny" else "countries"] = []
     br = current["breach"]
     br["failures"] = _int(br["failures"], 1, 50, "The number of failed tries")
     br["window_minutes"] = _int(br["window_minutes"], 5, 1440, "The time window")
@@ -514,10 +520,16 @@ def _evaluate_netfilter(db: Session, context: ProtectionContext, rules: dict, no
                             _stored("protection.subnet", len(addresses), str(net), sn['window_hours']), lines)
 
         co = rules["country"]
-        if co["enabled"] and co["countries"] and context.geoip:
-            wanted = set(co["countries"])
+        allowlist = co["list_type"] == "allow"
+        listed = set(co["allowed_countries"] if allowlist else co["countries"])
+        if co["enabled"] and listed and context.geoip:
+            from .security_addresses import netfilter_service
             for row in candidates:
-                if (row.country_code or "").upper() in wanted:
+                code = (row.country_code or "").upper()
+                if not code or row.rule_id is None or (code in listed) == allowlist:
+                    continue
+                service, is_login = netfilter_service(row.message)
+                if service is None or is_login:
                     _record(found, row.ip, "country",
                             _stored("protection.country", row.country_name or row.country_code), [row])
 
