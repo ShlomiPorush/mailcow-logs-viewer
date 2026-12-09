@@ -275,14 +275,20 @@ function applyPageAccess() {
     document.querySelectorAll('[data-nav-group]').forEach(group => {
         group.classList.toggle('ui-no-view', ![...group.querySelectorAll('button')].some(navEntryShown));
     });
-    const line = document.getElementById('ui-user-line');
-    const name = document.getElementById('ui-user-name');
-    if (line && name) {
-        name.textContent = appAccess.name;
-        line.classList.toggle('hidden', !appAccess.name);
-    }
-    const logout = document.getElementById('logout-btn');
-    if (logout) logout.title = appAccess.name ? i18n.t('Logout ({0})', appAccess.name) : i18n.t('Logout');
+    showAccount();
+}
+
+function showAccount() {
+    const name = appAccess.name;
+    const role = appAccess.admin ? i18n.t('Admin') : i18n.t('Limited access');
+    const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+    set('ui-user-name', name || i18n.t('Options'));
+    set('ui-account-role', role);
+    set('ui-account-menu-name', name);
+    set('ui-account-menu-role', role);
+    document.getElementById('ui-account-head')?.classList.toggle('hidden', !name);
+    const avatar = document.getElementById('ui-account-avatar');
+    if (avatar) avatar.dataset.initials = name.slice(0, 2).toUpperCase();
 }
 
 let accessRefreshAt = 0;
@@ -471,6 +477,8 @@ function showQuarantineRulesAccess() {
 
 document.addEventListener('DOMContentLoaded', async () => {
     uiInitMenus();
+    showThemeControls();
+    systemPrefersDark.addEventListener('change', showTheme);
     console.log('=== mailcow Logs Viewer Initializing ===');
 
     const isAuthenticated = await checkAuthentication();
@@ -569,11 +577,6 @@ async function loadAppInfo() {
             queueDocumentTitle();
             const phoneTitle = document.getElementById('mtop-app-title');
             if (phoneTitle) phoneTitle.textContent = data.app_title;
-
-            const footerName = document.getElementById('app-name-footer');
-            if (footerName) {
-                footerName.textContent = data.app_title;
-            }
         }
 
         if (data.app_logo_url) {
@@ -629,12 +632,12 @@ async function loadAppInfo() {
 function placeShellUtilities() {
     const tools = document.getElementById('ui-utilities');
     const phoneSlot = document.getElementById('ui-mtop-actions');
-    const foot = document.getElementById('app-footer');
-    if (!tools || !phoneSlot || !foot) return;
+    const accountRow = document.querySelector('#app-footer .ui-account-row');
+    if (!tools || !phoneSlot || !accountRow) return;
     if (window.matchMedia('(max-width: 760px)').matches) {
         if (tools.parentNode !== phoneSlot) phoneSlot.appendChild(tools);
-    } else if (tools.parentNode !== foot) {
-        foot.appendChild(tools);
+    } else if (tools.parentNode !== accountRow) {
+        accountRow.appendChild(tools);
     }
 }
 
@@ -1027,12 +1030,11 @@ async function loadMailcowVersionStatus() {
         if (!response.ok) return;
 
         const data = await response.json();
-        const updateIcon = document.getElementById('mailcow-update-icon');
         const footerVersion = document.getElementById('mailcow-version-footer');
         const footerUpdateBadge = document.getElementById('mailcow-update-badge');
 
         if (footerVersion && data.current_version) {
-            footerVersion.textContent = `mailcow: v${data.current_version}`;
+            footerVersion.textContent = `mailcow v${data.current_version}`;
         }
 
         if (data.update_available) {
@@ -1047,19 +1049,12 @@ async function loadMailcowVersionStatus() {
                 showMailcowUpdateModal();
             };
 
-            if (updateIcon) {
-                updateIcon.classList.remove('hidden');
-                updateIcon.title = i18n.t('Update available: {0}', data.latest_version);
-                updateIcon.onclick = handleClick;
-            }
-
             if (footerUpdateBadge) {
                 footerUpdateBadge.classList.remove('hidden');
                 footerUpdateBadge.title = i18n.t('Update available: {0}', data.latest_version);
                 footerUpdateBadge.onclick = handleClick;
             }
         } else {
-            if (updateIcon) updateIcon.classList.add('hidden');
             if (footerUpdateBadge) footerUpdateBadge.classList.add('hidden');
         }
     } catch (error) {
@@ -6161,29 +6156,52 @@ function loadLogs(type, page) {
     }
 }
 
-function initDarkMode() {
+const THEME_ORDER = ['system', 'light', 'dark'];
+const THEME_NAMES = { system: i18n.mark('System'), light: i18n.mark('Light'), dark: i18n.mark('Dark') };
+const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+
+function themeChoice() {
     const theme = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return theme === 'light' || theme === 'dark' ? theme : 'system';
+}
 
-    if (theme === 'dark' || (!theme && prefersDark)) {
-        document.documentElement.classList.add('dark');
-        document.getElementById('theme-toggle-light-icon').classList.remove('hidden');
-    } else {
-        document.documentElement.classList.remove('dark');
-        document.getElementById('theme-toggle-dark-icon').classList.remove('hidden');
+function nextTheme(choice) {
+    return THEME_ORDER[(THEME_ORDER.indexOf(choice) + 1) % THEME_ORDER.length];
+}
+
+function showTheme() {
+    const choice = themeChoice();
+    const root = document.documentElement;
+    root.classList.toggle('dark', choice === 'dark' || (choice === 'system' && systemPrefersDark.matches));
+    THEME_ORDER.forEach(name => root.classList.toggle(`ui-theme-is-${name}`, name === choice));
+}
+
+function showThemeControls() {
+    const choice = themeChoice();
+    const label = i18n.t('Theme: {0}. Switch to {1}', i18n.t(THEME_NAMES[choice]), i18n.t(THEME_NAMES[nextTheme(choice)]));
+    const button = document.getElementById('theme-toggle');
+    if (button) {
+        button.title = label;
+        button.setAttribute('aria-label', label);
     }
+    document.querySelectorAll('[data-theme-choice]').forEach(item => {
+        if (item.dataset.themeChoice === choice) item.setAttribute('aria-current', 'true');
+        else item.removeAttribute('aria-current');
+    });
 }
 
-function toggleDarkMode() {
-    document.documentElement.classList.toggle('dark');
-    const isDark = document.documentElement.classList.contains('dark');
-    localStorage.setItem('theme', isDark ? 'dark' : 'light');
-
-    document.getElementById('theme-toggle-dark-icon').classList.toggle('hidden');
-    document.getElementById('theme-toggle-light-icon').classList.toggle('hidden');
+function chooseTheme(choice) {
+    if (choice === 'system') localStorage.removeItem('theme');
+    else localStorage.setItem('theme', choice);
+    showTheme();
+    showThemeControls();
 }
 
-initDarkMode();
+function cycleTheme() {
+    chooseTheme(nextTheme(themeChoice()));
+}
+
+showTheme();
 
 document.addEventListener('DOMContentLoaded', function () {
     const changelogModal = document.getElementById('changelog-modal');

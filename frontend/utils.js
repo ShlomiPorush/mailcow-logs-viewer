@@ -557,7 +557,8 @@ function uiInitMenus() {
         if (!button) return;
         const r = button.getBoundingClientRect();
         const rtl = getComputedStyle(button).direction === 'rtl';
-        const left = rtl ? r.left : r.right - menu.offsetWidth;
+        const fromLeft = rtl !== (menu.dataset.align === 'start');
+        const left = fromLeft ? r.left : r.right - menu.offsetWidth;
         menu.style.left = `${Math.max(8, Math.min(left, window.innerWidth - menu.offsetWidth - 8))}px`;
         const below = r.bottom + 4;
         menu.style.top = `${below + menu.offsetHeight > window.innerHeight - 8 ? Math.max(8, r.top - menu.offsetHeight - 4) : below}px`;

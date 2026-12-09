@@ -37,6 +37,7 @@ const STATIC_LAYERS = {
     'messages-time-panel': 'Messages time picker panel (uiPicker markup)',
     'date-range-dropdown': 'Mailbox Stats period picker panel (uiPicker markup)',
     'suppression-more-menu': 'Suppressions More menu on the popover layer (uiMenu markup)',
+    'ui-account-menu': 'the sidebar account menu on the popover layer (uiMenu markup)',
 };
 
 const FLOATING_CSS = {

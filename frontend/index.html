@@ -454,53 +454,35 @@
             </div>
         
             <footer id="app-footer" class="ui-side-foot">
-                <div class="ui-side-line"><span id="app-name-footer" class="hidden" translate="no">mailcow Logs Viewer</span><span id="app-version-footer" translate="no">v1.4.2</span>
-                    <button id="update-badge" onclick="navigateTo('settings')" class="hidden ui-side-link">Update Available</button></div>
-                <div class="ui-side-line"><span id="mailcow-version-footer"></span>
-                    <button id="mailcow-update-badge" class="hidden ui-side-link">Update Available</button><button id="mailcow-update-icon"
-                            class="ui-icon-btn ui-icon-btn-sm hidden ui-text-info"
-                            title="mailcow update available">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
-                                </path>
-                            </svg>
-                        </button></div>
-                <div id="ui-user-line" class="ui-side-line hidden"><span>Signed in as <b id="ui-user-name"></b></span></div>
-                <div id="ui-utilities" class="ui-utilities">
-                    <button id="theme-toggle" onclick="toggleDarkMode()" class="ui-icon-btn" title="Switch theme" aria-label="Switch theme">
-                            <svg id="theme-toggle-dark-icon" class="w-5 h-5 hidden" fill="currentColor"
-                                viewBox="0 0 20 20">
-                                <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path>
-                            </svg>
-                            <svg id="theme-toggle-light-icon" class="w-5 h-5 hidden" fill="currentColor"
-                                viewBox="0 0 20 20">
-                                <path
-                                    d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z"
-                                    fill-rule="evenodd" clip-rule="evenodd"></path>
-                            </svg>
+                <div class="ui-account-row">
+                    <button type="button" id="ui-account-btn" class="ui-account" popovertarget="ui-account-menu" title="Account menu" aria-label="Account menu">
+                        <span id="ui-account-avatar" class="ui-avatar" aria-hidden="true" data-initials=""><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg></span>
+                        <span class="ui-account-text"><b id="ui-user-name" translate="no"></b><span id="ui-account-role"></span></span>
+                    </button>
+                    <div id="ui-utilities" class="ui-utilities">
+                        <button type="button" id="theme-toggle" onclick="cycleTheme()" class="ui-icon-btn" title="Theme" aria-label="Theme">
+                            <svg class="ui-theme-system" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                            <svg class="ui-theme-light" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                            <svg class="ui-theme-dark" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
                         </button>
-                    <button type="button" class="ui-icon-btn hidden" data-lang-menu title="Language" aria-label="Language"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path></svg></button>
-                    <button onclick="handleLogout()" id="logout-btn" class="hidden ui-icon-btn" title="Logout" aria-label="Logout"><svg class="w-4 h-4 inline me-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
-                                </path>
-                            </svg></button>
-                    <a href="https://github.com/ShlomiPorush/mailcow-logs-viewer" target="_blank" rel="noopener noreferrer" class="ui-icon-btn" title="Created with ❤️ - GitHub" aria-label="GitHub"><svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
-                                <path
-                                    d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
-                            </svg><span class="hidden" translate="no">GitHub</span></a>
-                    <button onclick="loadContainerLogs()" class="ui-icon-btn" title="View Container Logs" aria-label="View Container Logs" data-acts="admin"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z">
-                                </path>
-                            </svg></button>
-                    <a href="/docs" target="_blank" rel="noopener" id="api-docs-link" class="ui-icon-btn" title="API reference" aria-label="API reference"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path>
-                            </svg></a>
-                    <a href="https://shlomiporush.github.io/mailcow-logs-viewer/" target="_blank" rel="noopener noreferrer" id="docs-site-link" class="ui-icon-btn" title="Documentation" aria-label="Documentation"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
-                            </svg></a>
+                    </div>
+                </div>
+                <div class="ui-side-line"><span id="app-version-footer" translate="no">v1.4.2</span><span id="mailcow-version-footer" translate="no"></span></div>
+                <div class="ui-side-line"><button id="update-badge" onclick="navigateTo('settings')" class="hidden ui-side-link">Update Available</button><button id="mailcow-update-badge" class="hidden ui-side-link">Update Available</button></div>
+                <div id="ui-account-menu" popover class="ui-menu ui-account-menu" data-align="start" aria-label="Account menu">
+                    <div id="ui-account-head" class="ui-account-head hidden"><b id="ui-account-menu-name" translate="no"></b><span id="ui-account-menu-role"></span></div>
+                    <div class="ui-menu-label">Theme</div>
+                    <button type="button" popovertarget="ui-account-menu" popovertargetaction="hide" data-theme-choice="light" onclick="chooseTheme('light')"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg><span>Light</span></button>
+                    <button type="button" popovertarget="ui-account-menu" popovertargetaction="hide" data-theme-choice="dark" onclick="chooseTheme('dark')"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg><span>Dark</span></button>
+                    <button type="button" popovertarget="ui-account-menu" popovertargetaction="hide" data-theme-choice="system" onclick="chooseTheme('system')"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg><span>System</span></button>
+                    <hr class="ui-menu-sep">
+                    <button type="button" class="ui-menu-lang hidden" data-lang-menu><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path></svg><span>Language</span><span class="ui-lang-current" data-lang-current translate="no"></span></button>
+                    <a onclick="document.getElementById('ui-account-menu').hidePopover()" href="https://shlomiporush.github.io/mailcow-logs-viewer/" target="_blank" rel="noopener noreferrer" id="docs-site-link"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg><span>Documentation</span></a>
+                    <a onclick="document.getElementById('ui-account-menu').hidePopover()" href="/docs" target="_blank" rel="noopener" id="api-docs-link"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg><span>API reference</span></a>
+                    <a onclick="document.getElementById('ui-account-menu').hidePopover()" href="https://github.com/ShlomiPorush/mailcow-logs-viewer" target="_blank" rel="noopener noreferrer"><svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg><span translate="no">GitHub</span></a>
+                    <button type="button" popovertarget="ui-account-menu" popovertargetaction="hide" onclick="loadContainerLogs()" data-acts="admin"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg><span>Container log</span></button>
+                    <hr class="ui-menu-sep">
+                    <button type="button" popovertarget="ui-account-menu" popovertargetaction="hide" onclick="handleLogout()" id="logout-btn" class="hidden ui-menu-signout"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg><span>Sign out</span></button>
                 </div>
             </footer>
         </nav>

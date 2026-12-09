@@ -26,7 +26,9 @@ test('on a touch screen the controls keep their size; only the tiny ones grow', 
 });
 
 test('on a phone Sign out is in the More sheet, not beside the theme switch', () => {
-    assert.match(css, /\.ui-mtop-actions \.ui-utilities > :not\(#theme-toggle\) \{ display: none; \}/);
+    const start = html.indexOf('<div id="ui-utilities"');
+    const utilities = html.slice(start, html.indexOf('</div>', start));
+    assert.deepEqual(utilities.match(/<(?:button|a)\b[^>]*>/g).map(tag => tag.match(/id="([^"]+)"/)?.[1]), ['theme-toggle']);
     assert.match(html, /id="mobile-logout" class="mobile-menu-item ui-mobile-logout hidden"/);
     assert.match(css, /\.hidden\[class\*="ui-"\] \{ display: none !important; \}/);
     assert.match(html, /onclick="closeMobileMenu\(\); handleLogout\(\)" id="mobile-logout"/);

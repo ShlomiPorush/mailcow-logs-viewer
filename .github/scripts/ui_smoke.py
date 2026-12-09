@@ -16,7 +16,7 @@ BASE = sys.argv[1].rstrip('/') if len(sys.argv) > 1 else 'http://localhost:8080'
 SAFE_CLICK = re.compile(
     r'^\s*(?:event\.stopPropagation\(\);?\s*)?'
     r'(?:\w*[Ss]witch\w*(?:Tab|View)|selectDatePreset|selectMessagesDatePreset|setLogTimePreset'
-    r'|(?:apply|clear|reset)\w*Filters|toggle\w*DateRangePicker|toggleDarkMode)\s*\(')
+    r'|(?:apply|clear|reset)\w*Filters|toggle\w*DateRangePicker|cycleTheme|chooseTheme)\s*\(')
 
 # Controls that open a detail view of seeded data (read-only). Each function is
 # clicked at most OPEN_CAP times per page, so a long list does not dominate.
