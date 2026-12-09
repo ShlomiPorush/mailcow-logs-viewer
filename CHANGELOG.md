@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Current libraries** - FastAPI 0.165, SQLAlchemy 2.1, cryptography 50 and the other Python packages, and Chart.js 4.6.2, marked 18.3.0, DOMPurify 3.5.0 and the Scalar API reference 1.84.0 in the pages.
+- **Python 3.14** - The image runs on Python 3.14 instead of 3.11.
 
 ## [3.0.0] - 2026-11-30
 
