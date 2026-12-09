@@ -23,7 +23,6 @@ _ADDR = r'(?:"(?:[^"\\]|\\.)*"|[^>"])*'
 _DELIVERY_REST = r'(?:[a-z_]+=[^,\s<>]*, )*dsn=\d\.\d{1,3}\.\d{1,3}, status=\w+'
 TO_PATTERN = r'^[0-9A-F]+: to=<(' + _ADDR + r')>, (?:orig_to=<' + _ADDR + r'>, )?' + _DELIVERY_REST
 ORIG_TO_PATTERN = r'^[0-9A-F]+: to=<' + _ADDR + r'>, orig_to=<(' + _ADDR + r')>, ' + _DELIVERY_REST
-FROM_PATTERN = r'^[0-9A-F]+: from=<(' + _ADDR + r')>, '
 _DOMAIN_PATTERN = '@([^@]*)$'
 _PLUS_PATTERN = r'^([^@+]*)\+[^@]*(@[^@]*)$'
 _KEY_SPLIT = "-"

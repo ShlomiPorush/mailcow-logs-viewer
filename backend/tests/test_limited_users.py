@@ -75,7 +75,7 @@ class Mail:
         return self.clock
 
     def message(self, rcpts, subject, sender=REMOTE, user=None, action="no action", lines=(), msgid=None,
-                has_auth=None, scan=True, score=1.5, real=False, symbols=None):
+                has_auth=None, scan=True, score=1.5, real=False, symbols=None, login=None):
         from app.models import MessageCorrelation, PostfixLog, RspamdLog
         when = self.tick()
         msgid = msgid or f"{uuid.uuid4().hex}@limited.test"
@@ -89,6 +89,10 @@ class Mail:
         line_ids = [self._add(PostfixLog(
             time=when, program="postfix/qmgr", priority="info", queue_id=queue, sender=sender,
             message=f"{queue}: from=<{sender}>, size=100, nrcpt={len(lines) or 1} (queue active)"))] if real else []
+        if real and (login or user):
+            line_ids.append(self._add(PostfixLog(
+                time=when, program="postfix/smtpd", priority="info", queue_id=queue,
+                message=f"{queue}: client=mail[192.0.2.1], sasl_method=PLAIN, sasl_username={login or user}")))
         for i, (to, status, orig_to) in enumerate(lines):
             orig = f"orig_to=<{orig_to}>, " if orig_to else ""
             dsn = {"sent": "2.0.0", "deferred": "4.4.1", "bounced": "5.1.1"}.get(status, "2.0.0")
@@ -535,6 +539,7 @@ def test_received_mail_shows_the_users_own_deliveries_and_hides_the_other_recipi
                         symbols=SYMBOLS)
     mail.dovecot(sent, ANN, "stored mail into mailbox 'INBOX'")
     mail.dovecot(sent, BEN, "stored mail into mailbox 'Secret'")
+    mail.dovecot(sent, ANN, "sent vacation response to <news@remote.example>")
     r = _details(_viewer(), "hello")
     details = r.json()
     assert BEN not in r.text and sent["queue"] not in r.text and "Secret" not in r.text
@@ -543,6 +548,7 @@ def test_received_mail_shows_the_users_own_deliveries_and_hides_the_other_recipi
     assert set(details["postfix_by_recipient"]) == {"_system", ANN}
     assert details["final_status"] == "delivered" and details["subject"] == "hello"
     assert (details["dovecot"]["status"], details["dovecot"]["mailbox"]) == ("stored", "INBOX")
+    assert [log["verdict"] for log in details["dovecot"]["logs"]] == ["stored", None]
     assert details["rspamd"]["symbols"] == {"FORGED_RECIPIENTS": {"name": "FORGED_RECIPIENTS", "score": 2.0}}
     assert details["related_deliveries"] == [] and details["netfilter"] == []
 
@@ -552,7 +558,7 @@ def test_sent_mail_shows_every_recipient_line_and_symbol_option(mail):
                  real=True, symbols=SYMBOLS)
     details = _details(_viewer(), "outgoing").json()
     assert details["recipients"] == [ZED, BOSS] and details["recipient_count"] == 2
-    assert [line["recipient"] for line in details["postfix"]] == [None, ZED, BOSS]
+    assert [line["recipient"] for line in details["postfix"]] == [None, None, ZED, BOSS]
     assert details["rspamd"]["symbols"] == SYMBOLS
 
 
@@ -560,7 +566,7 @@ def test_mail_sent_to_an_alias_lists_the_alias_once(mail):
     mail.message([TEAM], "to the team", sender=ANN, user=ANN, lines=[(ZED, "sent", TEAM), (BOSS, "sent", TEAM)],
                  real=True)
     details = _details(_viewer(), "to the team").json()
-    assert details["recipients"] == [TEAM] and len(details["postfix"]) == 3
+    assert details["recipients"] == [TEAM] and len(details["postfix"]) == 4
 
 
 def test_a_spam_flag_set_from_another_recipients_line_does_not_mark_the_users_mail(mail):
@@ -577,7 +583,7 @@ def test_mail_the_user_sent_and_also_received_opens_in_full_from_the_recipient_r
     mail.message([ANN, ZED], "note", sender=ANN, user=ANN, lines=[(ANN, "sent", None), (ZED, "sent", None)],
                  real=True)
     details = _details(_viewer(), "note", role="recipient").json()
-    assert details["recipients"] == [ANN, ZED] and len(details["postfix"]) == 3
+    assert details["recipients"] == [ANN, ZED] and len(details["postfix"]) == 4
 
 
 def test_a_queue_that_is_not_tied_to_the_message_shows_no_postfix_lines(mail):
@@ -588,8 +594,9 @@ def test_a_queue_that_is_not_tied_to_the_message_shows_no_postfix_lines(mail):
                         message=f"{shared['queue']}: message-id=<other@limited.test>",
                         message_id="other@limited.test"))
     mail.message([ZED], "no queue sender", sender=ANN, user=ANN, lines=[(ZED, "sent", None)])
+    mail.message([ZED], "another login", sender=ANN, user=ANN, lines=[(ZED, "sent", None)], real=True, login=BEN)
     client = _viewer()
-    for subject in ("no delivery to her", "shared queue", "no queue sender"):
+    for subject in ("no delivery to her", "shared queue", "no queue sender", "another login"):
         details = _details(client, subject).json()
         assert details["postfix"] == [] and details["postfix_by_recipient"] == {}, subject
 

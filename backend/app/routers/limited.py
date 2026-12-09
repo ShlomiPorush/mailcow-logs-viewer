@@ -28,6 +28,7 @@ DETAILS_UNAVAILABLE = i18n.mark("The details of this message are not available."
 QUARANTINE_FIELDS = ("subject", "sender", "rcpt", "score", "action", "virus_flag", "created")
 DOVECOT_BEFORE = timedelta(minutes=5)
 DOVECOT_AFTER = timedelta(hours=6)
+SASL_LOGIN = re.compile(r"\bsasl_username=([^,\s]+)")
 
 
 def scope(principal) -> mail_scope.Scope:
@@ -142,8 +143,8 @@ def _delivery(line) -> Tuple[Optional[str], Optional[str]]:
     return (to.group(1).lower() if to else None), (orig_to.group(1).lower() if orig_to else None)
 
 
-def _queue_sender(line) -> Optional[str]:
-    found = re.match(mail_scope.FROM_PATTERN, line.message or "")
+def _queue_login(line) -> Optional[str]:
+    found = SASL_LOGIN.search(line.message or "")
     return found.group(1).lower() if found else None
 
 
@@ -156,8 +157,8 @@ def shown_lines(db, opened: OpenedMessage) -> list:
         return []
     lines = excluded_addresses.visible_postfix_lines(sorted(occurrence.lines, key=lambda line: (line.time, line.id)))
     if opened.sent:
-        sender = (opened.scan.sender_smtp or "").lower()
-        return lines if any(_queue_sender(line) == sender for line in lines) else []
+        login = opened.scan.user.lower()
+        return lines if any(_queue_login(line) == login for line in lines) else []
     deliveries = {line.id: _delivery(line) for line in lines}
     own_to = mail_scope.owned_addresses(db, opened.scope, [to for to, _ in deliveries.values()])
     own_orig_to = mail_scope.owned_addresses(db, opened.scope, [orig for _, orig in deliveries.values()], exact=True)
@@ -187,6 +188,12 @@ def shown_recipients(db, opened: OpenedMessage, lines: list) -> List[str]:
     return list(dict.fromkeys([opened.row.address] + [a for a in found if a in own]))
 
 
+def _log_verdict(event) -> Optional[str]:
+    if event is None:
+        return None
+    return "discarded" if event["verdict"] == "discard_pending" else event["verdict"]
+
+
 def dovecot_outcome(db, opened: OpenedMessage) -> Optional[dict]:
     message_id, around = opened.row.message_id, opened.row.time
     escaped = message_id.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -196,18 +203,18 @@ def dovecot_outcome(db, opened: OpenedMessage) -> Optional[dict]:
         RawServiceLog.time <= around + DOVECOT_AFTER,
         RawServiceLog.raw_data["message"].astext.like(f"%msgid=<{escaped}>%", escape="\\"),
     ).order_by(RawServiceLog.time).all()
-    parsed = []
+    found = []
     for row in rows:
         message = (row.raw_data or {}).get("message")
-        event = parse_dovecot_message(message)
-        if event and event["message_id"] == message_id and not excluded_addresses.is_listed(
-                dovecot_line_user(message)):
-            parsed.append((row, message, event))
-    own = mail_scope.owned_addresses(db, opened.scope, [event["recipient"] for _, _, event in parsed])
-    kept = [(row, message, event) for row, message, event in parsed if (event["recipient"] or "").lower() in own]
+        event, user = parse_dovecot_message(message), dovecot_line_user(message)
+        if (event is None or event["message_id"] == message_id) and not excluded_addresses.is_listed(user):
+            found.append((row, message, user, event))
+    own = mail_scope.owned_addresses(db, opened.scope, [user for _, _, user, _ in found])
+    kept = [(row, message, event) for row, message, user, event in found if (user or "").lower() in own]
     if not kept:
         return None
-    resolved = resolve_session_verdicts([dict(event, time=row.time) for row, _, event in kept if event["verdict"]])
+    resolved = resolve_session_verdicts(
+        [dict(event, time=row.time) for row, _, event in kept if event and event["verdict"]])
     status = pick_worst_verdict([event["verdict"] for event in resolved])
     winner = next((event for event in reversed(resolved) if event["verdict"] == status), {})
     return {
@@ -215,8 +222,8 @@ def dovecot_outcome(db, opened: OpenedMessage) -> Optional[dict]:
         "logs": [{
             "time": format_datetime_utc(row.time), "priority": (row.raw_data or {}).get("priority"),
             "message": message,
-            "verdict": "discarded" if event["verdict"] == "discard_pending" else event["verdict"],
-            "recipient": event["recipient"], "mailbox": event["mailbox"],
+            "verdict": _log_verdict(event),
+            "recipient": event["recipient"] if event else None, "mailbox": event["mailbox"] if event else None,
         } for row, message, event in kept],
     }
 
