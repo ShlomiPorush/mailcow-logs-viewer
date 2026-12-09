@@ -5,7 +5,7 @@ import json
 from typing import Annotated, List, Optional, Union
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, BackgroundTasks, Query
-from .. import leader
+from .. import i18n, leader
 from sqlalchemy.orm import Session, load_only
 from sqlalchemy import func, and_, or_, case, literal, cast, Float
 
@@ -281,7 +281,7 @@ def _report_domain_key(column):
 def _normalize_report_domain(domain: str) -> str:
     name = (domain or "").strip().lower()
     if not name or len(name) > 255:
-        raise HTTPException(status_code=400, detail="A domain name is required")
+        raise HTTPException(status_code=400, detail=i18n.t("A domain name is required"))
     return name
 
 
@@ -331,7 +331,7 @@ def delete_domain_reports(domain: str, db: Session = Depends(get_db)):
     if not settings.dmarc_allow_report_delete:
         raise HTTPException(
             status_code=403,
-            detail="Report deletion is disabled. Set DMARC_ALLOW_REPORT_DELETE=true to enable."
+            detail=i18n.t("Report deletion is disabled. Set DMARC_ALLOW_REPORT_DELETE=true to enable.")
         )
     name = _normalize_report_domain(domain)
 
@@ -354,7 +354,7 @@ def delete_domain_reports(domain: str, db: Session = Depends(get_db)):
 
         if dmarc_reports == 0 and tls_reports == 0:
             db.rollback()
-            raise HTTPException(status_code=404, detail="No reports found for this domain")
+            raise HTTPException(status_code=404, detail=i18n.t("No reports found for this domain"))
 
         db.commit()
         clear_dmarc_cache(db)
@@ -392,7 +392,7 @@ def delete_report(
     if not settings.dmarc_allow_report_delete:
         raise HTTPException(
             status_code=403, 
-            detail="Report deletion is disabled. Set DMARC_ALLOW_REPORT_DELETE=true to enable."
+            detail=i18n.t("Report deletion is disabled. Set DMARC_ALLOW_REPORT_DELETE=true to enable.")
         )
     
     try:
@@ -404,7 +404,7 @@ def delete_report(
             result = db.query(DMARCReport).filter(DMARCReport.id == report_id).delete()
             
             if result == 0:
-                raise HTTPException(status_code=404, detail="Report not found")
+                raise HTTPException(status_code=404, detail=i18n.t("Report not found"))
                 
         elif report_type == "tls":
             db.query(TLSReportPolicy).filter(
@@ -414,9 +414,9 @@ def delete_report(
             result = db.query(TLSReport).filter(TLSReport.id == report_id).delete()
             
             if result == 0:
-                raise HTTPException(status_code=404, detail="Report not found")
+                raise HTTPException(status_code=404, detail=i18n.t("Report not found"))
         else:
-            raise HTTPException(status_code=400, detail="Invalid report type. Use 'dmarc' or 'tls'.")
+            raise HTTPException(status_code=400, detail=i18n.t("Invalid report type. Use 'dmarc' or 'tls'."))
         
         db.commit()
         
@@ -994,7 +994,7 @@ def get_report_details(
         ).all()
         
         if not reports:
-            raise HTTPException(status_code=404, detail="Report not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Report not found"))
         
         sources = {}
         total_messages = 0
@@ -1083,7 +1083,7 @@ def get_report_details(
     except HTTPException:
         raise
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=i18n.t("Invalid date format. Use YYYY-MM-DD"))
     except Exception as e:
         logger.error(f"Error fetching report details: {e}")
         raise internal_error(e)
@@ -1218,7 +1218,7 @@ def get_source_details(
         ).all()
         
         if not records:
-            raise HTTPException(status_code=404, detail="Source not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Source not found"))
         
         source_data = enrich_dmarc_record({'source_ip': source_ip})
         
@@ -1507,7 +1507,7 @@ def get_tls_report_details(
         ).all()
         
         if not reports:
-            raise HTTPException(status_code=404, detail="No TLS reports found for this date")
+            raise HTTPException(status_code=404, detail=i18n.t("No TLS reports found for this date"))
         
         total_success = 0
         total_fail = 0
@@ -1569,7 +1569,7 @@ def get_tls_report_details(
     except HTTPException:
         raise
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=i18n.t("Invalid date format. Use YYYY-MM-DD"))
     except Exception as e:
         logger.error(f"Error fetching TLS report details for {domain}/{report_date}: {e}")
         raise internal_error(e)
@@ -1641,13 +1641,13 @@ def trigger_manual_sync(background_tasks: BackgroundTasks):
     if not settings.dmarc_imap_enabled:
         raise HTTPException(
             status_code=400,
-            detail="The IMAP import of DMARC and TLS reports is not set up."
+            detail=i18n.t("The IMAP import of DMARC and TLS reports is not set up.")
         )
 
     if is_sync_running():
         return {
             'status': 'already_running',
-            'message': 'Reports are already being fetched'
+            'message': i18n.t('Reports are already being fetched')
         }
 
     try:
@@ -1671,7 +1671,7 @@ def trigger_manual_sync(background_tasks: BackgroundTasks):
         
         return {
             'status': 'started',
-            'message': 'IMAP import of DMARC and TLS reports started'
+            'message': i18n.t('IMAP import of DMARC and TLS reports started')
         }
         
     except Exception as e:
@@ -1755,7 +1755,7 @@ async def upload_report(
     if not settings.dmarc_manual_upload_enabled:
         raise HTTPException(
             status_code=403,
-            detail="Manual report upload is disabled"
+            detail=i18n.t("Manual report upload is disabled")
         )
 
     try:
@@ -1764,7 +1764,7 @@ async def upload_report(
         if len(file_content) > MAX_COMPRESSED_BYTES:
             raise HTTPException(
                 status_code=413,
-                detail=f"File too large (max {MAX_COMPRESSED_BYTES // (1024 * 1024)} MB)"
+                detail=i18n.t("File too large (max {0} MB)", MAX_COMPRESSED_BYTES // (1024 * 1024))
             )
         return await asyncio.to_thread(_upload_report_worker, file_content, file.filename)
         
@@ -1799,7 +1799,7 @@ def _upload_report(kind: str, file_content: bytes, filename: str, db: Session):
     except ReportRejectedError as e:
         raise HTTPException(status_code=400, detail=str(e))
     if prepared is None:
-        raise HTTPException(status_code=400, detail=f"Failed to parse {label} report")
+        raise HTTPException(status_code=400, detail=i18n.t("Failed to parse {0} report", label))
 
     status, report = store_report(db, prepared)
     db.commit()

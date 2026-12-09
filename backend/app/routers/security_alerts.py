@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, false, func, true, update
 from sqlalchemy.orm import Session
 
+from .. import i18n
 from ..database import get_db
 from ..models import SecurityAlert, MessageCorrelation, NetfilterLog, SMTPAbuseAction
 from ..config import settings
@@ -128,7 +129,7 @@ def acknowledge_alert(alert_id: int, request: Request, db: Session = Depends(get
     try:
         row = db.query(SecurityAlert.alert_type).filter(SecurityAlert.id == alert_id).first()
         if not row or not _may(request, row[0], READ):
-            raise HTTPException(status_code=404, detail="Alert not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Alert not found"))
         if not _may(request, row[0], WRITE):
             raise HTTPException(status_code=403, detail=NOT_PERMITTED)
         return _acknowledge(db, and_(SecurityAlert.id == alert_id, _allowed(request, WRITE)))
@@ -240,7 +241,7 @@ def alert_activity(alert_id: int, request: Request = None, db: Session = Depends
     try:
         alert = db.query(SecurityAlert).filter(SecurityAlert.id == alert_id).first()
         if not alert or alert.alert_type not in ACTIVITY_TYPES:
-            raise HTTPException(status_code=404, detail="Alert not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Alert not found"))
         at = alert.created_at
         if alert.alert_type == 'smtp_abuse_block':
             window = _block_window(db, alert)

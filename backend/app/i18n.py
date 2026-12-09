@@ -2,8 +2,13 @@ import json
 import logging
 import re
 from collections import Counter
+from contextvars import ContextVar
+from functools import cache
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
+
+from babel import Locale, UnknownLocaleError
+from starlette.datastructures import Headers, MutableHeaders
 
 logger = logging.getLogger(__name__)
 
@@ -132,3 +137,87 @@ def render(html: str, language: str, available: dict[str, dict]) -> str:
     data = json.dumps(available[language]).replace("<", "\\u003c")
     block = f'<script type="application/json" id="i18n-catalog">{data}</script>\n    '
     return html.replace(CATALOG_BEFORE, block + CATALOG_BEFORE, 1)
+
+
+UI_LANGUAGE_HEADER = "X-UI-Language"
+_FILL = re.compile(r"\{(\d+)\}")
+_language: ContextVar[str] = ContextVar("ui_language", default=DEFAULT_LANGUAGE)
+
+
+def current_language() -> str:
+    return _language.get()
+
+
+def use_language(language: str) -> None:
+    _language.set(language)
+
+
+def page_language(request) -> str:
+    return choose_language(request.cookies.get("lang"), request.headers.get("accept-language"), catalogs())
+
+
+def _fill(message: str, values: tuple) -> str:
+    return _FILL.sub(lambda m: str(values[int(m.group(1))]) if int(m.group(1)) < len(values) else m.group(0), message)
+
+
+def _entry(key: str):
+    language = _language.get()
+    if language == DEFAULT_LANGUAGE:
+        return None
+    return catalogs().get(language, {}).get(key)
+
+
+@cache
+def _plural_rule(language: str) -> Optional[Callable[[float], str]]:
+    for tag in (language, language.split("-")[0]):
+        try:
+            return Locale.parse(tag, sep="-").plural_form
+        except (ValueError, UnknownLocaleError):
+            continue
+    return None
+
+
+def mark(key: str) -> str:
+    return key
+
+
+def t(key: str, *values) -> str:
+    entry = _entry(key)
+    return _fill(entry if isinstance(entry, str) else key, values)
+
+
+def tn(count, one: str, many: str, *values) -> str:
+    entry = _entry(f"{one}|{many}")
+    message = one if count == 1 else many
+    if isinstance(entry, str):
+        message = entry
+    elif isinstance(entry, dict):
+        rule = _plural_rule(_language.get())
+        form = entry.get(rule(count)) if rule else None
+        if form:
+            message = form
+    return _fill(message, values)
+
+
+class LanguageMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        asked = Headers(scope=scope).get(UI_LANGUAGE_HEADER)
+        language = next((code for code in offered(catalogs()) if code == asked), DEFAULT_LANGUAGE)
+        token = _language.set(language)
+        api = scope["path"].startswith("/api/")
+
+        async def send_varied(message):
+            if api and message["type"] == "http.response.start":
+                MutableHeaders(scope=message).add_vary_header(UI_LANGUAGE_HEADER)
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_varied)
+        finally:
+            _language.reset(token)

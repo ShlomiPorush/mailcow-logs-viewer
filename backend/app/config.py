@@ -9,6 +9,8 @@ from typing import Callable, List, Optional, Any, Dict
 import logging
 import threading
 
+from . import i18n
+
 logger = logging.getLogger(__name__)
 
 _cached_active_domains: Optional[List[str]] = None
@@ -1007,13 +1009,13 @@ class Settings(BaseSettings):
 
     @property
     def raw_logs_required(self) -> Dict[str, List[str]]:
-        required = {'dovecot': ['Message details']}
+        required = {'dovecot': [i18n.mark('Message details')]}
         if self.is_feature_enabled('netfilter'):
-            required['dovecot'].append('Security')
+            required['dovecot'].append(i18n.mark('Security'))
         if self.is_feature_enabled('rate-limits'):
-            required['ratelimited'] = ['Rate Limits']
+            required['ratelimited'] = [i18n.mark('Rate Limits')]
         if self.is_feature_enabled('devices'):
-            required['sogo'] = ['Devices']
+            required['sogo'] = [i18n.mark('Devices')]
         return required
 
     @property

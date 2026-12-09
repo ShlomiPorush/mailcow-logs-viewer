@@ -49,3 +49,6 @@ requests==2.34.2
 
 # Signed session cookies
 itsdangerous==2.2.0
+
+# Plural rules for translated server texts
+babel==2.19.0

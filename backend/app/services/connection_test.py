@@ -2,6 +2,7 @@ import imaplib
 import smtplib
 import ssl
 from typing import Dict, List
+from .. import i18n
 from ..config import settings, settings_snapshot
 from .imap_folders import describe_setting, folder_targets, legacy_match, list_folders, parse_setting
 from .mail_tls import mail_tls_context, certificate_error_hint, verify_mode
@@ -202,22 +203,26 @@ def list_imap_folders() -> Dict:
         return answer
 
     if not current.dmarc_imap_host or not current.dmarc_imap_user or not current.dmarc_imap_password:
-        return failed("not_configured", "Set the IMAP host, username and password, and save them first.")
+        return failed("not_configured", i18n.t("Set the IMAP host, username and password, and save them first."))
     connection = None
     try:
         connection = _open_imap(current)
         folders, unreadable = list_folders(connection)
-    except ssl.SSLError as e:
-        hint = certificate_error_hint(e, 'DMARC_IMAP_VERIFY_SSL') if isinstance(e, ssl.SSLCertVerificationError) else None
-        return failed("tls", hint or "The secure connection to the IMAP server failed. Check the port and the TLS settings.")
+    except ssl.SSLCertVerificationError as e:
+        return failed("tls", i18n.t(
+            "The server's TLS certificate is not trusted ({0}). If this server uses a self-signed certificate, "
+            "set {1} to Off (Settings > {2}, or the environment); otherwise check the host name and the certificate.",
+            getattr(e, "verify_message", None) or str(e), "DMARC_IMAP_VERIFY_SSL", i18n.t("DMARC & TLS IMAP")))
+    except ssl.SSLError:
+        return failed("tls", i18n.t("The secure connection to the IMAP server failed. Check the port and the TLS settings."))
     except imaplib.IMAP4.abort:
-        return failed("unreachable", "The IMAP server closed the connection. Try again in a moment.")
+        return failed("unreachable", i18n.t("The IMAP server closed the connection. Try again in a moment."))
     except imaplib.IMAP4.error:
-        return failed("auth_failed", "The IMAP server refused the sign-in. Check the IMAP username and password.")
+        return failed("auth_failed", i18n.t("The IMAP server refused the sign-in. Check the IMAP username and password."))
     except (OSError, TimeoutError):
-        return failed("unreachable", "The IMAP server could not be reached. Check the host and the port.")
+        return failed("unreachable", i18n.t("The IMAP server could not be reached. Check the host and the port."))
     except Exception as e:
-        return failed("failed", f"The folders could not be listed: {type(e).__name__}.")
+        return failed("failed", i18n.t("The folders could not be listed: {0}.", type(e).__name__))
     finally:
         if connection is not None:
             _close(connection)

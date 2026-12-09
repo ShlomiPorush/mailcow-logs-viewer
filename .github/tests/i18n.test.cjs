@@ -27,11 +27,14 @@ function load(lang, catalog, files = []) {
     return context;
 }
 
-function scan(files) {
+function scan(files, python = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'i18n-keys-'));
+    const backend = path.join(dir, 'app');
     try {
+        fs.mkdirSync(path.join(backend, 'routers'), { recursive: true });
         for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
-        return collect(dir);
+        for (const [name, text] of Object.entries(python)) fs.writeFileSync(path.join(backend, name), text);
+        return collect(dir, backend);
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -169,6 +172,55 @@ test('the key list takes literal keys, plural pairs and page text', () => {
         'Shown & told': 'Shown & told',
         'domain|domains': { one: 'domain', other: 'domains' },
     });
+});
+
+test('the key list takes server texts from Python string literals', () => {
+    const { catalog, errors } = scan({}, {
+        'routers/a.py': [
+            'from .. import i18n',
+            'X = i18n.mark("Saved")',
+            'raise HTTPException(status_code=400, detail=i18n.t(',
+            '    "Domain {0} is not "  # the reason',
+            "    'hosted here', domain))",
+            'i18n.t("Say \\"hi\\" and don\\\'t")',
+            "i18n.tn(n, '{0} attempt left', '{0} attempts left', n)",
+            'i18n.t(X)',
+            'i18n.t(f"x {y}")',
+        ].join('\n'),
+    });
+    assert.deepEqual(errors, ['app/routers/a.py:9: a key cannot be an f-string: pass values as {0}, {1}']);
+    assert.deepEqual(catalog, {
+        'Domain {0} is not hosted here': 'Domain {0} is not hosted here',
+        'Saved': 'Saved',
+        'Say "hi" and don\'t': 'Say "hi" and don\'t',
+        '{0} attempt left|{0} attempts left': { one: '{0} attempt left', other: '{0} attempts left' },
+    });
+});
+
+test('the key list refuses Python keys it cannot read exactly', () => {
+    const { errors } = scan({}, {
+        'b.py': [
+            'i18n.t("""Long""")',
+            'i18n.t(r"raw")',
+            'i18n.t("new\\nline")',
+            'i18n.t("a" + b)',
+            'i18n.tn(n, ONE, "many")',
+            'i18n.t(" padded")',
+            'i18n.mark(("Grouped"))',
+            'i18n.t(key="Named")',
+            'i18n.t ((f"{x}"))',
+            'i18n.t("Total: {0}", (a + b))',
+            'i18n.tn((a + b), "{0} item", "{0} items", a + b)',
+        ].join('\n'),
+    });
+    assert.equal(errors.length, 9, errors.join('\n'));
+    assert.match(errors[0], /b\.py:1: a key cannot be a triple-quoted string/);
+    assert.match(errors[1], /b\.py:2: a key must be a plain string literal, without a prefix/);
+    assert.match(errors[2], /b\.py:3: a key can only escape/);
+    assert.match(errors[3], /b\.py:4: a key must be plain string literals only/);
+    assert.match(errors[4], /b\.py:5: i18n\.tn needs its singular and plural text/);
+    assert.match(errors[5], /b\.py:6: i18n\.t key must be trimmed/);
+    for (const [i, line] of [[6, 7], [7, 8], [8, 9]]) assert.match(errors[i], new RegExp(`b\\.py:${line}: i18n\\.\\w+ takes its texts as plain positional arguments`));
 });
 
 test('the key list refuses keys the page step could never match', () => {

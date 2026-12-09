@@ -7,6 +7,7 @@ const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..', '..');
 const FRONTEND = path.join(ROOT, 'frontend');
+const BACKEND = path.join(ROOT, 'backend', 'app');
 const KEY_FILE = path.join(FRONTEND, 'i18n', 'en.json');
 const PAGES = ['index.html', 'login.html', 'authorize.html'];
 const PAGE_ATTRIBUTES = ['title', 'aria-label', 'placeholder', 'alt', 'data-short', 'data-picker-label', 'data-picker-search'];
@@ -84,14 +85,149 @@ function literalValue(arg) {
     return { value: vm.runInNewContext(source) };
 }
 
-function scanScript(file, text, keys, plurals, errors) {
-    const add = (arg, value, where) => {
+function keyChecker(file, text, errors) {
+    return (arg, value, where) => {
         if (value !== normalize(value) || !value) {
             errors.push(`${file}:${lineOf(text, arg.at)}: ${where} key must be trimmed text with single spaces: ${JSON.stringify(value)}`);
             return null;
         }
         return value;
     };
+}
+
+function addPlural(file, text, at, name, oneKey, manyKey, plurals, errors) {
+    if (oneKey.includes('|') || manyKey.includes('|')) {
+        errors.push(`${file}:${lineOf(text, at)}: ${name} text cannot contain "|"`);
+        return;
+    }
+    plurals.set(`${oneKey}|${manyKey}`, { one: oneKey, other: manyKey });
+}
+
+function pyReadString(text, i) {
+    const quote = text[i];
+    const end = text.startsWith(quote.repeat(3), i) ? quote.repeat(3) : quote;
+    for (let j = i + end.length; j < text.length; j++) {
+        if (text[j] === '\\') j++;
+        else if (end.length === 1 && text[j] === '\n') break;
+        else if (text.startsWith(end, j)) return j + end.length;
+    }
+    throw new Error(`unterminated string at line ${lineOf(text, i)}`);
+}
+
+function pyCallArguments(text, open) {
+    const args = [];
+    let start = open + 1;
+    let depth = 0;
+    const push = i => {
+        const arg = text.slice(start, i).trim();
+        if (arg) args.push({ text: arg, at: start + text.slice(start, i).search(/\S/) });
+    };
+    for (let i = start; i < text.length;) {
+        const ch = text[i];
+        if (ch === '"' || ch === "'") {
+            i = pyReadString(text, i);
+            continue;
+        }
+        if (ch === '#') {
+            const newline = text.indexOf('\n', i);
+            i = newline < 0 ? text.length : newline;
+            continue;
+        }
+        if ('([{'.includes(ch)) depth++;
+        else if (')]}'.includes(ch)) {
+            if (depth === 0) {
+                push(i);
+                return args;
+            }
+            depth--;
+        } else if (ch === ',' && depth === 0) {
+            push(i);
+            start = i + 1;
+        }
+        i++;
+    }
+    throw new Error(`unclosed call at line ${lineOf(text, open)}`);
+}
+
+const PY_ESCAPES = { '\\': '\\', "'": "'", '"': '"' };
+function pyLiteral(source) {
+    let value = '';
+    let i = 0;
+    let parts = 0;
+    while (i < source.length) {
+        const gap = /^(?:\s|\\\n|#[^\n]*)*/.exec(source.slice(i))[0];
+        i += gap.length;
+        if (i >= source.length) break;
+        const opening = /^([A-Za-z]{0,2})(['"])/.exec(source.slice(i));
+        if (!opening) return parts ? { error: 'a key must be plain string literals only' } : null;
+        if (opening[1]) return { error: /f/i.test(opening[1]) ? 'a key cannot be an f-string: pass values as {0}, {1}' : 'a key must be a plain string literal, without a prefix' };
+        const start = i;
+        const end = pyReadString(source, i);
+        if (source.startsWith(opening[2].repeat(3), start)) return { error: 'a key cannot be a triple-quoted string' };
+        const body = source.slice(start + 1, end - 1);
+        for (let j = 0; j < body.length; j++) {
+            if (body[j] !== '\\') {
+                value += body[j];
+                continue;
+            }
+            const escaped = PY_ESCAPES[body[j + 1]];
+            if (escaped === undefined) return { error: `a key can only escape \\\\, \\' and \\": ${JSON.stringify(body)}` };
+            value += escaped;
+            j++;
+        }
+        i = end;
+        parts++;
+    }
+    return parts ? { value } : null;
+}
+
+function scanPython(file, text, keys, plurals, errors) {
+    const add = keyChecker(file, text, errors);
+    for (const match of text.matchAll(/\bi18n\.(t|tn|mark)\s*\(/g)) {
+        const name = `i18n.${match[1]}`;
+        const args = pyCallArguments(text, match.index + match[0].length - 1);
+        const hidden = (match[1] === 'tn' ? args.slice(1, 3) : args.slice(0, 1)).find(arg => /^\(|^\w+\s*=(?!=)/.test(arg.text));
+        if (hidden) {
+            errors.push(`${file}:${lineOf(text, hidden.at)}: ${name} takes its texts as plain positional arguments, not in brackets or by name`);
+            continue;
+        }
+        if (match[1] === 'tn') {
+            const one = args[1] && pyLiteral(args[1].text);
+            const many = args[2] && pyLiteral(args[2].text);
+            if (!one || !many || one.error || many.error) {
+                errors.push(`${file}:${lineOf(text, match.index)}: ${name} needs its singular and plural text as plain string literals`);
+                continue;
+            }
+            const oneKey = add(args[1], one.value, name);
+            const manyKey = add(args[2], many.value, name);
+            if (oneKey && manyKey) addPlural(file, text, match.index, name, oneKey, manyKey, plurals, errors);
+            continue;
+        }
+        const first = args[0];
+        const literal = first && pyLiteral(first.text);
+        if (!literal) continue;
+        if (literal.error) {
+            errors.push(`${file}:${lineOf(text, first.at)}: ${literal.error}`);
+            continue;
+        }
+        const key = add(first, literal.value, name);
+        if (key && !keys.has(key)) keys.set(key, `${file}:${lineOf(text, first.at)}`);
+    }
+}
+
+function pythonFiles(dir) {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === '__pycache__') continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) out.push(...pythonFiles(full));
+        else if (entry.name.endsWith('.py')) out.push(full);
+    }
+    return out.sort();
+}
+
+function scanScript(file, text, keys, plurals, errors) {
+    const add = keyChecker(file, text, errors);
     for (const match of text.matchAll(/\bi18n\.(t|th|mark)\(/g)) {
         const [first] = callArguments(text, match.index + match[0].length - 1);
         if (!first) continue;
@@ -121,12 +257,7 @@ function scanScript(file, text, keys, plurals, errors) {
         }
         const oneKey = add(args[1], one.value, name);
         const manyKey = add(args[2], many.value, name);
-        if (!oneKey || !manyKey) continue;
-        if (oneKey.includes('|') || manyKey.includes('|')) {
-            errors.push(`${file}:${lineOf(text, match.index)}: ${name} text cannot contain "|"`);
-            continue;
-        }
-        plurals.set(`${oneKey}|${manyKey}`, { one: oneKey, other: manyKey });
+        if (oneKey && manyKey) addPlural(file, text, match.index, name, oneKey, manyKey, plurals, errors);
     }
 }
 
@@ -208,7 +339,7 @@ function scanPage(file, html, keys) {
     flush();
 }
 
-function collect(dir = FRONTEND) {
+function collect(dir = FRONTEND, backend = BACKEND) {
     const keys = new Map();
     const plurals = new Map();
     const errors = [];
@@ -218,6 +349,14 @@ function collect(dir = FRONTEND) {
         try {
             scanScript(file, text, keys, plurals, errors);
             if (file.endsWith('.html')) scanPage(file, text, keys);
+        } catch (error) {
+            errors.push(`${file}: ${error.message}`);
+        }
+    }
+    for (const full of backend ? pythonFiles(backend) : []) {
+        const file = path.relative(path.dirname(backend), full).split(path.sep).join('/');
+        try {
+            scanPython(file, fs.readFileSync(full, 'utf8'), keys, plurals, errors);
         } catch (error) {
             errors.push(`${file}: ${error.message}`);
         }

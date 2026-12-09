@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from typing import Dict, FrozenSet, Iterable, Optional, Tuple
 
+from .. import i18n
+
 READ = "read"
 WRITE = "write"
 
@@ -14,42 +16,42 @@ class Area:
 
 
 AREAS: Tuple[Area, ...] = (
-    Area("status", "Dashboard & Status",
-         "Dashboard statistics, server and container status, versions, background job status and IP blocklist results",
-         "Change which containers and blocklists are ignored, run blocklist checks and email the system summary"),
-    Area("messages", "Messages",
-         "Messages and delivery details, Postfix and Rspamd logs, and CSV exports",
+    Area("status", i18n.mark("Dashboard & Status"),
+         i18n.mark("Dashboard statistics, server and container status, versions, background job status and IP blocklist results"),
+         i18n.mark("Change which containers and blocklists are ignored, run blocklist checks and email the system summary")),
+    Area("messages", i18n.mark("Messages"),
+         i18n.mark("Messages and delivery details, Postfix and Rspamd logs, and CSV exports"),
          ""),
-    Area("outbound", "Outbound",
-         "Mail queue, suppressions with their history, and the Rspamd sync status",
-         "Deliver, hold, resume or delete queued mail. Add, edit, sync or delete suppressions, "
-         "including the whole list and its Rspamd blocks"),
-    Area("quarantine", "Quarantine",
-         "Quarantined messages, quarantine rules and their activity",
-         "Release or delete quarantined messages, train the spam filter with them, "
-         "and create, change or delete quarantine rules"),
-    Area("security", "Security",
-         "Netfilter logs, Fail2ban status, security alerts, protection rules and matches, and outgoing spam history",
-         "Ban, unban or allow IP addresses and networks. Change Fail2ban and protection rules, dismiss alerts "
-         "and matches, manage outgoing spam exceptions, and block or unblock mailbox sending"),
-    Area("rspamd", "Rspamd",
-         "Rspamd map contents and configuration",
-         "Edit the Rspamd maps that filter mail"),
-    Area("dmarc", "DMARC & TLS",
-         "DMARC and TLS reports, sending sources, the IMAP import status and history, and report import error alerts",
-         "Delete single reports or all reports of a domain, fetch reports over IMAP, clear the report cache, "
-         "and dismiss report import error alerts"),
-    Area("domains", "Domains",
-         "Domains on this mail server, their saved DNS check results, and DNS change alerts",
-         "Run DNS checks for domains on this mail server and dismiss DNS change alerts"),
-    Area("mailboxes", "Mailboxes",
-         "Mailbox statistics, devices and rate limits",
-         "Set sending limits for mailboxes and domains, one at a time or in bulk, and reset rate limits"),
-    Area("logs", "Logs",
-         "Raw mailcow service logs",
+    Area("outbound", i18n.mark("Outbound"),
+         i18n.mark("Mail queue, suppressions with their history, and the Rspamd sync status"),
+         i18n.mark("Deliver, hold, resume or delete queued mail. Add, edit, sync or delete suppressions, "
+                   "including the whole list and its Rspamd blocks")),
+    Area("quarantine", i18n.mark("Quarantine"),
+         i18n.mark("Quarantined messages, quarantine rules and their activity"),
+         i18n.mark("Release or delete quarantined messages, train the spam filter with them, "
+                   "and create, change or delete quarantine rules")),
+    Area("security", i18n.mark("Security"),
+         i18n.mark("Netfilter logs, Fail2ban status, security alerts, protection rules and matches, and outgoing spam history"),
+         i18n.mark("Ban, unban or allow IP addresses and networks. Change Fail2ban and protection rules, dismiss alerts "
+                   "and matches, manage outgoing spam exceptions, and block or unblock mailbox sending")),
+    Area("rspamd", i18n.mark("Rspamd"),
+         i18n.mark("Rspamd map contents and configuration"),
+         i18n.mark("Edit the Rspamd maps that filter mail")),
+    Area("dmarc", i18n.mark("DMARC & TLS"),
+         i18n.mark("DMARC and TLS reports, sending sources, the IMAP import status and history, and report import error alerts"),
+         i18n.mark("Delete single reports or all reports of a domain, fetch reports over IMAP, clear the report cache, "
+                   "and dismiss report import error alerts")),
+    Area("domains", i18n.mark("Domains"),
+         i18n.mark("Domains on this mail server, their saved DNS check results, and DNS change alerts"),
+         i18n.mark("Run DNS checks for domains on this mail server and dismiss DNS change alerts")),
+    Area("mailboxes", i18n.mark("Mailboxes"),
+         i18n.mark("Mailbox statistics, devices and rate limits"),
+         i18n.mark("Set sending limits for mailboxes and domains, one at a time or in bulk, and reset rate limits")),
+    Area("logs", i18n.mark("Logs"),
+         i18n.mark("Raw mailcow service logs"),
          ""),
-    Area("settings", "Settings",
-         "App settings and alert destinations, without passwords and keys",
+    Area("settings", i18n.mark("Settings"),
+         i18n.mark("App settings and alert destinations, without passwords and keys"),
          ""),
 )
 

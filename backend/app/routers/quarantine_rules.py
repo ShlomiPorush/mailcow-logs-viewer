@@ -7,6 +7,7 @@ import regex
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from .. import i18n
 from ..database import get_db_context
 from ..models import QuarantineRule, QuarantineRuleLog
 from ..mailcow_api import mailcow_api
@@ -44,7 +45,7 @@ def _require_rw_key():
     if not mailcow_api.has_rw_key:
         raise HTTPException(
             status_code=403,
-            detail="Read-Write API key (MAILCOW_API_KEY_RW) is required for quarantine rules"
+            detail=i18n.t("Read-Write API key (MAILCOW_API_KEY_RW) is required for quarantine rules")
         )
 
 
@@ -116,13 +117,13 @@ def _validate_regex(pattern: str):
     try:
         regex.compile(pattern)
     except regex.error as e:
-        raise HTTPException(status_code=400, detail=f"Invalid regex pattern: {e}")
+        raise HTTPException(status_code=400, detail=i18n.t("Invalid regex pattern: {0}", e))
     if _is_nested_repetition(pattern):
         raise HTTPException(
             status_code=400,
-            detail="This pattern repeats a group that itself repeats (nested repetition, "
-                   "like (a+)+). It can freeze the app on some messages - rewrite it "
-                   "without the nested repetition.")
+            detail=i18n.t("This pattern repeats a group that itself repeats (nested repetition, "
+                          "like (a+)+). It can freeze the app on some messages - rewrite it "
+                          "without the nested repetition."))
 
 
 def _rule_to_dict(rule: QuarantineRule) -> dict:
@@ -207,9 +208,9 @@ def create_rule(body: RuleCreate):
     _require_rw_key()
     
     if body.match_type not in VALID_MATCH_TYPES:
-        raise HTTPException(status_code=400, detail=f"Invalid match_type. Must be one of: {', '.join(VALID_MATCH_TYPES)}")
+        raise HTTPException(status_code=400, detail=i18n.t("Invalid match_type. Must be one of: {0}", ', '.join(VALID_MATCH_TYPES)))
     if body.action not in VALID_ACTIONS:
-        raise HTTPException(status_code=400, detail=f"Invalid action. Must be one of: {', '.join(VALID_ACTIONS)}")
+        raise HTTPException(status_code=400, detail=i18n.t("Invalid action. Must be one of: {0}", ', '.join(VALID_ACTIONS)))
     if body.is_regex:
         _validate_regex(body.match_value)
     
@@ -294,7 +295,7 @@ async def test_rules():
     rules = await asyncio.to_thread(_load_preview_rules_worker)
 
     if not rules:
-        return {"matches": [], "total_matches": 0, "total_quarantine": 0, "message": "No rules to test"}
+        return {"matches": [], "total_matches": 0, "total_quarantine": 0, "message": i18n.t("No rules to test")}
     
     try:
         quarantine = await mailcow_api.get_quarantine()
@@ -303,7 +304,7 @@ async def test_rules():
         raise internal_error(e)
     
     if not quarantine:
-        return {"matches": [], "total_matches": 0, "total_quarantine": 0, "message": "Quarantine is empty"}
+        return {"matches": [], "total_matches": 0, "total_quarantine": 0, "message": i18n.t("Quarantine is empty")}
     
     matches = []
     for item in quarantine:
@@ -341,16 +342,16 @@ def update_rule(rule_id: int, body: RuleUpdate):
     with get_db_context() as db:
         rule = db.query(QuarantineRule).filter(QuarantineRule.id == rule_id).first()
         if not rule:
-            raise HTTPException(status_code=404, detail="Rule not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Rule not found"))
         
         if body.match_type is not None:
             if body.match_type not in VALID_MATCH_TYPES:
-                raise HTTPException(status_code=400, detail=f"Invalid match_type. Must be one of: {', '.join(VALID_MATCH_TYPES)}")
+                raise HTTPException(status_code=400, detail=i18n.t("Invalid match_type. Must be one of: {0}", ', '.join(VALID_MATCH_TYPES)))
             rule.match_type = body.match_type
         
         if body.action is not None:
             if body.action not in VALID_ACTIONS:
-                raise HTTPException(status_code=400, detail=f"Invalid action. Must be one of: {', '.join(VALID_ACTIONS)}")
+                raise HTTPException(status_code=400, detail=i18n.t("Invalid action. Must be one of: {0}", ', '.join(VALID_ACTIONS)))
             rule.action = body.action
         
         if body.match_value is not None:
@@ -387,14 +388,14 @@ def delete_rule(rule_id: int):
     with get_db_context() as db:
         rule = db.query(QuarantineRule).filter(QuarantineRule.id == rule_id).first()
         if not rule:
-            raise HTTPException(status_code=404, detail="Rule not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Rule not found"))
         
         rule_name = rule.name
         db.delete(rule)
         db.commit()
         
         logger.info(f"[QUARANTINE RULES] Deleted rule '{rule_name}' (id={rule_id})")
-        return {"success": True, "message": f"Rule '{rule_name}' deleted"}
+        return {"success": True, "message": i18n.t("Rule '{0}' deleted", rule_name)}
 
 
 @router.post("/{rule_id}/toggle", responses=documented(m.QuarantineRule, errors={403: None, 404: None, 422: Invalid, 500: None}))
@@ -405,7 +406,7 @@ def toggle_rule(rule_id: int):
     with get_db_context() as db:
         rule = db.query(QuarantineRule).filter(QuarantineRule.id == rule_id).first()
         if not rule:
-            raise HTTPException(status_code=404, detail="Rule not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Rule not found"))
         
         rule.enabled = not rule.enabled
         rule.updated_at = datetime.utcnow()

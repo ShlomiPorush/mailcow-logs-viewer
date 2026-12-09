@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func
 
+from .. import i18n
 from ..config import settings
 from ..models import DMARCReport, DMARCRecord
 
@@ -79,10 +80,11 @@ def _policy_recommendations(domain, policy, pass_rate, total):
         recs.append({
             "type": "low_pass_rate",
             "severity": "warning",
-            "message": (
-                f"DMARC pass rate for {domain} is {pass_rate}% over {total} messages. "
+            "message": i18n.t(
+                "DMARC pass rate for {0} is {1}% over {2} messages. "
                 "Before tightening the policy, fix SPF/DKIM alignment for your "
-                "legitimate senders - tightening now could drop real mail."
+                "legitimate senders - tightening now could drop real mail.",
+                domain, pass_rate, total,
             ),
         })
         return recs
@@ -91,7 +93,7 @@ def _policy_recommendations(domain, policy, pass_rate, total):
         recs.append({
             "type": "already_strict",
             "severity": "info",
-            "message": f"{domain} is already at the strictest policy (p=reject). Nothing to do.",
+            "message": i18n.t("{0} is already at the strictest policy (p=reject). Nothing to do.", domain),
         })
         return recs
 
@@ -99,10 +101,11 @@ def _policy_recommendations(domain, policy, pass_rate, total):
         recs.append({
             "type": "insufficient_volume",
             "severity": "info",
-            "message": (
-                f"Only {total} messages reported for {domain} in the last "
-                f"{settings.dmarc_insights_window_days} days - collect more data "
-                "before changing policy."
+            "message": i18n.t(
+                "Only {0} messages reported for {1} in the last "
+                "{2} days - collect more data "
+                "before changing policy.",
+                total, domain, settings.dmarc_insights_window_days,
             ),
         })
         return recs
@@ -111,9 +114,10 @@ def _policy_recommendations(domain, policy, pass_rate, total):
         recs.append({
             "type": "tighten_policy",
             "severity": "success",
-            "message": (
-                f"{domain} has a {pass_rate}% DMARC pass rate over {total} messages "
-                f"under p={policy}. It looks safe to move to p={next_policy}."
+            "message": i18n.t(
+                "{0} has a {1}% DMARC pass rate over {2} messages "
+                "under p={3}. It looks safe to move to p={4}.",
+                domain, pass_rate, total, policy, next_policy,
             ),
             "current_policy": policy,
             "recommended_policy": next_policy,
@@ -122,9 +126,10 @@ def _policy_recommendations(domain, policy, pass_rate, total):
         recs.append({
             "type": "monitor",
             "severity": "info",
-            "message": (
-                f"{domain} pass rate is {pass_rate}% (need ≥{threshold}% to recommend "
-                f"p={next_policy}). Keep monitoring."
+            "message": i18n.t(
+                "{0} pass rate is {1}% (need ≥{2}% to recommend "
+                "p={3}). Keep monitoring.",
+                domain, pass_rate, threshold, next_policy,
             ),
         })
     return recs

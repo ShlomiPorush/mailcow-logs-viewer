@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Integer, DateTime, and_, column, func, values
 from sqlalchemy.orm import Session
 
+from .. import i18n
 from ..app_time import app_tz
 from ..config import settings
 from ..database import get_db
@@ -154,14 +155,14 @@ def get_flow(
             return flow(db, bars[0], to, kind, bars, now)
         return flow(db, bars[0], now, kind, bars, now)
     if not (start and end and bucket):
-        raise HTTPException(status_code=422, detail="Give a period, or from, to and bucket")
+        raise HTTPException(status_code=422, detail=i18n.t("Give a period, or from, to and bucket"))
     try:
         lo, hi = _parse(start), _parse(end)
     except ValueError:
-        raise HTTPException(status_code=422, detail="from and to must be instants")
+        raise HTTPException(status_code=422, detail=i18n.t("from and to must be instants"))
     hi = min(hi, now)
     if lo >= hi or hi - lo > MAX_SPAN:
-        raise HTTPException(status_code=422, detail="The range must be after from and at most 62 days long")
+        raise HTTPException(status_code=422, detail=i18n.t("The range must be after from and at most 62 days long"))
     edges = bucket_edges(lo, hi + BUCKETS[bucket] + timedelta(hours=2), bucket, zone)
     nearest = lambda moment, among: min(among, key=lambda e: abs(e - moment))
     first = nearest(lo, [e for e in edges if e < now])

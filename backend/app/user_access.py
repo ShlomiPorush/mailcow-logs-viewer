@@ -8,6 +8,7 @@ from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
 
+from . import i18n
 from . import session as sessions
 from .agent_access import scopes as policy
 from .agent_access.context import agent_call
@@ -23,7 +24,8 @@ CUSTOM = "custom"
 NONE = "none"
 ACCESS_LEVELS = (ADMIN, OPERATOR, VIEWER, CUSTOM)
 OAUTH2_DEFAULTS = (ADMIN, OPERATOR, VIEWER, NONE)
-ACCESS_LABELS = {ADMIN: "Admin", OPERATOR: "Operator", VIEWER: "Viewer", CUSTOM: "Custom"}
+ACCESS_LABELS = {ADMIN: i18n.mark("Admin"), OPERATOR: i18n.mark("Operator"), VIEWER: i18n.mark("Viewer"),
+                 CUSTOM: i18n.mark("Custom")}
 SETTINGS_AREA = "settings"
 VIEW_ONLY_FOR_OPERATORS = frozenset({"rspamd"})
 
@@ -31,7 +33,7 @@ DEFAULT_ACCESS_KEY = "users.oauth2_default_access"
 DEFAULT_VERSION_KEY = "users.oauth2_default_version"
 
 NOT_PERMITTED = "You do not have permission for this."
-NOT_AVAILABLE = "Your access could not be checked right now. Try again in a moment."
+NOT_AVAILABLE = i18n.mark("Your access could not be checked right now. Try again in a moment.")
 READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -258,7 +260,7 @@ async def request_principal(connection: HTTPConnection) -> Optional[Principal]:
         raise SessionEnded(sessions.SESSION_ACCESS_CHANGED)
     except Exception as e:
         logger.error(f"Could not check a person's access: {e}")
-        raise HTTPException(status_code=503, detail=NOT_AVAILABLE, headers={"Retry-After": "5"})
+        raise HTTPException(status_code=503, detail=i18n.t(NOT_AVAILABLE), headers={"Retry-After": "5"})
 
 
 def cookie_access(request) -> str:
@@ -427,7 +429,7 @@ async def enforce_people_policy(connection: HTTPConnection) -> None:
         return
     principal = await request_principal(connection)
     if principal is None:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail=i18n.t("Authentication required"))
     connection.state.principal = principal
     if method not in READ_ONLY_METHODS:
         connection.state.people_action = (principal.label, method, template or connection.url.path)

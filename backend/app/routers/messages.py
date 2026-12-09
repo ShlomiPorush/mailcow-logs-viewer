@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import re
 from typing import List, Optional
 
+from .. import i18n
 from ..database import get_db
 from ..models import MessageCorrelation, PostfixLog, RspamdLog, NetfilterLog, RawServiceLog
 from ..correlation import shown_postfix_lines
@@ -423,7 +424,7 @@ def get_unified_messages(
             at, leg = cursor.rsplit("|", 1)
             after = (datetime.fromisoformat(at), int(leg))
         except ValueError:
-            raise HTTPException(status_code=422, detail="Invalid cursor")
+            raise HTTPException(status_code=422, detail=i18n.t("Invalid cursor"))
     try:
         watermark = upto_id if isinstance(upto_id, int) else messages_watermark(db)
         query = _filtered_messages_query(db, search, sender, recipient, direction, status, user, ip, start_date, end_date,
@@ -563,7 +564,7 @@ def get_messages_without_message_id(
             at, anchor = cursor.rsplit("|", 1)
             after = (datetime.fromisoformat(at), int(anchor))
         except ValueError:
-            raise HTTPException(status_code=422, detail="Invalid cursor")
+            raise HTTPException(status_code=422, detail=i18n.t("Invalid cursor"))
     filters = dict(start=start_date if isinstance(start_date, datetime) else None,
                    end=end_date if isinstance(end_date, datetime) else None,
                    search=search if isinstance(search, str) else None)
@@ -593,7 +594,7 @@ def get_messages_without_message_id(
 def _no_message_id_details(db: Session, key: str, with_security: bool = True) -> dict:
     found = no_message_id.find(db, key)
     if not found:
-        raise HTTPException(status_code=404, detail="Message not found")
+        raise HTTPException(status_code=404, detail=i18n.t("Message not found"))
     anchor, reused = found
     lines, reused = no_message_id.instance_lines(db, [(anchor, reused)])[anchor.id]
     row = no_message_id.summary(anchor, reused, lines, format_datetime_utc)
@@ -674,7 +675,7 @@ def get_message_full_details(
         ).first()
         
         if not correlation or excluded_addresses.correlation_listed(correlation):
-            raise HTTPException(status_code=404, detail="Message not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Message not found"))
 
         rspamd_log = None
         if correlation.rspamd_log_id:
@@ -694,7 +695,7 @@ def get_message_full_details(
         queue_lines = excluded_addresses.queue_lines(db, correlation.queue_id)
         if excluded_addresses.delivery_hidden(
                 correlation, deduplicated_postfix_logs if queue_lines is None else queue_lines):
-            raise HTTPException(status_code=404, detail="Message not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Message not found"))
         postfix_logs = excluded_addresses.visible_postfix_lines(deduplicated_postfix_logs, queue_lines)
         if not correlation.queue_id and postfix_logs and excluded_addresses.listed():
             visible = {line_id for (line_id,) in db.query(PostfixLog.id).filter(

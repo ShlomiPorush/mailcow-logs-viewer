@@ -9,6 +9,7 @@ from sqlalchemy import or_, and_, desc, func
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
+from .. import i18n
 from ..database import get_db
 from ..models import PostfixLog, RspamdLog, NetfilterLog, MessageCorrelation
 from ..correlation import shown_postfix_lines, split_queue_occurrences
@@ -45,7 +46,7 @@ def get_postfix_logs_by_queue(
         ).order_by(PostfixLog.time).all())
 
         if not logs:
-            raise HTTPException(status_code=404, detail="No logs found for this Queue ID")
+            raise HTTPException(status_code=404, detail=i18n.t("No logs found for this Queue ID"))
         
         correlation_key = logs[0].correlation_key if len(split_queue_occurrences(logs)) <= 1 else None
 
@@ -609,7 +610,7 @@ def get_netfilter_overview(
         attempts_total, failed_logins = totals["attempts"], totals["failed_logins"]
         latest = [{
             "time": format_datetime_utc(row.time), "ip": row.ip, "username": row.username,
-            "service": security_addresses.netfilter_service(row.message)[0],
+            "service": _service_label(security_addresses.netfilter_service(row.message)[0]),
             "country_code": row.country_code, "country_name": row.country_name,
         } for row in totals["latest"]]
 
@@ -619,6 +620,7 @@ def get_netfilter_overview(
         )
         for entry in ordered:
             entry["last_seen"] = format_datetime_utc(entry["last_seen"])
+            entry["services"] = [i18n.t(service) for service in entry["services"]]
 
         return {
             "hours": hours,
@@ -633,10 +635,14 @@ def get_netfilter_overview(
         raise internal_error(e)
 
 
+def _service_label(service: Optional[str]) -> Optional[str]:
+    return i18n.t(service) if service else service
+
+
 def _security_item(a: dict) -> dict:
     return {
         "ip": a["ip"], "state": a["state"], "tries": a["tries"], "attempts": a["attempts"],
-        "users": a["users"], "services": a["services"], "hits": a["hits"],
+        "users": a["users"], "services": [i18n.t(service) for service in a["services"]], "hits": a["hits"],
         "country": a["country"], "country_code": a["country_code"], "city": a["city"], "org": a["org"],
         "last_seen": format_datetime_utc(a["last"]), "f2b": a["f2b"], "listed_as": a["listed_as"],
         "network_size": a.get("network_size"), "network_range": a.get("network_range"),
@@ -699,7 +705,7 @@ async def get_fail2ban():
         data = await mailcow_api.get_fail2ban()
         
         if data is None:
-            raise HTTPException(status_code=503, detail="Could not fetch Fail2Ban configuration from mailcow")
+            raise HTTPException(status_code=503, detail=i18n.t("Could not fetch Fail2Ban configuration from mailcow"))
         
         return {**data, "legacy_entries": security_addresses.legacy_entries(data)}
     except HTTPException:
@@ -719,9 +725,9 @@ def get_rw_status():
 
 
 _FAIL2BAN_LISTS = ("blacklist", "whitelist")
-_LISTS_CHANGED = ("The Fail2ban allowlist or denylist is not the one sent: it changed since it was read, or the "
-                  "request tried to change it. Read the settings again, and change the lists with "
-                  "/api/fail2ban/ban, /api/fail2ban/allow or /api/fail2ban/remove.")
+_LISTS_CHANGED = i18n.mark("The Fail2ban allowlist or denylist is not the one sent: it changed since it was read, or the "
+                           "request tried to change it. Read the settings again, and change the lists with "
+                           "/api/fail2ban/ban, /api/fail2ban/allow or /api/fail2ban/remove.")
 
 
 def _list_entries(value) -> set:
@@ -744,15 +750,15 @@ async def edit_fail2ban(request: Request):
         body = await request.json()
         attrs = body.get("attr", body) if isinstance(body, dict) else None
         if not isinstance(attrs, dict):
-            raise HTTPException(status_code=400, detail="Send the Fail2ban settings as an object")
+            raise HTTPException(status_code=400, detail=i18n.t("Send the Fail2ban settings as an object"))
 
         async with protection_rules.fail2ban_lock:
             current = await mailcow_api.get_fail2ban()
             if current is None:
-                raise HTTPException(status_code=503, detail="Could not fetch current Fail2Ban settings")
+                raise HTTPException(status_code=503, detail=i18n.t("Could not fetch current Fail2Ban settings"))
             lists = {name: _split_ip_list(current.get(name, "")) for name in _FAIL2BAN_LISTS}
             if any(name in attrs and _list_entries(attrs[name]) != set(lists[name]) for name in _FAIL2BAN_LISTS):
-                raise HTTPException(status_code=409, detail={"code": "lists_changed", "message": _LISTS_CHANGED})
+                raise HTTPException(status_code=409, detail={"code": "lists_changed", "message": i18n.t(_LISTS_CHANGED)})
             settings_only = {key: value for key, value in attrs.items() if key not in _FAIL2BAN_LISTS}
             result = await mailcow_api.edit_fail2ban(protection_rules.fail2ban_attrs(
                 {**current, **settings_only}, lists["blacklist"], lists["whitelist"]))
@@ -760,11 +766,11 @@ async def edit_fail2ban(request: Request):
         if isinstance(result, list) and len(result) > 0:
             first = result[0]
             if first.get("type") == "success":
-                return {"status": "success", "msg": first.get("msg", "Settings updated")}
+                return {"status": "success", "msg": first.get("msg", i18n.t("Settings updated"))}
             else:
-                return {"status": "error", "msg": first.get("msg", "Update failed")}
+                return {"status": "error", "msg": first.get("msg", i18n.t("Update failed"))}
         
-        return {"status": "success", "msg": "Settings updated", "raw": result}
+        return {"status": "success", "msg": i18n.t("Settings updated"), "raw": result}
         
     except HTTPException:
         raise
@@ -794,27 +800,27 @@ async def edit_fail2ban_policy(request: Request):
             try:
                 value = int(body[key])
             except (KeyError, TypeError, ValueError):
-                raise HTTPException(status_code=400, detail=f"'{key}' must be a whole number")
+                raise HTTPException(status_code=400, detail=i18n.t("'{0}' must be a whole number", key))
             if value < low or (high is not None and value > high):
-                raise HTTPException(status_code=400, detail=f"'{key}' must be between {low} and {high}" if high else f"'{key}' must be at least {low}")
+                raise HTTPException(status_code=400, detail=i18n.t("'{0}' must be between {1} and {2}", key, low, high) if high else i18n.t("'{0}' must be at least {1}", key, low))
             policy[key] = str(value)
         if int(policy["max_ban_time"]) < int(policy["ban_time"]):
-            raise HTTPException(status_code=400, detail="The longest ban cannot be shorter than the first ban")
+            raise HTTPException(status_code=400, detail=i18n.t("The longest ban cannot be shorter than the first ban"))
         policy["ban_time_increment"] = "1" if body.get("ban_time_increment") in (True, 1, "1") else "0"
 
         async with protection_rules.fail2ban_lock:
             current = await mailcow_api.get_fail2ban()
             if current is None:
-                raise HTTPException(status_code=503, detail="Could not fetch current Fail2Ban settings")
+                raise HTTPException(status_code=503, detail=i18n.t("Could not fetch current Fail2Ban settings"))
             attrs = {**policy,
                      "blacklist": ",".join(_split_ip_list(current.get("blacklist", ""))),
                      "whitelist": ",".join(_split_ip_list(current.get("whitelist", ""))),
                      "manage_external": _manage_external(current)}
             result = await mailcow_api.edit_fail2ban(attrs)
         if isinstance(result, list) and result and result[0].get("type") != "success":
-            return {"status": "error", "msg": result[0].get("msg", "Update failed")}
+            return {"status": "error", "msg": result[0].get("msg", i18n.t("Update failed"))}
         logger.info("Fail2ban policy changed: %s", policy)
-        return {"status": "success", "msg": "Fail2ban policy saved"}
+        return {"status": "success", "msg": i18n.t("Fail2ban policy saved")}
     except HTTPException:
         raise
     except Exception as e:
@@ -830,25 +836,25 @@ async def unban_fail2ban(request: Request):
         body = await request.json()
         ip = body.get("ip") if isinstance(body, dict) else None
         if not ip or not isinstance(ip, str):
-            raise HTTPException(status_code=400, detail="Missing 'ip' field")
+            raise HTTPException(status_code=400, detail=i18n.t("Missing 'ip' field"))
         
         current = await mailcow_api.get_fail2ban()
         if not security_addresses.fail2ban_answered(current):
-            raise HTTPException(status_code=503, detail="Could not fetch current Fail2Ban settings")
+            raise HTTPException(status_code=503, detail=i18n.t("Could not fetch current Fail2Ban settings"))
         networks = _bans_covering(ip, current.get("active_bans"))
         if not networks:
             if any(_same_entry(entry, ip) for entry in _split_ip_list(current.get("blacklist", ""))):
-                return {"status": "error", "msg": f"{security_addresses._bare(ip)} is on the denylist. Remove it from the denylist to lift the ban."}
-            return {"status": "error", "msg": f"{security_addresses._bare(ip)} is not banned by Fail2ban now"}
+                return {"status": "error", "msg": i18n.t("{0} is on the denylist. Remove it from the denylist to lift the ban.", security_addresses._bare(ip))}
+            return {"status": "error", "msg": i18n.t("{0} is not banned by Fail2ban now", security_addresses._bare(ip))}
 
         result = await mailcow_api.unban_fail2ban(networks)
         
         if isinstance(result, list) and len(result) > 0:
             first = result[0]
             if first.get("type") != "success":
-                return {"status": "error", "msg": first.get("msg", "Unban failed")}
+                return {"status": "error", "msg": first.get("msg", i18n.t("Unban failed"))}
         
-        return {"status": "success", "msg": f"{', '.join(networks)} unbanned", "networks": networks}
+        return {"status": "success", "msg": i18n.t("{0} unbanned", ', '.join(networks)), "networks": networks}
         
     except HTTPException:
         raise
@@ -856,7 +862,7 @@ async def unban_fail2ban(request: Request):
         logger.error(f"Error unbanning IP from Fail2Ban: {e}")
         if isinstance(e, MailcowShownError):
             raise internal_error(e)
-        raise HTTPException(status_code=502, detail="mailcow did not accept the unban. Check the Read-Write API key and try again.")
+        raise HTTPException(status_code=502, detail=i18n.t("mailcow did not accept the unban. Check the Read-Write API key and try again."))
 
 
 _PLAIN_NETWORK = re.compile(r"[0-9A-Fa-f.:]+/\d{1,3}\Z")
@@ -872,7 +878,7 @@ async def unban_all_fail2ban():
     try:
         current = await mailcow_api.get_fail2ban()
         if not security_addresses.fail2ban_answered(current):
-            raise HTTPException(status_code=503, detail="Could not fetch current Fail2Ban settings")
+            raise HTTPException(status_code=503, detail=i18n.t("Could not fetch current Fail2Ban settings"))
         permanent = {b.get("network") or b.get("ip") for b in current.get("perm_bans") or [] if isinstance(b, dict)}
         networks = []
         for ban in current.get("active_bans") or []:
@@ -887,7 +893,7 @@ async def unban_all_fail2ban():
             networks.append(key)
         networks = list(dict.fromkeys(networks))
         if not networks:
-            return {"status": "error", "msg": "Nothing is banned by Fail2ban now"}
+            return {"status": "error", "msg": i18n.t("Nothing is banned by Fail2ban now")}
 
         result = await mailcow_api.unban_fail2ban(networks)
         named = {str(part) for entry in mailcow_reply(result)
@@ -898,12 +904,12 @@ async def unban_all_fail2ban():
         if not lifted:
             entries = mailcow_reply(result)
             refusal = next((e.get("msg") for e in entries if e.get("type") != "success" and e.get("msg")), None)
-            return {"status": "error", "msg": refusal or "mailcow did not take the unbans. Try again."}
+            return {"status": "error", "msg": refusal or i18n.t("mailcow did not take the unbans. Try again.")}
         if len(lifted) < len(networks):
             return {"status": "error", "networks": lifted,
-                    "msg": f"Fail2ban is lifting {len(lifted)} of {len(networks)} bans. mailcow did not take the others. Try again."}
+                    "msg": i18n.t("Fail2ban is lifting {0} of {1} bans. mailcow did not take the others. Try again.", len(lifted), len(networks))}
         return {"status": "success", "networks": lifted,
-                "msg": f"Fail2ban is lifting {len(lifted)} ban{'' if len(lifted) == 1 else 's'}"}
+                "msg": i18n.tn(len(lifted), "Fail2ban is lifting {0} ban", "Fail2ban is lifting {0} bans", len(lifted))}
 
     except HTTPException:
         raise
@@ -911,7 +917,7 @@ async def unban_all_fail2ban():
         logger.error(f"Error unbanning all from Fail2Ban: {e}")
         if isinstance(e, MailcowShownError):
             raise internal_error(e)
-        raise HTTPException(status_code=502, detail="mailcow did not accept the unban. Check the Read-Write API key and try again.")
+        raise HTTPException(status_code=502, detail=i18n.t("mailcow did not accept the unban. Check the Read-Write API key and try again."))
 
 
 def _bans_covering(ip: str, active_bans) -> List[str]:
@@ -956,17 +962,17 @@ async def _add_to_fail2ban_list(ip: str, list_name: str, remove: bool = False) -
 async def _change_fail2ban_list(ip: str, list_name: str, remove: bool) -> dict:
     current = await mailcow_api.get_fail2ban()
     if current is None:
-        raise HTTPException(status_code=503, detail="Could not fetch current Fail2Ban settings")
+        raise HTTPException(status_code=503, detail=i18n.t("Could not fetch current Fail2Ban settings"))
 
     lists = {name: _split_ip_list(current.get(name, "")) for name in ("blacklist", "whitelist")}
-    label = "denylist" if list_name == "blacklist" else "allowlist"
+    label = i18n.mark("denylist") if list_name == "blacklist" else i18n.mark("allowlist")
     if remove:
         kept = [entry for entry in lists[list_name] if not _same_entry(entry, ip)]
         if len(kept) == len(lists[list_name]):
-            return {"status": "success", "msg": f"IP {ip} is not in the {label}"}
+            return {"status": "success", "msg": i18n.t("IP {0} is not in the {1}", ip, i18n.t(label))}
         lists[list_name] = kept
     elif any(_same_entry(entry, ip) for entry in lists[list_name]):
-        return {"status": "success", "msg": f"IP {ip} is already in the {label}", "already": True}
+        return {"status": "success", "msg": i18n.t("IP {0} is already in the {1}", ip, i18n.t(label)), "already": True}
     else:
         lists[list_name].append(ip)
 
@@ -989,18 +995,18 @@ async def _change_fail2ban_list(ip: str, list_name: str, remove: bool) -> dict:
     if isinstance(result, list) and len(result) > 0:
         first = result[0]
         if first.get("type") != "success":
-            return {"status": "error", "msg": first.get("msg", "Update failed")}
-    return {"status": "success", "msg": f"IP {ip} {'removed from' if remove else 'added to'} {label}"}
+            return {"status": "error", "msg": first.get("msg", i18n.t("Update failed"))}
+    return {"status": "success", "msg": i18n.t("IP {0} removed from {1}", ip, i18n.t(label)) if remove else i18n.t("IP {0} added to {1}", ip, i18n.t(label))}
 
 
 async def _ip_from_body(request: Request) -> str:
     body = await request.json()
     ip = body.get("ip") if isinstance(body, dict) else None
     if ip is None or ip == "":
-        raise HTTPException(status_code=400, detail="Missing 'ip' field")
+        raise HTTPException(status_code=400, detail=i18n.t("Missing 'ip' field"))
     problem = entity_values.fail2ban_entry_problem(ip)
     if problem:
-        raise HTTPException(status_code=400, detail=problem)
+        raise HTTPException(status_code=400, detail=i18n.t(problem))
     return ip
 
 
@@ -1046,9 +1052,9 @@ async def remove_from_fail2ban_list(request: Request):
             body = {}
         ip, list_name = body.get("ip"), body.get("list")
         if not ip or not isinstance(ip, str):
-            raise HTTPException(status_code=400, detail="Missing 'ip' field")
+            raise HTTPException(status_code=400, detail=i18n.t("Missing 'ip' field"))
         if list_name not in ("blacklist", "whitelist"):
-            raise HTTPException(status_code=400, detail="'list' must be blacklist or whitelist")
+            raise HTTPException(status_code=400, detail=i18n.t("'list' must be blacklist or whitelist"))
         return await _add_to_fail2ban_list(ip, list_name, remove=True)
     except HTTPException:
         raise
@@ -1072,19 +1078,19 @@ async def repair_fail2ban_entry(request: Request):
         entry, list_name = body.get("entry"), body.get("list")
         entry = entry.strip() if isinstance(entry, str) else ""
         if list_name not in ("blacklist", "whitelist"):
-            raise HTTPException(status_code=400, detail="'list' must be blacklist or whitelist")
+            raise HTTPException(status_code=400, detail=i18n.t("'list' must be blacklist or whitelist"))
         address = security_addresses.legacy_ipv6_entry(entry)
         if not address:
-            raise HTTPException(status_code=400, detail=f"{entry} is not a single address written as a /32 network")
+            raise HTTPException(status_code=400, detail=i18n.t("{0} is not a single address written as a /32 network", entry))
         single = f"{address}/128"
 
         async with protection_rules.fail2ban_lock:
             current = await mailcow_api.get_fail2ban()
             if current is None:
-                raise HTTPException(status_code=503, detail="Could not fetch current Fail2Ban settings")
+                raise HTTPException(status_code=503, detail=i18n.t("Could not fetch current Fail2Ban settings"))
             lists = {name: _split_ip_list(current.get(name, "")) for name in ("blacklist", "whitelist")}
             if entry not in lists[list_name]:
-                return {"status": "error", "msg": f"{entry} is no longer on the list"}
+                return {"status": "error", "msg": i18n.t("{0} is no longer on the list", entry)}
             lists[list_name] = list(dict.fromkeys(single if e == entry else e for e in lists[list_name]))
 
             logger.info(f"Replacing {entry} with {single} on the Fail2Ban {list_name}")
@@ -1092,13 +1098,13 @@ async def repair_fail2ban_entry(request: Request):
                 protection_rules.fail2ban_attrs(current, lists["blacklist"], lists["whitelist"]))
             failed = [m for m in result if isinstance(m, dict) and m.get("type") != "success"] if isinstance(result, list) else []
             if failed:
-                return {"status": "error", "msg": failed[0].get("msg", "Update failed")}
+                return {"status": "error", "msg": failed[0].get("msg", i18n.t("Update failed"))}
 
             after = await mailcow_api.get_fail2ban()
         written = _split_ip_list((after or {}).get(list_name, ""))
         if after is None or entry in written or single not in written:
-            return {"status": "error", "msg": "mailcow took the change, but the list did not show it when checked. Refresh to see what it holds."}
-        return {"status": "success", "msg": f"{entry} replaced with {single}"}
+            return {"status": "error", "msg": i18n.t("mailcow took the change, but the list did not show it when checked. Refresh to see what it holds.")}
+        return {"status": "success", "msg": i18n.t("{0} replaced with {1}", entry, single)}
     except HTTPException:
         raise
     except Exception as e:
@@ -1165,9 +1171,9 @@ async def queue_action(request: Request):
         action = body.get("action", "")
         
         if not items:
-            raise HTTPException(status_code=400, detail="Missing 'items' array")
+            raise HTTPException(status_code=400, detail=i18n.t("Missing 'items' array"))
         if action not in ("deliver", "hold", "unhold", "flush", "super_delete"):
-            raise HTTPException(status_code=400, detail=f"Invalid action: {action}")
+            raise HTTPException(status_code=400, detail=i18n.t("Invalid action: {0}", action))
         
         items = [str(item) for item in items]
         
@@ -1176,11 +1182,11 @@ async def queue_action(request: Request):
         if isinstance(result, list) and len(result) > 0:
             first = result[0]
             if first.get("type") == "success":
-                return {"status": "success", "msg": first.get("msg", f"Queue action '{action}' completed")}
+                return {"status": "success", "msg": first.get("msg", i18n.t("Queue action '{0}' completed", action))}
             else:
-                return {"status": "error", "msg": first.get("msg", f"Queue action '{action}' failed")}
+                return {"status": "error", "msg": first.get("msg", i18n.t("Queue action '{0}' failed", action))}
         
-        return {"status": "success", "msg": f"Queue action '{action}' completed", "raw": result}
+        return {"status": "success", "msg": i18n.t("Queue action '{0}' completed", action), "raw": result}
         
     except HTTPException:
         raise
@@ -1199,7 +1205,7 @@ async def delete_queue(request: Request):
         body = await request.json()
         items = body.get("items", [])
         if not items:
-            raise HTTPException(status_code=400, detail="Missing 'items' array")
+            raise HTTPException(status_code=400, detail=i18n.t("Missing 'items' array"))
         
         items = [str(item) for item in items]
         
@@ -1208,11 +1214,11 @@ async def delete_queue(request: Request):
         if isinstance(result, list) and len(result) > 0:
             first = result[0]
             if first.get("type") == "success":
-                return {"status": "success", "msg": first.get("msg", "Queue item(s) deleted")}
+                return {"status": "success", "msg": first.get("msg", i18n.tn(len(items), "Queue item(s) deleted", "Queue item(s) deleted"))}
             else:
-                return {"status": "error", "msg": first.get("msg", "Delete failed")}
+                return {"status": "error", "msg": first.get("msg", i18n.t("Delete failed"))}
         
-        return {"status": "success", "msg": "Queue item(s) deleted", "raw": result}
+        return {"status": "success", "msg": i18n.tn(len(items), "Queue item(s) deleted", "Queue item(s) deleted"), "raw": result}
         
     except HTTPException:
         raise
@@ -1278,7 +1284,7 @@ async def release_quarantine(request: Request):
         body = await request.json()
         items = body.get("items", [])
         if not items:
-            raise HTTPException(status_code=400, detail="Missing 'items' array")
+            raise HTTPException(status_code=400, detail=i18n.t("Missing 'items' array"))
         
         items = [str(item) for item in items]
         
@@ -1287,11 +1293,11 @@ async def release_quarantine(request: Request):
         if isinstance(result, list) and len(result) > 0:
             first = result[0]
             if first.get("type") == "success":
-                return {"status": "success", "msg": first.get("msg", "Message(s) released")}
+                return {"status": "success", "msg": first.get("msg", i18n.tn(len(items), "Message(s) released", "Message(s) released"))}
             else:
-                return {"status": "error", "msg": first.get("msg", "Release failed")}
+                return {"status": "error", "msg": first.get("msg", i18n.t("Release failed"))}
         
-        return {"status": "success", "msg": "Message(s) released", "raw": result}
+        return {"status": "success", "msg": i18n.tn(len(items), "Message(s) released", "Message(s) released"), "raw": result}
         
     except HTTPException:
         raise
@@ -1310,7 +1316,7 @@ async def delete_quarantine(request: Request):
         body = await request.json()
         items = body.get("items", [])
         if not items:
-            raise HTTPException(status_code=400, detail="Missing 'items' array")
+            raise HTTPException(status_code=400, detail=i18n.t("Missing 'items' array"))
         
         items = [str(item) for item in items]
         
@@ -1319,11 +1325,11 @@ async def delete_quarantine(request: Request):
         if isinstance(result, list) and len(result) > 0:
             first = result[0]
             if first.get("type") == "success":
-                return {"status": "success", "msg": first.get("msg", "Message(s) deleted")}
+                return {"status": "success", "msg": first.get("msg", i18n.tn(len(items), "Message(s) deleted", "Message(s) deleted"))}
             else:
-                return {"status": "error", "msg": first.get("msg", "Delete failed")}
+                return {"status": "error", "msg": first.get("msg", i18n.t("Delete failed"))}
         
-        return {"status": "success", "msg": "Message(s) deleted", "raw": result}
+        return {"status": "success", "msg": i18n.tn(len(items), "Message(s) deleted", "Message(s) deleted"), "raw": result}
         
     except HTTPException:
         raise
@@ -1342,7 +1348,7 @@ async def learnham_quarantine(request: Request):
         body = await request.json()
         items = body.get("items", [])
         if not items:
-            raise HTTPException(status_code=400, detail="Missing 'items' array")
+            raise HTTPException(status_code=400, detail=i18n.t("Missing 'items' array"))
         
         items = [str(item) for item in items]
         
@@ -1351,11 +1357,11 @@ async def learnham_quarantine(request: Request):
         if isinstance(result, list) and len(result) > 0:
             first = result[0]
             if first.get("type") == "success":
-                return {"status": "success", "msg": first.get("msg", "Message(s) released and learned as ham")}
+                return {"status": "success", "msg": first.get("msg", i18n.tn(len(items), "Message(s) released and learned as ham", "Message(s) released and learned as ham"))}
             else:
-                return {"status": "error", "msg": first.get("msg", "Learn ham failed")}
+                return {"status": "error", "msg": first.get("msg", i18n.t("Learn ham failed"))}
         
-        return {"status": "success", "msg": "Message(s) released and learned as ham", "raw": result}
+        return {"status": "success", "msg": i18n.tn(len(items), "Message(s) released and learned as ham", "Message(s) released and learned as ham"), "raw": result}
         
     except HTTPException:
         raise
@@ -1374,7 +1380,7 @@ async def learnspam_quarantine(request: Request):
         body = await request.json()
         items = body.get("items", [])
         if not items:
-            raise HTTPException(status_code=400, detail="Missing 'items' array")
+            raise HTTPException(status_code=400, detail=i18n.t("Missing 'items' array"))
         
         items = [str(item) for item in items]
         
@@ -1383,11 +1389,11 @@ async def learnspam_quarantine(request: Request):
         if isinstance(result, list) and len(result) > 0:
             first = result[0]
             if first.get("type") == "success":
-                return {"status": "success", "msg": first.get("msg", "Message(s) deleted and learned as spam")}
+                return {"status": "success", "msg": first.get("msg", i18n.tn(len(items), "Message(s) deleted and learned as spam", "Message(s) deleted and learned as spam"))}
             else:
-                return {"status": "error", "msg": first.get("msg", "Learn spam failed")}
+                return {"status": "error", "msg": first.get("msg", i18n.t("Learn spam failed"))}
         
-        return {"status": "success", "msg": "Message(s) deleted and learned as spam", "raw": result}
+        return {"status": "success", "msg": i18n.tn(len(items), "Message(s) deleted and learned as spam", "Message(s) deleted and learned as spam"), "raw": result}
         
     except HTTPException:
         raise
@@ -1425,7 +1431,7 @@ def get_message_details(
         ).first()
         
         if not correlation or excluded_addresses.correlation_listed(correlation):
-            raise HTTPException(status_code=404, detail="Message not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Message not found"))
         
         rspamd_log = None
         if correlation.rspamd_log_id:
@@ -1437,7 +1443,7 @@ def get_message_details(
 
         queue_lines = excluded_addresses.queue_lines(db, correlation.queue_id)
         if excluded_addresses.delivery_hidden(correlation, postfix_logs if queue_lines is None else queue_lines):
-            raise HTTPException(status_code=404, detail="Message not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Message not found"))
         postfix_logs = excluded_addresses.visible_postfix_lines(postfix_logs, queue_lines)
 
         return {
@@ -1474,7 +1480,7 @@ def get_message_details(
             "timeline": [
                 dict(event, time=format_datetime_utc(event["time"])) if event else None
                 for event in sorted([
-                    {"time": correlation.first_seen, "event": "Message received"},
+                    {"time": correlation.first_seen, "event": i18n.t("Message received")},
                     *[{"time": log.time, "event": f"Postfix: {log.status}"} for log in postfix_logs if log.status],
                     {"time": rspamd_log.time, "event": f"Rspamd: {rspamd_log.action}"} if rspamd_log else None
                 ], key=lambda x: x["time"] if x else datetime.min)

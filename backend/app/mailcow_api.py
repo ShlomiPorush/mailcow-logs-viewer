@@ -13,6 +13,7 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime
 from tenacity import retry, retry_if_exception, retry_if_exception_type, stop_after_attempt, wait_exponential
 
+from . import i18n
 from .config import settings
 
 logger = logging.getLogger(__name__)
@@ -85,14 +86,14 @@ class MailcowShownError(MailcowAPIError):
 
 class MailcowRwKeyError(MailcowShownError):
     MESSAGES = {
-        "rejected": "mailcow rejected the Read-Write API key. Check in mailcow under "
-                    "System → Configuration → Access → Administrators → API "
-                    "that the key is correct and active, and that the IP address of this server is allowed. "
-                    "A key from mailcow.conf has its allowed IPs there (API_ALLOW_FROM). "
-                    "Settings → Mailcow can check the key.",
-        "read_only": "The Read-Write API key is a read-only key in mailcow. "
-                     "Put a key with Read-Write Access from System → Configuration → Access → Administrators → API "
-                     "in Settings → Mailcow.",
+        "rejected": i18n.mark("mailcow rejected the Read-Write API key. Check in mailcow under "
+                              "System → Configuration → Access → Administrators → API "
+                              "that the key is correct and active, and that the IP address of this server is allowed. "
+                              "A key from mailcow.conf has its allowed IPs there (API_ALLOW_FROM). "
+                              "Settings → Mailcow can check the key."),
+        "read_only": i18n.mark("The Read-Write API key is a read-only key in mailcow. "
+                               "Put a key with Read-Write Access from System → Configuration → Access → Administrators → API "
+                               "in Settings → Mailcow."),
     }
 
     def __init__(self, code: str):
@@ -101,7 +102,7 @@ class MailcowRwKeyError(MailcowShownError):
 
 
 class MailcowWriteUnknownError(MailcowShownError):
-    MESSAGE = "mailcow did not confirm the change. It may still be running. Check the result before trying again."
+    MESSAGE = i18n.mark("mailcow did not confirm the change. It may still be running. Check the result before trying again.")
 
     def __init__(self, cause: str, transient: bool = False):
         self.cause = cause
@@ -109,7 +110,7 @@ class MailcowWriteUnknownError(MailcowShownError):
 
 
 class MailcowUnreachableError(MailcowShownError):
-    MESSAGE = "mailcow cannot be reached. It is tried again within 30 seconds."
+    MESSAGE = i18n.mark("mailcow cannot be reached. It is tried again within 30 seconds.")
 
     def __init__(self):
         super().__init__(self.MESSAGE, transient=True)

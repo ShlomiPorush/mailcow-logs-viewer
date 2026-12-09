@@ -68,6 +68,7 @@ async function loginReasonOf(response) {
 async function authenticatedFetch(url, options = {}) {
     const { timeout, ownNotPermitted, ...rest } = options;
     const headers = {
+        'X-UI-Language': i18n.lang,
         ...rest.headers,
     };
     let timer = null;
@@ -5985,7 +5986,8 @@ async function runBackgroundJob(jobKey, jobName = null) {
                 return 'running';
             }
             if (response.status === 409) {
-                showToast(i18n.t('Job "{0}" cannot run now. {1}', displayName, detail.replace(/^The job cannot run\.\s*/, '')).trim(), 'warning');
+                const reason = detail.replace(/^The job cannot run\.\s*/, '').replace(/\.$/, '');
+                showToast(reason ? i18n.t('Job "{0}" cannot run now. {1}.', displayName, i18n.t(reason)) : i18n.t('Job "{0}" cannot run now.', displayName), 'warning');
                 return 'unavailable';
             }
             throw new Error(detail);

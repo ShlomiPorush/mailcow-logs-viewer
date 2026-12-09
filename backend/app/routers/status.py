@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Any
 
+from .. import i18n
 from ..mailcow_api import mailbox_state, mailcow_api
 from ..version import __version__
 from ..scheduler import check_app_version_update, get_app_version_cache
@@ -165,7 +166,7 @@ def ignore_container(container: str, body: ContainerIgnoreRequest):
     """Ignore or stop ignoring one mailcow container (by its full name, e.g. ipv6nat-mailcow)."""
     with SessionLocal() as db:
         if not db.query(KnownContainer).filter(KnownContainer.container_name == container).first():
-            raise HTTPException(status_code=404, detail="Unknown container.")
+            raise HTTPException(status_code=404, detail=i18n.t("Unknown container."))
         set_ignored(db, IGNORED_CONTAINERS_KEY, container, body.ignored)
     return {"container": container, "ignored": body.ignored}
 
@@ -461,7 +462,7 @@ def get_container_logs(lines: int = Query(100, ge=10, le=1000, description="Numb
         log_file = "/app/data/container.log"
         
         if not os.path.exists(log_file):
-            return {"logs": ["Log file not found or hasn't been created yet."]}
+            return {"logs": [i18n.t("Log file not found or hasn't been created yet.")]}
             
         from collections import deque
         
@@ -472,4 +473,4 @@ def get_container_logs(lines: int = Query(100, ge=10, le=1000, description="Numb
         
     except Exception as e:
         logger.error(f"Error reading container logs: {e}")
-        return {"logs": ["Error reading logs. Check the container output."]}
+        return {"logs": [i18n.t("Error reading logs. Check the container output.")]}

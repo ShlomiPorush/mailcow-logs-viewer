@@ -151,9 +151,14 @@ def test_quarantine_rules_list_delete_rules_first(db, client, monkeypatch):
         db.commit()
 
 
+def _page_request():
+    from starlette.requests import Request
+    return Request({"type": "http", "method": "GET", "path": "/oauth/device", "query_string": b"", "headers": []})
+
+
 def test_the_device_page_stamps_its_scripts_and_loads_i18n_before_the_session_guard(monkeypatch):
     monkeypatch.setattr(oauth, 'stamp_asset_versions', lambda html, root: html.replace('?v="', '?v=abc123"'))
-    body = oauth.code_page().body
+    body = oauth.code_page(_page_request()).body
     assert b'session-guard.js?v=abc123"' in body
     assert -1 < body.find(b'/static/i18n.js?v=abc123"') < body.find(b'/static/session-guard.js')
 
