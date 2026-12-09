@@ -141,35 +141,30 @@ const i18n = (() => {
             : offered;
         const savedCode = root.dataset.languageSaved;
         const current = !automatic ? lang : offered.some(({ code }) => code === savedCode) ? savedCode : '';
-        const selects = [...document.querySelectorAll('select[data-lang-menu]')];
+        const currentName = entries.find(({ code }) => code === current).name;
+        const openers = [...document.querySelectorAll('[data-lang-menu]')];
         const save = server ? i18nSaveLanguage : rememberInBrowser;
-        selects.forEach(select => {
-            select.replaceChildren(...entries.map(({ code, name }) => {
-                const option = document.createElement('option');
-                option.value = code;
-                if (code) option.lang = code;
-                option.textContent = name;
-                return option;
-            }));
-            select.value = current;
-            select.addEventListener('change', () => {
-                const code = select.value;
-                const restore = () => selects.forEach(other => { other.value = current; other.disabled = false; });
-                Promise.resolve(leave()).then(ok => {
-                    if (!ok) return restore();
-                    selects.forEach(other => { other.disabled = true; });
-                    return save(code).then(done => {
-                        if (!done) {
-                            restore();
-                            if (typeof showToast === 'function') showToast(i18n.t('The language change was not confirmed. Try again.'), 'error');
-                            return;
-                        }
-                        saved();
-                        window.location.reload();
-                    });
+        const setBusy = busy => openers.forEach(opener => { opener.disabled = busy; });
+        const choose = (code, opener) => {
+            if (code === current) return;
+            Promise.resolve(leave(opener)).then(ok => {
+                if (!ok) return;
+                setBusy(true);
+                return save(code).then(done => {
+                    if (!done) {
+                        setBusy(false);
+                        if (typeof showToast === 'function') showToast(i18n.t('The language change was not confirmed. Try again.'), 'error');
+                        return;
+                    }
+                    saved();
+                    window.location.reload();
                 });
             });
-            (select.closest('[data-lang-field]') || select).classList.remove('hidden');
+        };
+        openers.forEach((opener, index) => {
+            i18nLanguageMenu(opener, `ui-lang-menu-${index + 1}`, entries, current, choose);
+            opener.querySelectorAll('[data-lang-current]').forEach(label => { label.textContent = currentName; });
+            opener.classList.remove('hidden');
         });
     }
 
@@ -197,3 +192,34 @@ function i18nSaveLanguage(code) {
 }
 
 if (typeof document !== 'undefined' && document && document.body && typeof document.createTreeWalker === 'function') i18n.page();
+
+function i18nLanguageMenu(opener, id, entries, current, choose) {
+    const menu = document.createElement('div');
+    menu.id = id;
+    menu.className = 'ui-menu ui-lang-menu';
+    menu.setAttribute('popover', '');
+    menu.setAttribute('aria-label', i18n.t('Language'));
+    menu.replaceChildren(...entries.map(({ code, name }) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.value = code;
+        if (code === current) item.setAttribute('aria-current', 'true');
+        item.setAttribute('popovertarget', id);
+        item.setAttribute('popovertargetaction', 'hide');
+        if (code) item.lang = code;
+        item.textContent = name;
+        item.addEventListener('click', () => choose(code, opener));
+        return item;
+    }));
+    menu.addEventListener('toggle', event => {
+        if (event.newState !== 'open') return;
+        const box = opener.getBoundingClientRect();
+        const rtl = getComputedStyle(opener).direction === 'rtl';
+        const left = rtl ? box.left : box.right - menu.offsetWidth;
+        menu.style.left = `${Math.max(8, Math.min(left, window.innerWidth - menu.offsetWidth - 8))}px`;
+        const below = box.bottom + 4;
+        menu.style.top = `${below + menu.offsetHeight > window.innerHeight - 8 ? Math.max(8, box.top - menu.offsetHeight - 4) : below}px`;
+    });
+    opener.after(menu);
+    opener.setAttribute('popovertarget', id);
+}

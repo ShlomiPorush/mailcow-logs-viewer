@@ -590,7 +590,7 @@ function initRouter() {
         }
     });
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    i18n.menus({ leave: () => uiConfirmLeave(undefined, { keep: true }), saved: routerReloadAfterSave, server: true });
+    i18n.menus({ leave: opener => { if (uiUnsavedCount()) uiLayerOpener(opener); return uiConfirmLeave(undefined, { keep: true }); }, saved: routerReloadAfterSave, server: true });
 
     console.log('Router initialized, initial route:', routeInfo);
     return routeInfo;
