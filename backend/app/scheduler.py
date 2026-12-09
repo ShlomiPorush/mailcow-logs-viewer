@@ -13,6 +13,7 @@ from typing import Set, Optional, List, Dict, Any, NamedTuple
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from apscheduler.triggers.cron import CronTrigger
+from packaging.version import Version
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, or_, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -134,23 +135,7 @@ app_version_cache = {
 }
 
 def is_version_newer(latest_version: str, current_version: str) -> bool:
-    try:
-        from packaging.version import Version
-        return Version(latest_version) > Version(current_version)
-    except ImportError:
-        logger.warning("packaging module not available, using fallback version comparison")
-        try:
-            def parse_version(version_str: str) -> tuple:
-                version_str = re.sub(r'[^0-9.].*$', '', version_str)
-                parts = version_str.split('.')
-                return tuple(int(part) for part in parts[:3] + ['0'] * (3 - len(parts[:3])))
-            
-            latest_parts = parse_version(latest_version)
-            current_parts = parse_version(current_version)
-            return latest_parts > current_parts
-        except (ValueError, AttributeError) as e:
-            logger.error(f"Failed to compare versions '{latest_version}' and '{current_version}': {e}")
-            return False
+    return Version(latest_version) > Version(current_version)
 
 async def check_app_version_update():
     update_job_status('check_app_version', 'running')
