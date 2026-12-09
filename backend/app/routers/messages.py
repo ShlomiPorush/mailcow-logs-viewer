@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session, aliased
 from sqlalchemy import Integer, and_, case, cast, desc, exists, func, literal, or_, select, true, tuple_
 from datetime import datetime, timedelta, timezone
 import re
-from typing import List, Optional
+from typing import List, Optional, Union
 
 from .. import i18n
 from ..database import get_db
@@ -22,7 +22,9 @@ from ..api_models.messages import (MessageDetailsResponse, MessageFacetsResponse
                                    NewMessagesResponse, NoMessageIdListResponse)
 from ..services import no_message_id
 from ..agent_access.scopes import READ
-from ..user_access import caller_may
+from ..api_models.limited import LimitedMessageDetails, LimitedMessageFacets, LimitedMessageList
+from ..user_access import caller_may, limited_viewer
+from . import limited
 
 logger = logging.getLogger(__name__)
 
@@ -289,7 +291,8 @@ FACET_STATUSES = ("delivered", "deferred", "bounced", "rejected", "spam", "disca
 FACET_DIRECTIONS = ("inbound", "outbound", "internal")
 
 
-@router.get("/messages/facets", responses=documented(MessageFacetsResponse, errors={422: Invalid, 500: None}))
+@router.get("/messages/facets", responses=documented(Union[MessageFacetsResponse, LimitedMessageFacets],
+                                                     errors={422: Invalid, 500: None}))
 def get_message_facets(
     search: Optional[str] = Query(None),
     sender: Optional[str] = Query(None),
@@ -305,6 +308,7 @@ def get_message_facets(
     address: Optional[str] = Query(None, max_length=320, description=ADDRESS_DESCRIPTION),
     domain: Optional[str] = Query(None, max_length=260, description=DOMAIN_DESCRIPTION),
     exact_ip: bool = Query(False, description=EXACT_IP_DESCRIPTION),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """
@@ -315,7 +319,18 @@ def get_message_facets(
     Each outcome count applies every filter except the outcome itself, and each
     direction count every filter except the direction, so the numbers say what
     choosing that facet would show.
+
+    A user limited to their own mail gets outcome and time counts of their own rows; only search, status,
+    start_date, end_date, since and address apply, and the other filters answer 422.
     """
+    viewer = limited_viewer(request)
+    if viewer is not None:
+        limited.refuse_filters(sender, recipient, direction, user, ip, exact, domain, exact_ip)
+        try:
+            return limited.facets(db, viewer, search, status, start_date, end_date, since_ranges(since), address)
+        except Exception as e:
+            logger.error(f"Error counting limited message facets: {e}")
+            raise internal_error(e)
     try:
         query = _filtered_messages_query(db, search=search, sender=sender, recipient=recipient, user=user, ip=ip,
                                          exact=exact, address=address, domain=domain, exact_ip=exact_ip)
@@ -393,7 +408,8 @@ def count_new_messages(
         raise internal_error(e)
 
 
-@router.get("/messages", responses=documented(MessageListResponse, errors={422: Invalid, 500: None}))
+@router.get("/messages", responses=documented(Union[MessageListResponse, LimitedMessageList],
+                                               errors={422: Invalid, 500: None}))
 def get_unified_messages(
     page: int = Query(1, ge=1, description="Page number"),
     limit: int = Query(50, ge=1, le=500, description="Items per page"),
@@ -413,11 +429,24 @@ def get_unified_messages(
     address: Optional[str] = Query(None, max_length=320, description=ADDRESS_DESCRIPTION),
     domain: Optional[str] = Query(None, max_length=260, description=DOMAIN_DESCRIPTION),
     exact_ip: bool = Query(False, description=EXACT_IP_DESCRIPTION),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """
     Get unified messages view (combines Postfix + Rspamd)
+
+    A user limited to their own mail gets one row per Rspamd scan and address of theirs, paged by page; only
+    search (subject and sender), status, start_date, end_date, address and order apply, and the other
+    filters answer 422.
     """
+    viewer = limited_viewer(request)
+    if viewer is not None:
+        limited.refuse_filters(sender, recipient, direction, user, ip, cursor, upto_id, exact, domain, exact_ip)
+        try:
+            return limited.messages(db, viewer, page, limit, search, status, start_date, end_date, address, order)
+        except Exception as e:
+            logger.error(f"Error fetching limited messages: {e}")
+            raise internal_error(e)
     after = None
     if isinstance(cursor, str) and cursor:
         try:
@@ -654,7 +683,8 @@ def _no_message_id_details(db: Session, key: str, with_security: bool = True) ->
     }
 
 
-@router.get("/message/{correlation_key}/details", responses=documented(MessageDetailsResponse, errors={404: None, 500: None}))
+@router.get("/message/{correlation_key}/details",
+            responses=documented(Union[MessageDetailsResponse, LimitedMessageDetails], errors={404: None, 500: None}))
 def get_message_full_details(
     correlation_key: str,
     request: Request = None,
@@ -665,7 +695,18 @@ def get_message_full_details(
     Including Postfix, Rspamd, and Netfilter logs. A noid- key (GET /api/messages/without-message-id)
     opens a message without a Message-ID: its Postfix lines only, rspamd and dovecot null.
     The Netfilter events belong to Security: empty for a caller without View for Security.
+    A user limited to their own mail opens a row key of their list and gets its scan's facts and the
+    outcome of each of their addresses; any other key answers 404.
     """
+    viewer = limited_viewer(request)
+    if viewer is not None:
+        try:
+            return limited.message_details(db, viewer, correlation_key)
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error fetching limited message details: {e}")
+            raise internal_error(e)
     with_security = caller_may(request, "security", READ)
     try:
         if no_message_id.is_key(correlation_key):
