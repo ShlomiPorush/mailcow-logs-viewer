@@ -291,6 +291,19 @@ def _validate_session_limits(allowed: Dict[str, Any]) -> None:
             raise HTTPException(status_code=400, detail=i18n.t("Enter a valid value for {0}.", key))
 
 
+def _validate_language(allowed: Dict[str, Any]) -> None:
+    if "app_language" not in allowed:
+        return
+    value = str(allowed["app_language"] or "").strip()
+    if value in i18n.offered(i18n.catalogs()):
+        allowed["app_language"] = value
+    elif value == settings.app_language:
+        allowed.pop("app_language")
+    else:
+        raise HTTPException(status_code=400, detail=i18n.t("{0} accepts only: {1}.", "app_language",
+                                                           ", ".join(i18n.offered(i18n.catalogs()))))
+
+
 def _validate_display_formats(allowed: Dict[str, Any]) -> None:
     for key, known in (('date_format', DATE_FORMATS), ('time_format', TIME_FORMATS)):
         if key not in allowed:
@@ -450,6 +463,7 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                 "timezone": app_tz().key,
                 "date_format": settings.date_format,
                 "time_format": settings.time_format,
+                "app_language": settings.app_language,
                 "app_title": settings.app_title,
                 "log_level": settings.log_level,
                 "blacklist_enabled": len(settings.blacklist_emails_list) > 0,
@@ -878,6 +892,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     _normalize_address_lists(allowed)
     _validate_time_zone(allowed, db)
     _validate_display_formats(allowed)
+    _validate_language(allowed)
     _validate_bounce_actions(allowed)
     _normalize_bounce_codes(allowed)
     _validate_agent_access(allowed)

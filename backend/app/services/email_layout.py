@@ -5,7 +5,7 @@ from html import escape
 from pathlib import Path
 from typing import Iterable, Optional, Sequence, Tuple, Union
 
-from .. import app_time
+from .. import app_time, i18n
 
 
 class Safe(str):
@@ -278,7 +278,7 @@ def kv(rows: Sequence[Tuple]) -> Safe:
     return Safe(f'<table {_TABLE}>' + ''.join(out) + '</table>')
 
 
-def table(columns: Sequence[Union[str, Tuple[str, str]]], rows: Sequence[Sequence], empty: str = 'Nothing to show',
+def table(columns: Sequence[Union[str, Tuple[str, str]]], rows: Sequence[Sequence], empty: Optional[str] = None,
           head: bool = True) -> Safe:
     cols = [(c, 'left') if isinstance(c, str) else c for c in columns]
     span = len(cols)
@@ -299,6 +299,7 @@ def table(columns: Sequence[Union[str, Tuple[str, str]]], rows: Sequence[Sequenc
             for cell, (_, a) in zip(row, cols)
         ) + '</tr>')
     if not rows:
+        empty = i18n.t('Nothing to show') if empty is None else empty
         out.append(_rule(span))
         out.append(f'<tr><td colspan="{span}" class="m-muted m-cell" style="padding:12px 16px;'
                    f'color:{MUTED};font-size:14px;">{_e(empty, "m-muted")}</td></tr>')
@@ -411,11 +412,11 @@ def render(*, title, topic, tone: str = 'muted', intro=None, blocks: Sequence = 
                 f'{"&nbsp;&zwnj;" * 40}</div>') if preheader else ''
     intro_html = (f'<tr><td class="m-muted" style="padding:10px 0 0;color:{MUTED};font-size:16px;line-height:1.5;">'
                   f'{_lines(intro, "m-muted")}</td></tr>' if intro else '')
-    footer_text = f'Sent by {_e(app_title, "m-muted")}.' + (f' {_lines(footer, "m-muted")}' if footer else '')
+    footer_text = _e(i18n.t('Sent by {0}.', app_title), "m-muted") + (f' {_lines(footer, "m-muted")}' if footer else '')
     blocks_html = ''.join(f'<tr><td style="padding:0 0 14px;">{_e(b)}</td></tr>' for b in blocks)
 
     return f"""<!DOCTYPE html>
-<html lang="en" dir="ltr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<html lang="{_attr(i18n.current_language())}" dir="ltr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

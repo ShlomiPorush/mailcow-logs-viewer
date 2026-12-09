@@ -50,6 +50,11 @@ class AuthStatus(Fixed):
                                           "an admin has every scope")
 
 
+class LanguageSaved(Fixed):
+    """The interface language is saved: on the account when the person has a user entry, otherwise in this browser."""
+    language: Optional[str] = Field(description="The saved language code, or null for the automatic language")
+
+
 class SessionActivity(Fixed):
     """The inactivity time of this session restarted."""
     session: SessionLimits

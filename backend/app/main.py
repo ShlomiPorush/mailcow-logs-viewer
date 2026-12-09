@@ -483,9 +483,9 @@ def frontend_page(request: Request, name: str, cache_control: str) -> HTMLRespon
     with open(f"/app/frontend/{name}", "r") as f:
         html = f.read()
     available = i18n.catalogs()
-    language = i18n.choose_language(request.cookies.get("lang"), request.headers.get("accept-language"), available)
+    language, menu = i18n.page_choice(request, *user_access.page_account(request))
     return HTMLResponse(
-        content=i18n.render(stamp_asset_versions(html, "/app/frontend"), language, available),
+        content=i18n.render(stamp_asset_versions(html, "/app/frontend"), language, available, menu),
         headers={"Cache-Control": cache_control, "Vary": "Cookie, Accept-Language"},
     )
 
@@ -525,7 +525,7 @@ def redoc_moved():
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def root(request: Request):
     try:
-        return frontend_page(request, "index.html", "no-cache")
+        return frontend_page(request, "index.html", "private, no-cache")
     except FileNotFoundError:
         return HTMLResponse(
             content="<h1>mailcow Logs Viewer</h1><p>Frontend not found. Please check installation.</p>",
@@ -648,7 +648,7 @@ register_url_convertor("spa_path", SpaPathConvertor())
 @app.get("/{full_path:spa_path}", response_class=HTMLResponse, include_in_schema=False)
 def spa_catch_all(request: Request, full_path: str):
     try:
-        return frontend_page(request, "index.html", "no-cache")
+        return frontend_page(request, "index.html", "private, no-cache")
     except FileNotFoundError:
         return HTMLResponse(
             content="<h1>mailcow Logs Viewer</h1><p>Frontend not found. Please check installation.</p>",

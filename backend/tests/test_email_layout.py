@@ -216,7 +216,7 @@ def _summary_data():
                                  'results': [{'name': 'Spamhaus ZEN', 'listed': True}]},
                                 {'hostname': 'mx2.example.com', 'status': 'clean', 'results': []}]},
         'top_failures': [],
-        'dns_issues': [{'domain': 'example.com', 'issues': ['SPF: invalid']}],
+        'dns_issues': [{'domain': 'example.com', 'issues': [('SPF', 'invalid')]}],
         'queue': {'count': 0},
         'quarantine': {'count': 2},
     }

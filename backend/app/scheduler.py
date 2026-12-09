@@ -19,6 +19,7 @@ from sqlalchemy import desc, or_, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from . import i18n
 from .app_time import UTC, app_tz, format_clock
 from .config import settings, set_cached_active_domains, cached_domains_known, local_domains_complete, is_hosted_domain
 from .database import get_db_context, SessionLocal
@@ -1112,46 +1113,54 @@ def _notify_protection(banned, failed, alerts):
     from .services import email_layout as e
 
     def addresses(n):
-        return f'{n} address{"es" if n != 1 else ""}'
+        return i18n.tn(n, '{0} address', '{0} addresses', n)
 
-    lines = []
-    if alerts:
-        lines.append('Possible stolen password:')
-        lines += [f'  {reason} ({ip})' for ip, rule, reason in alerts]
-    if banned:
-        lines.append(f'Banned {addresses(len(banned))}:')
-        lines += [f'  {ip}: {reason}' for ip, rule, reason, _ in banned]
-    if failed:
-        lines.append(f'Could not ban {addresses(len(failed))}; the next run tries again:')
-        lines += [f'  {ip}: {reason}' for ip, rule, reason, _ in failed]
-    if not lines:
-        return
-    subject = 'Possible stolen password' if alerts else 'Protection rules banned addresses' if banned else 'Protection rules could not ban'
-    review = 'Review them on the Security page, Overview tab.'
-    lines.append('')
-    lines.append(review)
+    with i18n.speaking(i18n.system_language()):
+        lines = []
+        if alerts:
+            lines.append(i18n.t('Possible stolen password:'))
+            lines += [f'  {reason} ({ip})' for ip, rule, reason in alerts]
+        if banned:
+            lines.append(i18n.t('Banned {0}:', addresses(len(banned))))
+            lines += [f'  {ip}: {reason}' for ip, rule, reason, _ in banned]
+        if failed:
+            lines.append(i18n.t('Could not ban {0}; the next run tries again:', addresses(len(failed))))
+            lines += [f'  {ip}: {reason}' for ip, rule, reason, _ in failed]
+        if not lines:
+            return
+        subject = (i18n.t('Possible stolen password') if alerts
+                   else i18n.t('Protection rules banned addresses') if banned
+                   else i18n.t('Protection rules could not ban'))
+        review = i18n.t('Review them on the Security page, Overview tab.')
+        lines.append('')
+        lines.append(review)
 
-    done = []
-    if banned:
-        done.append(f'banned {addresses(len(banned))}')
-    if failed:
-        done.append(f'could not ban {addresses(len(failed))}')
-    intro = ' '.join(filter(None, [
-        'A mailbox may be used by someone else.' if alerts else '',
-        f'The protection rules {" and ".join(done)}.' if done else '',
-    ]))
-    blocks = [e.banner('fail', reason, f'Address: {ip}') for ip, rule, reason in alerts]
-    if banned:
-        blocks.append(e.panel('Banned', e.table(
-            ['Address', 'Reason'], [[e.mono(ip), reason] for ip, rule, reason, _ in banned]), count=len(banned)))
-    if failed:
-        blocks.append(e.panel('Could not ban', e.table(
-            ['Address', 'Reason'], [[e.mono(ip), reason] for ip, rule, reason, _ in failed]),
-            count=len(failed), note='The next run tries again.'))
-    blocks.append(e.paragraph(review, muted=True))
-    html = e.render(title=subject, topic='Security', tone='fail' if alerts or failed else 'warn',
-                    intro=intro or None, blocks=blocks,
-                    footer='The protection rules are set on the Security page, Settings tab.')
+        if banned and failed:
+            done = i18n.t('The protection rules banned {0} and could not ban {1}.',
+                          addresses(len(banned)), addresses(len(failed)))
+        elif banned:
+            done = i18n.t('The protection rules banned {0}.', addresses(len(banned)))
+        elif failed:
+            done = i18n.t('The protection rules could not ban {0}.', addresses(len(failed)))
+        else:
+            done = ''
+        intro = ' '.join(filter(None, [
+            i18n.t('A mailbox may be used by someone else.') if alerts else '',
+            done,
+        ]))
+        blocks = [e.banner('fail', reason, i18n.t('Address: {0}', ip)) for ip, rule, reason in alerts]
+        if banned:
+            blocks.append(e.panel(i18n.t('Banned'), e.table(
+                [i18n.t('Address'), i18n.t('Reason')], [[e.mono(ip), reason] for ip, rule, reason, _ in banned]),
+                count=len(banned)))
+        if failed:
+            blocks.append(e.panel(i18n.t('Could not ban'), e.table(
+                [i18n.t('Address'), i18n.t('Reason')], [[e.mono(ip), reason] for ip, rule, reason, _ in failed]),
+                count=len(failed), note=i18n.t('The next run tries again.')))
+        blocks.append(e.paragraph(review, muted=True))
+        html = e.render(title=subject, topic=i18n.t('Security'), tone='fail' if alerts or failed else 'warn',
+                        intro=intro or None, blocks=blocks,
+                        footer=i18n.t('The protection rules are set on the Security page, Settings tab.'))
     notify(subject, '\n'.join(lines), html_content=html, alert_type='security')
 
 
@@ -1605,18 +1614,18 @@ async def update_geoip_database():
         return JOB_STATUS_SET
 
 
-_BLACKLIST_TODO = ("Find out why the host was listed and fix the cause, then ask each blacklist to remove it. "
-                   "You get another email when fewer hosts are listed.")
-_BLACKLIST_FOOTER = "Blacklist alerts go to the address set in Settings, Notifications."
+_BLACKLIST_TODO = i18n.mark("Find out why the host was listed and fix the cause, then ask each blacklist to remove it. "
+                             "You get another email when fewer hosts are listed.")
+_BLACKLIST_FOOTER = i18n.mark("Blacklist alerts go to the address set in Settings, Notifications.")
 
 
 def _blacklist_alert_host_html(display_name, extra_info, listed_count, listed_bls) -> str:
     from .services import email_layout as e
     return e.panel(
         display_name,
-        e.kv([('Listed on', f"{listed_count} blacklist{'s' if listed_count != 1 else ''}", 'fail')]),
-        e.table(['Blacklist', 'Zone', ''], [
-            [bl.get('name', ''), e.mono(bl.get('zone', '')), e.link('Look up', bl.get('info_url'))]
+        e.kv([(i18n.t('Listed on'), i18n.tn(listed_count, '{0} blacklist', '{0} blacklists', listed_count), 'fail')]),
+        e.table([i18n.t('Blacklist'), i18n.t('Zone'), ''], [
+            [bl.get('name', ''), e.mono(bl.get('zone', '')), e.link(i18n.t('Look up'), bl.get('info_url'))]
             for bl in listed_bls
         ]),
         note=str(extra_info).strip().strip('()') or None,
@@ -1770,54 +1779,59 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
                 logger.info(f"Found listed hosts. Attempting to send alert to: {notification_email} (Source: {blacklist_alert_email})")
 
                 if notification_email or any_channel_configured():
-                    many = actionable_count != 1
-                    title = f"{actionable_count} host{'s are' if many else ' is'} on a blacklist"
-                    subject = f"Blacklist: {title}"
-                    intro = f"Servers that use these blacklists may reject or junk mail from {'these hosts' if many else 'this host'}."
-
-                    text_content = f"{title}. {intro}\n\n"
-                    
-                    html_rows = ""
-                    
-                    for host_data in actionable_listed_hosts:
-                        hostname = host_data['hostname']
-                        ip = host_data['ip']
-                        source = host_data.get('source', '')
-                        results = host_data['results']
-                        listed_count = results.get('listed_count', 0)
-                        total_bl = results.get('total_blacklists', 0)
-                        
-                        display_name = hostname
-                        extra_info = ""
-                        
-                        if hostname == ip:
-                            if ':' in source:
-                                _, fqdn = source.split(':', 1)
-                                if fqdn and fqdn != ip:
-                                    extra_info = f" ({fqdn})"
-                            elif source and source != 'system' and source != ip:
-                                extra_info = f" ({source})"
-                        else:
-                             if hostname != ip:
-                                extra_info = f" ({ip})"
-
-                        listed_bls = [r for r in results.get('results', []) if r.get('listed') and not r.get('ignored')]
-                        bl_text_list = "\n".join([f"  - {bl['name']} ({bl['zone']})" for bl in listed_bls])
-                        
-                        text_content += f"Host: {display_name}{extra_info}\n"
-                        text_content += f"Listed on: {listed_count}/{total_bl} blacklists\n"
-                        text_content += f"Blacklists:\n{bl_text_list}\n\n"
-                        
-                        html_rows += _blacklist_alert_host_html(display_name, extra_info, listed_count, listed_bls)
-
-                    text_content += f"What to do:\n{_BLACKLIST_TODO}\n\n{_BLACKLIST_FOOTER}"
-
                     from .services import email_layout as e
-                    html_content = e.render(
-                        title=title, topic='Blacklist', tone='fail', intro=intro,
-                        blocks=[e.Safe(html_rows), e.banner('warn', 'What to do', _BLACKLIST_TODO)],
-                        footer=_BLACKLIST_FOOTER)
-                    
+                    with i18n.speaking(i18n.system_language()):
+                        title = i18n.tn(actionable_count, "{0} host is on a blacklist", "{0} hosts are on a blacklist",
+                                        actionable_count)
+                        subject = i18n.t("Blacklist: {0}", title)
+                        intro = i18n.tn(actionable_count,
+                                        "Servers that use these blacklists may reject or junk mail from this host.",
+                                        "Servers that use these blacklists may reject or junk mail from these hosts.")
+                        todo = i18n.t(_BLACKLIST_TODO)
+                        footer = i18n.t(_BLACKLIST_FOOTER)
+
+                        text_content = f"{title}. {intro}\n\n"
+
+                        html_rows = ""
+
+                        for host_data in actionable_listed_hosts:
+                            hostname = host_data['hostname']
+                            ip = host_data['ip']
+                            source = host_data.get('source', '')
+                            results = host_data['results']
+                            listed_count = results.get('listed_count', 0)
+                            total_bl = results.get('total_blacklists', 0)
+
+                            display_name = hostname
+                            extra_info = ""
+
+                            if hostname == ip:
+                                if ':' in source:
+                                    _, fqdn = source.split(':', 1)
+                                    if fqdn and fqdn != ip:
+                                        extra_info = f" ({fqdn})"
+                                elif source and source != 'system' and source != ip:
+                                    extra_info = f" ({source})"
+                            else:
+                                if hostname != ip:
+                                    extra_info = f" ({ip})"
+
+                            listed_bls = [r for r in results.get('results', []) if r.get('listed') and not r.get('ignored')]
+                            bl_text_list = "\n".join([f"  - {bl['name']} ({bl['zone']})" for bl in listed_bls])
+
+                            text_content += i18n.t("Host: {0}{1}", display_name, extra_info) + "\n"
+                            text_content += i18n.t("Listed on: {0}/{1} blacklists", listed_count, total_bl) + "\n"
+                            text_content += i18n.t("Blacklists:") + f"\n{bl_text_list}\n\n"
+
+                            html_rows += _blacklist_alert_host_html(display_name, extra_info, listed_count, listed_bls)
+
+                        text_content += i18n.t("What to do:") + f"\n{todo}\n\n{footer}"
+
+                        html_content = e.render(
+                            title=title, topic=i18n.t('Blacklist'), tone='fail', intro=intro,
+                            blocks=[e.Safe(html_rows), e.banner('warn', i18n.t('What to do'), todo)],
+                            footer=footer)
+
                     logger.info("Sending blacklist alert (email + webhook)...")
                     from .services.notification_service import notify
                     results = await asyncio.get_running_loop().run_in_executor(
@@ -1844,32 +1858,40 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
                 from .services.notification_service import any_channel_configured
                 if notification_email or any_channel_configured():
                     from .services import email_layout as e
-                    if actionable_count == 0:
-                        subject = "Blacklist: all hosts are clear"
-                        host_list = ", ".join(h["hostname"] for h in monitored_hosts)
-                        intro = "No monitored host is on a blacklist any more."
-                        text_content = f"{intro}\n\nMonitored hosts: {host_list}\n\n{_BLACKLIST_FOOTER}"
-                        html_content = e.render(
-                            title="All hosts are off the blacklists", topic='Blacklist', tone='ok', intro=intro,
-                            blocks=[e.panel('Monitored hosts', e.table(
-                                ['Host', 'Status'], [[h["hostname"], e.tag('Clean', 'ok')] for h in monitored_hosts]),
-                                count=len(monitored_hosts))],
-                            footer=_BLACKLIST_FOOTER)
-                    else:
-                        many = actionable_count != 1
-                        subject = f"Blacklist: {actionable_count} host{'s' if many else ''} still listed (was {prev_listed})"
-                        still_listed = ", ".join(h["hostname"] for h in actionable_listed_hosts)
-                        intro = f"{actionable_count} host{'s are' if many else ' is'} still listed, down from {prev_listed}."
-                        text_content = f"{intro}\n\nStill listed: {still_listed}\n\n{_BLACKLIST_FOOTER}"
-                        html_content = e.render(
-                            title="Fewer hosts are on a blacklist", topic='Blacklist', tone='info', intro=intro,
-                            blocks=[
-                                e.stats([('Before', prev_listed), ('Now', actionable_count, 'fail')], per_row=2),
-                                e.panel('Still listed', e.table(
-                                    ['Host', 'Status'], [[h["hostname"], e.tag('Listed', 'fail')] for h in actionable_listed_hosts]),
-                                    count=actionable_count),
-                            ],
-                            footer=_BLACKLIST_FOOTER)
+                    with i18n.speaking(i18n.system_language()):
+                        footer = i18n.t(_BLACKLIST_FOOTER)
+                        if actionable_count == 0:
+                            subject = i18n.t("Blacklist: all hosts are clear")
+                            host_list = ", ".join(h["hostname"] for h in monitored_hosts)
+                            intro = i18n.t("No monitored host is on a blacklist any more.")
+                            text_content = f"{intro}\n\n" + i18n.t("Monitored hosts: {0}", host_list) + f"\n\n{footer}"
+                            html_content = e.render(
+                                title=i18n.t("All hosts are off the blacklists"), topic=i18n.t('Blacklist'), tone='ok',
+                                intro=intro,
+                                blocks=[e.panel(i18n.t('Monitored hosts'), e.table(
+                                    [i18n.t('Host'), i18n.t('Status')],
+                                    [[h["hostname"], e.tag(i18n.t('Clean'), 'ok')] for h in monitored_hosts]),
+                                    count=len(monitored_hosts))],
+                                footer=footer)
+                        else:
+                            subject = i18n.tn(actionable_count, "Blacklist: {0} host still listed (was {1})",
+                                              "Blacklist: {0} hosts still listed (was {1})", actionable_count, prev_listed)
+                            still_listed = ", ".join(h["hostname"] for h in actionable_listed_hosts)
+                            intro = i18n.tn(actionable_count, "{0} host is still listed, down from {1}.",
+                                            "{0} hosts are still listed, down from {1}.", actionable_count, prev_listed)
+                            text_content = f"{intro}\n\n" + i18n.t("Still listed: {0}", still_listed) + f"\n\n{footer}"
+                            html_content = e.render(
+                                title=i18n.t("Fewer hosts are on a blacklist"), topic=i18n.t('Blacklist'), tone='info',
+                                intro=intro,
+                                blocks=[
+                                    e.stats([(i18n.t('Before'), prev_listed), (i18n.t('Now'), actionable_count, 'fail')],
+                                            per_row=2),
+                                    e.panel(i18n.t('Still listed'), e.table(
+                                        [i18n.t('Host'), i18n.t('Status')],
+                                        [[h["hostname"], e.tag(i18n.t('Listed'), 'fail')] for h in actionable_listed_hosts]),
+                                        count=actionable_count),
+                                ],
+                                footer=footer)
                     from .services.notification_service import notify
                     results = await asyncio.get_running_loop().run_in_executor(
                         _thread_pool_executor,

@@ -917,6 +917,7 @@ class User(Base):
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     last_login_at = Column(DateTime)
+    language = Column(String(35))
 
     __table_args__ = (
         CheckConstraint("kind IN ('local', 'oauth2')", name="ck_users_kind"),

@@ -1817,6 +1817,19 @@ def _definitely_absent(check: Optional[Dict[str, Any]]) -> bool:
     return isinstance(check, dict) and check.get('absent') is True
 
 
+_REMOVED = i18n.mark('(removed)')
+_NONE = i18n.mark('(none)')
+_VALIDATED = i18n.mark('validated')
+_NOT_VALIDATED = i18n.mark('not validated')
+_DANE_MATCHED = i18n.mark('TLSA record matched the certificate')
+_DANE_MISMATCH = i18n.mark('TLSA record does not match the certificate of {0}')
+_CHANGE_WORDS = frozenset({_REMOVED, _NONE, _VALIDATED, _NOT_VALIDATED, _DANE_MATCHED})
+
+
+def _shown_change_value(value: str) -> str:
+    return i18n.t(value) if value in _CHANGE_WORDS else value
+
+
 def detect_dns_changes(previous: Optional[DomainDNSCheck],
                        dns_data: Dict[str, Any]) -> List[Dict[str, str]]:
     if not previous:
@@ -1839,17 +1852,17 @@ def detect_dns_changes(previous: Optional[DomainDNSCheck],
         if old_value and new_value and old_value != new_value:
             changes.append({'type': label, 'old': old_value, 'new': new_value})
         elif old_value and new_value is None and _definitely_absent(new_check):
-            changes.append({'type': label, 'old': old_value, 'new': '(removed)'})
+            changes.append({'type': label, 'old': old_value, 'new': _REMOVED})
         elif old_value is None and new_value and _definitely_absent(old_check):
-            changes.append({'type': label, 'old': '(none)', 'new': new_value})
+            changes.append({'type': label, 'old': _NONE, 'new': new_value})
 
     old_dnssec = getattr(previous, 'dnssec_check', None)
     new_dnssec = dns_data.get('dnssec')
     if (isinstance(old_dnssec, dict) and isinstance(new_dnssec, dict)
             and old_dnssec.get('status') == 'success'
             and new_dnssec.get('status') in ('warning', 'error')):
-        changes.append({'type': 'DNSSEC', 'old': old_dnssec.get('message') or 'validated',
-                        'new': new_dnssec.get('message') or 'not validated'})
+        changes.append({'type': 'DNSSEC', 'old': old_dnssec.get('message') or _VALIDATED,
+                        'new': new_dnssec.get('message') or _NOT_VALIDATED})
 
     old_tlsa = getattr(previous, 'tlsa_check', None)
     new_tlsa = dns_data.get('tlsa')
@@ -1857,8 +1870,9 @@ def detect_dns_changes(previous: Optional[DomainDNSCheck],
         old_mismatch = set(old_tlsa.get('certificate_mismatch') or []) if isinstance(old_tlsa, dict) else set()
         new_mismatch = [h for h in new_tlsa.get('certificate_mismatch') or [] if h not in old_mismatch]
         if new_mismatch:
-            changes.append({'type': 'DANE', 'old': 'TLSA record matched the certificate',
-                            'new': f'TLSA record does not match the certificate of {", ".join(new_mismatch)}'})
+            hosts = ", ".join(new_mismatch)
+            changes.append({'type': 'DANE', 'old': _DANE_MATCHED,
+                            'new': _DANE_MISMATCH.format(hosts), 'hosts': hosts})
     return changes
 
 
@@ -1872,33 +1886,40 @@ def notify_dns_changes(domain_name: str, changes: List[Dict[str, str]]) -> None:
         from ..services import email_layout as layout
 
         types = ', '.join(c['type'] for c in changes)
-        subject = f"DNS records changed for {domain_name}: {types}"
-        advice = (
-            "If you did not expect this, check the domain at your DNS provider. "
-            "If mailcow generated new values (for example a new DKIM key), update "
-            "the records at your registrar so mail keeps authenticating."
-        )
-        footer = "DNS change alerts are on in Settings, Notifications."
-        lines = [
-            f"The following DNS records changed for {domain_name}:",
-            "",
-        ]
-        for change in changes:
-            lines.append(f"{change['type']}")
-            lines.append(f"  before: {change['old']}")
-            lines.append(f"  now:    {change['new']}")
-            lines.append("")
-        lines.append(advice)
-        lines += ["", footer]
-        html = layout.render(
-            title=f"DNS records changed for {domain_name}", topic='DNS', tone='warn',
-            intro=f"{len(changes)} record{'s' if len(changes) != 1 else ''} changed: {types}.",
-            blocks=[layout.panel(change['type'], layout.table(
-                ['', 'Value'],
-                [['Before', layout.mono(change['old'], wrap=56)],
-                 ['Now', layout.mono(change['new'], wrap=56)]], head=False))
-                for change in changes] + [layout.banner('warn', 'What to do', advice)],
-            footer=footer)
+        with i18n.speaking(i18n.system_language()):
+            subject = i18n.t("DNS records changed for {0}: {1}", domain_name, types)
+            advice = i18n.t(
+                "If you did not expect this, check the domain at your DNS provider. "
+                "If mailcow generated new values (for example a new DKIM key), update "
+                "the records at your registrar so mail keeps authenticating."
+            )
+            footer = i18n.t("DNS change alerts are on in Settings, Notifications.")
+            shown = [(change['type'], _shown_change_value(change['old']),
+                      i18n.t(_DANE_MISMATCH, change['hosts']) if 'hosts' in change
+                      else _shown_change_value(change['new'])) for change in changes]
+            before_label, now_label = i18n.t("before:"), i18n.t("now:")
+            width = max(len(before_label), len(now_label))
+            lines = [
+                i18n.t("The following DNS records changed for {0}:", domain_name),
+                "",
+            ]
+            for kind, old, new in shown:
+                lines.append(f"{kind}")
+                lines.append(f"  {before_label.ljust(width)} {old}")
+                lines.append(f"  {now_label.ljust(width)} {new}")
+                lines.append("")
+            lines.append(advice)
+            lines += ["", footer]
+            html = layout.render(
+                title=i18n.t("DNS records changed for {0}", domain_name), topic='DNS', tone='warn',
+                intro=i18n.tn(len(changes), "{0} record changed: {1}.", "{0} records changed: {1}.",
+                              len(changes), types),
+                blocks=[layout.panel(kind, layout.table(
+                    ['', 'Value'],
+                    [[i18n.t('Before'), layout.mono(old, wrap=56)],
+                     [i18n.t('Now'), layout.mono(new, wrap=56)]], head=False))
+                    for kind, old, new in shown] + [layout.banner('warn', i18n.t('What to do'), advice)],
+                footer=footer)
         notify(subject, "\n".join(lines), html_content=html, alert_type="dns_changes")
         logger.info(f"DNS change alert sent for {domain_name}: {types}")
     except Exception as e:

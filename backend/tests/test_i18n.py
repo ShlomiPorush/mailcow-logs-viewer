@@ -47,26 +47,30 @@ def test_no_catalog_folder_means_english_only(tmp_path):
     assert i18n.load_catalogs(tmp_path / "missing") == {}
 
 
-@pytest.mark.parametrize("cookie,header,expected", [
-    (None, None, "en"),
+@pytest.mark.parametrize("saved,header,expected", [
+    (None, None, "fr"),
     (None, "de-CH,de;q=0.9,en;q=0.8", "de"),
-    (None, "fr-FR, de;q=0.5", "de"),
+    (None, "fr-FR, de;q=0.5", "fr"),
+    (None, "he, de;q=0.5", "fr"),
     (None, "en-US,en;q=0.9,de;q=0.8", "en"),
+    (None, "pt;q=0.5, de;q=1", "fr"),
+    (None, "de;q=0, pt-BR", "fr"),
+    (None, "pt", "fr"),
+    (None, "PT-br", "pt-BR"),
+    (None, "de;q=2", "fr"),
+    (None, "de;q=abc", "fr"),
+    (None, ";;,,de-;q=1,*", "fr"),
+    (None, "*", "fr"),
+    (None, "zh-x-private, de", "fr"),
+    (None, "de-x-private", "de"),
     ("en", "de", "en"),
     ("ru", "de", "de"),
-    ("ru", None, "en"),
-    (None, "de;q=0, pt-BR;q=0.1", "pt-BR"),
-    (None, "pt", "en"),
-    (None, "PT-br", "pt-BR"),
-    (None, "de;q=2, pt-BR;q=0.1", "pt-BR"),
-    (None, "de;q=abc", "en"),
-    (None, ";;,,de-;q=1,*", "en"),
-    (None, "zh-x-private, de", "de"),
     ("<script>", "de", "de"),
+    ("ru", None, "fr"),
 ])
-def test_the_cookie_wins_then_the_browser_languages(cookie, header, expected):
-    available = {"de": {}, "pt-BR": {}}
-    assert i18n.choose_language(cookie, header, available) == expected
+def test_the_saved_choice_wins_then_the_browser_primary_language_then_the_system_language(saved, header, expected):
+    available = {"de": {}, "fr": {}, "pt-BR": {}}
+    assert i18n.choose_language(saved, header, available, "fr") == expected
 
 
 def test_english_pages_list_the_languages_without_a_catalog():
@@ -133,7 +137,7 @@ def test_pages_vary_by_language(pages, monkeypatch, path):
     assert english.status_code == 200
     assert '<html lang="en" data-languages="en de"' in english.text
     assert "i18n-catalog" not in english.text
-    assert english.headers["cache-control"] == "no-cache"
+    assert english.headers["cache-control"] == ("no-cache" if path == "/login" else "private, no-cache")
     assert {"Cookie", "Accept-Language"} <= {v.strip() for v in english.headers["vary"].split(",")}
 
     german = pages.get(path, headers={"Accept-Language": "de-AT,de;q=0.9"})
@@ -143,3 +147,32 @@ def test_pages_vary_by_language(pages, monkeypatch, path):
 
     pages.cookies.set("lang", "en")
     assert '<html lang="en"' in pages.get(path, headers={"Accept-Language": "de"}).text
+
+
+def test_a_text_with_a_line_break_or_an_unsendable_character_shows_in_english(tmp_path, caplog):
+    write(tmp_path, "de.json", r'{"Close": "Schlie\u00dfen", "Save": "Spei\nchern", "Open": "\u00d6ff\u2028nen", '
+                               r'"Sent {0}": "Gesendet {0} \ud800", "{0} day|{0} days": {"one": "{0} Tag", "other": "{0}\rTage"}}')
+    assert i18n.load_catalogs(tmp_path)["de"] == {"Close": "Schließen"}
+    assert "4 texts are shown in English because they contain a line break" in caplog.text
+
+
+def test_speaking_sets_the_language_and_restores_it_after_nesting_and_errors(monkeypatch):
+    monkeypatch.setattr(i18n, "_catalogs", {"de": {"Close": "Schließen"}, "fr": {"Close": "Fermer"}})
+    i18n.use_language("fr")
+    with i18n.speaking("de"):
+        assert i18n.t("Close") == "Schließen"
+        with pytest.raises(RuntimeError):
+            with i18n.speaking("en"):
+                assert i18n.t("Close") == "Close"
+                raise RuntimeError
+        assert i18n.current_language() == "de"
+    assert i18n.current_language() == "fr"
+    i18n.use_language("en")
+
+
+def test_the_system_language_falls_back_to_english_when_it_is_not_offered(monkeypatch):
+    monkeypatch.setattr(i18n, "_catalogs", {"de": {"Close": "Schließen"}})
+    monkeypatch.setattr(settings._inner, "app_language", "de")
+    assert i18n.system_language() == "de"
+    monkeypatch.setattr(settings._inner, "app_language", "ru")
+    assert i18n.system_language() == "en"

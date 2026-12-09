@@ -18,7 +18,7 @@ const CATALOG = {
     'This is taking longer than usual.': 'Das dauert "länger" als üblich.',
 };
 
-function page(body, { lang = 'de', languages = 'en de', catalog = CATALOG, scripts = ['i18n.js'], url = 'http://localhost/' } = {}) {
+function page(body, { lang = 'de', languages = 'en de', catalog = CATALOG, scripts = ['i18n.js'], url = 'http://localhost/', choice = '' } = {}) {
     const block = lang === 'en' ? '' : `<script type="application/json" id="i18n-catalog">${JSON.stringify(catalog).replace(/</g, '\\u003c')}</script>`;
     const reloads = [];
     const virtualConsole = new VirtualConsole();
@@ -26,7 +26,7 @@ function page(body, { lang = 'de', languages = 'en de', catalog = CATALOG, scrip
         if (/navigation|reload/i.test(error.message)) reloads.push(error.message);
         else throw error;
     });
-    const dom = new JSDOM(`<!doctype html><html lang="${lang}" data-languages="${languages}"><head><style>.hidden{display:none}</style></head><body>${body}${block}</body></html>`,
+    const dom = new JSDOM(`<!doctype html><html lang="${lang}" data-languages="${languages}"${choice}><head><style>.hidden{display:none}</style></head><body>${body}${block}</body></html>`,
         { runScripts: 'dangerously', pretendToBeVisual: true, url, virtualConsole });
     const w = dom.window;
     w.Element.prototype.getClientRects = function () { return this.isConnected && !this.closest('.hidden') ? [{}] : []; };
@@ -101,8 +101,14 @@ test('choosing a language on the login page writes the cookie and reloads', asyn
 });
 
 const APP = `${MENU}<main><section id="content-dashboard" class="ui-page"><h1>Dashboard</h1></section></main>`;
-function app() {
-    const w = page(APP, { lang: 'en', url: 'http://localhost/dashboard', scripts: ['i18n.js', 'utils.js', 'router.js'] });
+function app({ answer = { ok: true }, saved = '' } = {}) {
+    const w = page(APP, { lang: 'en', url: 'http://localhost/dashboard', scripts: ['i18n.js', 'utils.js', 'router.js'],
+        choice: ` data-language-saved="${saved}" data-language-automatic="en"` });
+    w.sent = [];
+    w.fetch = (url, options) => {
+        w.sent.push([options.method, url, JSON.parse(options.body)]);
+        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    };
     w.run(`var currentTab = 'dashboard'; function switchTab(tab) { currentTab = tab; } watchOverlays(); initRouter();`);
     return w;
 }
@@ -125,31 +131,58 @@ test('switching with unsaved changes asks once: Stay keeps the page and the menu
     const w = app();
     w.uiUnsavedRegister('form', { count: () => 1 });
     const select = await choose(w, 'de', false);
-    assert.equal(select.value, 'en');
+    assert.equal(select.value, '');
+    assert.deepEqual(w.sent, []);
     assert.equal(w.document.cookie, '');
     assert.equal(w.reloads.length, 0);
 });
 
-test('switching with unsaved changes asks once: Leave drops them, writes the cookie and reloads without a second prompt', async () => {
+test('switching with unsaved changes asks once: Leave saves the choice on the server, then drops them and reloads without a second prompt', async () => {
     const w = app();
     let dropped = 0;
     w.uiUnsavedRegister('form', { count: () => 1, drop: () => { dropped++; } });
     w.uiUnsavedRegister('draft', { count: () => 1 });
     await choose(w, 'de', true);
+    assert.deepEqual(w.sent, [['PUT', '/api/auth/language', { language: 'de' }]]);
     assert.equal(dropped, 1);
-    assert.match(w.document.cookie, /(^|; )lang=de(;|$)/);
+    assert.equal(w.document.cookie, '', 'the server decides where the choice is kept');
     assert.equal(w.reloads.length, 1);
     const unload = new w.Event('beforeunload', { cancelable: true });
     w.dispatchEvent(unload);
     assert.equal(unload.defaultPrevented, false, 'the browser does not ask a second time');
 });
 
-test('switching without unsaved changes reloads at once', async () => {
+test('switching without unsaved changes saves and reloads at once', async () => {
     const w = app();
     await choose(w, 'de');
     assert.equal(w.document.getElementById('app-confirm-modal'), null);
-    assert.match(w.document.cookie, /(^|; )lang=de(;|$)/);
+    assert.deepEqual(w.sent, [['PUT', '/api/auth/language', { language: 'de' }]]);
     assert.equal(w.reloads.length, 1);
+});
+
+for (const [name, answer] of [['refused', { ok: false }], ['lost', new Error('offline')]]) {
+    test(`a ${name} save keeps the unsaved changes, the menu and the page`, async () => {
+        const w = app({ answer });
+        let dropped = 0;
+        w.uiUnsavedRegister('form', { count: () => 1, drop: () => { dropped++; } });
+        const select = await choose(w, 'de', true);
+        await settle(w);
+        assert.equal(dropped, 0);
+        assert.equal(w.reloads.length, 0);
+        assert.equal(select.value, '');
+        assert.equal(select.disabled, false);
+        assert.ok(w.document.body.textContent.includes('The language change was not confirmed. Try again.'));
+    });
+}
+
+test('the menu starts on Automatic, or on the saved language, and Automatic sends null', async () => {
+    const w = app({ saved: 'de' });
+    const select = w.document.querySelector('select');
+    assert.deepEqual([...select.options].map(o => [o.value, o.textContent]), [['', 'Automatic (English)'], ['en', 'English'], ['de', 'Deutsch']]);
+    assert.equal(select.value, 'de');
+    await choose(w, '');
+    assert.deepEqual(w.sent, [['PUT', '/api/auth/language', { language: null }]]);
+    assert.equal(app({ saved: 'xx' }).document.querySelector('select').value, '', 'a saved language no longer offered shows Automatic');
 });
 
 test('Escape closes a dialog by its X marker, whatever its label says', async () => {

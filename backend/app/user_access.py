@@ -101,6 +101,7 @@ class Principal:
     auth_version: Optional[int] = None
     email: Optional[str] = None
     email_unverified: bool = False
+    language: Optional[str] = None
 
     def may(self, area: str, kind: str) -> bool:
         if self.is_admin:
@@ -166,9 +167,9 @@ def _stored_default(value: Optional[str]) -> str:
     return value if value in OAUTH2_DEFAULTS else NONE
 
 
-def oauth2_access(db, email: str, unverified: bool) -> Tuple[str, Optional[str]]:
+def _oauth2_entry(db, email: str, unverified: bool):
     row = db.execute(text(
-        "SELECT s.value AS default_access, u.id, u.access, u.scopes, u.disabled "
+        "SELECT s.value AS default_access, u.id, u.access, u.scopes, u.disabled, u.language "
         "FROM (SELECT 1) AS one "
         "LEFT JOIN system_settings s ON s.key = :key "
         "LEFT JOIN users u ON u.kind = 'oauth2' AND u.email_norm = :email AND :email <> '' AND NOT :unverified"),
@@ -176,11 +177,15 @@ def oauth2_access(db, email: str, unverified: bool) -> Tuple[str, Optional[str]]
     if row.id is not None:
         if row.disabled:
             raise AccessEnded()
-        return row.access, row.scopes
+        return row.access, row.scopes, row.id, row.language
     default = _stored_default(row.default_access)
     if default == NONE:
         raise AccessEnded()
-    return default, None
+    return default, None, None, None
+
+
+def oauth2_access(db, email: str, unverified: bool) -> Tuple[str, Optional[str]]:
+    return _oauth2_entry(db, email, unverified)[:2]
 
 
 def resolve(db, ref: Optional[Dict[str, Any]], name: Optional[str] = None) -> Principal:
@@ -189,18 +194,18 @@ def resolve(db, ref: Optional[Dict[str, Any]], name: Optional[str] = None) -> Pr
         return builtin_admin(name)
     if kind == "local":
         row = db.execute(text(
-            "SELECT id, username, username_norm, access, scopes, disabled, auth_version FROM users "
+            "SELECT id, username, username_norm, access, scopes, disabled, auth_version, language FROM users "
             "WHERE id = :id AND kind = 'local'"), {"id": ref.get("user_id")}).first()
         if (row is None or row.disabled or row.auth_version != ref.get("auth_version")
                 or row.username_norm == normalize_username(settings.auth_username)):
             raise AccessEnded()
         return Principal("local", row.access == ADMIN, scopes_for(row.access, row.scopes), row.username,
-                         row.id, row.auth_version)
+                         row.id, row.auth_version, language=row.language)
     if kind == "oauth2":
         email = ref.get("email") or ""
-        access, stored = oauth2_access(db, email, not entries_match(bool(ref.get("unverified"))))
-        return Principal("oauth2", access == ADMIN, scopes_for(access, stored), name or email or None,
-                         email=email, email_unverified=bool(ref.get("unverified")))
+        access, stored, user_id, language = _oauth2_entry(db, email, not entries_match(bool(ref.get("unverified"))))
+        return Principal("oauth2", access == ADMIN, scopes_for(access, stored), name or email or None, user_id,
+                         email=email, email_unverified=bool(ref.get("unverified")), language=language)
     raise AccessEnded()
 
 
@@ -227,6 +232,25 @@ def still_permits(ref: Optional[Dict[str, Any]], area: str, kind: str) -> bool:
     except Exception as e:
         logger.warning(f"Could not check a person's access: {e}")
         return False
+
+
+def page_account(connection: HTTPConnection) -> Tuple[Optional[str], bool]:
+    principal = getattr(connection.state, "principal", None)
+    admission = getattr(connection.state, "auth_admission", None)
+    if principal is None and isinstance(admission, tuple) and len(admission) == 2 and admission[0] == "session":
+        record = sessions.session_by_key(admission[1]).data
+        ref = session_ref(record) if record else None
+        if ref and ref.get("kind") != "builtin":
+            try:
+                principal = _resolve_now(ref, None)
+            except AccessEnded:
+                principal = None
+            except Exception as e:
+                logger.warning(f"Could not read a person's language: {e}")
+                principal = None
+    if principal is None or principal.user_id is None:
+        return None, False
+    return principal.language, True
 
 
 def _display_name(record: Dict[str, Any]) -> Optional[str]:
@@ -351,7 +375,7 @@ HUMAN_ENTRIES: List[Tuple[str, Need]] = [
     ("GET /api/health", _PUBLIC), ("GET /api/startup", _PUBLIC), ("GET /api/info", _PUBLIC),
     ("GET /api/auth/login", _PUBLIC), ("GET /api/auth/callback", _PUBLIC), ("GET /api/auth/provider-info", _PUBLIC),
     ("POST /api/auth/session", _PUBLIC), ("POST /api/auth/activity", _PUBLIC),
-    ("GET /api/auth/verify", _SIGNED_IN), ("GET /api/auth/status", _SIGNED_IN),
+    ("GET /api/auth/verify", _SIGNED_IN), ("GET /api/auth/status", _SIGNED_IN), ("PUT /api/auth/language", _SIGNED_IN),
     ("POST /api/auth/logout", _PUBLIC), ("GET /api/auth/logout", _PUBLIC),
     ("GET /api/auth/oauth2-test/{test_id}", _ADMIN),
     ("GET /api/rw-status", _SIGNED_IN),

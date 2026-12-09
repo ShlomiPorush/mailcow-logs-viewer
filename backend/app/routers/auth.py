@@ -11,6 +11,8 @@ from fastapi import APIRouter, Request, Response, HTTPException, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from typing import Optional
+from pydantic import BaseModel, Field
+from sqlalchemy import text
 
 from .. import auth as auth_module
 from ..auth import safe_return_path, session_ended_response
@@ -535,6 +537,43 @@ def session_activity(request: Request):
             return session_ended_response(ended)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=i18n.t("No session to keep active"))
     return {"session": limits}
+
+
+class LanguageChoice(BaseModel):
+    language: Optional[str] = Field(..., max_length=35)
+
+
+LANGUAGE_COOKIE_SECONDS = 60 * 60 * 24 * 365
+
+
+@router.put("/auth/language", responses=documented(m.LanguageSaved, errors={400: None, 409: None}))
+def save_language(choice: LanguageChoice, request: Request):
+    """
+    Save the interface language of the person signed in: on their user entry when they have one,
+    otherwise in this browser. null returns to the automatic language.
+    """
+    code = i18n.offered_code(choice.language, i18n.catalogs())
+    if choice.language is not None and code is None:
+        raise HTTPException(status_code=400, detail=i18n.t("This language is not available. Reload the page and choose again."))
+    principal = request.state.principal
+    response = JSONResponse({"language": code})
+    if principal.user_id is None:
+        if code:
+            response.set_cookie("lang", code, max_age=LANGUAGE_COOKIE_SECONDS, path="/", samesite="lax")
+        else:
+            response.delete_cookie("lang", path="/", samesite="lax")
+        return response
+    from ..database import SessionLocal
+    db = SessionLocal()
+    try:
+        saved = db.execute(text("UPDATE users SET language = :language WHERE id = :id"),
+                           {"language": code, "id": principal.user_id}).rowcount
+        db.commit()
+    finally:
+        db.close()
+    if not saved:
+        raise HTTPException(status_code=409, detail=i18n.t("Your user entry no longer exists. Sign in again."))
+    return response
 
 
 @router.get("/auth/status", responses=documented(m.AuthStatus))
