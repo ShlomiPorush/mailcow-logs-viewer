@@ -8,10 +8,16 @@ const GS_CATEGORIES = [
     { id: 'suppressions', label: i18n.t('Suppressions'), feature: 'suppressions', area: 'outbound' },
     { id: 'addresses', label: i18n.t('IP addresses'), feature: 'netfilter', area: 'security' }
 ];
+const GS_LIMITED_CATEGORIES = ['messages', 'mailboxes'];
 const GS_LIMIT = 10;
 const GS_SUMMARY = 3;
 const GS_SERVER_FROM = 2;
 const GS_SHORT = i18n.th('Type one more character to search the messages, domains, mailboxes, suppressions, addresses and background jobs too.');
+const GS_SHORT_LIMITED = i18n.th('Type one more character to search your messages and mailboxes too.');
+
+function gsShortText() {
+    return userIsLimited() ? GS_SHORT_LIMITED : GS_SHORT;
+}
 const GS_JOB_WORDS = /^(run|run now|jobs?|background|background jobs?)$/;
 
 const GS_ICONS = {
@@ -52,6 +58,7 @@ function gsEl(id) { return document.getElementById(id); }
 
 function gsOff(category) {
     if (category.area && !userCan(category.area)) return true;
+    if (userIsLimited() && !GS_LIMITED_CATEGORIES.includes(category.id)) return true;
     if (category.id === 'settings' && window.settingsEditable === false) return true;
     return !!(category.feature && window.disabledFeatures && window.disabledFeatures.includes(category.feature));
 }
@@ -112,6 +119,20 @@ async function gsJson(url, signal) {
 
 async function gsSearchMessages(q, signal) {
     const data = await gsJson(`/api/messages?search=${encodeURIComponent(q)}&page=1&limit=${GS_LIMIT}`, signal);
+    const more = { label: i18n.t('Open in Messages'), open: () => navigateToMessagesWithFilter({ email: q, filterType: 'search' }) };
+    if (userIsLimited()) {
+        return {
+            count: data.total || 0,
+            items: (data.data || []).map(m => ({
+                title: m.subject || i18n.t('(no subject)'),
+                sub: (m.sender || '') + ' → ' + (m.role === 'sender' ? uiCountLabel(m.recipient_count || 0, 'recipient', 'recipients') : (m.address || '')),
+                at: formatAgo(m.time),
+                open: () => viewMessageDetails(m.key),
+                keep: 'message-modal'
+            })),
+            more
+        };
+    }
     return {
         count: data.total || 0,
         items: (data.data || []).map(m => ({
@@ -122,7 +143,7 @@ async function gsSearchMessages(q, signal) {
             open: () => viewMessageDetails(m.correlation_key),
             keep: 'message-modal'
         })),
-        more: { label: i18n.t('Open in Messages'), open: () => navigateToMessagesWithFilter({ email: q, filterType: 'search' }) }
+        more
     };
 }
 
@@ -146,9 +167,9 @@ async function gsSearchMailboxes(q, signal) {
     if (data.error) throw new Error(data.error);
     return {
         count: data.total || 0,
-        items: (data.mailboxes || []).map(m => gsEntityItem('address', m.username, {
-            sub: m.name || i18n.t('Mailbox'),
-            open: () => gsOpenMailbox(m.username)
+        items: (data.mailboxes || []).map(m => gsEntityItem('address', mailboxKey(m), {
+            sub: m.kind === 'alias' ? i18n.t('Alias') : m.name || i18n.t('Mailbox'),
+            open: () => gsOpenMailbox(mailboxKey(m))
         })),
         more: { label: i18n.t('Open in Mailbox Stats'), open: () => gsOpenMailbox(null, q) }
     };
@@ -467,10 +488,10 @@ function gsRender() {
         const failed = categories.filter(c => gsResults[c.id] && gsResults[c.id].failed).map(c => c.label);
         const notSearched = failed.length ? i18n.t('Could not search {0}. Try again in a moment.', failed.join(', ')) : '';
         const asked = i18n.markup(escapeHtml(gsQuery));
-        if (!body) body = note('ui-gs-empty', loading ? i18n.th('Searching…') : short ? GS_SHORT
+        if (!body) body = note('ui-gs-empty', loading ? i18n.th('Searching…') : short ? gsShortText()
             : notSearched ? i18n.th('Nothing found for “{0}”. {1}', asked, i18n.markup(escapeHtml(notSearched))) : i18n.th('Nothing found for “{0}”', asked));
         else if (loading) body += note('ui-gs-wait', i18n.th('Still searching…'));
-        else if (short) body += note('ui-gs-wait', GS_SHORT);
+        else if (short) body += note('ui-gs-wait', gsShortText());
         else if (notSearched) body += note('ui-gs-wait', escapeHtml(notSearched));
     } else {
         const r = gsResults[gsTab] || { count: 0, items: [] };
@@ -480,7 +501,7 @@ function gsRender() {
         }
         body += r.items.map(item => gsItem(gsTab, item, q)).join('');
         if (r.count > r.items.length && !r.more) body += note('ui-gs-wait', i18n.th('The first {0} of {1}', r.items.length, Number(r.count).toLocaleString()));
-        if (r.short) body = note('ui-gs-empty', GS_SHORT);
+        if (r.short) body = note('ui-gs-empty', gsShortText());
         else if (r.loading) body = note('ui-gs-empty', i18n.th('Searching…'));
         else if (r.failed) body = note('ui-gs-empty', i18n.th('This search failed. Try again in a moment.'));
         else if (!r.items.length) body = note('ui-gs-empty', i18n.th('Nothing found for “{0}”', i18n.markup(escapeHtml(gsQuery))));
@@ -734,9 +755,9 @@ async function gsOpenMailbox(username, text) {
     if (!(await navigateTo('mailbox-stats', { sub: 'statistics' }))) return;
     if (already) applyMailboxStatsFilters();
     if (!username) return;
-    const found = await gsWaitFor(() => (mailboxStatsCache.mailboxes || []).some(m => m.username === username));
+    const found = await gsWaitFor(() => (mailboxStatsCache.mailboxes || []).some(m => mailboxKey(m) === username));
     if (!found) return;
-    const index = mailboxStatsCache.mailboxes.findIndex(m => m.username === username);
+    const index = mailboxStatsCache.mailboxes.findIndex(m => mailboxKey(m) === username);
     const content = gsEl('accordion-content-' + index);
     if (content && content.classList.contains('hidden')) toggleMailboxAccordion(username);
     gsReveal(content ? content.parentElement : null, 'start');
