@@ -53,7 +53,7 @@ function load() {
         setTimeout() {}, setInterval: (fn, ms) => timers.push({ fn, ms }), requestAnimationFrame() {},
         MutationObserver: function () { return { observe() {} }; }, appTimezone: 'UTC',
     });
-    for (const file of ['utils.js', 'router.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
+    for (const file of ['i18n.js', 'utils.js', 'router.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     const run = code => vm.runInContext(code, context);
     run(`var refreshRuns = 0, refreshRelease = null;
         registerPageRefresh('testpage', 60000, () => { refreshRuns++; return new Promise(r => { refreshRelease = r; }); });

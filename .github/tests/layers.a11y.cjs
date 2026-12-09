@@ -8,7 +8,7 @@ const { JSDOM } = require(path.join(modules, 'jsdom'));
 
 const frontend = path.join(__dirname, '../../frontend');
 const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
-const utils = read('utils.js');
+const utils = `${read('i18n.js')}\n${read('utils.js')}`;
 const router = read('router.js');
 
 const STYLE = `.hidden { display: none; } .ui-dialog-backdrop { z-index: 50; } .ui-sheet { z-index: 70; } .ui-confirm { z-index: 99999; }`;
@@ -49,7 +49,7 @@ const DIALOG = `
         <button id="opener" type="button">Open</button><button id="other" type="button">Other</button></section></main>
     <div id="dlg" class="hidden ui-dialog-backdrop" role="dialog" aria-label="Details">
         <div class="ui-dialog"><div class="ui-dialog-head"><h3>Details</h3>
-            <button type="button" aria-label="Close" onclick="document.getElementById('dlg').classList.add('hidden')">x</button></div>
+            <button type="button" data-dialog-x aria-label="Close" onclick="document.getElementById('dlg').classList.add('hidden')">x</button></div>
             <div class="ui-dialog-body"><p>Text</p></div></div>
     </div>`;
 

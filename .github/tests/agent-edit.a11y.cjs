@@ -29,7 +29,7 @@ function page() {
         script.textContent = source;
         w.document.head.appendChild(script);
     };
-    [read('utils.js'), read('agents.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('agents.js')].forEach(run);
     const sent = [];
     w.authenticatedFetch = async (url, options) => {
         sent.push({ url, options });

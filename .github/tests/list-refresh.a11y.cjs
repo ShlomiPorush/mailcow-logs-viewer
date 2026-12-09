@@ -29,7 +29,7 @@ function page() {
         script.textContent = source;
         w.document.head.appendChild(script);
     };
-    [read('utils.js'), read('router.js'), read('app.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('router.js'), read('app.js')].forEach(run);
     run(`mailcowRwConfigured = true; rwStatusReady = Promise.resolve();
         var served = {}; authenticatedFetch = async url => {
             const answer = served[url.split('?')[0]];

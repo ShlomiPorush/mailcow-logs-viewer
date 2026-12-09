@@ -1,0 +1,164 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { test } = require('node:test');
+
+const modules = process.env.A11Y_MODULES || '/tmp/a11y/node_modules';
+const { JSDOM, VirtualConsole } = require(path.join(modules, 'jsdom'));
+const frontend = path.join(__dirname, '../../frontend');
+const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
+
+const CATALOG = {
+    'Messages': 'Nachrichten',
+    'Search messages': 'Nachrichten suchen',
+    'Search...': 'Suchen...',
+    'Fish & chips': 'Fisch & Pommes',
+    'Close': 'Schließen',
+    'Leave without saving?': 'Ohne Speichern verlassen?',
+    'This is taking longer than usual.': 'Das dauert "länger" als üblich.',
+};
+
+function page(body, { lang = 'de', languages = 'en de', catalog = CATALOG, scripts = ['i18n.js'], url = 'http://localhost/' } = {}) {
+    const block = lang === 'en' ? '' : `<script type="application/json" id="i18n-catalog">${JSON.stringify(catalog).replace(/</g, '\\u003c')}</script>`;
+    const reloads = [];
+    const virtualConsole = new VirtualConsole();
+    virtualConsole.on('jsdomError', error => {
+        if (/navigation|reload/i.test(error.message)) reloads.push(error.message);
+        else throw error;
+    });
+    const dom = new JSDOM(`<!doctype html><html lang="${lang}" data-languages="${languages}"><head><style>.hidden{display:none}</style></head><body>${body}${block}</body></html>`,
+        { runScripts: 'dangerously', pretendToBeVisual: true, url, virtualConsole });
+    const w = dom.window;
+    w.Element.prototype.getClientRects = function () { return this.isConnected && !this.closest('.hidden') ? [{}] : []; };
+    w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    w.run = source => {
+        const script = w.document.createElement('script');
+        script.textContent = source;
+        w.document.body.appendChild(script);
+    };
+    scripts.forEach(name => w.run(read(name)));
+    w.reloads = reloads;
+    return w;
+}
+
+const MENU = '<div class="ui-side-line ui-lang hidden" data-lang-field><select data-lang-menu aria-label="Language"></select></div>';
+
+test('the page step translates text and labels once, keeping the spaces around them', () => {
+    const w = page(`<nav><span> Messages </span><input placeholder="Search..." aria-label="Search messages" title="Not in the catalog"></nav>
+        <p>Fish &amp; chips</p><p>Messages<b>Messages</b></p>`);
+    const spans = w.document.querySelectorAll('span, b, p');
+    assert.equal(spans[0].textContent, ' Nachrichten ');
+    const input = w.document.querySelector('input');
+    assert.equal(input.placeholder, 'Suchen...');
+    assert.equal(input.getAttribute('aria-label'), 'Nachrichten suchen');
+    assert.equal(input.title, 'Not in the catalog');
+    assert.equal(spans[1].textContent, 'Fisch & Pommes');
+    assert.equal(spans[2].textContent, 'NachrichtenNachrichten');
+    w.run('i18n.page()');
+    assert.equal(spans[0].textContent, ' Nachrichten ', 'a second run finds nothing to change');
+});
+
+test('data, code and typed text stay as they are', () => {
+    const w = page(`<div translate="no"><span>Messages</span><button title="Close">Close</button></div>
+        <code>Messages</code><pre>Messages</pre><textarea>Messages</textarea><script type="text/plain">Messages</script>`);
+    assert.equal(w.document.querySelector('[translate="no"] span').textContent, 'Messages');
+    assert.equal(w.document.querySelector('[translate="no"] button').title, 'Close');
+    for (const tag of ['code', 'pre', 'textarea']) assert.equal(w.document.querySelector(tag).textContent, 'Messages');
+});
+
+test('English pages are left untouched', () => {
+    const w = page('<p>Messages</p><div data-lang-field class="hidden"><select data-lang-menu></select></div>', { lang: 'en', languages: 'en' });
+    assert.equal(w.document.querySelector('p').textContent, 'Messages');
+    assert.equal(w.document.documentElement.style.getPropertyValue('--ui-slow-text'), '');
+    w.run('i18n.menus()');
+    assert.ok(w.document.querySelector('[data-lang-field]').classList.contains('hidden'), 'no menu with English alone');
+});
+
+test('the slow-load message follows the language', () => {
+    const w = page('<p>x</p>', { scripts: ['i18n.js', 'utils.js'] });
+    assert.equal(w.document.documentElement.style.getPropertyValue('--ui-slow-text'), '"Das dauert \\"länger\\" als üblich."');
+});
+
+test('the menu lists each language under its own name, or its code when the browser has no name', () => {
+    const w = page(MENU, { languages: 'en de ru zz-ZZ' });
+    w.run('i18n.menus()');
+    const select = w.document.querySelector('select');
+    assert.ok(!select.closest('[data-lang-field]').classList.contains('hidden'));
+    assert.deepEqual([...select.options].map(o => [o.value, o.textContent, o.lang]),
+        [['en', 'English', 'en'], ['de', 'Deutsch', 'de'], ['ru', 'Русский', 'ru'], ['zz-ZZ', 'zz-ZZ', 'zz-ZZ']]);
+    assert.equal(select.value, 'de');
+});
+
+test('choosing a language on the login page writes the cookie and reloads', async () => {
+    const w = page(MENU);
+    w.run('i18n.menus()');
+    const select = w.document.querySelector('select');
+    select.value = 'en';
+    select.dispatchEvent(new w.Event('change'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.match(w.document.cookie, /(^|; )lang=en(;|$)/);
+    assert.equal(w.reloads.length, 1);
+});
+
+const APP = `${MENU}<main><section id="content-dashboard" class="ui-page"><h1>Dashboard</h1></section></main>`;
+function app() {
+    const w = page(APP, { lang: 'en', url: 'http://localhost/dashboard', scripts: ['i18n.js', 'utils.js', 'router.js'] });
+    w.run(`var currentTab = 'dashboard'; function switchTab(tab) { currentTab = tab; } watchOverlays(); initRouter();`);
+    return w;
+}
+const settle = w => new Promise(resolve => w.requestAnimationFrame(() => setTimeout(resolve, 0)));
+async function choose(w, code, answer) {
+    const select = w.document.querySelector('select');
+    select.value = code;
+    select.dispatchEvent(new w.Event('change'));
+    await settle(w);
+    if (answer === undefined) return select;
+    const modal = w.document.getElementById('app-confirm-modal');
+    assert.ok(modal, 'unsaved changes are asked about');
+    assert.equal(w.document.cookie, '', 'nothing is written before the answer');
+    w.document.getElementById(answer ? 'app-confirm-ok' : 'app-confirm-cancel').click();
+    await settle(w);
+    return select;
+}
+
+test('switching with unsaved changes asks once: Stay keeps the page and the menu', async () => {
+    const w = app();
+    w.uiUnsavedRegister('form', { count: () => 1 });
+    const select = await choose(w, 'de', false);
+    assert.equal(select.value, 'en');
+    assert.equal(w.document.cookie, '');
+    assert.equal(w.reloads.length, 0);
+});
+
+test('switching with unsaved changes asks once: Leave drops them, writes the cookie and reloads without a second prompt', async () => {
+    const w = app();
+    let dropped = 0;
+    w.uiUnsavedRegister('form', { count: () => 1, drop: () => { dropped++; } });
+    w.uiUnsavedRegister('draft', { count: () => 1 });
+    await choose(w, 'de', true);
+    assert.equal(dropped, 1);
+    assert.match(w.document.cookie, /(^|; )lang=de(;|$)/);
+    assert.equal(w.reloads.length, 1);
+    const unload = new w.Event('beforeunload', { cancelable: true });
+    w.dispatchEvent(unload);
+    assert.equal(unload.defaultPrevented, false, 'the browser does not ask a second time');
+});
+
+test('switching without unsaved changes reloads at once', async () => {
+    const w = app();
+    await choose(w, 'de');
+    assert.equal(w.document.getElementById('app-confirm-modal'), null);
+    assert.match(w.document.cookie, /(^|; )lang=de(;|$)/);
+    assert.equal(w.reloads.length, 1);
+});
+
+test('Escape closes a dialog by its X marker, whatever its label says', async () => {
+    const w = page(`<div id="m" class="ui-dialog-backdrop" role="dialog"><div class="ui-dialog-head"><h3>Messages</h3>
+        <button type="button" data-dialog-x aria-label="Close" onclick="document.getElementById('m').classList.add('hidden')">x</button></div></div>`,
+    { url: 'http://localhost/dashboard', scripts: ['i18n.js', 'utils.js', 'router.js'] });
+    assert.equal(w.document.querySelector('[data-dialog-x]').getAttribute('aria-label'), 'Schließen');
+    w.run(`var currentTab = 'dashboard'; function switchTab() {} watchOverlays(); initRouter();`);
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(w);
+    assert.ok(w.document.getElementById('m').classList.contains('hidden'));
+});

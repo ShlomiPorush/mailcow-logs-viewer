@@ -70,6 +70,7 @@ function harness(filters, appTimezone = 'Europe/Berlin') {
         refreshMessagesNoId: () => {},
         leaveMessagesWithoutId: () => {},
     });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(zoneHelpers, context);
     vm.runInContext([
         source.match(/^const MESSAGES_FILTER_KEYS = .*$/m)[0],

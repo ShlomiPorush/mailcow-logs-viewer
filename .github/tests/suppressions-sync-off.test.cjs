@@ -37,7 +37,7 @@ function loadPage() {
         document, window, localStorage: stub(), navigator: stub(), location: stub(), IntersectionObserver: function () { return stub(); },
         console: { log() {}, error() {}, warn() {} }, setTimeout() {}, setInterval() {}, appTimezone: 'UTC', URLSearchParams,
     });
-    for (const file of ['utils.js', 'spam_filter.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
+    for (const file of ['i18n.js', 'utils.js', 'spam_filter.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     context.uiFilterBarSync = () => {};
     return { context, elements, hidden: id => elements[id] && elements[id].classList.contains('hidden') };
 }
@@ -130,7 +130,7 @@ function loadSettings() {
         document, window, localStorage: stub(), sessionStorage: stub(), navigator: stub(), location: stub(),
         console: { log() {}, error() {}, warn() {} }, setTimeout() {}, setInterval() {}, appTimezone: 'UTC',
     });
-    for (const file of ['utils.js', 'settings.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
+    for (const file of ['i18n.js', 'utils.js', 'settings.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     return context;
 }
 

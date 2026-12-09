@@ -8,6 +8,7 @@ const frontend = path.join(__dirname, '../../frontend');
 
 function helper() {
     const context = vm.createContext({ window: {}, document: { addEventListener() {} }, console });
+    vm.runInContext(fs.readFileSync(path.join(frontend, 'i18n.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.join(frontend, 'utils.js'), 'utf8'), context);
     return context.renderRecipientMore;
 }

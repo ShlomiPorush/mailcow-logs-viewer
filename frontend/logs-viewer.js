@@ -51,8 +51,8 @@ async function loadLogViewer() {
         if (data.raw_logs_enabled === false) {
             const output = document.getElementById('logs-output');
             if (output) {
-                output.innerHTML = `<div class="ui-logs-locked">${uiLocked('Live Log Viewer is Disabled',
-                    'Raw log collection is currently turned off. Enable it in Settings → Logs to start viewing live logs.')}</div>`;
+                output.innerHTML = `<div class="ui-logs-locked">${uiLocked(i18n.t('Live Log Viewer is Disabled'),
+                    i18n.th('Raw log collection is currently turned off. Enable it in Settings → Logs to start viewing live logs.'))}</div>`;
             }
             const sidebar = document.getElementById('logs-service-list');
             if (sidebar) sidebar.innerHTML = '';
@@ -69,14 +69,14 @@ async function loadLogViewer() {
         } else {
             const output = document.getElementById('logs-output');
             if (output) {
-                output.innerHTML = `<div class="ui-logs-locked">${uiLocked('No log services available', 'Enable services in Settings → Logs.')}</div>`;
+                output.innerHTML = `<div class="ui-logs-locked">${uiLocked(i18n.t('No log services available'), i18n.th('Enable services in Settings → Logs.'))}</div>`;
             }
         }
     } catch (error) {
         console.error('[LOGS] Failed to load log viewer:', error);
         const output = document.getElementById('logs-output');
         if (output) {
-            output.innerHTML = `<span class="text-red-400">Failed to load log services: ${escapeHtml(uiErrorText(error))}</span>`;
+            output.innerHTML = `<span class="text-red-400">${i18n.th('Failed to load log services: {0}', i18n.markup(escapeHtml(uiErrorText(error))))}</span>`;
         }
     }
 }
@@ -86,7 +86,7 @@ function renderLogServiceList(services) {
     if (!container) return;
     
     if (services.length === 0) {
-        container.innerHTML = '<p class="ui-empty">No services enabled</p>';
+        container.innerHTML = `<p class="ui-empty">${i18n.th('No services enabled')}</p>`;
         return;
     }
     
@@ -143,7 +143,7 @@ async function selectLogService(serviceId) {
     
     const output = document.getElementById('logs-output');
     if (output) {
-        output.innerHTML = '<span class="text-gray-500">Loading logs...</span>';
+        output.innerHTML = `<span class="text-gray-500">${i18n.th('Loading logs...')}</span>`;
     }
     
     logsState.dateRange = null;
@@ -213,7 +213,7 @@ function fitQuickFilters() {
     more.classList.toggle('hidden', !overflows);
     chips.classList.toggle('is-folded', overflows && !quickFiltersOpen);
     chips.style.setProperty('--ui-fold-h', `${foldH}px`);
-    more.textContent = quickFiltersOpen ? 'Show less' : `Show all ${chips.children.length}`;
+    more.textContent = quickFiltersOpen ? i18n.t('Show less') : i18n.t('Show all {0}', chips.children.length);
     more.setAttribute('aria-expanded', quickFiltersOpen);
 }
 
@@ -283,7 +283,7 @@ async function fetchInitialLogs(serviceId) {
         console.error('[LOGS] Failed to fetch logs:', error);
         const output = document.getElementById('logs-output');
         if (output) {
-            output.innerHTML = `<span class="text-red-400">Failed to load logs: ${escapeHtml(uiErrorText(error))}</span>`;
+            output.innerHTML = `<span class="text-red-400">${i18n.th('Failed to load logs: {0}', i18n.markup(escapeHtml(uiErrorText(error))))}</span>`;
         }
     }
 }
@@ -301,7 +301,7 @@ async function fetchOlderLogs() {
         loader = document.createElement('div');
         loader.id = 'logs-load-more-indicator';
         loader.className = 'text-center text-blue-400 py-2 text-xs';
-        loader.innerHTML = '⟳ Loading older logs...';
+        loader.innerHTML = `⟳ ${i18n.th('Loading older logs...')}`;
         if (logsState.newestFirst) {
             output.appendChild(loader);
         } else {
@@ -343,7 +343,7 @@ async function fetchOlderLogs() {
         
     } catch (error) {
         console.error('[LOGS] Failed to load older logs:', error);
-        if (loader) loader.textContent = 'Failed to load older logs';
+        if (loader) loader.textContent = i18n.t('Failed to load older logs');
         setTimeout(() => { if (loader) loader.remove(); }, 3000);
     } finally {
         logsState.isLoadingMore = false;
@@ -425,7 +425,7 @@ function renderLogEntries(entries, serviceId, replace = false, prepend = false) 
     }
     
     if (logsState.allEntries.length === 0 && replace) {
-        output.innerHTML = '<span class="text-gray-500">No log entries found.</span>';
+        output.innerHTML = `<span class="text-gray-500">${i18n.th('No log entries found.')}</span>`;
         return;
     }
     
@@ -495,7 +495,7 @@ function toggleLogSortOrder() {
 function updateLogSortButton() {
     const label = document.getElementById('logs-sort-text');
     if (label) {
-        label.textContent = logsState.newestFirst ? 'Newest first' : 'Newest last';
+        label.textContent = logsState.newestFirst ? i18n.t('Newest first') : i18n.t('Newest last');
     }
     const icon = document.getElementById('logs-sort-icon');
     if (icon) {
@@ -777,13 +777,13 @@ async function connectLogWebSocket(serviceId) {
     }
 }
 
-const LOGS_NOT_PERMITTED = 'You do not have permission to view live logs.';
+const LOGS_NOT_PERMITTED = i18n.t('You do not have permission to view live logs.');
 
 function logsNotPermitted() {
     updateWsIndicator(false);
     const status = document.getElementById('logs-ws-status');
     if (status) {
-        status.textContent = 'No permission';
+        status.textContent = i18n.t('No permission');
         status.title = LOGS_NOT_PERMITTED;
     }
     showToast(LOGS_NOT_PERMITTED, 'error');
@@ -808,7 +808,7 @@ function updateWsIndicator(connected) {
         indicator.className = `ui-mdot ${connected ? 'ui-mdot-ok' : logsState.isPaused ? 'ui-mdot-warn' : 'ui-mdot-fail'}`;
     }
     if (status) {
-        status.textContent = connected ? 'Connected' : logsState.isPaused ? 'Paused' : 'Disconnected';
+        status.textContent = connected ? i18n.t('Connected') : logsState.isPaused ? i18n.t('Paused') : i18n.t('Disconnected');
     }
 }
 
@@ -823,14 +823,14 @@ function updateLogStatusBar() {
         const total = logsState.totalEntries || logsState.entryCount;
         
         if (total > loaded) {
-            countEl.textContent = `${fmtNum(loaded)} of ${fmtNum(total)} entries`;
+            countEl.textContent = i18n.t('{0} of {1} entries', fmtNum(loaded), fmtNum(total));
         } else {
-            countEl.textContent = `${fmtNum(total)} entries`;
+            countEl.textContent = i18n.t('{0} entries', fmtNum(total));
         }
     }
     
     if (updateEl) {
-        uiAgo(updateEl, (logsState.lastUpdateTime || new Date()).toISOString(), 'Updated ');
+        uiAgo(updateEl, (logsState.lastUpdateTime || new Date()).toISOString(), i18n.mark('Updated {0}'));
     }
 }
 
@@ -842,12 +842,12 @@ function toggleLogPause() {
     const icon = document.getElementById('logs-pause-icon');
     
     if (logsState.isPaused) {
-        if (text) text.textContent = 'Resume';
+        if (text) text.textContent = i18n.t('Resume');
         if (icon) icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>';
         if (btn) btn.setAttribute('aria-pressed', 'true');
         disconnectLogWebSocket();
     } else {
-        if (text) text.textContent = 'Pause';
+        if (text) text.textContent = i18n.t('Pause');
         if (icon) icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>';
         if (btn) btn.setAttribute('aria-pressed', 'false');
         connectLogWebSocket(logsState.activeService);
@@ -894,7 +894,7 @@ function updateLogNewLines() {
         if (top) terminal.prepend(wrap); else terminal.append(wrap);
     }
     const label = document.getElementById('logs-new-text');
-    if (label) label.textContent = `${count.toLocaleString()} new ${count === 1 ? 'line' : 'lines'}`;
+    if (label) label.textContent = i18n.tn(count, '{0} new line', '{0} new lines', count.toLocaleString());
     const arrow = document.getElementById('logs-new-arrow');
     if (arrow) arrow.setAttribute('d', top ? 'M5 15l7-7 7 7' : 'M19 9l-7 7-7-7');
 }
@@ -994,7 +994,7 @@ async function loadDateRangeLogs() {
         if (firstShown === 1) renderLogEntries(data.data || [], logsState.activeService, true);
 
         for (let page = Math.max(2, firstShown); page <= totalPages; page++) {
-            if (loadingEl) loadingEl.textContent = `Loading page ${page}/${totalPages}...`;
+            if (loadingEl) loadingEl.textContent = i18n.t('Loading page {0}/{1}...', page, totalPages);
             
             const nextParams = new URLSearchParams({ page, limit, order: 'asc' });
             nextParams.set('start_date', startDate);
@@ -1024,11 +1024,11 @@ async function loadDateRangeLogs() {
         console.error('[LOGS] Date range load failed:', error);
         const output = document.getElementById('logs-output');
         if (output) {
-            output.innerHTML = `<span class="text-red-400">Failed to load date range: ${escapeHtml(uiErrorText(error))}</span>`;
+            output.innerHTML = `<span class="text-red-400">${i18n.th('Failed to load date range: {0}', i18n.markup(escapeHtml(uiErrorText(error))))}</span>`;
         }
     } finally {
         if (loadingEl) {
-            loadingEl.textContent = 'Loading...';
+            loadingEl.textContent = i18n.t('Loading...');
             loadingEl.classList.add('hidden');
         }
         if (loadBtn) loadBtn.disabled = false;
@@ -1130,14 +1130,14 @@ function updateFilterBadge(hasFilters, visible, total) {
         });
         parts.push(filterNames.join(', '));
     }
-    badge.innerHTML = `<span>Showing ${visible} of ${total} - filter: <strong>${parts.join(' + ')}</strong></span>` +
-        `<button type="button" onclick="clearLogSearch()" aria-label="Clear all filters" title="Clear all filters">&times;</button>`;
+    badge.innerHTML = `<span>${i18n.th('Showing {0} of {1} - filter: {2}', visible, total, i18n.markup(`<strong>${parts.join(' + ')}</strong>`))}</span>` +
+        `<button type="button" onclick="clearLogSearch()" aria-label="${i18n.th('Clear all filters')}" title="${i18n.th('Clear all filters')}">&times;</button>`;
 }
 
 function clearLogDisplay() {
     const output = document.getElementById('logs-output');
     if (output) {
-        output.innerHTML = '<span class="text-gray-500 logs-placeholder">Display cleared. New logs will appear here.</span>';
+        output.innerHTML = `<span class="text-gray-500 logs-placeholder">${i18n.th('Display cleared. New logs will appear here.')}</span>`;
     }
     logsState.entryCount = 0;
     logsState.allEntries = [];

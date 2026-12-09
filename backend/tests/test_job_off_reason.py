@@ -41,7 +41,7 @@ def test_an_outbound_job_names_the_switch_as_settings_shows_it(monkeypatch):
     import re
     from pathlib import Path
     source = (Path(__file__).resolve().parents[2] / 'frontend' / 'settings.js').read_text(encoding='utf-8')
-    label = re.search(r"\n    suppression_enabled: '([^']+)'", source).group(1)
+    label = re.search(r"\n    suppression_enabled: i18n\.t\('([^']+)'\)", source).group(1)
     monkeypatch.setattr(settings_router.settings._inner, 'suppression_enabled', False)
     for job in ('detect_suppressions', 'expire_suppressions', 'cleanup_deferred_queue'):
         assert settings_router._job_off_reason(job) == (f'"{label}" is off', 'outbound')

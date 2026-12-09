@@ -11,6 +11,7 @@ function load(navigator) {
         document: { getElementById: () => null, addEventListener() {}, querySelectorAll: () => [] },
         window: {}, navigator, console: { log() {}, error() {}, warn() {} }, setTimeout() {}, setInterval() {},
     });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/utils.js'), 'utf8'), context);
     context.showToast = (message, type) => toasts.push({ message, type });
     return { context, toasts };

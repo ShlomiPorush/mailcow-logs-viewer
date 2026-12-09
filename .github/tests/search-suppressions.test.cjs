@@ -23,6 +23,7 @@ function loadSearch(answers) {
         document, window: { disabledFeatures: [] }, localStorage: stub(), navigator: stub(), location: stub(),
         console: { log() {}, error() {}, warn() {} }, setTimeout() {}, setInterval() {}, appTimezone: 'UTC', URLSearchParams,
     });
+    vm.runInContext(fs.readFileSync(path.join(frontend, 'i18n.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.join(frontend, 'utils.js'), 'utf8'), context);
     vm.runInContext(fs.readFileSync(path.join(frontend, 'search.js'), 'utf8'), context);
     context.authenticatedFetch = async url => {
