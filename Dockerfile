@@ -1,4 +1,4 @@
-FROM python:3.11-slim AS base
+FROM python:3.11-slim@sha256:61e01f72680f86a5279ad510818ab7b2ee9f049822589d4e34e33e044360356c AS base
 
 WORKDIR /app
 
@@ -10,10 +10,12 @@ RUN apt-get update && \
     gosu \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy and install Python dependencies
+# Python dependencies, pip and setuptools included, exactly as the lock file
+# pins them: every download must match a recorded hash and be a wheel.
 COPY backend/requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir --upgrade pip setuptools==83.0.0 && \
-    pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --disable-pip-version-check \
+        --require-hashes --no-deps --only-binary=:all: -r requirements.txt && \
+    pip check
 
 # Copy backend application code
 COPY backend/app/ /app/app/
