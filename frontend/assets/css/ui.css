@@ -1146,9 +1146,8 @@ body { font-family: var(--ui-font); background: var(--ui-bg); color: var(--ui-in
 
 .ui-side-foot { margin-top: auto; padding: 14px 6px 0; color: var(--ui-side-muted); font-size: 12px; line-height: 1.6; }
 .ui-side-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding-inline: 4px; }
-.ui-account-row + .ui-side-line { margin-top: 6px; }
 #mailcow-version-footer:not(:empty)::before { content: "\00B7"; margin-inline-end: 6px; }
-.ui-account-row { display: flex; align-items: center; gap: 6px; }
+.ui-account-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 .ui-account { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; padding: 4px; border: 0; border-radius: var(--ui-radius-sm);
     background: none; color: var(--ui-side-ink); font: inherit; text-align: start; cursor: pointer; }
 .ui-side-foot:has(.ui-account-menu:popover-open) .ui-account { background: color-mix(in srgb, var(--ui-side-ink) 8%, transparent); }
