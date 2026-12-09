@@ -237,9 +237,13 @@ def _counts(db, principal, start: datetime, end: datetime, unit: Optional[str]) 
     return counts
 
 
+def _counts_of(counts: dict, address: str) -> dict:
+    return counts.get(_address_forms(address)[0], {})
+
+
 def _with_counts(entries: List[dict], counts: dict) -> None:
     for entry in entries:
-        sides = counts.get(_address_forms(entry["address"])[0], {})
+        sides = _counts_of(counts, entry["address"])
         entry["sent"] = sum(sides.get("sent", {}).values())
         entry["received"] = sum(sides.get("received", {}).values())
         entry["total"] = entry["sent"] + entry["received"]
@@ -265,7 +269,7 @@ def mailbox_stats(db, principal, domain, active_only, hide_zero, search, usernam
     index = {bucket: i for i, bucket in enumerate(buckets)}
     for entry in shown:
         series = {"sent": [0] * len(buckets), "received": [0] * len(buckets)}
-        for side, by_bucket in counts.get(entry["address"].lower(), {}).items():
+        for side, by_bucket in _counts_of(counts, entry["address"]).items():
             for bucket, count in by_bucket.items():
                 if bucket in index:
                     series[side][index[bucket]] += count

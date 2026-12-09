@@ -660,15 +660,18 @@ def test_mailbox_stats_show_only_the_users_mailboxes_and_aliases(mail):
                                                                             "mailbox_count": 1}]}
 
 
-def test_a_unicode_scan_counts_for_a_punycode_mailbox_and_its_filter(mail):
+@pytest.mark.parametrize("stored, scanned", [
+    ("dana@xn--bcher-kva.example", "dana@bücher.example"),
+    ("dana@bücher.example", "dana@xn--bcher-kva.example"),
+])
+def test_one_address_in_two_spellings_counts_once_for_its_mailbox(mail, stored, scanned):
     from app.models import MailboxStatistics
-    stored = "dana@xn--bcher-kva.example"
-    mail.add(MailboxStatistics(username=stored, domain="xn--bcher-kva.example", name="dana", quota=1000,
+    mail.add(MailboxStatistics(username=stored, domain=stored.split("@")[1], name="dana", quota=1000,
                                quota_used=10, messages=3, active=True))
-    mail.message(["dana@bücher.example"], "idn")
+    mail.message([scanned], "idn")
     client = _viewer(("bücher.example",))
     shown = client.get("/api/mailbox-stats/all", params={"date_range": "7days"}).json()["mailboxes"]
-    assert [(m["address"], m["received"]) for m in shown] == [(stored, 1)]
+    assert [(m["address"], m["received"], sum(m["activity"]["received"])) for m in shown] == [(stored, 1, 1)]
     assert [r["subject"] for r in _rows(client, address=stored)] == ["idn"]
 
 
