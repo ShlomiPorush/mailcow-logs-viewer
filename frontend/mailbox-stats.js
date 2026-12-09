@@ -33,11 +33,10 @@ function mailboxStatsSwitchView(view) {
         return;
     }
     const requested = view;
-    const disabled = window.disabledFeatures || [];
-    if (view === 'rate-limits' && (disabled.includes('rate-limits') || subpageClosed('mailbox-stats', view))) {
+    if (view === 'rate-limits' && rateLimitsUnavailable()) {
         view = 'statistics';
     }
-    if (view === 'statistics' && disabled.includes('mailbox-stats') && !disabled.includes('rate-limits')) {
+    if (view === 'statistics' && isFeatureDisabled('mailbox-stats') && !rateLimitsUnavailable()) {
         view = 'rate-limits';
     }
     mailboxStatsView = view;

@@ -238,7 +238,7 @@ function pageAllOff(page) {
 
 function pageIsOff(page) {
     if (TAB_FEATURES[page]) return pageAllOff(page);
-    if (page === 'mailbox-stats' && !isFeatureDisabled('rate-limits')) return false;
+    if (page === 'mailbox-stats' && !rateLimitsUnavailable()) return false;
     return isFeatureDisabled(page);
 }
 
@@ -260,6 +260,10 @@ const LIMITED_CLOSED_SUBPAGES = { quarantine: { sub: 'rules', bar: 'quarantine-t
 
 function subpageClosed(page, sub) {
     return userIsLimited() && LIMITED_CLOSED_SUBPAGES[page]?.sub === sub;
+}
+
+function rateLimitsUnavailable() {
+    return isFeatureDisabled('rate-limits') || subpageClosed('mailbox-stats', 'rate-limits');
 }
 
 function applyClosedSubpages() {
@@ -380,7 +384,7 @@ function applyFeatureToggles() {
     });
 
     const mailboxStatsOff = window.disabledFeatures.includes('mailbox-stats');
-    const rateLimitsOff = window.disabledFeatures.includes('rate-limits');
+    const rateLimitsOff = rateLimitsUnavailable();
 
     const rateLimitsViewBtn = document.getElementById('mailbox-stats-view-rate-limits');
     if (rateLimitsOff) {
