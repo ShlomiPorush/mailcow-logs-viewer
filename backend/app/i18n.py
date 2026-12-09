@@ -219,12 +219,21 @@ def mark(key: str) -> str:
     return key
 
 
+def mark_n(one: str, many: str) -> tuple[str, str]:
+    return one, many
+
+
 def t(key: str, *values) -> str:
     entry = _entry(key)
     return _fill(entry if isinstance(entry, str) else key, values)
 
 
 def tn(count, one: str, many: str, *values) -> str:
+    return tn_marked(count, (one, many), *values)
+
+
+def tn_marked(count, forms: tuple[str, str], *values) -> str:
+    one, many = forms
     entry = _entry(f"{one}|{many}")
     message = one if count == 1 else many
     if isinstance(entry, str):

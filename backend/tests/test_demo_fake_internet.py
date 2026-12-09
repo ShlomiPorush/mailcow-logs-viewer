@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from app.mailcow_api import MailcowAPI
+from app import stored_texts
 from app.routers import domains
 from app.routers import settings as settings_router
 from app.services import (blacklist_service, connection_test, dane, dmarc_imap_service, dns_resolver,
@@ -43,7 +44,7 @@ def statuses(result):
 
 def test_domains_show_good_warning_and_error_states(internet):
     async def checks():
-        return [await domains.check_domain_dns(d) for d in ("example.com", "example.org", "shop.test", "example.net")]
+        return [stored_texts.render_checks(await domains.check_domain_dns(d)) for d in ("example.com", "example.org", "shop.test", "example.net")]
 
     com, org, shop, net = asyncio.run(checks())
     assert statuses(com) == {"spf": "success", "dkim": "success", "dmarc": "success",

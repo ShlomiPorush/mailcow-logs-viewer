@@ -1,5 +1,6 @@
 import datetime
 import hashlib
+import json
 import time
 import uuid
 from contextlib import contextmanager
@@ -21,7 +22,7 @@ from cryptography.hazmat.primitives.asymmetric import ec  # noqa: E402
 from cryptography.x509.oid import NameOID  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import database  # noqa: E402
+from app import database, i18n, stored_texts  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.mailcow_api import MailcowAPIError, mailcow_api  # noqa: E402
 from app.main import app  # noqa: E402
@@ -380,6 +381,50 @@ def test_check_one_domain_in_every_branch(client, world, stored, n):
     assert data['domain'] == domain
     for check, message in expected.items():
         assert data[check]['message'].startswith(message), (check, data[check]['message'])
+
+
+def _stored_texts(check):
+    return [check['message'], *check.get('warnings', []), *check.get('info', [])]
+
+
+def test_a_checked_domain_is_stored_as_codes_and_shown_in_the_reader_language(
+        client, world, stored, monkeypatch, tmp_path):
+    german = {stored_texts.TEXTS[code]: 'DE:' + stored_texts.TEXTS[code]
+              for code in ('dkim.ok', 'tls_rpt.configured', 'tls_rpt.unsupported_uri')}
+    (tmp_path / 'de.json').write_text(json.dumps(german), encoding='utf-8')
+    monkeypatch.setattr(i18n, '_catalogs', i18n.load_catalogs(tmp_path))
+    build_world(world, 0)
+    domain = scenario_domain(0)
+    world['domains'] = [mailcow_domain(domain)]
+    assert client.post(f'/api/domains/{domain}/check-dns').status_code == 200
+
+    from app.models import DomainDNSCheck
+    with database.get_db_context() as db:
+        row = db.query(DomainDNSCheck).filter(DomainDNSCheck.domain_name == domain).one()
+        saved = {key: getattr(row, f'{key}_check') for key in
+                 ('spf', 'dkim', 'dmarc', 'dnssec', 'tlsa', 'mta_sts', 'tls_rpt')}
+    for key, check in saved.items():
+        for value in _stored_texts(check):
+            assert isinstance(value, dict) and value['code'] in stored_texts.TEXTS, (key, value)
+    assert saved['tls_rpt']['warnings'] and saved['dkim']['info']
+
+    english = client.get('/api/domains/all').json()['domains'][0]['dns_checks']
+    shown_german = client.get('/api/domains/all', headers={i18n.UI_LANGUAGE_HEADER: 'de'}).json()
+    german_checks = shown_german['domains'][0]['dns_checks']
+    for key in saved:
+        for shown in (english[key], german_checks[key]):
+            assert all(isinstance(value, str) for value in _stored_texts(shown)), key
+    assert english['dkim']['message'] == 'DKIM configured correctly'
+    assert english['dkim']['info'] == ['DKIM uses strict subdomain mode (t=s)']
+    assert english['tls_rpt']['message'] == 'TLS-RPT configured'
+    assert english['tls_rpt']['warnings'] == [
+        f'Senders only deliver to mailto: and https: addresses, not ftp://reports.{domain}']
+    assert german_checks['dkim']['message'] == 'DE:DKIM configured correctly'
+    assert german_checks['dkim']['info'] == ['DKIM uses strict subdomain mode (t=s)']
+    assert german_checks['tls_rpt']['message'] == 'DE:TLS-RPT configured'
+    assert german_checks['tls_rpt']['warnings'] == [
+        f'DE:Senders only deliver to mailto: and https: addresses, not ftp://reports.{domain}']
+    assert german_checks['spf'] == english['spf']
 
 
 def test_check_one_domain_when_a_check_breaks(client, world, stored, monkeypatch):

@@ -5,7 +5,7 @@ import json
 from typing import Annotated, List, Optional, Union
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, BackgroundTasks, Query
-from .. import i18n, leader
+from .. import i18n, leader, stored_texts
 from sqlalchemy.orm import Session, load_only
 from sqlalchemy import func, and_, or_, case, literal, cast, Float
 
@@ -696,7 +696,8 @@ async def get_domain_overview(domain: str, days: int = 30):
             dmarc_record = await check_dmarc_record(domain)
         if tls_rpt_record is None:
             tls_rpt_record = await check_tls_rpt_record(domain)
-        overview = await asyncio.to_thread(_load_domain_overview, domain, days, dmarc_record, tls_rpt_record)
+        overview = await asyncio.to_thread(_load_domain_overview, domain, days,
+                                           stored_texts.render_check(dmarc_record), stored_texts.render_check(tls_rpt_record))
         overview['on_mailcow'] = _on_mailcow_check()(domain)
         return overview
     except Exception as e:
@@ -711,7 +712,7 @@ async def get_domain_tls_rpt_record(domain: str):
         _, record = await asyncio.to_thread(_load_overview_dns, domain)
         if record is None:
             record = await check_tls_rpt_record(domain)
-        return {'domain': domain, 'tls_rpt_record': record}
+        return {'domain': domain, 'tls_rpt_record': stored_texts.render_check(record)}
     except Exception as e:
         logger.error(f"Error fetching the TLS-RPT record: {e}")
         raise internal_error(e)

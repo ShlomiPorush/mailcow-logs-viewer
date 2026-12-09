@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
-from .. import i18n, leader
+from .. import i18n, leader, stored_texts
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, List, Optional, Tuple
 
@@ -16,7 +16,7 @@ from ..api_models import mailboxes as m
 from .mailbox_stats import get_mailbox_stats_summary, get_all_mailbox_stats
 from .blacklist import get_monitored_hosts
 from .status import get_mailcow_info, get_storage_status
-from .domains import get_all_domains_with_dns
+from .domains import load_domains_with_dns
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ async def get_system_summary_data() -> Dict[str, Any]:
     raw_top_failures = top_failures_response.get('mailboxes', [])
     top_failures = [m for m in raw_top_failures if m.get('combined_failed', 0) > 0][:5]
     
-    domains_response = await get_all_domains_with_dns()
+    domains_response = await load_domains_with_dns()
     all_domains = domains_response.get('domains', [])
     
     issues_list = []
@@ -126,7 +126,7 @@ async def get_summary_report():
 
 
 def _api_dns_issues(issues: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return [{**issue, "issues": [f"{label}: {message or 'Invalid'}" for label, message in issue["issues"]]}
+    return [{**issue, "issues": [f"{label}: {stored_texts.render(message) or 'Invalid'}" for label, message in issue["issues"]]}
             for issue in issues]
 
 @router.post("/system/summary/email", dependencies=[Depends(leader.require_leader)], responses=documented(m.SummaryEmailResponse, errors={422: Invalid, 503: None}))
@@ -170,6 +170,7 @@ def _status_word(status) -> str:
 
 def _issue_line(issue) -> str:
     label, message = issue
+    message = stored_texts.render(message)
     return f"{label}: {message}" if message else i18n.t('{0}: Invalid', label)
 
 

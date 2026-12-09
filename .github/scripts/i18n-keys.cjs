@@ -183,23 +183,24 @@ function pyLiteral(source) {
 
 function scanPython(file, text, keys, plurals, errors) {
     const add = keyChecker(file, text, errors);
-    for (const match of text.matchAll(/\bi18n\.(t|tn|mark)\s*\(/g)) {
+    for (const match of text.matchAll(/\bi18n\.(t|tn|mark_n|mark)\s*\(/g)) {
         const name = `i18n.${match[1]}`;
+        const plural = { tn: 1, mark_n: 0 }[match[1]];
         const args = pyCallArguments(text, match.index + match[0].length - 1);
-        const hidden = (match[1] === 'tn' ? args.slice(1, 3) : args.slice(0, 1)).find(arg => /^\(|^\w+\s*=(?!=)/.test(arg.text));
+        const hidden = (plural === undefined ? args.slice(0, 1) : args.slice(plural, plural + 2)).find(arg => /^\(|^\w+\s*=(?!=)/.test(arg.text));
         if (hidden) {
             errors.push(`${file}:${lineOf(text, hidden.at)}: ${name} takes its texts as plain positional arguments, not in brackets or by name`);
             continue;
         }
-        if (match[1] === 'tn') {
-            const one = args[1] && pyLiteral(args[1].text);
-            const many = args[2] && pyLiteral(args[2].text);
+        if (plural !== undefined) {
+            const one = args[plural] && pyLiteral(args[plural].text);
+            const many = args[plural + 1] && pyLiteral(args[plural + 1].text);
             if (!one || !many || one.error || many.error) {
                 errors.push(`${file}:${lineOf(text, match.index)}: ${name} needs its singular and plural text as plain string literals`);
                 continue;
             }
-            const oneKey = add(args[1], one.value, name);
-            const manyKey = add(args[2], many.value, name);
+            const oneKey = add(args[plural], one.value, name);
+            const manyKey = add(args[plural + 1], many.value, name);
             if (oneKey && manyKey) addPlural(file, text, match.index, name, oneKey, manyKey, plurals, errors);
             continue;
         }
