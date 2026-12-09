@@ -16,6 +16,7 @@ from ..mailcow_api import mailcow_api
 from ..database import SessionLocal
 from ..models import AliasStatistics, MailboxStatistics, MessageCorrelation, RawServiceLog, RspamdLog
 from ..services import entity_values, excluded_addresses, mail_scope
+from ..services.protection_rules import postfix_login
 from ..services.dovecot_parser import (dovecot_line_user, parse_dovecot_message, pick_worst_verdict,
                                        resolve_session_verdicts)
 from ..user_access import NOT_PERMITTED
@@ -28,7 +29,6 @@ DETAILS_UNAVAILABLE = i18n.mark("The details of this message are not available."
 QUARANTINE_FIELDS = ("subject", "sender", "rcpt", "score", "action", "virus_flag", "created")
 DOVECOT_BEFORE = timedelta(minutes=5)
 DOVECOT_AFTER = timedelta(hours=6)
-SASL_LOGIN = re.compile(r"\bsasl_username=([^,\s]+)")
 
 
 def scope(principal) -> mail_scope.Scope:
@@ -143,11 +143,6 @@ def _delivery(line) -> Tuple[Optional[str], Optional[str]]:
     return (to.group(1).lower() if to else None), (orig_to.group(1).lower() if orig_to else None)
 
 
-def _queue_login(line) -> Optional[str]:
-    found = SASL_LOGIN.search(line.message or "")
-    return found.group(1).lower() if found else None
-
-
 def shown_lines(db, opened: OpenedMessage) -> list:
     leg, message_id = opened.leg, opened.row.message_id
     if leg is None or not leg.queue_id:
@@ -158,7 +153,8 @@ def shown_lines(db, opened: OpenedMessage) -> list:
     lines = excluded_addresses.visible_postfix_lines(sorted(occurrence.lines, key=lambda line: (line.time, line.id)))
     if opened.sent:
         login = opened.scan.user.lower()
-        return lines if any(_queue_login(line) == login for line in lines) else []
+        return lines if any((postfix_login(line.program, line.message) or (None, None))[1] == login
+                            for line in lines) else []
     deliveries = {line.id: _delivery(line) for line in lines}
     own_to = mail_scope.owned_addresses(db, opened.scope, [to for to, _ in deliveries.values()])
     own_orig_to = mail_scope.owned_addresses(db, opened.scope, [orig for _, orig in deliveries.values()], exact=True)
@@ -209,12 +205,12 @@ def dovecot_outcome(db, opened: OpenedMessage) -> Optional[dict]:
         event, user = parse_dovecot_message(message), dovecot_line_user(message)
         if (event is None or event["message_id"] == message_id) and not excluded_addresses.is_listed(user):
             found.append((row, message, user, event))
-    own = mail_scope.owned_addresses(db, opened.scope, [user for _, _, user, _ in found])
-    kept = [(row, message, event) for row, message, user, event in found if (user or "").lower() in own]
+    own = mail_scope.owned_addresses(db, opened.scope, [user for _, _, user, _ in found], exact=True)
+    kept = [(row, message, user, event) for row, message, user, event in found if (user or "").lower() in own]
     if not kept:
         return None
     resolved = resolve_session_verdicts(
-        [dict(event, time=row.time) for row, _, event in kept if event and event["verdict"]])
+        [dict(event, time=row.time) for row, _, _, event in kept if event and event["verdict"]])
     status = pick_worst_verdict([event["verdict"] for event in resolved])
     winner = next((event for event in reversed(resolved) if event["verdict"] == status), {})
     return {
@@ -223,8 +219,8 @@ def dovecot_outcome(db, opened: OpenedMessage) -> Optional[dict]:
             "time": format_datetime_utc(row.time), "priority": (row.raw_data or {}).get("priority"),
             "message": message,
             "verdict": _log_verdict(event),
-            "recipient": event["recipient"] if event else None, "mailbox": event["mailbox"] if event else None,
-        } for row, message, event in kept],
+            "recipient": event["recipient"] if event else user, "mailbox": event["mailbox"] if event else None,
+        } for row, message, user, event in kept],
     }
 
 

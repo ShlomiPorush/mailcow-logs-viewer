@@ -251,8 +251,8 @@ def test_a_real_login_behind_many_lines_that_only_look_like_one_still_counts(db)
     ('postfix/smtpd', 'ABC123DEF: client=unknown[192.0.2.7]', None),
 ])
 def test_an_smtp_login_line_is_read_only_in_the_shape_smtpd_writes_it(program, message, expected):
-    from app.services.protection_rules import _postfix_login
-    assert _postfix_login(program, message) == expected
+    from app.services.protection_rules import postfix_login
+    assert postfix_login(program, message) == expected
 
 
 @pytest.mark.parametrize('message,expected', [

@@ -221,7 +221,7 @@ def _network_is_protected(net, allow_networks, protected_ips: Set[str]) -> bool:
     return False
 
 
-def _postfix_login(program: Optional[str], message: Optional[str]) -> Optional[Tuple[str, str]]:
+def postfix_login(program: Optional[str], message: Optional[str]) -> Optional[Tuple[str, str]]:
     if not (program or "").endswith("/smtpd"):
         return None
     match = _POSTFIX_LOGIN_RE.match(message or "")
@@ -260,7 +260,7 @@ def _logged_in_recently(db: Session, ip: str, now: datetime) -> bool:
         or_(PostfixLog.message.like(f"%[{ip}]%"), PostfixLog.message.like(f"%[IPv6:{ip}]%")),
     )
     for _, program, message in _in_pages(smtp, PostfixLog.id):
-        login = _postfix_login(program, message)
+        login = postfix_login(program, message)
         if login and _same_ip(login[0], ip):
             return True
     message = RawServiceLog.raw_data["message"].astext
@@ -551,7 +551,7 @@ def _successful_logins(db: Session, context: ProtectionContext) -> List[_Login]:
             PostfixLog.id > mark, PostfixLog.id <= last, PostfixLog.program.like(_SMTPD_PROGRAM), PostfixLog.message.like("%sasl_username=%"),
         ).order_by(PostfixLog.id).limit(BATCH_SIZE).all()
         for row in rows:
-            login = _postfix_login(row.program, row.message)
+            login = postfix_login(row.program, row.message)
             if login:
                 logins.append(_Login(row.id, row.time, login[1], login[0]))
         _store(db, BREACH_POSTFIX_KEY, str(rows[-1].id if len(rows) == BATCH_SIZE else last))
@@ -577,7 +577,7 @@ def _earlier_login_ips(db: Session, login: _Login, context: ProtectionContext) -
         PostfixLog.time >= since, PostfixLog.time < login.time, PostfixLog.program.like(_SMTPD_PROGRAM),
         PostfixLog.message.ilike(f"%sasl_username={login.username}%"),
     )
-    sources = [(smtp, PostfixLog.id, lambda row: _postfix_login(row[1], row[2]))]
+    sources = [(smtp, PostfixLog.id, lambda row: postfix_login(row[1], row[2]))]
     if context.raw_logs:
         message = RawServiceLog.raw_data["message"].astext
         imap = db.query(RawServiceLog.id, message).filter(

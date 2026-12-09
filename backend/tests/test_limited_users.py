@@ -548,7 +548,7 @@ def test_received_mail_shows_the_users_own_deliveries_and_hides_the_other_recipi
     assert set(details["postfix_by_recipient"]) == {"_system", ANN}
     assert details["final_status"] == "delivered" and details["subject"] == "hello"
     assert (details["dovecot"]["status"], details["dovecot"]["mailbox"]) == ("stored", "INBOX")
-    assert [log["verdict"] for log in details["dovecot"]["logs"]] == ["stored", None]
+    assert [(log["verdict"], log["recipient"]) for log in details["dovecot"]["logs"]] == [("stored", ANN), (None, ANN)]
     assert details["rspamd"]["symbols"] == {"FORGED_RECIPIENTS": {"name": "FORGED_RECIPIENTS", "score": 2.0}}
     assert details["related_deliveries"] == [] and details["netfilter"] == []
 
@@ -594,7 +594,10 @@ def test_a_queue_that_is_not_tied_to_the_message_shows_no_postfix_lines(mail):
                         message=f"{shared['queue']}: message-id=<other@limited.test>",
                         message_id="other@limited.test"))
     mail.message([ZED], "no queue sender", sender=ANN, user=ANN, lines=[(ZED, "sent", None)])
-    mail.message([ZED], "another login", sender=ANN, user=ANN, lines=[(ZED, "sent", None)], real=True, login=BEN)
+    other = mail.message([ZED], "another login", sender=ANN, user=ANN, lines=[(ZED, "sent", None)], real=True,
+                         login=BEN)
+    mail.add(PostfixLog(time=other["time"], program="postfix/smtp", priority="info", queue_id=other["queue"],
+                        message=f"{other['queue']}: client=x[192.0.2.9], sasl_method=PLAIN, sasl_username={ANN}"))
     client = _viewer()
     for subject in ("no delivery to her", "shared queue", "no queue sender", "another login"):
         details = _details(client, subject).json()
