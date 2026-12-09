@@ -2,7 +2,7 @@ import imaplib
 import smtplib
 import ssl
 from typing import Dict, List
-from .. import i18n
+from .. import i18n, stored_texts
 from ..config import settings, settings_snapshot
 from .imap_folders import describe_setting, folder_targets, legacy_match, list_folders, parse_setting
 from .mail_tls import mail_tls_context, certificate_error_hint, verify_mode
@@ -97,7 +97,7 @@ def test_smtp_connection() -> Dict:
         logs.append("✓ SMTP test completed successfully")
         
     except ssl.SSLCertVerificationError as e:
-        logs.append(f"✗ {certificate_error_hint(e, 'SMTP_VERIFY_SSL')}")
+        logs.append(f"✗ {stored_texts.english(certificate_error_hint(e, 'SMTP_VERIFY_SSL'))}")
     except smtplib.SMTPAuthenticationError as e:
         logs.append(f"✗ Sign-in failed. Check the SMTP username and password. Details: {e}")
     except smtplib.SMTPException as e:
@@ -181,7 +181,7 @@ def test_imap_connection() -> Dict:
             logs.append("✓ IMAP test completed successfully")
 
     except ssl.SSLCertVerificationError as e:
-        logs.append(f"✗ {certificate_error_hint(e, 'DMARC_IMAP_VERIFY_SSL')}")
+        logs.append(f"✗ {stored_texts.english(certificate_error_hint(e, 'DMARC_IMAP_VERIFY_SSL'))}")
     except imaplib.IMAP4.error as e:
         logs.append(f"✗ IMAP test failed. Check the credentials and report folder, then try again. Details: {e}")
     except Exception as e:
@@ -213,10 +213,7 @@ def list_imap_folders() -> Dict:
         connection = _open_imap(current)
         folders, unreadable = list_folders(connection)
     except ssl.SSLCertVerificationError as e:
-        return failed("tls", i18n.t(
-            "The server's TLS certificate is not trusted ({0}). If this server uses a self-signed certificate, "
-            "set {1} to Off (Settings > {2}, or the environment); otherwise check the host name and the certificate.",
-            getattr(e, "verify_message", None) or str(e), "DMARC_IMAP_VERIFY_SSL", i18n.t("DMARC & TLS IMAP")))
+        return failed("tls", stored_texts.render(certificate_error_hint(e, "DMARC_IMAP_VERIFY_SSL")))
     except ssl.SSLError:
         return failed("tls", i18n.t("The secure connection to the IMAP server failed. Check the port and the TLS settings."))
     except imaplib.IMAP4.abort:
@@ -225,6 +222,8 @@ def list_imap_folders() -> Dict:
         return failed("auth_failed", i18n.t("The IMAP server refused the sign-in. Check the IMAP username and password."))
     except (OSError, TimeoutError):
         return failed("unreachable", i18n.t("The IMAP server could not be reached. Check the host and the port."))
+    except stored_texts.TextError as e:
+        return failed("failed", stored_texts.render(e.text))
     except Exception as e:
         return failed("failed", i18n.t("The folders could not be listed: {0}.", type(e).__name__))
     finally:

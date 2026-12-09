@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from fastapi import HTTPException
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.config import settings
 from app.routers import suppressions
 
@@ -97,6 +97,7 @@ def test_failed_sync_closes_session_and_client(monkeypatch, state, manual):
         assert error.value.status_code == 502
     else:
         asyncio.run(scheduler.sync_suppressions_to_rspamd_job())
-        scheduler.update_job_status.assert_called_with("sync_suppressions", "failed", "Map write failed")
+        status = scheduler.update_job_status.call_args.args
+        assert (*status[:2], stored_texts.english(status[2])) == ("sync_suppressions", "failed", "Map write failed")
     assert closed == [True]
     suppressions.mailcow_api.aclose.assert_awaited_once()

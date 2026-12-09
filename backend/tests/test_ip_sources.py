@@ -816,7 +816,7 @@ def test_non_dnsbl_answer_is_never_reported_as_listed(monkeypatch):
         '203.0.113.5', {'name': 'Test RBL', 'zone': 'rbl.test', 'info_url': ''}, 0))
     assert result['listed'] is False
     assert result['status'] == 'error'
-    assert 'rewrite' in result['response']
+    assert 'rewrite' in stored_texts.render_stored(result['response'])
 
 
 def test_real_127_answer_still_reported_as_listed(monkeypatch):

@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import HTTPException
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.config import settings
 from app.mailcow_api import MailcowShownError, MailcowWriteUnknownError
 from app.services import smtp_abuse_service
@@ -35,7 +35,7 @@ def test_a_ban_mailcow_did_not_confirm_stays_pending(db, answer):
     _trap_hit(db)
     result = _enforce(Answering(answer))
     hit = _fresh(db)[0]
-    assert hit.status == 'pending' and 'mailcow did not confirm' in hit.error
+    assert hit.status == 'pending' and 'mailcow did not confirm' in stored_texts.english(stored_texts.stored(hit.error))
     assert not result['banned'] and [f[0] for f in result['failed']] == [TRAP_IP]
 
 
@@ -57,7 +57,7 @@ def test_a_network_mailcow_refuses_stays_pending_while_the_rest_is_banned(db):
     protection_rules.evaluate(db, _context())
     result = _enforce(Answering([{'type': 'danger', 'msg': ['network_host_invalid', SUBNET]}, SUCCESS]))
     by_ip = {h.ip: h for h in _fresh(db)}
-    assert by_ip[SUBNET].status == 'pending' and 'mailcow refuses' in by_ip[SUBNET].error
+    assert by_ip[SUBNET].status == 'pending' and 'mailcow refuses' in stored_texts.english(stored_texts.stored(by_ip[SUBNET].error))
     assert by_ip[TRAP_IP].status == 'banned'
     assert [f[0] for f in result['failed']] == [SUBNET]
 
@@ -135,7 +135,7 @@ def test_the_smtp_abuse_job_fails_when_a_mailbox_could_not_be_blocked(monkeypatc
             raise MailcowShownError('mailcow did not disable SMTP for a@example.com: access_denied')
     monkeypatch.setattr(smtp_abuse_service, 'block_mailbox', block)
     assert asyncio.run(scheduler.smtp_abuse_job()) == scheduler.JOB_STATUS_SET
-    assert job_status['smtp_abuse']['status'] == 'failed' and 'a@example.com' in job_status['smtp_abuse']['error']
+    assert job_status['smtp_abuse']['status'] == 'failed' and 'a@example.com' in stored_texts.english(job_status['smtp_abuse']['error'])
     assert 'b@example.com' not in job_status['smtp_abuse']['error']
 
 

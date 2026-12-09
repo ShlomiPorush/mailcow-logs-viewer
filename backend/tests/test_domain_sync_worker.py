@@ -5,8 +5,11 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.services import alias_domains
+
+def _shown_calls(mock):
+    return [(*call.args[:2], stored_texts.english(call.args[2])) for call in mock.call_args_list if len(call.args) > 2]
 
 
 @pytest.fixture
@@ -91,7 +94,7 @@ def test_no_domains_does_not_replace_persisted_mapping(monkeypatch, state):
     session = Mock()
     monkeypatch.setattr(scheduler, "get_db_context", session)
     assert asyncio.run(scheduler.sync_local_domains()) == scheduler.JOB_STATUS_SET
-    scheduler.update_job_status.assert_called_with('sync_local_domains', 'failed', 'No domains')
+    assert _shown_calls(scheduler.update_job_status)[-1] == ('sync_local_domains', 'failed', 'No domains')
     session.assert_not_called()
     state[0].assert_called_once_with([], complete_for=scheduler.mailcow_api.base_url, hosted=[])
     state[1].assert_not_called()

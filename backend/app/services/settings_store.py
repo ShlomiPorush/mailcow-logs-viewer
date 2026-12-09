@@ -6,6 +6,7 @@ from typing import Dict, Any, Optional
 
 from sqlalchemy.orm import Session
 
+from .. import stored_texts
 from ..models import SystemSetting
 from ..utils import format_datetime_for_api
 
@@ -140,7 +141,7 @@ def get_maxmind_validation_status(db: Session) -> dict:
     data = {row.key[len(_MAXMIND_PREFIX):]: row.value for row in rows}
     configured = data.get("license_configured", "false").lower() == "true"
     valid = data.get("license_valid", "false").lower() == "true"
-    error = data.get("license_error", "") or None
+    error = stored_texts.render_stored(data.get("license_error", "")) or None
     checked_at = data.get("license_checked_at", "")
     return {
         "configured": configured,
@@ -155,7 +156,7 @@ def save_maxmind_validation_status(db: Session, result: dict) -> None:
     pairs = {
         "license_configured": "true" if result.get("configured") else "false",
         "license_valid": "true" if result.get("valid") else "false",
-        "license_error": result.get("error") or "",
+        "license_error": stored_texts.encode(result.get("error") or ""),
         "license_checked_at": format_datetime_for_api(datetime.now(timezone.utc)),
     }
     for suffix, value in pairs.items():

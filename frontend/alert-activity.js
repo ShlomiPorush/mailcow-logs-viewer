@@ -236,7 +236,8 @@ function attentionAlertAdvice(a) {
     if (a.alert_type === 'volume_spike') return i18n.t('Review recent sent messages. If you do not recognize them, reset the mailbox password.');
     if (a.alert_type === 'auth_failure_burst') return i18n.t('Check mail apps for an old password. If the attempts are unfamiliar, reset the account password and consider blocking the source addresses.');
     if (a.alert_type === 'smtp_abuse_block') {
-        const revoked = String(a.detail || '').match(/App passwords revoked: (\d+)/);
+        const revoked = 'app_passwords_revoked' in a ? [null, a.app_passwords_revoked]
+            : String(a.detail || '').match(/App passwords revoked: (\d+)/);
         return revoked && Number(revoked[1]) > 0
             ? i18n.t('Review recent messages and reset the mailbox password. Then re-enable sending in Security > Settings > Outgoing spam and reconnect mail apps with new app passwords.')
             : i18n.t('Review recent messages and reset the mailbox password. Then re-enable sending in Security > Settings > Outgoing spam.');
@@ -257,7 +258,7 @@ function renderAlertActivity() {
     const from = new Date(at.getTime() - lead * 60000);
     const before = data.buckets.filter(b => new Date(b.start) < from).reduce((s, b) => s + b.count, 0);
     const critical = a.severity === 'critical';
-    document.getElementById('alert-activity-title').innerHTML = `<span class="ui-tag ${critical ? 'ui-tag-fail' : 'ui-tag-warn'}">${escapeHtml((a.severity || 'warning').toUpperCase())}</span> ${escapeHtml(a.subject || '')}`;
+    document.getElementById('alert-activity-title').innerHTML = `<span class="ui-tag ${critical ? 'ui-tag-fail' : 'ui-tag-warn'}">${escapeHtml(alertSeverityLabel(a))}</span> ${escapeHtml(a.subject || '')}`;
     const dismiss = document.getElementById('alert-activity-dismiss');
     if (dismiss) {
         dismiss.classList.toggle('hidden', !!a.acknowledged);

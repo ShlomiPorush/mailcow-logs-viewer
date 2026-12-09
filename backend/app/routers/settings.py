@@ -5,7 +5,7 @@ import threading
 import httpx
 from pydantic import ValidationError
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Request, Response
-from .. import i18n, leader
+from .. import i18n, leader, stored_texts
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc, text, or_
@@ -1331,11 +1331,11 @@ async def validate_maxmind_license() -> Dict[str, Any]:
             if response.status_code == 204:
                 result = {"configured": True, "valid": True, "error": None}
             elif response.status_code == 401:
-                result = {"configured": True, "valid": False, "error": "Invalid"}
+                result = {"configured": True, "valid": False, "error": stored_texts.text("maxmind.invalid")}
             else:
-                result = {"configured": True, "valid": False, "error": f"Status {response.status_code}"}
+                result = {"configured": True, "valid": False, "error": stored_texts.text("maxmind.status", response.status_code)}
     except Exception:
-        result = {"configured": True, "valid": False, "error": "Connection error"}
+        result = {"configured": True, "valid": False, "error": stored_texts.text("maxmind.connection_error")}
     
     return result
 
@@ -1376,7 +1376,7 @@ def get_geoip_detailed_status():
         "db_valid": get_geoip_db_valid(),
         "databases": geoip_status,
         "job_status": geoip_job.get('status', 'idle'),
-        "job_error": geoip_job.get('error'),
+        "job_error": stored_texts.render(geoip_job.get('error')),
         "job_last_run": _precise_utc(geoip_job.get('last_run')),
     }
 
@@ -1406,7 +1406,7 @@ async def validate_maxmind_license_endpoint():
     """
     result = await validate_maxmind_license()
     await asyncio.to_thread(_persist_maxmind_validation_worker, result)
-    return result
+    return {**result, "error": stored_texts.render(result["error"])}
 
 
 _CREDENTIAL_CHECKS = {
@@ -1650,7 +1650,7 @@ async def trigger_job(job_name: str, background_tasks: BackgroundTasks):
         except Exception as e:
             logger.error(f"Manual job {job_name} failed: {e}")
             if not self_managing:
-                update_job_status(status_key, 'failed', str(e))
+                update_job_status(status_key, 'failed', stored_texts.error_text(e))
     
     background_tasks.add_task(run_job_wrapper)
     

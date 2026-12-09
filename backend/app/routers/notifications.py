@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import i18n
+from .. import i18n, stored_texts
 from ..database import get_db
 from ..models import NotificationChannel
 from ..services import notification_channels as nc
@@ -47,8 +47,7 @@ def _clean_alert_types(alert_types: Optional[List[str]]) -> Optional[List[str]]:
 def _check_config(channel_type: str, config: Dict) -> None:
     problem = nc.config_problem(channel_type, config)
     if problem:
-        message, label = problem
-        raise HTTPException(status_code=422, detail=i18n.t(message, i18n.t(label)))
+        raise HTTPException(status_code=422, detail=stored_texts.render(problem))
 
 
 def _shown_field(field: Dict) -> Dict:
@@ -71,7 +70,7 @@ def _serialize(c: NotificationChannel) -> Dict:
         "alert_types": c.alert_types or [],
         "enabled": c.enabled,
         "last_status": c.last_status,
-        "last_error": c.last_error,
+        "last_error": stored_texts.render_stored(c.last_error),
         "last_sent_at": format_datetime_for_api(c.last_sent_at),
     }
 
@@ -202,7 +201,7 @@ async def test_saved_channel(channel_id: int):
         "logs": [
             i18n.t("Destination: {0} ({1})", channel['name'], channel['type']),
             i18n.t("Sending test notification..."),
-            i18n.t("The service accepted the test notification") if ok else i18n.t("Failed: {0}", error),
+            i18n.t("The service accepted the test notification") if ok else i18n.t("Failed: {0}", stored_texts.render(error)),
         ],
     }
 
@@ -218,6 +217,6 @@ async def test_unsaved_channel(request: ChannelTestRequest):
         "logs": [
             i18n.t("Service: {0}", request.channel_type),
             i18n.t("Sending test notification..."),
-            i18n.t("The service accepted the test notification") if ok else i18n.t("Failed: {0}", error),
+            i18n.t("The service accepted the test notification") if ok else i18n.t("Failed: {0}", stored_texts.render(error)),
         ],
     }

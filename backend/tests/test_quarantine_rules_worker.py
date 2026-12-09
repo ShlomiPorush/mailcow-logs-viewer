@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
-from app import scheduler
+from app import scheduler, stored_texts
 from app.config import settings
 
 
@@ -112,4 +112,5 @@ def test_commit_failure_closes_resources(monkeypatch, state):
     asyncio.run(scheduler.process_quarantine_rules_job())
     assert closed == [True]
     scheduler.mailcow_api.aclose.assert_awaited_once()
-    scheduler.update_job_status.assert_called_with("process_quarantine_rules", "failed", "Commit failed")
+    status = scheduler.update_job_status.call_args.args
+    assert (*status[:2], stored_texts.english(status[2])) == ("process_quarantine_rules", "failed", "Commit failed")

@@ -642,7 +642,8 @@ def _service_label(service: Optional[str]) -> Optional[str]:
 def _security_item(a: dict) -> dict:
     return {
         "ip": a["ip"], "state": a["state"], "tries": a["tries"], "attempts": a["attempts"],
-        "users": a["users"], "services": [i18n.t(service) for service in a["services"]], "hits": a["hits"],
+        "users": a["users"], "services": [i18n.t(service) for service in a["services"]],
+        "hits": [protection_rules.shown_hit(hit) for hit in a["hits"]],
         "country": a["country"], "country_code": a["country_code"], "city": a["city"], "org": a["org"],
         "last_seen": format_datetime_utc(a["last"]), "f2b": a["f2b"], "listed_as": a["listed_as"],
         "network_size": a.get("network_size"), "network_range": a.get("network_range"),

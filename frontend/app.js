@@ -2326,8 +2326,8 @@ function attentionAlertLine(a) {
     const num = v => (v === null || v === undefined || v === '' ? NaN : Number(v));
     const raw = num(a.metric_value);
     const count = Number.isFinite(raw) && raw >= 0 ? Math.round(raw) : null;
-    const detail = String(a.detail || '');
-    const found = detail.match(a.alert_type === 'smtp_abuse_block' ? /\bin (\d+) minutes?\b/ : /\bin the last (\d+) minutes?\b/);
+    const found = 'window_minutes' in a ? [null, a.window_minutes]
+        : String(a.detail || '').match(a.alert_type === 'smtp_abuse_block' ? /\bin (\d+) minutes?\b/ : /\bin the last (\d+) minutes?\b/);
     const minutes = found && Number(found[1]) > 0 ? Number(found[1]) : null;
     const n = value => value.toLocaleString();
     const period = minutes ? uiCountLabel(minutes, 'minute', 'minutes') : '';
@@ -2369,7 +2369,7 @@ function attentionAlertRows(where) {
             <div class="ui-alert${action ? ' ui-alert-go' : ''} ${critical ? 'ui-alert-fail' : 'ui-alert-warn'}" data-key="alert-${id}" data-swipe${action ? ` onclick="if (uiAlertRowClick(event)) { ${action} }"` : ''}>
                 <div class="ui-alert-text">
                     <div class="ui-alert-title">
-                        <span class="ui-tag ${critical ? 'ui-tag-fail' : 'ui-tag-warn'}">${escapeHtml((a.severity || 'warning').toUpperCase())}</span>
+                        <span class="ui-tag ${critical ? 'ui-tag-fail' : 'ui-tag-warn'}">${escapeHtml(alertSeverityLabel(a))}</span>
                         <b>${escapeHtml(a.title)}</b>
                     </div>
                     <p>${escapeHtml(attentionAlertLine(a))}</p>

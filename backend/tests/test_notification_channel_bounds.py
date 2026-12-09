@@ -11,6 +11,7 @@ import time
 import httpx
 import pytest
 
+from app import stored_texts
 from app.services import notification_channels as nc
 
 TOO_SLOW = "The destination took too long to respond. Try sending a test again."
@@ -71,8 +72,8 @@ def raw_server(answer):
 def _send(base):
     config = {"webhook_url": f"{base}/services/T0/B0/{SECRET_PATH}"}
     started = time.monotonic()
-    result = nc.send_to_config("slack", config, "Subject", "Body")
-    return result, time.monotonic() - started
+    ok, error = nc.send_to_config("slack", config, "Subject", "Body")
+    return (ok, stored_texts.english(error)), time.monotonic() - started
 
 
 def _endless_body(sock):
@@ -259,6 +260,7 @@ def test_an_endless_error_answer_is_read_only_to_the_cap(transport):
     stream = CountingStream()
     transport["response"] = lambda: httpx.Response(500, stream=stream)
     ok, error = nc.send_to_config("slack", {"webhook_url": "https://hooks.example.com/x"}, "S", "M")
+    error = stored_texts.english(error)
     assert error == "HTTP 500: " + "z" * 200
     assert stream.pulled == nc._MAX_ERROR_BYTES // 512
     assert stream.closed
@@ -276,6 +278,7 @@ def test_a_compressed_error_answer_is_not_decoded(transport):
     stream = CountingStream()
     transport["response"] = lambda: httpx.Response(500, headers={"Content-Encoding": "gzip"}, stream=stream)
     ok, error = nc.send_to_config("slack", {"webhook_url": "https://hooks.example.com/x"}, "S", "M")
+    error = stored_texts.english(error)
     assert (ok, error) == (False, "HTTP 500: ")
     assert stream.pulled == 0
     assert stream.closed

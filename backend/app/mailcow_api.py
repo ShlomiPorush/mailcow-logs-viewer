@@ -13,7 +13,7 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime
 from tenacity import retry, retry_if_exception, retry_if_exception_type, stop_after_attempt, wait_exponential
 
-from . import i18n
+from . import i18n, stored_texts
 from .config import settings
 
 logger = logging.getLogger(__name__)
@@ -80,40 +80,34 @@ class MailcowAPIError(Exception):
         self.transient = transient
 
 
-class MailcowShownError(MailcowAPIError):
-    pass
+class MailcowShownError(stored_texts.TextError, MailcowAPIError):
+
+    def __init__(self, text: dict, transient: bool = False):
+        super().__init__(text)
+        self.transient = transient
 
 
 class MailcowRwKeyError(MailcowShownError):
-    MESSAGES = {
-        "rejected": i18n.mark("mailcow rejected the Read-Write API key. Check in mailcow under "
-                              "System → Configuration → Access → Administrators → API "
-                              "that the key is correct and active, and that the IP address of this server is allowed. "
-                              "A key from mailcow.conf has its allowed IPs there (API_ALLOW_FROM). "
-                              "Settings → Mailcow can check the key."),
-        "read_only": i18n.mark("The Read-Write API key is a read-only key in mailcow. "
-                               "Put a key with Read-Write Access from System → Configuration → Access → Administrators → API "
-                               "in Settings → Mailcow."),
-    }
+    TEXTS = {"rejected": "mailcow.rw_key_rejected", "read_only": "mailcow.rw_key_read_only"}
 
     def __init__(self, code: str):
         self.code = code
-        super().__init__(self.MESSAGES[code])
+        super().__init__(stored_texts.text(self.TEXTS[code]))
 
 
 class MailcowWriteUnknownError(MailcowShownError):
-    MESSAGE = i18n.mark("mailcow did not confirm the change. It may still be running. Check the result before trying again.")
+    MESSAGE = stored_texts.TEXTS["mailcow.write_unknown"]
 
     def __init__(self, cause: str, transient: bool = False):
         self.cause = cause
-        super().__init__(self.MESSAGE, transient=transient)
+        super().__init__(stored_texts.text("mailcow.write_unknown"), transient=transient)
 
 
 class MailcowUnreachableError(MailcowShownError):
-    MESSAGE = i18n.mark("mailcow cannot be reached. It is tried again within 30 seconds.")
+    MESSAGE = stored_texts.TEXTS["mailcow.unreachable"]
 
     def __init__(self):
-        super().__init__(self.MESSAGE, transient=True)
+        super().__init__(stored_texts.text("mailcow.unreachable"), transient=True)
 
 
 _NOT_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)

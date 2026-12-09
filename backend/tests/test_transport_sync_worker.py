@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.config import settings
 
 
@@ -88,4 +88,6 @@ def test_failed_commit_does_not_trigger_blacklist_check(monkeypatch, state):
     monkeypatch.setattr(scheduler, "get_db_context", session)
     asyncio.run(scheduler.sync_transports_job())
     state.assert_not_awaited()
-    scheduler.update_job_status.assert_called_with("sync_transports", "failed", "Database unavailable", retryable=False)
+    status = scheduler.update_job_status.call_args
+    assert (*status.args[:2], stored_texts.english(status.args[2]), status.kwargs) == (
+        "sync_transports", "failed", "Database unavailable", {"retryable": False})

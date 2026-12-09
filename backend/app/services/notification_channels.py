@@ -6,12 +6,12 @@ import os
 import re
 import ssl
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import httpx
 
-from .. import i18n
+from .. import i18n, stored_texts
 from ..database import get_db_context
 from ..models import NotificationChannel
 
@@ -20,9 +20,10 @@ logger = logging.getLogger(__name__)
 _TIMEOUT_SECONDS = 10
 _TOTAL_SECONDS = 20
 _MAX_ERROR_BYTES = 1024
-_TOO_SLOW = "The destination took too long to respond. Try sending a test again."
-_UNREADABLE_URL = "Could not send the notification. Check the destination URL and credentials."
-_UNEXPECTED = "The send failed with an unexpected error. Check the application logs."
+_TOO_SLOW = stored_texts.text("channels.too_slow")
+_UNREADABLE_URL = stored_texts.text("channels.unreadable_url")
+_UNEXPECTED = stored_texts.text("channels.unexpected")
+_STORED_ERROR_LIMIT = 500
 _MIN_CUT_SECRET = 4
 _MAX_MESSAGE_CHARS = 1900
 
@@ -146,25 +147,25 @@ def _readable_url(value: str) -> bool:
     return parsed.scheme.lower() in ("http", "https") and bool(parsed.hostname)
 
 
-def config_problem(channel_type: str, config: Dict) -> Optional[Tuple[str, str]]:
+def config_problem(channel_type: str, config: Dict) -> Optional[dict]:
     for field in CHANNEL_TYPES[channel_type]["fields"]:
+        label = stored_texts.marked(field["label"])
         if field.get("required") and not str(config.get(field["key"], "")).strip():
-            return i18n.mark("Enter {0}."), field["label"]
+            return stored_texts.text("channels.enter", label)
         value = str(config.get(field["key"]) or "").strip()
         if field.get("type") == "url" and value and not _readable_url(value):
-            return i18n.mark("{0} is not a valid URL. Enter the full address, starting with https://"), field["label"]
+            return stored_texts.text("channels.bad_url", label)
         if field.get("integer") and value and not (value.isascii() and value.isdigit()):
-            return i18n.mark("{0} must be a whole number, such as 42"), field["label"]
+            return stored_texts.text("channels.not_whole_number", label)
     return None
 
 
-def validate_config(channel_type: str, config: Dict) -> Tuple[bool, str]:
+def validate_config(channel_type: str, config: Dict) -> Tuple[bool, Any]:
     if channel_type not in CHANNEL_TYPES:
-        return False, f"Unknown destination service: {channel_type}. Select a service from the list."
+        return False, stored_texts.text("channels.unknown_service", channel_type)
     problem = config_problem(channel_type, config)
     if problem:
-        message, label = problem
-        return False, message.format(label)
+        return False, problem
     return True, ""
 
 
@@ -230,7 +231,7 @@ def build_request(channel_type: str, config: Dict, subject: str, message: str) -
     }
 
 
-def _sanitize_error(channel_type: str, config: Dict, error_text: str) -> str:
+def _sanitize_error(channel_type: str, config: Dict, error_text: str) -> Optional[str]:
     secrets = []
     for key in SECRET_FIELDS.get(channel_type, set()):
         value = str(config.get(key, "") or "").strip()
@@ -241,7 +242,7 @@ def _sanitize_error(channel_type: str, config: Dict, error_text: str) -> str:
             try:
                 parsed = urlparse(value)
             except ValueError:
-                return _UNREADABLE_URL
+                return None
             path, query = parsed.path, parsed.query
             if path and len(path) > 1:
                 secrets.append(path)
@@ -337,7 +338,12 @@ async def _settle() -> None:
             task.cancel()
 
 
-def send_to_config(channel_type: str, config: Dict, subject: str, message: str) -> Tuple[bool, str]:
+def _sanitized_text(channel_type: str, config: Dict, error_text: str) -> dict:
+    masked = _sanitize_error(channel_type, config, error_text)
+    return _UNREADABLE_URL if masked is None else stored_texts.outside(masked)
+
+
+def send_to_config(channel_type: str, config: Dict, subject: str, message: str) -> Tuple[bool, Any]:
     ok, error = validate_config(channel_type, config)
     if not ok:
         return False, error
@@ -347,22 +353,22 @@ def send_to_config(channel_type: str, config: Dict, subject: str, message: str) 
     except (TimeoutError, httpx.TimeoutException):
         return False, _TOO_SLOW
     except Exception as e:
-        return False, _sanitize_error(channel_type, config, str(e) or type(e).__name__)
+        return False, _sanitized_text(channel_type, config, str(e) or type(e).__name__)
     if 200 <= status < 300:
         return True, ""
     if 300 <= status < 400:
-        return False, (f"HTTP {status}: the server redirected the request, "
-                       f"and redirects are not followed. Enter the final URL of the service.")
-    return False, f"HTTP {status}: {_sanitize_error(channel_type, config, text)[:200]}"
+        return False, stored_texts.text("channels.redirected", status)
+    masked = _sanitize_error(channel_type, config, text)
+    return False, stored_texts.text("channels.http_error", status, _UNREADABLE_URL if masked is None else masked[:200])
 
 
-def _record_result(channel_id: int, ok: bool, error: str) -> None:
+def _record_result(channel_id: int, ok: bool, error: Any) -> None:
     try:
         with get_db_context() as db:
             row = db.query(NotificationChannel).filter(NotificationChannel.id == channel_id).first()
             if row:
                 row.last_status = "success" if ok else "failed"
-                row.last_error = None if ok else error[:500]
+                row.last_error = None if ok else stored_texts.encode({**error, "limit": _STORED_ERROR_LIMIT})
                 row.last_sent_at = datetime.utcnow()
                 db.commit()
     except Exception as e:
@@ -400,7 +406,8 @@ def send_to_all(subject: str, message: str, alert_type: Optional[str] = None) ->
             logger.info("Notification sent to '%s' (%s)", channel["name"], channel["type"])
         else:
             failed += 1
-            logger.error("Notification to '%s' (%s) failed: %s", channel["name"], channel["type"], error)
+            logger.error("Notification to '%s' (%s) failed: %s", channel["name"], channel["type"],
+                         stored_texts.english(error))
     return {"sent": sent, "failed": failed, "skipped": skipped}
 
 

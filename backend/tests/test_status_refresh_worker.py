@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from unittest.mock import Mock
 
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.services import correlation_jobs
 
 
@@ -52,6 +52,6 @@ def test_status_refresh_reports_database_failure(monkeypatch):
     monkeypatch.setitem(scheduler.job_status, "update_final_status", {})
     asyncio.run(scheduler.update_final_status_for_correlations())
     assert scheduler.job_status["update_final_status"]["status"] == "failed"
-    assert scheduler.job_status["update_final_status"]["error"] == "fixture database failure"
+    assert stored_texts.english(scheduler.job_status["update_final_status"]["error"]) == "fixture database failure"
 
 

@@ -5,7 +5,7 @@ from typing import Dict, List, Optional
 
 from sqlalchemy import func
 
-from .. import i18n
+from .. import i18n, stored_texts
 from ..config import settings
 from ..correlation import authenticated_submissions, submitting_mailbox
 from ..database import get_db_context
@@ -17,6 +17,7 @@ from ..models import (
     SMTPAbuseAction,
     SMTPAbuseWhitelist,
 )
+from .stored_alerts import TITLE_MAX
 
 logger = logging.getLogger(__name__)
 
@@ -98,23 +99,21 @@ def record_action(email: str, count: int, action: str, automatic: bool,
 
 
 def record_security_alert(email: str, count: int, revoked: int, automatic: bool) -> None:
-    detail = (
-        f"SMTP sending was disabled for {email} after {count} outbound messages "
-        f"in {settings.smtp_abuse_window_minutes} minutes "
-        f"(limit: {settings.smtp_abuse_threshold}).\n\n"
-        + ("Its app passwords were revoked, so mail apps that signed in with one stop working. "
-           if revoked else "IMAP access is unchanged. ")
-        + f"App passwords revoked: {revoked}.\n"
-        "Review the mailbox, reset its password, then re-enable SMTP from "
-        "Security → Settings → Outgoing spam."
+    detail = stored_texts.joined(
+        stored_texts.text("alerts.smtp_block", email, count, settings.smtp_abuse_window_minutes,
+                          settings.smtp_abuse_threshold),
+        "\n\n",
+        stored_texts.text("alerts.smtp_block_revoked" if revoked else "alerts.smtp_block_unchanged", revoked),
+        "\n",
+        stored_texts.text("alerts.smtp_block_advice"),
     )
     with get_db_context() as db:
         db.add(SecurityAlert(
             alert_type="smtp_abuse_block",
             severity="critical",
             subject=normalize(email),
-            title=f"SMTP disabled (abuse protection): {email}",
-            detail=detail,
+            title=stored_texts.encode(stored_texts.text("alerts.smtp_block_title", email), size=TITLE_MAX),
+            detail=stored_texts.encode(detail),
             metric_value=float(count),
             baseline_value=float(settings.smtp_abuse_threshold),
             created_at=datetime.utcnow(),
@@ -240,13 +239,16 @@ async def _notify_user_blocked(email: str, count: int, revoked: int = 0) -> None
     await asyncio.to_thread(send_notification_email, email, subject, text, html)
 
 
+_REFUSED = {"disable SMTP": "mailcow.smtp_off_refused", "re-enable SMTP": "mailcow.smtp_on_refused"}
+
+
 def _ensure_mailcow_success(email: str, response, action: str) -> None:
     if mailcow_handled_items(response, [email]):
         return
     refusal = next((item.get("msg") for item in mailcow_reply(response)
                     if item.get("type") != "success" and item.get("msg")), None)
     if refusal:
-        raise MailcowShownError(f"mailcow did not {action} for {email}: {refusal}")
+        raise MailcowShownError(stored_texts.text(_REFUSED[action], email, str(refusal)))
     raise MailcowWriteUnknownError(f"{action} for {email}: {response}")
 
 

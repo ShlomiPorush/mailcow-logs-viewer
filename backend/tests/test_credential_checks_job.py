@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.routers import settings as rs
 
 
@@ -58,14 +58,14 @@ def test_a_key_mailcow_does_not_accept_is_a_problem_on_status(monkeypatch, error
     assert ('mailcow_rw_key', False, 'fp-rw') in persisted, 'the result is kept, so the page shows it'
     job, state, message = status.call_args.args
     assert (job, state) == ('check_credentials', 'failed')
-    assert message == f'The Read-Write API key {words}. See Settings > Mailcow.'
+    assert stored_texts.english(message) == f'The Read-Write API key {words}. See Settings > Mailcow.'
 
 
 def test_a_check_that_breaks_does_not_stop_the_other(monkeypatch):
     persisted, status = _checks(monkeypatch, rw=RuntimeError('boom'), rspamd=ACCEPTED)
     asyncio.run(scheduler.check_credentials_job())
     assert persisted == [('rspamd_password', True, 'fp-rspamd')]
-    assert status.call_args.args[1:] == ('failed', 'The Read-Write API key could not be checked. See Settings > Mailcow.')
+    assert (status.call_args.args[1], stored_texts.english(status.call_args.args[2])) == ('failed', 'The Read-Write API key could not be checked. See Settings > Mailcow.')
 
 
 def test_status_and_a_manual_run_know_the_job(monkeypatch):

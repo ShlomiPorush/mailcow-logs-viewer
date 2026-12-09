@@ -858,7 +858,7 @@ function entityEvent(item, data) {
             return {
                 title: kind === 'ip' ? i18n.th('Caught by {0}', i18n.markup(escapeHtml(rule))) : i18n.th('{0} caught by {1}', i18n.markup(v('ip', item.ip)), i18n.markup(escapeHtml(rule))),
                 detail: escapeHtml(ENTITY_CATCH_WORDS[item.status] || item.status || ''), short: '',
-                tone: item.status === 'banned' ? 'fail' : 'warn', tag: uiTag(item.status === 'watching' ? i18n.t('Watching') : (item.status || i18n.t('Protection')), item.status === 'banned' ? 'fail' : 'info'),
+                tone: item.status === 'banned' ? 'fail' : 'warn', tag: entityCatchTag(item) || uiTag(i18n.t('Protection'), 'info'),
             };
         }
         case 'device_first_seen':
@@ -983,12 +983,17 @@ function entitySecurityRow(item, data) {
         </div>`;
 }
 
+function entityCatchTag(hit) {
+    if (!hit.status) return '';
+    return typeof protectionStatus === 'function' ? protectionStatus(hit) : uiTag(hit.status, '');
+}
+
 function entityCatchRows(src, data) {
     if (!entityOk(src) || !Array.isArray(src.items) || !src.items.length) return '';
     const rows = src.items.map(c => {
         const rule = typeof securityRuleName === 'function' ? securityRuleName(c.rule) : c.rule;
         const who = data.kind === 'ip' ? `<bdi>${escapeHtml(c.reason || '')}</bdi>` : `${entityCardValue('ip', c.ip, { mono: true })}${c.reason ? ` <span class="ui-muted"><bdi>${escapeHtml(c.reason)}</bdi></span>` : ''}`;
-        return `<div class="ui-sec-ev">${uiTime(c.last_seen || c.first_seen, formatAgo(c.last_seen || c.first_seen), { title: formatTime(c.last_seen || c.first_seen) })}<span><b>${escapeHtml(rule)}</b> ${who}</span>${c.status ? uiTag(c.status === 'watching' ? i18n.t('Watching') : c.status, c.status === 'banned' ? 'fail' : 'info') : ''}</div>`;
+        return `<div class="ui-sec-ev">${uiTime(c.last_seen || c.first_seen, formatAgo(c.last_seen || c.first_seen), { title: formatTime(c.last_seen || c.first_seen) })}<span><b>${escapeHtml(rule)}</b> ${who}</span>${entityCatchTag(c)}</div>`;
     }).join('');
     return `<section><div class="ui-md-card-head"><h4 class="ui-md-h">${i18n.th('Protection catches')} <span class="ui-muted">${entityNum(src.count)}</span></h4></div><div class="ui-ent-recent">${rows}</div></section>`;
 }

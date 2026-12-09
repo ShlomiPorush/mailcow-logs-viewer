@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, Mock
 import httpx
 import pytest
 
-from app import config, scheduler
+from app import config, scheduler, stored_texts
 from app import mailcow_api as mod
 from app.config import settings
 from app.mailcow_api import MailcowAPIError, MailcowUnreachableError, MailcowWriteUnknownError
@@ -16,6 +16,9 @@ from app.routers import domains
 
 URL = "https://mail.example.com"
 UNREACHABLE = "mailcow cannot be reached. It is tried again within 30 seconds."
+
+def _shown_calls(mock):
+    return [(*call.args[:2], stored_texts.english(call.args[2])) for call in mock.call_args_list if len(call.args) > 2]
 
 
 @pytest.fixture()
@@ -585,7 +588,9 @@ def test_the_transport_sync_fails_without_touching_hosts_when_the_ip_cannot_be_a
     _host_ip_answer(monkeypatch, error)
     run(scheduler.sync_transports_job())
     transports.assert_not_called()
-    scheduler.update_job_status.assert_called_with("sync_transports", "failed", str(error), retryable=True)
+    status = scheduler.update_job_status.call_args
+    assert (*status.args[:2], stored_texts.english(status.args[2]), status.kwargs) == (
+        "sync_transports", "failed", str(error), {"retryable": True})
     assert domains.get_cached_server_ip() is None
 
 
@@ -655,7 +660,7 @@ def test_a_mailcow_without_domains_lets_the_rspamd_import_run(domain_cache, monk
     run(scheduler.fetch_and_store_rspamd())
     assert config.local_domains_complete(scheduler.mailcow_api.base_url)
     domain_cache.assert_awaited_once_with("rspamd-history")
-    scheduler.update_job_status.assert_any_call("sync_local_domains", "failed", "No domains")
+    assert ("sync_local_domains", "failed", "No domains") in _shown_calls(scheduler.update_job_status)
 
 
 def test_an_empty_answer_keeps_the_domains_this_mailcow_gave_before(domain_cache, monkeypatch):
@@ -665,7 +670,7 @@ def test_an_empty_answer_keeps_the_domains_this_mailcow_gave_before(domain_cache
     run(scheduler.sync_local_domains())
     assert config.get_cached_active_domains() == ["example.com"]
     assert config.local_domains_complete(url)
-    scheduler.update_job_status.assert_any_call("sync_local_domains", "failed", "No domains")
+    assert ("sync_local_domains", "failed", "No domains") in _shown_calls(scheduler.update_job_status)
 
 
 def test_an_empty_answer_keeps_the_domains_this_mailcow_only_hosts(domain_cache, monkeypatch):

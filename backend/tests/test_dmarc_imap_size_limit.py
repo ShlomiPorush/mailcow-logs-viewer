@@ -2,6 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import app.services.dmarc_imap_service as imap_module
+from app import stored_texts
 from app.services import report_store
 from app.services.dmarc_imap_service import DMARCImapService
 from tests.test_dmarc_imap_bounces import TLS_REPORT, _SyncRecord
@@ -61,7 +62,7 @@ def test_an_email_over_the_limit_is_not_downloaded(monkeypatch):
     assert imap.downloaded == []
     assert result['success'] is False
     assert result['skipped'] is None
-    assert "35 MB" in result['error'] and "20 MB" in result['error']
+    assert "35 MB" in stored_texts.english(result['error']) and "20 MB" in stored_texts.english(result['error'])
     assert result['message_id'] == '<tls-1@reporter.example.com>'
     assert result['subject'].startswith('Report Domain: example.com')
 

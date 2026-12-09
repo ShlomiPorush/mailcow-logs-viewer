@@ -13,6 +13,7 @@ from .safe_decompress import (
     gzip_decompress_limited,
     zip_read_limited,
 )
+from .. import stored_texts
 from .report_identity import (
     MAX_REPORT_ITEMS,
     MAX_STORED_COUNT,
@@ -163,7 +164,7 @@ def parse_dmarc_xml(xml_string: str) -> Dict[str, Any]:
             if key in merged:
                 merged[key]['count'] += record_data['count']
             elif len(merged) >= MAX_REPORT_ITEMS:
-                raise ReportLimitError(f"The report has more than {MAX_REPORT_ITEMS:,} records.")
+                raise ReportLimitError(stored_texts.text("reports.too_many_records", f"{MAX_REPORT_ITEMS:,}"))
             else:
                 merged[key] = record_data
             if not 0 <= merged[key]['count'] <= MAX_STORED_COUNT:

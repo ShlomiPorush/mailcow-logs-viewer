@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from .alias_domains import aliases_of_domain, expand_addresses, get_alias_domain_map
 from .netfilter_address import netfilter_address
+from .. import stored_texts
 from ..mailcow_api import mailcow_reply
 from ..models import AliasStatistics, MailboxStatistics, NetfilterLog, PostfixLog, ProtectionHit, RawServiceLog, SystemSetting
 from ..utils import format_datetime_for_api
@@ -285,6 +286,19 @@ def _is_unknown(username: str, known: Set[str], catch_all: Set[str]) -> bool:
     return name.split("@", 1)[1] not in catch_all
 
 
+class Fail2banError(stored_texts.TextError, RuntimeError):
+    pass
+
+
+def shown_hit(item: dict) -> dict:
+    return {**item, "reason": stored_texts.render_stored(item.get("reason")),
+            "error": stored_texts.render_stored(item.get("error"))}
+
+
+def _stored(code: str, *values, count: Optional[int] = None) -> str:
+    return stored_texts.encode(stored_texts.text(code, *values, count=count))
+
+
 def hit_dict(hit: ProtectionHit) -> dict:
     return {
         "id": hit.id,
@@ -319,10 +333,15 @@ def _record(found: Dict[tuple, dict], target: str, rule: str, reason: str, lines
 
 def _trap_reason(names: Iterable[str]) -> str:
     names = sorted(set(names))
-    return f"Tried the trap account{'s' if len(names) > 1 else ''} {', '.join(names)}"
+    return _stored("protection.trap", names, count=len(names))
 
 
 def _traps_in(reason: Optional[str]) -> Set[str]:
+    found = stored_texts.stored(reason)
+    if isinstance(found, dict):
+        values = found.get("values") if found.get("code") == "protection.trap" else None
+        names = values[0] if isinstance(values, list) and values else None
+        return {str(name) for name in names} if isinstance(names, list) else set()
     match = re.match(r"^Tried the trap accounts? (.+)$", reason or "")
     return {n.strip() for n in match.group(1).split(",")} if match else set()
 
@@ -453,7 +472,7 @@ def _evaluate_netfilter(db: Session, context: ProtectionContext, rules: dict, no
                 if len(accounts) < ua["threshold"] or _logged_in_recently(db, ip, now):
                     continue
                 _record(found, ip, "unknown_accounts",
-                        f"Tried {len(accounts)} accounts that do not exist within {ua['window_minutes']} minutes", unknown)
+                        _stored("protection.unknown_accounts", len(accounts), ua['window_minutes']), unknown)
 
         ro = rules["repeat_offender"]
         if ro["enabled"]:
@@ -467,7 +486,7 @@ def _evaluate_netfilter(db: Session, context: ProtectionContext, rules: dict, no
                 bans = [b for b in bans if _attributed(b)]
                 if len(bans) >= ro["threshold"]:
                     _record(found, ip, "repeat_offender",
-                            f"Banned by Fail2ban {len(bans)} times in {ro['window_days']} days", bans)
+                            _stored("protection.repeat_offender", len(bans), ro['window_days']), bans)
 
         sn = rules["subnet"]
         if sn["enabled"]:
@@ -492,14 +511,15 @@ def _evaluate_netfilter(db: Session, context: ProtectionContext, rules: dict, no
                 addresses = {l.ip for l in lines}
                 if len(addresses) >= sn["threshold"]:
                     _record(found, str(net), "subnet",
-                            f"{len(addresses)} addresses in {net} attacked within {sn['window_hours']} hours", lines)
+                            _stored("protection.subnet", len(addresses), str(net), sn['window_hours']), lines)
 
         co = rules["country"]
         if co["enabled"] and co["countries"] and context.geoip:
             wanted = set(co["countries"])
             for row in candidates:
                 if (row.country_code or "").upper() in wanted:
-                    _record(found, row.ip, "country", f"Failed to log in from {row.country_name or row.country_code}", [row])
+                    _record(found, row.ip, "country",
+                            _stored("protection.country", row.country_name or row.country_code), [row])
 
     created = []
     for (target, rule), entry in found.items():
@@ -611,9 +631,9 @@ def _evaluate_breach(db: Session, context: ProtectionContext, rules: dict, now: 
         geo = geoip_service.lookup_ip(login.ip) if context.geoip else {}
         failures = _failed_logins_before(db, login, br["window_minutes"])
         if failures >= br["failures"]:
-            reason = f"{login.username} logged in after {failures} failed tries from the same address"
+            reason = _stored("protection.breach_after_failures", login.username, failures)
         elif br["new_country"] and geo.get("country_code") and _country_is_new(db, login, context, geo["country_code"]):
-            reason = f"{login.username} logged in from {geo['country_code']}, a country it did not use in 30 days"
+            reason = _stored("protection.breach_new_country", login.username, geo['country_code'])
         if not reason:
             continue
 
@@ -703,11 +723,12 @@ async def enforce(mailcow_api, now: Optional[datetime] = None) -> Dict[str, list
         return await _enforce(mailcow_api, now)
 
 
-def _refused_write(response) -> Optional[str]:
+def _refused_write(response) -> Optional[dict]:
     entries = mailcow_reply(response)
     if any(e.get("type") == "success" for e in entries):
         return None
-    return next((str(e["msg"]) for e in entries if e.get("msg")), "mailcow did not confirm the Fail2ban change")
+    return next((stored_texts.outside(str(e["msg"])) for e in entries if e.get("msg")),
+                stored_texts.text("protection.change_not_confirmed"))
 
 
 def _invalid_entries(response) -> Set[str]:
@@ -729,7 +750,7 @@ async def release_temporary_bans(mailcow_api) -> Optional[int]:
         with get_db_context() as db:
             for hit in db.query(ProtectionHit).filter(ProtectionHit.status == "pending").all():
                 hit.status, hit.ended_at = "dismissed", datetime.utcnow()
-                hit.error = "Security was turned off before the ban was written"
+                hit.error = _stored("protection.turned_off")
             db.commit()
             banned = db.query(ProtectionHit).filter(ProtectionHit.status == "banned").all()
             by_target: Dict[str, list] = {}
@@ -741,7 +762,7 @@ async def release_temporary_bans(mailcow_api) -> Optional[int]:
         if targets:
             current = await mailcow_api.get_fail2ban()
             if not current:
-                raise RuntimeError("Could not read the Fail2ban settings from mailcow")
+                raise Fail2banError(stored_texts.text("protection.settings_unread"))
             blacklist = split_ip_list(current.get("blacklist"))
             new_black = blacklist
             for target in targets:
@@ -750,7 +771,7 @@ async def release_temporary_bans(mailcow_api) -> Optional[int]:
                 response = await mailcow_api.edit_fail2ban(
                     fail2ban_attrs(current, new_black, split_ip_list(current.get("whitelist"))))
                 if not _confirmed(response):
-                    raise RuntimeError("mailcow did not confirm the Fail2ban change")
+                    raise Fail2banError(stored_texts.text("protection.change_not_confirmed"))
         if close_ids:
             now = datetime.utcnow()
             with get_db_context() as db:
@@ -781,7 +802,7 @@ async def _enforce(mailcow_api, now: Optional[datetime]) -> Dict[str, list]:
         with get_db_context() as db:
             rules = load_rules(db)
             for hit in db.query(ProtectionHit).filter(ProtectionHit.id.in_(pending_ids)).all():
-                hit.error = "Could not read the Fail2ban settings from mailcow"
+                hit.error = _stored("protection.settings_unread")
                 if hit.status == "pending":
                     failed.append((hit.ip, hit.rule, hit.reason, rules.get(hit.rule, {}).get("notify", True)))
             db.commit()
@@ -805,7 +826,7 @@ async def _enforce(mailcow_api, now: Optional[datetime]) -> Dict[str, list]:
             except ValueError:
                 on_allowlist = True
             if on_allowlist:
-                hit.status, hit.ended_at, hit.error = "dismissed", now, "On the allowlist now, so it was not banned"
+                hit.status, hit.ended_at, hit.error = "dismissed", now, _stored("protection.allowlisted")
                 continue
             if not _in_list(hit.ip, new_black):
                 new_black.append(_blacklist_entry(hit.ip))
@@ -822,13 +843,14 @@ async def _enforce(mailcow_api, now: Optional[datetime]) -> Dict[str, list]:
                 response = await mailcow_api.edit_fail2ban(fail2ban_attrs(current, new_black, whitelist))
                 error, invalid = _refused_write(response), _invalid_entries(response)
             except Exception as e:
-                error = str(e) or "The change could not be written to mailcow"
+                error = stored_texts.error_text(e) if str(e) else stored_texts.text("protection.not_written")
         for hit in pending:
             if hit.status != "pending":
                 continue
-            refusal = error or (f"mailcow refuses to ban {hit.ip}" if _blacklist_entry(hit.ip) in invalid else None)
+            refusal = error or (stored_texts.text("protection.refused", hit.ip)
+                                if _blacklist_entry(hit.ip) in invalid else None)
             if refusal:
-                hit.error = f"Not banned yet: {refusal}"
+                hit.error = stored_texts.encode(stored_texts.text("protection.not_banned_yet", refusal))
                 result["failed"].append((hit.ip, hit.rule, hit.reason, rules.get(hit.rule, {}).get("notify", True)))
                 continue
             hit.status, hit.banned_at, hit.error = "banned", now, None
@@ -868,14 +890,14 @@ async def _undo(mailcow_api, hit_id: int) -> Optional[ProtectionHit]:
     if status == "banned" and owned:
         current = await mailcow_api.get_fail2ban()
         if not current:
-            raise RuntimeError("Could not read the Fail2ban settings from mailcow")
+            raise Fail2banError(stored_texts.text("protection.settings_unread"))
         blacklist = split_ip_list(current.get("blacklist"))
         new_black = _without(target, blacklist)
         if new_black != blacklist:
             response = await mailcow_api.edit_fail2ban(fail2ban_attrs(current, new_black, split_ip_list(current.get("whitelist"))))
             refusal = _refused_write(response)
             if refusal:
-                raise RuntimeError(refusal)
+                raise Fail2banError(refusal)
     with get_db_context() as db:
         hit = db.query(ProtectionHit).filter(ProtectionHit.id == hit_id).first()
         if hit.status in OPEN_STATUSES:

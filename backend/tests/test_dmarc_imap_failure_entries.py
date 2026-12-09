@@ -3,9 +3,13 @@ from types import SimpleNamespace
 
 import pytest
 
+from app import stored_texts
 from app.models import DMARCSync
 from app.services import report_store
 from tests.test_dmarc_imap_bounces import FakeImap
+
+def _english(value):
+    return stored_texts.english(stored_texts.stored(value))
 
 
 def _postgres_available() -> bool:
@@ -125,7 +129,7 @@ def test_the_entry_keeps_readable_text(run):
     eight_bit, nul_name = done.row.failed_emails
     assert eight_bit['subject'] == 'DMARC \ufffd report'
     assert eight_bit['message_id'] == '<8bit@reporter.example.com>'
-    assert 'r.json' in nul_name['error']
+    assert 'r.json' in _english(nul_name['error'])
 
 
 def test_an_entry_the_database_still_refuses_keeps_the_email_and_the_counts(run, monkeypatch):
@@ -138,9 +142,9 @@ def test_an_entry_the_database_still_refuses_keeps_the_email_and_the_counts(run,
     assert done.row.status == 'success'
     assert done.row.reports_failed == 2 and done.row.emails_processed == 2
     assert done.row.failed_emails[0]['email_id'] == '1'
-    assert done.row.failed_emails[1] == {'email_id': '2', 'folder': done.row.failed_emails[0]['folder'],
-                                         'message_id': None, 'subject': None,
-                                         'error': imap_module._DETAILS_NOT_STORED}
+    assert {**done.row.failed_emails[1], 'error': _english(done.row.failed_emails[1]['error'])} == {
+        'email_id': '2', 'folder': done.row.failed_emails[0]['folder'], 'message_id': None, 'subject': None,
+        'error': 'The details of this email could not be stored'}
     assert done.row.failed_emails[1]['folder']
     assert done.seen == [b'1', b'2']
     assert len(run.notified) == 1
@@ -152,7 +156,7 @@ def test_a_failed_import_records_and_reports_what_failed(run):
     assert done.result['status'] == 'error'
     assert done.result['notified'] is True
     assert done.row.status == 'error'
-    assert done.row.error_message == 'IMAP connection lost'
+    assert _english(done.row.error_message) == 'IMAP connection lost'
     assert [e['email_id'] for e in done.row.failed_emails] == ['1', '2']
     assert done.row.emails_processed == 2
     assert [[e['email_id'] for e in failed] for failed, _ in run.notified] == [['1', '2']]
@@ -170,7 +174,7 @@ def test_a_lost_connection_keeps_the_stored_failures_and_the_email_unread(run):
     first = done.row.failed_emails
     assert [e['email_id'] for e in first] == ['1']
     assert first[0]['message_id'] == '<r1@reporter.example.com>'
-    assert first[0]['error'] != 'The details of this email could not be stored'
+    assert _english(first[0]['error']) != 'The details of this email could not be stored'
     assert [failed for failed, _ in run.notified] == [first]
     assert done.seen == [b'1']
 
