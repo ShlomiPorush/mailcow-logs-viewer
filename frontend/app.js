@@ -2760,7 +2760,7 @@ function attnWindowOpen(bell) {
     const head = `<h2 id="attn-win-title" class="ui-attn-win-title">${i18n.th('Needs attention')} <span id="attn-win-count" class="ui-count"></span></h2>
         <button type="button" id="attn-win-dismiss-all" class="ui-btn ui-btn-sm is-off" onclick="acknowledgeAllSecurityAlertsOnce(this)" data-acts="alerts"></button>`;
     const list = `<div id="attn-win-checks"></div><div id="attn-win-alerts" class="hidden"></div><p id="attn-win-state" class="ui-dash-clear hidden"></p>`;
-    const foot = `<div class="ui-attn-win-foot"><button type="button" class="ui-link-row ui-attn-win-go" onclick="attnBellGo(['dashboard'])">${i18n.th('Open the Dashboard')}</button></div>`;
+    const foot = !userCanView('dashboard') ? '' : `<div class="ui-attn-win-foot"><button type="button" class="ui-link-row ui-attn-win-go" onclick="attnBellGo(['dashboard'])">${i18n.th('Open the Dashboard')}</button></div>`;
     uiLayerOpener(bell);
     let el;
     if (phone) {
