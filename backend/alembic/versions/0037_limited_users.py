@@ -30,7 +30,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index(ALIAS_INDEX, table_name="postfix_logs", if_exists=True)
-    op.execute("DELETE FROM users WHERE access = 'limited'")
+    op.execute("UPDATE users SET access = 'viewer', disabled = true, auth_version = auth_version + 1 "
+               "WHERE access = 'limited'")
     op.execute("ALTER TABLE users DROP CONSTRAINT IF EXISTS ck_users_access")
     op.create_check_constraint("ck_users_access", "users", ACCESS_BEFORE)
     op.drop_column("users", "limit_to")

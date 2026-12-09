@@ -118,10 +118,6 @@ def _plus_free(column):
     return func.regexp_replace(func.lower(column), _PLUS_PATTERN, r'\1\2')
 
 
-def _owns_named(scope: Scope, column):
-    return or_(owns(scope, column), owns(scope, _plus_free(column)))
-
-
 def _names(column, plus_free_address):
     return _plus_free(column) == plus_free_address
 
@@ -174,6 +170,10 @@ def _bounds(column, start, end) -> list:
     return out
 
 
+def _has_message_id(scan):
+    return and_(scan.message_id.isnot(None), scan.message_id != "")
+
+
 def _row(role, scan_id, message_id, time, address, sender, subject, score, action, recipient_count):
     return (literal(role, String).label("role"), cast(scan_id, Integer).label("scan_id"),
             cast(message_id, String).label("message_id"), time.label("time"), cast(address, String).label("address"),
@@ -187,7 +187,7 @@ def _recipient_rows(scope: Scope, start, end):
     rcpt = _elements(scan.recipients_smtp, "rcpt")
     return select(*_row(ROLE_RECIPIENT, scan.id, scan.message_id, scan.time, func.lower(rcpt.c.value),
                         scan.sender_smtp, scan.subject, scan.score, scan.action, null())).select_from(scan).join(
-        rcpt, true()).where(owns(scope, rcpt.c.value), excluded_addresses.rspamd_visible(scan),
+        rcpt, true()).where(owns(scope, rcpt.c.value), _has_message_id(scan), excluded_addresses.rspamd_visible(scan),
                             *_bounds(scan.time, start, end)).distinct()
 
 
@@ -196,16 +196,16 @@ def _sender_rows(scope: Scope, start, end):
     return select(*_row(ROLE_SENDER, scan.id, scan.message_id, scan.time, func.lower(scan.user), scan.sender_smtp,
                         scan.subject, scan.score, scan.action, func.jsonb_array_length(_array(scan.recipients_smtp)))
                   ).where(scan.user.isnot(None), func.lower(scan.user) != "unknown", owns(scope, scan.user),
-                          excluded_addresses.rspamd_visible(scan), *_bounds(scan.time, start, end))
+                          _has_message_id(scan), excluded_addresses.rspamd_visible(scan),
+                          *_bounds(scan.time, start, end))
 
 
-def _scan_lists(scan, addresses, scope: Optional[Scope] = None):
+def _scan_lists(scan, addresses):
     rcpt = _elements(scan.recipients_smtp, "scan_rcpt")
     listed = or_(*[and_(address.isnot(None),
                         func.lower(rcpt.c.value).in_([func.lower(address), _plus_free(address)]))
                    for address in addresses])
-    return exists(select(literal(1)).select_from(rcpt).where(
-        listed, owns(scope, rcpt.c.value) if scope is not None else true()))
+    return exists(select(literal(1)).select_from(rcpt).where(listed))
 
 
 def _alias_rows(scope: Scope, start, end):
@@ -218,9 +218,9 @@ def _alias_rows(scope: Scope, start, end):
     to, orig_to = candidates.c.to, candidates.c.orig_to
     leg = aliased(MessageCorrelation)
     scan = aliased(RspamdLog)
-    named = case((_owns_named(scope, to), func.lower(to)), else_=func.lower(orig_to))
+    named = case((owns(scope, to), func.lower(to)), else_=func.lower(orig_to))
     linked = and_(scan.id.isnot(None), _scan_lists(scan, [orig_to]))
-    covered = and_(scan.id.isnot(None), _scan_lists(scan, [to, orig_to], scope))
+    covered = and_(scan.id.isnot(None), _scan_lists(scan, [named]))
     per_line = select(
         leg.id.label("leg_id"), leg.message_id.label("message_id"), candidates.c.time.label("time"),
         named.label("address"), scan.id.label("scan_id"), linked.label("linked"),
@@ -228,7 +228,7 @@ def _alias_rows(scope: Scope, start, end):
         leg, and_(leg.queue_id == candidates.c.queue_id,
                   leg.postfix_log_ids.op("@>")(func.to_jsonb(candidates.c.id)))
     ).outerjoin(scan, scan.id == leg.rspamd_log_id).where(
-        orig_to.isnot(None), or_(_owns_named(scope, to), _owns_named(scope, orig_to)),
+        orig_to.isnot(None), or_(owns(scope, to), owns(scope, orig_to)),
         excluded_addresses.correlation_visible(leg), or_(scan.id.is_(None), excluded_addresses.rspamd_visible(scan)),
         ~covered,
     ).subquery("alias_lines")

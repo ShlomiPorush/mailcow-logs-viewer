@@ -1,5 +1,7 @@
+import builtins
 import uuid
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -12,6 +14,7 @@ from sqlalchemy import literal, select, text  # noqa: E402
 from sqlalchemy import func  # noqa: E402
 from starlette.websockets import WebSocketDisconnect  # noqa: E402
 
+from app import main as main_module  # noqa: E402
 from app import session as session_module  # noqa: E402
 from app import user_access  # noqa: E402
 from app.config import settings  # noqa: E402
@@ -32,6 +35,13 @@ TEAM = "team@other.example"
 BOSS = "boss@beta.example"
 REMOTE = "news@remote.example"
 SESSION_ROUTES = {("POST", "/api/auth/logout"), ("GET", "/api/auth/logout"), ("POST", "/api/auth/activity")}
+LIMITED_USER_ROUTES = {
+    ("GET", "/api/messages"), ("GET", "/api/messages/facets"), ("GET", "/api/message/{correlation_key}/details"),
+    ("GET", "/api/quarantine"), ("GET", "/api/quarantine/{item_id}/details"), ("POST", "/api/quarantine/release"),
+    ("POST", "/api/quarantine/delete"), ("GET", "/api/rw-status"), ("GET", "/api/mailbox-stats/all"),
+    ("GET", "/api/mailbox-stats/summary"), ("GET", "/api/mailbox-stats/domains"), ("GET", "/api/devices"),
+    ("GET", "/api/auth/status"), ("GET", "/api/auth/verify"), ("PUT", "/api/auth/language"),
+}
 
 
 def _limited(admin, entries=(ANN,), name="alice", kind="local"):
@@ -129,6 +139,10 @@ def _fill(path):
     return out
 
 
+def test_the_limited_allowlist_is_exactly_the_reviewed_routes():
+    assert set(user_access.LIMITED_ROUTES) == LIMITED_USER_ROUTES
+
+
 def test_every_other_route_answers_403_to_a_limited_user(people, monkeypatch):
     from app.agent_access import live
     monkeypatch.setattr(live, "is_live", lambda: True)
@@ -139,7 +153,7 @@ def test_every_other_route_answers_403_to_a_limited_user(people, monkeypatch):
             need = user_access.need_for(method, route.path)
             if need is None or need.kind in (user_access.PUBLIC, user_access.PAGE, user_access.TOKEN):
                 continue
-            if (method, route.path) in user_access.LIMITED_ROUTES or (method, route.path) in SESSION_ROUTES:
+            if (method, route.path) in LIMITED_USER_ROUTES or (method, route.path) in SESSION_ROUTES:
                 continue
             kwargs = {"json": {}} if method in ("POST", "PUT", "PATCH", "DELETE") else {}
             r = client.request(method, _fill(route.path), follow_redirects=False, **kwargs)
@@ -150,7 +164,16 @@ def test_every_other_route_answers_403_to_a_limited_user(people, monkeypatch):
     assert checked > 100
 
 
-def test_a_limited_user_keeps_the_public_and_page_routes(people):
+def test_a_limited_user_keeps_the_public_and_page_routes(people, monkeypatch):
+    frontend = Path(__file__).resolve().parents[2] / "frontend"
+
+    def frontend_open(path, *args, **kwargs):
+        if str(path).startswith("/app/frontend/"):
+            path = frontend / str(path)[len("/app/frontend/"):]
+        return builtins.open(path, *args, **kwargs)
+
+    monkeypatch.setattr(main_module, "open", frontend_open, raising=False)
+    monkeypatch.setattr(main_module, "stamp_asset_versions", lambda html, _: html)
     client = _viewer()
     assert client.get("/api/health").status_code == 200
     assert client.get("/api/auth/provider-info").status_code == 200
@@ -167,7 +190,7 @@ def test_a_limited_user_keeps_the_session_routes(people):
     assert client.get("/api/auth/verify").status_code == 200
     assert client.put("/api/auth/language", json={"language": None}).status_code == 200
     assert client.post("/api/auth/activity").status_code == 200
-    assert client.post("/api/auth/logout").status_code == 200
+    assert client.post("/api/auth/logout", follow_redirects=False).status_code == 302
     assert client.get("/api/messages").status_code == 401
 
 
@@ -307,6 +330,27 @@ def test_alias_delivery_shows_the_scan_only_when_it_lists_the_alias(mail):
                                       (None, None, "alias", ANN, "delivered")], key=str)
     assert _rows(client, search="secret") == []
     assert len(_rows(client, search="team")) == 1
+
+
+def test_a_tagged_alias_line_that_went_to_another_mailbox_is_not_the_users(mail):
+    mail.message([ZED], "for zed through a tagged alias", lines=[(ZED, "sent", "ann+promo@alpha.example")])
+    assert _rows(_viewer()) == []
+
+
+def test_an_alias_delivery_counts_for_the_mailbox_even_when_the_scan_lists_the_alias(mail):
+    sales = "sales@alpha.example"
+    mail.message([sales], "to sales", lines=[(ANN, "sent", sales)])
+    rows = _rows(_viewer(("alpha.example",)))
+    assert sorted((r["role"], r["address"]) for r in rows) == [("alias", ANN), ("recipient", sales)]
+
+
+def test_a_scan_without_a_message_id_is_not_shown(mail):
+    from app.models import RspamdLog
+    for user in (None, ANN):
+        mail.add(RspamdLog(time=mail.tick(), message_id=None, subject="no id", sender_smtp=REMOTE,
+                           recipients_smtp=[ANN], score=1.0, action="no action", user=user, has_auth=bool(user),
+                           direction="inbound"))
+    assert _rows(_viewer()) == []
 
 
 def test_a_delivery_line_without_orig_to_adds_no_row(mail):
@@ -767,7 +811,7 @@ def _postfix_table_without_the_alias_index(engine):
         conn.execute(text("DROP INDEX idx_postfix_alias_time"))
 
 
-def test_the_migration_lets_an_existing_table_hold_limited_users(isolated):
+def test_the_migration_lets_an_existing_table_hold_limited_users_and_disables_them_on_the_way_back(isolated):
     _run(isolated, "0028")
     _postfix_table_without_the_alias_index(isolated)
     with pytest.raises(Exception):
@@ -780,7 +824,7 @@ def test_the_migration_lets_an_existing_table_hold_limited_users(isolated):
         conn.execute(text(LIMITED_ROW))
     _run(isolated, "0037", "downgrade")
     with isolated.begin() as conn:
-        assert conn.execute(text("SELECT count(*) FROM users")).scalar() == 0
+        assert conn.execute(text("SELECT access, disabled, auth_version FROM users")).all() == [("viewer", True, 2)]
     assert _alias_index(isolated) is None
     _run(isolated, "0037")
 
