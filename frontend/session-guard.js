@@ -98,12 +98,12 @@ function sessionGuardRetryDelay(failures) {
 }
 
 function sessionGuardSecondsText(seconds) {
-    return seconds === 1 ? '1 second' : `${seconds} seconds`;
+    return seconds === 1 ? i18n.t("1 second") : i18n.count(seconds, 'second', 'seconds');
 }
 
 function sessionGuardNoticeText(msLeft) {
     const minutes = Math.max(1, Math.ceil(msLeft / 60000));
-    return `Your session ends in ${minutes === 1 ? '1 minute' : `${minutes} minutes`}. You will need to sign in again.`;
+    return i18n.t("Your session ends in {0}. You will need to sign in again.", minutes === 1 ? i18n.t("1 minute") : i18n.count(minutes, 'minute', 'minutes'));
 }
 
 async function sessionGuardReasonOf(response) {
@@ -232,7 +232,7 @@ async function sessionGuardReport(force) {
     } finally {
         state.reporting = false;
     }
-    if (force) sessionGuardAskError(answer.kind === 'retry' ? 'Could not reach the server. Check your connection and try again.' : '');
+    if (force) sessionGuardAskError(answer.kind === 'retry' ? i18n.t("Could not reach the server. Check your connection and try again.") : '');
     sessionGuardHandle(answer);
     if (state.pending) sessionGuardScheduleReport();
 }
@@ -282,7 +282,7 @@ async function sessionGuardSignOut() {
     try {
         response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
     } catch (e) {
-        sessionGuardAskError('Could not sign out. Try again in a moment.');
+        sessionGuardAskError(i18n.t("Could not sign out. Try again in a moment."));
         return;
     }
     if (response.status === 401) {
@@ -290,7 +290,7 @@ async function sessionGuardSignOut() {
         return;
     }
     if (!response.ok) {
-        sessionGuardAskError('Could not sign out. Try again in a moment.');
+        sessionGuardAskError(i18n.t("Could not sign out. Try again in a moment."));
         return;
     }
     sessionGuardState.leaving = true;
@@ -315,14 +315,14 @@ function sessionGuardAsk() {
     backdrop.dataset.noHistory = '';
     backdrop.innerHTML = `
         <div class="ui-dialog ui-dialog-fit ui-dialog-sm">
-            <div class="ui-dialog-head"><h3 id="session-guard-title">Are you still there?</h3></div>
+            <div class="ui-dialog-head"><h3 id="session-guard-title">${i18n.html("Are you still there?")}</h3></div>
             <div class="ui-dialog-body ui-form-stack">
                 <p class="ui-confirm-text" id="session-guard-text"></p>
                 <p class="ui-banner ui-banner-fail hidden" id="session-guard-error" role="alert"></p>
             </div>
             <div class="ui-dialog-foot">
-                <button type="button" id="session-guard-sign-out" class="ui-btn">Sign out</button>
-                <button type="button" id="session-guard-stay" class="ui-btn ui-btn-primary" data-cancel>Stay signed in</button>
+                <button type="button" id="session-guard-sign-out" class="ui-btn">${i18n.html("Sign out")}</button>
+                <button type="button" id="session-guard-stay" class="ui-btn ui-btn-primary" data-cancel>${i18n.html("Stay signed in")}</button>
             </div>
         </div>`;
     const stay = backdrop.querySelector('#session-guard-stay');
@@ -355,8 +355,8 @@ function sessionGuardAskText() {
     if (!text || state.idleAt === null) return;
     const seconds = Math.ceil((state.idleAt - Date.now()) / 1000);
     text.textContent = seconds > 0
-        ? `You will be signed out in ${sessionGuardSecondsText(seconds)} because there was no activity.`
-        : 'You are being signed out because there was no activity.';
+        ? i18n.t("You will be signed out in {0} because there was no activity.", sessionGuardSecondsText(seconds))
+        : i18n.t("You are being signed out because there was no activity.");
 }
 
 function sessionGuardAskError(message) {
@@ -393,7 +393,7 @@ function sessionGuardNotice(message) {
     toast.innerHTML = `
         <span class="ui-toast-icon" aria-hidden="true">⚠</span>
         <p></p>
-        <button type="button" class="ui-icon-btn" title="Close" aria-label="Close">${SESSION_GUARD_CLOSE_ICON}</button>`;
+        <button type="button" class="ui-icon-btn" title="${i18n.html("Close")}" aria-label="${i18n.html("Close")}">${SESSION_GUARD_CLOSE_ICON}</button>`;
     toast.querySelector('p').textContent = message;
     toast.querySelector('button').addEventListener('click', () => toast.remove());
     document.body.appendChild(toast);

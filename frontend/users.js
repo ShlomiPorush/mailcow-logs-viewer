@@ -2,7 +2,7 @@ let usersData = null;
 let usersSeq = 0;
 let usersFailed = false;
 
-const USERS_ACCESS_LABELS = { admin: 'Admin', operator: 'Operator', viewer: 'Viewer', custom: 'Custom', none: 'No access' };
+const USERS_ACCESS_LABELS = { admin: i18n.t("Admin"), operator: i18n.t("Operator"), viewer: i18n.t("Viewer"), custom: i18n.t("Custom"), none: i18n.t("No access") };
 const USERS_ACCESS_TONES = { admin: 'warn', operator: 'info', viewer: '' };
 
 const USERS_ICON_PERSON = '<svg class="ui-channel-icon" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke-width="2"></circle><path stroke-linecap="round" stroke-width="2" d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"></path></svg>';
@@ -23,7 +23,7 @@ async function loadUsersPanel() {
         if (seq !== usersSeq) return;
         console.error('Users error:', e);
         usersFailed = true;
-        uiReplaceKeepingFocus(panel, `<section class="ui-panel ui-set-channels"><p class="ui-empty ui-text-fail">Could not load users: ${escapeHtml(uiSentence(uiErrorText(e)))}${uiRetryButton('loadUsersPanel()')}</p></section>`);
+        uiReplaceKeepingFocus(panel, `<section class="ui-panel ui-set-channels"><p class="ui-empty ui-text-fail">${i18n.html("Could not load users: {0}{1}", escapeHtml(uiSentence(uiErrorText(e))), uiRetryButton('loadUsersPanel()'))}</p></section>`);
     }
 }
 
@@ -33,7 +33,7 @@ function usersName(user) {
 
 function usersAreaLabels() {
     const labels = {};
-    (usersData.areas || []).forEach(a => { labels[a.id] = a.label; });
+    (usersData.areas || []).forEach(a => { labels[a.id] = i18n.t(a.label); });
     return labels;
 }
 
@@ -43,34 +43,34 @@ function usersPresetAreas(level) {
 }
 
 function usersPresetLines(level) {
-    const settingsLine = 'Cannot manage Settings, users, or AI agents';
-    if (level === 'admin') return ['Views every page and takes every action', 'Manages Settings, users and AI agents'];
-    if (level === 'viewer') return ['Views all monitoring pages', 'Takes no action', settingsLine];
-    if (level === 'custom') return ['Choose below what this user may view and do in each area', settingsLine];
+    const settingsLine = i18n.t("Cannot manage Settings, users, or AI agents");
+    if (level === 'admin') return [i18n.t("Views every page and takes every action"), i18n.t("Manages Settings, users and AI agents")];
+    if (level === 'viewer') return [i18n.t("Views all monitoring pages"), i18n.t("Takes no action"), settingsLine];
+    if (level === 'custom') return [i18n.t("Choose below what this user may view and do in each area"), settingsLine];
     const operator = usersPresetAreas('operator');
     const labels = usersAreaLabels();
-    const acts = (usersData.areas || []).filter(a => operator[a.id] === 'act').map(a => a.label);
+    const acts = (usersData.areas || []).filter(a => operator[a.id] === 'act').map(a => i18n.t(a.label));
     const viewOnly = (usersData.areas || []).filter(a => a.act && operator[a.id] === 'view');
     const list = acts.length > 1 ? `${acts.slice(0, -1).join(', ')} and ${acts[acts.length - 1]}` : acts.join('');
-    const lines = ['Views all monitoring pages', `Takes every action: ${list}`];
-    if (viewOnly.length === 1 && viewOnly[0].id === 'rspamd') lines.push('Views Rspamd maps, but cannot edit them');
-    else if (viewOnly.length) lines.push(`Views ${viewOnly.map(a => labels[a.id] || a.id).join(', ')}, but takes no action there`);
+    const lines = [i18n.t("Views all monitoring pages"), i18n.t("Takes every action: {0}", list)];
+    if (viewOnly.length === 1 && viewOnly[0].id === 'rspamd') lines.push(i18n.t("Views Rspamd maps, but cannot edit them"));
+    else if (viewOnly.length) lines.push(i18n.t("Views {0}, but takes no action there", viewOnly.map(a => labels[a.id] || a.id).join(', ')));
     lines.push(settingsLine);
     return lines;
 }
 
-const USERS_PASSWORD_SHORT = 'Use at least 8 characters.';
-const USERS_PASSWORD_LONG = 'Use at most 256 characters.';
-const USERS_PASSWORD_CHECKING = 'Checking the password. Try again in a moment.';
-const USERS_PASSWORD_UNCHECKED = 'Could not check the password. Try again.';
+const USERS_PASSWORD_SHORT = i18n.t("Use at least 8 characters.");
+const USERS_PASSWORD_LONG = i18n.t("Use at most 256 characters.");
+const USERS_PASSWORD_CHECKING = i18n.t("Checking the password. Try again in a moment.");
+const USERS_PASSWORD_UNCHECKED = i18n.t("Could not check the password. Try again.");
 const USERS_PASSWORD_RULES = [
-    ['length', '8 or more characters', text => [...text].length >= 8],
-    ['upper', 'An uppercase letter', text => /\p{Lu}/u.test(text)],
-    ['lower', 'A lowercase letter', text => /\p{Ll}/u.test(text)],
-    ['digit', 'A number', text => /\p{Nd}/u.test(text)],
-    ['symbol', 'A symbol', text => /[^\p{L}\p{Nd}]/u.test(text)],
+    ['length', i18n.t("8 or more characters"), text => [...text].length >= 8],
+    ['upper', i18n.t("An uppercase letter"), text => /\p{Lu}/u.test(text)],
+    ['lower', i18n.t("A lowercase letter"), text => /\p{Ll}/u.test(text)],
+    ['digit', i18n.t("A number"), text => /\p{Nd}/u.test(text)],
+    ['symbol', i18n.t("A symbol"), text => /[^\p{L}\p{Nd}]/u.test(text)],
 ];
-const USERS_STRENGTH = ['', 'Weak', 'Fair', 'Good', 'Strong'];
+const USERS_STRENGTH = ['', i18n.t("Weak"), i18n.t("Fair"), i18n.t("Good"), i18n.t("Strong")];
 
 function usersPasswordCheck(password) {
     const text = String(password || '');
@@ -121,11 +121,11 @@ function usersGeneratePassword(length) {
 
 function usersPasswordMeterHtml(hidden) {
     return `<div class="ui-pw-tools">
-        <button type="button" class="ui-btn ui-btn-sm" id="user-edit-pw-generate">Generate</button>
-        <label class="ui-pw-length" for="user-edit-pw-length">Length
+        <button type="button" class="ui-btn ui-btn-sm" id="user-edit-pw-generate">${i18n.html("Generate")}</button>
+        <label class="ui-pw-length" for="user-edit-pw-length">${i18n.html("Length")}
             <input type="range" id="user-edit-pw-length" class="ui-pw-range" min="12" max="64" value="20" data-guard-skip>
             <output id="user-edit-pw-length-value" for="user-edit-pw-length">20</output></label>
-        <button type="button" class="ui-btn ui-btn-sm" id="user-edit-pw-copy" aria-label="Copy the password" disabled>Copy</button>
+        <button type="button" class="ui-btn ui-btn-sm" id="user-edit-pw-copy" aria-label="${i18n.html("Copy the password")}" disabled>${i18n.html("Copy")}</button>
     </div>
     <div class="ui-pw-meter${hidden ? ' hidden' : ''}" id="user-edit-pw-meter" data-level="0">
         <div class="ui-pw-bar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -133,8 +133,8 @@ function usersPasswordMeterHtml(hidden) {
             <p class="ui-pw-label" id="user-edit-pw-label"></p>
             <p class="ui-field-problem hidden" id="user-edit-pw-problem"></p>
         </div>
-        <ul class="ui-pw-rules" aria-label="Password strength checks">
-            ${USERS_PASSWORD_RULES.map(([id, label]) => `<li data-rule="${id}" data-met="false"><span class="ui-pw-mark" aria-hidden="true">✗</span>${escapeHtml(label)}<span class="ui-sr-only">, not met</span></li>`).join('')}
+        <ul class="ui-pw-rules" aria-label="${i18n.html("Password strength checks")}">
+            ${USERS_PASSWORD_RULES.map(([id, label]) => `<li data-rule="${id}" data-met="false"><span class="ui-pw-mark" aria-hidden="true">✗</span>${escapeHtml(label)}<span class="ui-sr-only">${i18n.html(", not met")}</span></li>`).join('')}
         </ul>
     </div>`;
 }
@@ -146,13 +146,13 @@ function usersShowPasswordMeter(modal, password, keepWhenEmpty) {
     meter.classList.toggle('hidden', keepWhenEmpty && !password);
     meter.dataset.level = String(check.level);
     const label = meter.querySelector('#user-edit-pw-label');
-    const words = check.level ? `Password strength: ${USERS_STRENGTH[check.level]}` : '';
+    const words = check.level ? i18n.t("Password strength: {0}", USERS_STRENGTH[check.level]) : '';
     if (label.textContent !== words) label.textContent = words;
     meter.querySelectorAll('li[data-rule]').forEach(item => {
         const on = !!check.met[item.dataset.rule];
         item.dataset.met = String(on);
         item.querySelector('.ui-pw-mark').textContent = on ? '✓' : '✗';
-        item.querySelector('.ui-sr-only').textContent = on ? ', met' : ', not met';
+        item.querySelector('.ui-sr-only').textContent = on ? i18n.t(", met") : i18n.t(", not met");
     });
 }
 
@@ -198,16 +198,16 @@ function usersCheckPassword(modal, value, now, retry = true) {
     return Promise.resolve();
 }
 
-const USERS_USERNAME_RULE = 'A username has 1 to 64 characters: letters, digits and . _ @ -';
+const USERS_USERNAME_RULE = i18n.t("A username has 1 to 64 characters: letters, digits and . _ @ -");
 function usersUsernameProblem(value) {
     const name = String(value || '').trim();
-    if (!name) return 'Enter a username.';
+    if (!name) return i18n.t("Enter a username.");
     return [...name].length > 64 ? USERS_USERNAME_RULE : '';
 }
 
 function usersEmailProblem(value, field) {
-    if (!String(value || '').trim()) return 'Enter the email address.';
-    return field && field.validity && field.validity.typeMismatch ? 'Enter one email address.' : '';
+    if (!String(value || '').trim()) return i18n.t("Enter the email address.");
+    return field && field.validity && field.validity.typeMismatch ? i18n.t("Enter one email address.") : '';
 }
 
 function usersFormProblem(modal) {
@@ -226,7 +226,7 @@ function usersFormProblem(modal) {
         if (!usersPwCheck.answer.ok) return usersPwCheck.answer.problem || USERS_PASSWORD_UNCHECKED;
     }
     if (modal.querySelector('#user-edit-level-value').value === 'custom'
-        && !modal.querySelector('#user-edit-grid input[data-kind="view"]:checked')) return 'Select View for at least one area.';
+        && !modal.querySelector('#user-edit-grid input[data-kind="view"]:checked')) return i18n.t("Select View for at least one area.");
     return '';
 }
 
@@ -267,7 +267,7 @@ function usersWirePassword(modal, keepWhenEmpty) {
         }
         update(false);
     });
-    copy.addEventListener('click', event => copyToClipboard(field.value, event, 'Password'));
+    copy.addEventListener('click', event => copyToClipboard(field.value, event, i18n.t("Password")));
     update(false);
 }
 
@@ -292,14 +292,14 @@ function usersPresetText(level) {
 function usersAreaChips(areas) {
     const labels = usersAreaLabels();
     const entries = Object.entries(areas || {});
-    if (!entries.length) return '<span class="ui-muted">No access</span>';
+    if (!entries.length) return `<span class="ui-muted">${i18n.html("No access")}</span>`;
     const acts = entries.filter(([, mode]) => mode === 'act');
     const views = entries.filter(([, mode]) => mode !== 'act');
-    const chips = acts.map(([id]) => uiTag(`${labels[id] || id}: Take action`, 'warn'));
+    const chips = acts.map(([id]) => uiTag(i18n.t("{0}: Take action", labels[id] || id), 'warn'));
     if (views.length && entries.length === (usersData.areas || []).length) {
-        chips.push(uiTag(acts.length ? 'All other areas: View only' : 'All areas: View only', ''));
+        chips.push(uiTag(acts.length ? i18n.t("All other areas: View only") : i18n.t("All areas: View only"), ''));
     } else {
-        views.forEach(([id]) => chips.push(uiTag(`${labels[id] || id}: View only`, '')));
+        views.forEach(([id]) => chips.push(uiTag(i18n.t("{0}: View only", labels[id] || id), '')));
     }
     return chips.join(' ');
 }
@@ -310,7 +310,7 @@ function usersAccessChips(user) {
 }
 
 function usersWhen(iso) {
-    return iso ? uiTime(iso, formatTime(iso, { seconds: false })) : '<span class="ui-muted">never</span>';
+    return iso ? uiTime(iso, formatTime(iso, { seconds: false })) : `<span class="ui-muted">${i18n.html("never")}</span>`;
 }
 
 function usersProvider() {
@@ -362,10 +362,10 @@ function usersAnd(items) {
 
 function usersLossText(lost) {
     const parts = [];
-    if (lost.admin) parts.push('Settings, Users and AI agents');
+    if (lost.admin) parts.push(i18n.t("Settings, Users and AI agents"));
     if (lost.views.length) parts.push(usersAnd(lost.views));
-    if (lost.acts.length) parts.push(`the actions you can take in ${usersAnd(lost.acts)}`);
-    return `you will lose ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}` : parts[0]}`;
+    if (lost.acts.length) parts.push(i18n.t("the actions you can take in {0}", usersAnd(lost.acts)));
+    return i18n.t("you will lose {0}", parts.length > 1 ? i18n.t("{0}, and {1}", parts.slice(0, -1).join(', '), parts[parts.length - 1]) : parts[0]);
 }
 
 function usersSelfWarning(change) {
@@ -374,48 +374,48 @@ function usersSelfWarning(change) {
     const label = value => USERS_ACCESS_LABELS[value] || value;
     if (change.kind === 'default') {
         if (you.kind !== 'oauth2' || !you.via_default) return null;
-        const start = `You signed in with ${provider} and get the access for everyone else.`;
-        if (change.value === 'none') return { message: `${start} Changing it to No access signs you out at once.`, confirmText: 'Change my access' };
+        const start = i18n.t("You signed in with {0} and get the access for everyone else.", provider);
+        if (change.value === 'none') return { message: i18n.t("{0} Changing it to No access signs you out at once.", start), confirmText: i18n.t("Change my access") };
         const lost = usersLoss(usersAccessNow(), usersAccessOf(change.value));
-        return lost ? { message: `${start} Changing it to ${label(change.value)} changes your own access too: ${usersLossText(lost)}.`, confirmText: 'Change my access' } : null;
+        return lost ? { message: i18n.t("{0} Changing it to {1} changes your own access too: {2}.", start, label(change.value), usersLossText(lost)), confirmText: i18n.t("Change my access") } : null;
     }
     if (change.kind === 'add') {
         if (you.kind !== 'oauth2' || !you.via_default || !you.email || usersNormEmail(change.email) !== you.email) return null;
-        const own = 'This is your own email address.';
-        if (change.disabled) return { message: `${own} Adding it with sign-in disabled signs you out at once.`, confirmText: 'Disable my sign-in' };
+        const own = i18n.t("This is your own email address.");
+        if (change.disabled) return { message: i18n.t("{0} Adding it with sign-in disabled signs you out at once.", own), confirmText: i18n.t("Disable my sign-in") };
         const lost = usersLoss(usersAccessNow(), usersAccessOf(change.level, change.areas));
-        return lost ? { message: `${own} Adding it gives you this access instead of yours now: ${usersLossText(lost)}.`, confirmText: 'Change my access' } : null;
+        return lost ? { message: i18n.t("{0} Adding it gives you this access instead of yours now: {1}.", own, usersLossText(lost)), confirmText: i18n.t("Change my access") } : null;
     }
     if (!usersIsYou(change.user)) return null;
     const local = change.user.kind === 'local';
-    const own = `This is your own ${local ? 'account' : 'entry'}.`;
+    const own = i18n.t("This is your own {0}.", local ? 'account' : 'entry');
     if (change.kind === 'delete') {
-        if (local) return { message: `${own} Deleting it signs you out at once, and you can no longer sign in.`, confirmText: 'Delete my account' };
+        if (local) return { message: i18n.t("{0} Deleting it signs you out at once, and you can no longer sign in.", own), confirmText: i18n.t("Delete my account") };
         const value = usersData.oauth2.default_access;
-        if (value === 'none') return { message: `${own} Without it you cannot sign in, because users who are not on the list have no access.`, confirmText: 'Delete my account' };
+        if (value === 'none') return { message: i18n.t("{0} Without it you cannot sign in, because users who are not on the list have no access.", own), confirmText: i18n.t("Delete my account") };
         const lost = usersLoss(usersAccessNow(), usersAccessOf(value));
-        return lost ? { message: `${own} Without it you get the access for everyone else (${label(value)}): ${usersLossText(lost)}.`, confirmText: 'Delete my account' } : null;
+        return lost ? { message: i18n.t("{0} Without it you get the access for everyone else ({1}): {2}.", own, label(value), usersLossText(lost)), confirmText: i18n.t("Delete my account") } : null;
     }
-    if (change.disabled && !change.user.disabled) return { message: `${own} Disabling sign-in signs you out at once.`, confirmText: 'Disable my sign-in' };
+    if (change.disabled && !change.user.disabled) return { message: i18n.t("{0} Disabling sign-in signs you out at once.", own), confirmText: i18n.t("Disable my sign-in") };
     const lost = usersLoss(usersAccessNow(), usersAccessOf(change.level, change.areas));
     if (!lost) return null;
-    return { message: `${own} ${local ? 'Changing its access signs you out at once, and' : 'Changing its access changes yours:'} ${usersLossText(lost)}.`, confirmText: 'Change my access' };
+    return { message: `${own} ${local ? i18n.t("Changing its access signs you out at once, and") : i18n.t("Changing its access changes yours:")} ${usersLossText(lost)}.`, confirmText: i18n.t("Change my access") };
 }
 
 function usersAskSelf(warning) {
-    return showConfirmModal({ title: 'Your own access', message: warning.message, confirmText: warning.confirmText, isDangerous: true, focusCancel: true });
+    return showConfirmModal({ title: i18n.t("Your own access"), message: warning.message, confirmText: warning.confirmText, isDangerous: true, focusCancel: true });
 }
 
 function usersBuiltinRow() {
     const builtin = usersData.builtin;
     const form = !!document.querySelector('[data-tab-extra="users"]');
-    const where = form ? 'Change the username and password in Settings > Authentication.' : 'Change its name and password in <code>.env</code>.';
+    const where = form ? i18n.t("Change the username and password in Settings > Authentication.") : `${i18n.html("Change its name and password in")} <code>.env</code>.`;
     return `
         <div class="ui-channel ui-agent" data-key="user-builtin">
             ${USERS_ICON_KEY}
             <div class="ui-q-who">
-                <div class="ui-agent-title"><b>${escapeHtml(builtin.username || '')}</b> ${uiTag('Admin', 'warn')} ${uiTag('Built-in', 'info')}${usersYou().kind === 'builtin' && appAccess.name ? ' ' + uiTag('You', 'info') : ''}</div>
-                <small>The built-in admin always has full access and cannot be deleted. ${where}</small>
+                <div class="ui-agent-title"><b>${escapeHtml(builtin.username || '')}</b> ${uiTag(i18n.t("Admin"), 'warn')} ${uiTag(i18n.t('Built-in'), 'info')}${usersYou().kind === 'builtin' && appAccess.name ? ' ' + uiTag(i18n.t("You"), 'info') : ''}</div>
+                <small>${i18n.html("The built-in admin always has full access and cannot be deleted. {0}", where)}</small>
             </div>
         </div>`;
 }
@@ -423,20 +423,20 @@ function usersBuiltinRow() {
 function usersRow(user) {
     const id = Number(user.id);
     const blocked = user.disabled || user.name_conflict;
-    const state = user.disabled ? ` ${uiTag('Sign-in disabled', 'fail')}` : user.name_conflict ? ` ${uiTag('Cannot sign in', 'fail')}` : '';
-    const how = user.name_conflict ? 'It cannot sign in, because the built-in admin has the same name.'
-        : user.kind === 'oauth2' ? `Signs in with ${escapeHtml(usersProvider())}`
-            : `Signs in with a password · last signed in ${usersWhen(user.last_login_at)}`;
+    const state = user.disabled ? ` ${uiTag(i18n.t("Sign-in disabled"), 'fail')}` : user.name_conflict ? ` ${uiTag(i18n.t("Cannot sign in"), 'fail')}` : '';
+    const how = user.name_conflict ? i18n.t("It cannot sign in, because the built-in admin has the same name.")
+        : user.kind === 'oauth2' ? i18n.t("Signs in with {0}", escapeHtml(usersProvider()))
+            : i18n.t("Signs in with a password · last signed in {0}", usersWhen(user.last_login_at));
     return `
         <div class="ui-channel ui-agent${blocked ? ' is-off' : ''}" data-key="user-${id}">
             ${USERS_ICON_PERSON}
             <div class="ui-q-who">
-                <div class="ui-agent-title"><b>${escapeHtml(usersName(user))}</b>${usersIsYou(user) ? ' ' + uiTag('You', 'info') : ''}${state} ${usersAccessChips(user)}</div>
+                <div class="ui-agent-title"><b>${escapeHtml(usersName(user))}</b>${usersIsYou(user) ? ' ' + uiTag(i18n.t("You"), 'info') : ''}${state} ${usersAccessChips(user)}</div>
                 <small>${how}</small>
             </div>
             <div class="ui-row-actions">
-                <button type="button" onclick="editUser(${id})" class="ui-btn ui-btn-sm">Edit</button>
-                <button data-acts="admin" type="button" onclick="deleteUser(${id})" class="ui-btn ui-btn-sm ui-btn-danger">Delete</button>
+                <button type="button" onclick="editUser(${id})" class="ui-btn ui-btn-sm">${i18n.html("Edit")}</button>
+                <button data-acts="admin" type="button" onclick="deleteUser(${id})" class="ui-btn ui-btn-sm ui-btn-danger">${i18n.html("Delete")}</button>
             </div>
         </div>`;
 }
@@ -445,11 +445,11 @@ function usersDefaultPanel() {
     const oauth2 = usersData.oauth2;
     if (!oauth2.enabled) return '';
     const value = oauth2.default_access;
-    const note = value === 'none' ? 'Only users on the list can sign in.' : 'Applies at once, also to people who are signed in now.';
+    const note = value === 'none' ? i18n.t("Only users on the list can sign in.") : i18n.t("Applies at once, also to people who are signed in now.");
     return `
         <section class="ui-panel ui-set-channels ui-users-default" aria-labelledby="users-default-h" data-key="oauth2-default">
-            <div class="ui-list-head"><h4 class="ui-md-h" id="users-default-h">Everyone else who signs in with ${escapeHtml(usersProvider())}</h4></div>
-            <p class="ui-set-desc">Sets access for ${escapeHtml(usersProvider())} users who are not listed above. Add a user by email to give them different access.</p>
+            <div class="ui-list-head"><h4 class="ui-md-h" id="users-default-h">${i18n.html("Everyone else who signs in with {0}", escapeHtml(usersProvider()))}</h4></div>
+            <p class="ui-set-desc">${i18n.html("Sets access for {0} users who are not listed above. Add a user by email to give them different access.", escapeHtml(usersProvider()))}</p>
             <div class="ui-sec-mode">
                 <div class="ui-seg" role="group" aria-labelledby="users-default-h">
                     ${['admin', 'operator', 'viewer', 'none'].map(level => `<button data-acts="admin" type="button" aria-pressed="${value === level}" onclick="setUsersDefaultOnce('${level}', this)">${USERS_ACCESS_LABELS[level]}</button>`).join('')}
@@ -491,10 +491,10 @@ function usersPanelHtml() {
         <section class="ui-panel ui-set-channels" aria-labelledby="users-list-h">
             <div class="ui-list-head" data-key="users-head">
                 <h4 class="ui-md-h" id="users-list-h">${uiCountLabel(count, 'user', 'users')}</h4>
-                <button type="button" onclick="editUser(null)" class="ui-btn ui-btn-sm ui-btn-primary ui-head-actions">Add user</button>
+                <button type="button" onclick="editUser(null)" class="ui-btn ui-btn-sm ui-btn-primary ui-head-actions">${i18n.html("Add user")}</button>
             </div>
-            ${signInOff ? uiLocked('Sign-in is off', 'Turn on Basic Auth or OAuth2 in Settings > Authentication. Until then, anyone who can reach this app has full access.', '') : ''}
-            <div class="ui-channels">${builtin}${users.map(usersRow).join('') || (builtin ? '' : '<p class="ui-empty">No users yet.</p>')}</div>
+            ${signInOff ? uiLocked(i18n.t("Sign-in is off"), i18n.t("Turn on Basic Auth or OAuth2 in Settings > Authentication. Until then, anyone who can reach this app has full access."), '') : ''}
+            <div class="ui-channels">${builtin}${users.map(usersRow).join('') || (builtin ? '' : `<p class="ui-empty">${i18n.html("No users yet.")}</p>`)}</div>
         </section>
         ${usersDefaultPanel()}`;
 }
@@ -517,7 +517,7 @@ async function setUsersDefault(value) {
         });
         const body = await response.json().catch(() => ({}));
         if (!response.ok) {
-            showToast(`Could not change the access: ${uiHttpErrorText(response.status, body)}`, 'error');
+            showToast(i18n.t("Could not change the access: {0}", uiHttpErrorText(response.status, body)), 'error');
             if (response.status === 409) loadUsersPanel();
             return;
         }
@@ -529,10 +529,10 @@ async function setUsersDefault(value) {
             current.version = body.version;
         }
         renderUsersPanel();
-        if (latest) showToast(value === 'none' ? 'Only users on the list can sign in now' : 'Access changed', 'success');
-        else showToast('Someone else changed this access since. It is shown as it is now.', 'info');
+        if (latest) showToast(value === 'none' ? i18n.t("Only users on the list can sign in now") : i18n.t("Access changed"), 'success');
+        else showToast(i18n.t("Someone else changed this access since. It is shown as it is now."), 'info');
     } catch (e) {
-        showToast(`Could not change the access: ${uiErrorText(e)}`, 'error');
+        showToast(i18n.t("Could not change the access: {0}", uiErrorText(e)), 'error');
     }
 }
 
@@ -554,66 +554,66 @@ function editUser(userId) {
     const areas = user ? (user.areas || {}) : usersPresetAreas('operator');
     const name = user ? usersName(user) : '';
     const box = (area, mode, on) => `<label class="ui-consent-box"><input type="checkbox" class="ui-check" data-area="${escapeHtml(area.id)}"
-        data-kind="${mode}" ${on ? 'checked' : ''} aria-label="${mode === 'act' ? 'Action' : 'View'}: ${escapeHtml(area.label)}"></label>`;
+        data-kind="${mode}" ${on ? 'checked' : ''} aria-label="${mode === 'act' ? i18n.t("Action") : i18n.t("View")}: ${escapeHtml(i18n.t(area.label))}"></label>`;
     const rows = (usersData.areas || []).map(area => `
         <div class="ui-consent-row">
-            <div class="ui-consent-area"><b>${escapeHtml(area.label)}</b><small>${escapeHtml(area.view || '')}</small>
-                ${area.act ? `<small class="ui-consent-act-text">Actions: ${escapeHtml(area.act)}</small>` : ''}</div>
+            <div class="ui-consent-area"><b>${escapeHtml(i18n.t(area.label))}</b><small>${escapeHtml(area.view || '')}</small>
+                ${area.act ? `<small class="ui-consent-act-text">${i18n.html("Actions: {0}", escapeHtml(area.act))}</small>` : ''}</div>
             ${box(area, 'view', !!areas[area.id])}
-            ${area.act ? box(area, 'act', areas[area.id] === 'act') : '<span class="ui-consent-box"><small class="ui-muted">No actions</small></span>'}
+            ${area.act ? box(area, 'act', areas[area.id] === 'act') : `<span class="ui-consent-box"><small class="ui-muted">${i18n.html("No actions")}</small></span>`}
         </div>`).join('');
     const kindChoice = !user && kinds.length > 1 ? `
-        <div><span class="ui-label" id="user-edit-kind-h">Signs in with</span>
+        <div><span class="ui-label" id="user-edit-kind-h">${i18n.html("Signs in with")}</span>
             <div class="ui-seg" role="group" aria-labelledby="user-edit-kind-h" id="user-edit-kind">
-                ${kinds.map(k => `<button type="button" aria-pressed="${k === kind}" data-kind="${k}">${k === 'local' ? 'Password' : escapeHtml(usersProvider())}</button>`).join('')}
+                ${kinds.map(k => `<button type="button" aria-pressed="${k === kind}" data-kind="${k}">${k === 'local' ? i18n.t("Password") : escapeHtml(usersProvider())}</button>`).join('')}
             </div>
         </div>` : '';
     const localFields = user && user.kind !== 'local' ? '' : `
         <div data-for="local" class="ui-form${kind === 'local' ? '' : ' hidden'}">
-            ${user ? '' : `<label for="user-edit-name"><span class="ui-label">Username</span>
+            ${user ? '' : `<label for="user-edit-name"><span class="ui-label">${i18n.html("Username")}</span>
                 <input id="user-edit-name" class="ui-input" autocomplete="off" maxlength="64" spellcheck="false" aria-describedby="user-edit-name-problem"></label>
                 <p class="ui-field-problem hidden" id="user-edit-name-problem" aria-live="polite"></p>`}
-            <label for="user-edit-pass"><span class="ui-label">${user ? 'New password' : 'Password'}</span>
-                <input id="user-edit-pass" type="password" class="ui-input" autocomplete="new-password" placeholder="At least 8 characters" aria-describedby="user-edit-pw-status"></label>
+            <label for="user-edit-pass"><span class="ui-label">${user ? i18n.t("New password") : i18n.t("Password")}</span>
+                <input id="user-edit-pass" type="password" class="ui-input" autocomplete="new-password" placeholder="${i18n.html("At least 8 characters")}" aria-describedby="user-edit-pw-status"></label>
             ${usersPasswordMeterHtml(!!user)}
-            ${user ? `<p class="ui-set-desc">Leave it empty to keep the current password. A new password signs ${escapeHtml(name)} out.</p>` : ''}
+            ${user ? `<p class="ui-set-desc">${i18n.html("Leave it empty to keep the current password. A new password signs {0} out.", escapeHtml(name))}</p>` : ''}
         </div>`;
-    const oauthFields = user ? (user.kind === 'oauth2' ? `<p class="ui-set-desc">Signs in with ${escapeHtml(usersProvider())}.</p>` : '') : `
+    const oauthFields = user ? (user.kind === 'oauth2' ? `<p class="ui-set-desc">${i18n.html("Signs in with {0}.", escapeHtml(usersProvider()))}</p>` : '') : `
         <div data-for="oauth2" class="ui-form${kind === 'oauth2' ? '' : ' hidden'}">
-            <label for="user-edit-email"><span class="ui-label">Email</span>
+            <label for="user-edit-email"><span class="ui-label">${i18n.html("Email")}</span>
                 <input id="user-edit-email" type="email" class="ui-input" autocomplete="off" maxlength="320" placeholder="user@example.com" aria-describedby="user-edit-email-problem"></label>
             <p class="ui-field-problem hidden" id="user-edit-email-problem" aria-live="polite"></p>
-            <p class="ui-set-desc">The email address ${escapeHtml(usersProvider())} reports for this user.</p>
+            <p class="ui-set-desc">${i18n.html("The email address {0} reports for this user.", escapeHtml(usersProvider()))}</p>
         </div>`;
     const { backdrop: modal } = uiDialog({
-        id: 'user-edit-modal', title: user ? `Edit ${name}` : 'Add user', titleId: 'user-edit-h', size: 'md', close: closeUserEditModal,
+        id: 'user-edit-modal', title: user ? i18n.t("Edit {0}", name) : i18n.t("Add user"), titleId: 'user-edit-h', size: 'md', close: closeUserEditModal,
         dataset: { version: user ? String(user.row_version) : '' },
         bodyClass: 'ui-form ui-agent-edit',
         form: { id: 'user-edit-form', onsubmit: `saveUserOnce(event, ${user ? Number(user.id) : 'null'})` },
         body: `
             <div>
-                <label class="ui-sec-inline"><input type="checkbox" class="ui-check" id="user-edit-disabled" ${user && user.disabled ? 'checked' : ''}> Disable sign-in</label>
-                <p class="ui-set-desc">${user ? 'When saved, signs this user out and prevents sign-in until you enable it again.' : 'Creates the user with sign-in disabled. You can enable it later.'}</p>
+                <label class="ui-sec-inline"><input type="checkbox" class="ui-check" id="user-edit-disabled" ${user && user.disabled ? 'checked' : ''}> ${i18n.html("Disable sign-in")}</label>
+                <p class="ui-set-desc">${user ? i18n.t("When saved, signs this user out and prevents sign-in until you enable it again.") : i18n.t("Creates the user with sign-in disabled. You can enable it later.")}</p>
             </div>
             <input type="hidden" id="user-edit-kind-value" value="${kind}">
             <input type="hidden" id="user-edit-level-value" value="${level}">
             ${kindChoice}
             ${localFields}
             ${oauthFields}
-            <div><span class="ui-label" id="user-edit-level-h">Access</span>
+            <div><span class="ui-label" id="user-edit-level-h">${i18n.html("Access")}</span>
                 <div class="ui-seg" role="group" aria-labelledby="user-edit-level-h" id="user-edit-level">
                     ${['admin', 'operator', 'viewer', 'custom'].map(l => `<button type="button" aria-pressed="${l === level}" data-level="${l}">${USERS_ACCESS_LABELS[l]}</button>`).join('')}
                 </div>
                 <div id="user-edit-level-text">${usersPresetText(level)}</div>
             </div>
-            <div class="ui-consent-areas${level === 'custom' ? '' : ' hidden'}" role="group" aria-label="What this user may do" id="user-edit-grid">
-                <div class="ui-consent-row ui-consent-row-head" aria-hidden="true"><span>Area</span><span>View</span><span>Action</span></div>
+            <div class="ui-consent-areas${level === 'custom' ? '' : ' hidden'}" role="group" aria-label="${i18n.html("What this user may do")}" id="user-edit-grid">
+                <div class="ui-consent-row ui-consent-row-head" aria-hidden="true"><span>${i18n.html("Area")}</span><span>${i18n.html("View")}</span><span>${i18n.html("Action")}</span></div>
                 ${rows}
             </div>`,
         footClass: 'ui-agent-edit-foot',
         foot: `<p id="user-edit-error" class="ui-text-fail hidden" role="alert"></p>
-            <button type="button" onclick="closeUserEditModal()" class="ui-btn">Cancel</button>
-            <button type="submit" form="user-edit-form" class="ui-btn ui-btn-primary" id="user-edit-save" aria-disabled="true">${user ? 'Save' : 'Add'}</button>`,
+            <button type="button" onclick="closeUserEditModal()" class="ui-btn">${i18n.html("Cancel")}</button>
+            <button type="submit" form="user-edit-form" class="ui-btn ui-btn-primary" id="user-edit-save" aria-disabled="true">${user ? i18n.t("Save") : i18n.t("Add")}</button>`,
     });
     const press = (group, chosen) => group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === chosen)));
     const grid = modal.querySelector('#user-edit-grid');
@@ -664,7 +664,7 @@ function closeUserEditModal(saved = false) {
 function saveUserOnce(event, userId) {
     event.preventDefault();
     const button = event.submitter || document.getElementById('user-edit-save');
-    return uiOnce(button || 'user-save', () => saveUser(event, userId), button, 'Saving...');
+    return uiOnce(button || 'user-save', () => saveUser(event, userId), button, i18n.t("Saving..."));
 }
 async function saveUser(event, userId) {
     event.preventDefault();
@@ -714,7 +714,7 @@ async function saveUser(event, userId) {
             const text = uiHttpErrorText(response.status, answer);
             if (userId != null && (response.status === 409 || response.status === 404)) {
                 closeUserEditModal(true);
-                showToast(`Could not save the user: ${text}`, 'error');
+                showToast(i18n.t("Could not save the user: {0}", text), 'error');
                 loadUsersPanel();
                 return;
             }
@@ -722,9 +722,9 @@ async function saveUser(event, userId) {
         }
         const saved = await response.json().catch(() => ({}));
         closeUserEditModal(true);
-        showToast(userId == null ? `${usersName(saved) || 'User'} added` : 'Changes saved', 'success');
+        showToast(userId == null ? i18n.t("{0} added", usersName(saved) || i18n.t("User")) : i18n.t("Changes saved"), 'success');
     } catch (e) {
-        return say(`Could not save the user: ${uiErrorText(e)}`);
+        return say(i18n.t("Could not save the user: {0}", uiErrorText(e)));
     }
     loadUsersPanel();
 }
@@ -736,25 +736,25 @@ async function deleteUser(userId) {
     const name = usersName(user);
     const oauth2 = usersData.oauth2;
     const message = user.kind !== 'oauth2' || !oauth2.enabled
-        ? `Delete ${name}? They are signed out at once and can no longer sign in.`
+        ? i18n.t("Delete {0}? They are signed out at once and can no longer sign in.", name)
         : oauth2.default_access === 'none'
-            ? `Delete ${name}? They can no longer sign in, because users who are not on the list have no access.`
-            : `Delete ${name}? They can still sign in with ${usersProvider()} and then get the access for everyone else (${USERS_ACCESS_LABELS[oauth2.default_access] || oauth2.default_access}). To block them, edit them and turn on Disable sign-in.`;
+            ? i18n.t("Delete {0}? They can no longer sign in, because users who are not on the list have no access.", name)
+            : i18n.t("Delete {0}? They can still sign in with {1} and then get the access for everyone else ({2}). To block them, edit them and turn on Disable sign-in.", name, usersProvider(), USERS_ACCESS_LABELS[oauth2.default_access] || oauth2.default_access);
     const self = usersSelfWarning({ kind: 'delete', user });
-    const confirmed = await showConfirmModal({ title: 'Delete user', message: `${self ? self.message : message} This cannot be undone.`,
-        confirmText: self ? self.confirmText : 'Delete', isDangerous: true, focusCancel: !!self });
+    const confirmed = await showConfirmModal({ title: i18n.t("Delete user"), message: i18n.t("{0} This cannot be undone.", self ? self.message : message),
+        confirmText: self ? self.confirmText : i18n.t("Delete"), isDangerous: true, focusCancel: !!self });
     if (!confirmed) return;
     try {
         usersSeq++;
         const response = await authenticatedFetch(`/api/users/${Number(userId)}`, { method: 'DELETE' });
         if (!response.ok && response.status !== 404) {
             const answer = await response.json().catch(() => ({}));
-            showToast(`Could not delete the user: ${uiHttpErrorText(response.status, answer)}`, 'error');
+            showToast(i18n.t("Could not delete the user: {0}", uiHttpErrorText(response.status, answer)), 'error');
         } else {
-            showToast(`${name} deleted`, 'success');
+            showToast(i18n.t("{0} deleted", name), 'success');
         }
     } catch (e) {
-        showToast(`Could not delete the user: ${uiErrorText(e)}`, 'error');
+        showToast(i18n.t("Could not delete the user: {0}", uiErrorText(e)), 'error');
     }
     loadUsersPanel();
 }

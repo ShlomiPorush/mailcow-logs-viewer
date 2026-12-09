@@ -13,7 +13,7 @@
     <script>
         (function () {
             const theme = localStorage.getItem('theme');
-            if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            if (theme === 'dark' || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
                 document.documentElement.classList.add('dark');
             }
         })();
@@ -22,6 +22,7 @@
 <body class="ui-login">
     <main class="ui-login-card ui-consent-card">
         <div class="ui-login-head">
+            <select class="ui-language" data-ui-language aria-label="Language" title="Language" translate="no"><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option></select>
             <img src="/static/assets/icons/app-icon.svg" alt="" class="ui-login-logo">
             <h1 class="ui-h1">Connect an agent</h1>
             <p class="ui-muted" id="consent-app">mailcow Logs Viewer</p>
@@ -84,6 +85,10 @@
             <div><b id="consent-done-title">Request answered</b><p>You can close this window and go back to the agent.</p></div>
         </div>
     </main>
+    <script src="/static/i18n/core.js?v="></script>
+    <script src="/static/i18n/en.js?v="></script>
+    <script src="/static/i18n/ru.js?v="></script>
+    <script src="/static/i18n/page.js?v="></script>
     <script src="/static/session-guard.js?v="></script>
     <script src="/static/authorize.js?v="></script>
 </body>

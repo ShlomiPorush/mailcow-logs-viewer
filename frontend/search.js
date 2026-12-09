@@ -1,17 +1,17 @@
 const GS_CATEGORIES = [
-    { id: 'pages', label: 'Pages' },
-    { id: 'settings', label: 'Settings', area: 'admin' },
-    { id: 'jobs', label: 'Background jobs', feature: null, area: 'status' },
-    { id: 'messages', label: 'Messages', feature: null, area: 'messages' },
-    { id: 'domains', label: 'Domains', feature: 'domains', area: 'domains' },
-    { id: 'mailboxes', label: 'Mailboxes', feature: 'mailbox-stats', area: 'mailboxes' },
-    { id: 'suppressions', label: 'Suppressions', feature: 'suppressions', area: 'outbound' },
-    { id: 'addresses', label: 'IP addresses', feature: 'netfilter', area: 'security' }
+    { id: 'pages', label: i18n.t("Pages") },
+    { id: 'settings', label: i18n.t("Settings"), area: 'admin' },
+    { id: 'jobs', label: i18n.t("Background jobs"), feature: null, area: 'status' },
+    { id: 'messages', label: i18n.t("Messages"), feature: null, area: 'messages' },
+    { id: 'domains', label: i18n.t("Domains"), feature: 'domains', area: 'domains' },
+    { id: 'mailboxes', label: i18n.t("Mailboxes"), feature: 'mailbox-stats', area: 'mailboxes' },
+    { id: 'suppressions', label: i18n.t("Suppressions"), feature: 'suppressions', area: 'outbound' },
+    { id: 'addresses', label: i18n.t("IP addresses"), feature: 'netfilter', area: 'security' }
 ];
 const GS_LIMIT = 10;
 const GS_SUMMARY = 3;
 const GS_SERVER_FROM = 2;
-const GS_SHORT = 'Type one more character to search the messages, domains, mailboxes, suppressions, addresses and background jobs too.';
+const GS_SHORT = i18n.t("Type one more character to search the messages, domains, mailboxes, suppressions, addresses and background jobs too.");
 const GS_JOB_WORDS = /^(run|run now|jobs?|background|background jobs?)$/;
 
 const GS_ICONS = {
@@ -79,7 +79,7 @@ function gsSearchPages(q) {
         const route = button.id.slice(4);
         const page = (button.querySelector('.ui-nav-label') || button).textContent.trim();
         const group = button.closest('[data-nav-group]')?.querySelector('.ui-nav-group-label, .ui-nav-head')?.textContent.trim() || '';
-        if (gsMatch(page, q)) items.push({ title: page, sub: group ? group + ' page' : 'Page', open: () => navigateTo(route) });
+        if (gsMatch(page, q)) items.push({ title: page, sub: group ? group + ' page' : i18n.t("Page"), open: () => navigateTo(route) });
         const prefix = GS_PAGE_TABS[route];
         if (!prefix) return;
         document.querySelectorAll(`#content-${route} [role="tab"][id^="${prefix}"]`).forEach(tab => {
@@ -89,7 +89,7 @@ function gsSearchPages(q) {
             const name = copy.textContent.trim();
             const sub = tab.id.slice(prefix.length);
             if (!name || !(gsMatch(name, q) || gsMatch(page, q))) return;
-            items.push({ title: name, sub: page + ' › tab',
+            items.push({ title: name, sub: page + i18n.t(" › tab"),
                 open: () => route === 'dmarc' ? dmarcOpenTab(sub) : navigateTo(route, { sub }) });
         });
     });
@@ -100,7 +100,7 @@ function gsSearchSettings(q) {
     if (typeof settingsSearchIndex !== 'function' || !userIsAdmin()) return [];
     const found = settingsSearchIndex().filter(s => gsMatch(s.label, q) || gsMatch(s.key, q));
     return [...found.filter(s => gsMatch(s.label, q)), ...found.filter(s => !gsMatch(s.label, q))]
-        .map(s => ({ title: s.label, sub: 'Settings › ' + s.tabLabel + (gsMatch(s.label, q) ? '' : ' · ' + s.key),
+        .map(s => ({ title: s.label, sub: i18n.t("Settings › ") + s.tabLabel + (gsMatch(s.label, q) ? '' : ' · ' + s.key),
             open: () => gsOpenSetting(s) }));
 }
 
@@ -115,14 +115,14 @@ async function gsSearchMessages(q, signal) {
     return {
         count: data.total || 0,
         items: (data.data || []).map(m => ({
-            title: m.subject || '(no subject)',
+            title: m.subject || i18n.t("(no subject)"),
             sub: (m.sender || '') + ' → ' + (m.recipient || ''),
             subTag: renderRecipientMore(m),
             at: formatAgo(m.first_seen || m.last_seen),
             open: () => viewMessageDetails(m.correlation_key),
             keep: 'message-modal'
         })),
-        more: { label: 'Open in Messages', open: () => navigateToMessagesWithFilter({ email: q, filterType: 'search' }) }
+        more: { label: i18n.t("Open in Messages"), open: () => navigateToMessagesWithFilter({ email: q, filterType: 'search' }) }
     };
 }
 
@@ -135,7 +135,7 @@ async function gsSearchDomains(q, signal) {
     return {
         count: found.length,
         items: found.slice(0, GS_LIMIT).map(d => gsEntityItem('domain', d.domain_name, {
-            sub: uiCountLabel(d.mboxes_in_domain || 0, 'mailbox', 'mailboxes') + (d.active === false ? ' · Inactive' : ''),
+            sub: uiCountLabel(d.mboxes_in_domain || 0, 'mailbox', 'mailboxes') + (d.active === false ? i18n.t(" · Inactive") : ''),
             open: () => gsOpenDomain(d.domain_name)
         }))
     };
@@ -147,10 +147,10 @@ async function gsSearchMailboxes(q, signal) {
     return {
         count: data.total || 0,
         items: (data.mailboxes || []).map(m => gsEntityItem('address', m.username, {
-            sub: m.name || 'Mailbox',
+            sub: m.name || i18n.t("Mailbox"),
             open: () => gsOpenMailbox(m.username)
         })),
-        more: { label: 'Open in Mailbox Stats', open: () => gsOpenMailbox(null, q) }
+        more: { label: i18n.t("Open in Mailbox Stats"), open: () => gsOpenMailbox(null, q) }
     };
 }
 
@@ -162,7 +162,7 @@ async function gsSearchSuppressions(q, signal) {
     if (!gsListKept) return { hidden: true, count: 0, items: [] };
     const data = await gsJson(`/api/suppressions?search=${encodeURIComponent(q)}&active_filter=&page=1&per_page=${GS_LIMIT}`, signal);
     const shown = value => (typeof _cleanRegexDomain === 'function' ? _cleanRegexDomain(value) : value);
-    const state = s => (s.is_expired ? 'Expired' : s.active ? 'Active' : 'Inactive');
+    const state = s => (s.is_expired ? i18n.t("Expired") : s.active ? i18n.t("Active") : i18n.t("Inactive"));
     return {
         count: data.total || 0,
         items: (data.items || []).map(s => ({
@@ -171,7 +171,7 @@ async function gsSearchSuppressions(q, signal) {
             at: formatAgo(s.created_at),
             open: () => gsOpenSuppressions(shown(s.email))
         })),
-        more: { label: 'Open in Suppressions', open: () => gsOpenSuppressions(q) }
+        more: { label: i18n.t("Open in Suppressions"), open: () => gsOpenSuppressions(q) }
     };
 }
 
@@ -184,7 +184,7 @@ async function gsSearchAddresses(q, signal) {
     const counts = review.counts || {};
     const items = rows.slice(0, GS_LIMIT).map(a => {
         const fields = {
-            sub: [a.state === 'banned' ? 'Banned' : 'To review', a.country, uiCountLabel(a.attempts || 0, 'attempt', 'attempts')].filter(Boolean).join(' · '),
+            sub: [a.state === 'banned' ? i18n.t("Banned") : i18n.t("To review"), a.country, uiCountLabel(a.attempts || 0, 'attempt', 'attempts')].filter(Boolean).join(' · '),
             at: formatAgo(a.last_seen),
             open: () => a.network_size ? gsOpenBannedNetwork() : gsOpenAddress(a.ip)
         };
@@ -202,14 +202,14 @@ async function gsSearchAddresses(q, signal) {
 
 const GS_IP_ACTIVITY = [
     ['messages', s => s.count, 'message', 'messages'],
-    ['security', s => s.events, 'security event', 'security events'],
-    ['protection', s => s.count, 'protection catch', 'protection catches'],
+    ['security', s => s.events, i18n.t("security event"), i18n.t("security events")],
+    ['protection', s => s.count, i18n.t("protection catch"), i18n.t("protection catches")],
     ['devices', s => s.count, 'device', 'devices'],
-    ['dmarc', s => s.messages, 'DMARC message', 'DMARC messages'],
+    ['dmarc', s => s.messages, i18n.t("DMARC message"), i18n.t("DMARC messages")],
 ];
 
 async function gsTypedIp(ip, signal) {
-    if (!userCanOpenEntity('ip')) return { value: ip, sub: 'Not in these results' };
+    if (!userCanOpenEntity('ip')) return { value: ip, sub: i18n.t("Not in these results") };
     let data = null;
     try {
         data = await gsJson(`/api/entities/ip?value=${encodeURIComponent(ip)}`, signal);
@@ -222,11 +222,11 @@ async function gsTypedIp(ip, signal) {
     const found = read.map(([name, n, one, many]) => [Number(n(sources[name])) || 0, one, many]).filter(([n]) => n > 0);
     const range = (data && data.range) || {};
     const days = Math.round((Date.parse(range.end) - Date.parse(range.start)) / 86400000);
-    const within = days > 0 ? ` in the last ${uiCountLabel(days, 'day', 'days')}` : '';
+    const within = days > 0 ? i18n.t(" in the last {0}", uiCountLabel(days, 'day', 'days')) : '';
     if (found.length) return { value, sub: found.map(([n, one, many]) => uiCountLabel(n, one, many)).join(' · ') + within };
     const unread = GS_IP_ACTIVITY.filter(([name]) => !sources[name] || !['ok', 'disabled'].includes(sources[name].state));
-    if (data && read.length && !unread.length) return { value, sub: `No activity${within}` };
-    return { value, sub: 'Not in these results' };
+    if (data && read.length && !unread.length) return { value, sub: i18n.t("No activity{0}", within) };
+    return { value, sub: i18n.t("Not in these results") };
 }
 
 function gsEntityItem(kind, value, { sub = '', at = '', open = null, title = '' } = {}) {
@@ -251,16 +251,16 @@ function gsJobOff(job) {
 
 function gsJobEvery(text) {
     if (!/^\d/.test(text)) return text;
-    return 'Every ' + text.replace(/^1 (second|minute|hour|day)\b/, '$1');
+    return i18n.t("Every ") + text.replace(/^1 (second|minute|hour|day)\b/, '$1');
 }
 
 function gsJobItem(name, key, job) {
     const off = gsJobOff(job);
     const running = !off && job.status === 'running';
     const finished = { success: 'finished', failed: 'failed' }[job.status];
-    const state = off ? `Off: ${job.feature_disabled ? 'its feature is turned off in Settings' : (job.disabled_reason || 'it is turned off in its settings')}`
-        : running ? 'Running now'
-        : job.last_run ? `Last run ${formatAgo(job.last_run)}${finished ? `, ${finished}` : ''}` : 'Not run yet';
+    const state = off ? i18n.t("Off: {0}", job.feature_disabled ? i18n.t("its feature is turned off in Settings") : (job.disabled_reason || i18n.t("it is turned off in its settings")))
+        : running ? i18n.t("Running now")
+        : job.last_run ? i18n.t("Last run {0}{1}", formatAgo(job.last_run), finished ? `, ${finished}` : '') : i18n.t("Not run yet");
     return {
         title: name,
         sub: off ? state : [state, gsJobEvery(jobRunsText(job))].filter(Boolean).join(' · '),
@@ -273,7 +273,7 @@ function gsJobItem(name, key, job) {
 async function gsSearchJobs(q, signal) {
     if (!gsJobs || Date.now() - gsJobsAt > 30000) {
         const data = await gsJson('/api/settings/info', signal);
-        if (!data || data.error || !data.background_jobs) throw new Error('No jobs');
+        if (!data || data.error || !data.background_jobs) throw new Error(i18n.t("No jobs"));
         gsJobs = data.background_jobs;
         gsJobsAt = Date.now();
     }
@@ -282,7 +282,7 @@ async function gsSearchJobs(q, signal) {
     return {
         count: found.length,
         items: found.map(([name, key, job]) => gsJobItem(name, key, job)),
-        more: { label: 'Open in Status', open: () => navigateTo('status', { sub: 'jobs' }) }
+        more: { label: i18n.t("Open in Status"), open: () => navigateTo('status', { sub: 'jobs' }) }
     };
 }
 
@@ -360,17 +360,17 @@ function gsActs(item) {
 
 function gsActTitle(item, act) {
     const entry = item.entity && typeof fail2banEntry === 'function' ? fail2banEntry(item.entity.value) : item.title;
-    const what = item.entity ? { ip: 'IP address', address: 'address', domain: 'domain' }[item.entity.kind] : '';
+    const what = item.entity ? { ip: i18n.t("IP address"), address: 'address', domain: 'domain' }[item.entity.kind] : '';
     return {
-        card: `Open the card of this ${what}`,
-        ban: `Put ${entry} on the Fail2ban denylist; it stays until removed`,
-        allow: `Never ban ${entry}`,
-        run: item.job && item.job.running ? 'Job is running' : 'Run this job now'
+        card: i18n.t("Open the card of this {0}", what),
+        ban: i18n.t("Put {0} on the Fail2ban denylist; it stays until removed", entry),
+        allow: i18n.t("Never ban {0}", entry),
+        run: item.job && item.job.running ? i18n.t("Job is running") : i18n.t("Run this job now")
     }[act];
 }
 
-const GS_ACT_LABELS = { card: 'Card', ban: 'Ban', allow: 'Allow', run: 'Run' };
-const GS_MENU_LABELS = { card: 'Open card', job: 'Open job', ban: 'Ban', allow: 'Allow', run: 'Run' };
+const GS_ACT_LABELS = { card: i18n.t("Card"), ban: i18n.t("Ban"), allow: i18n.t("Allow"), run: i18n.t("Run") };
+const GS_MENU_LABELS = { card: i18n.t("Open card"), job: i18n.t("Open job"), ban: i18n.t("Ban"), allow: i18n.t("Allow"), run: i18n.t("Run") };
 
 function gsActsHtml(index, item, acts) {
     if (!acts.length) return '';
@@ -378,7 +378,7 @@ function gsActsHtml(index, item, acts) {
     const buttons = acts.map(({ act, disabled }) => `<button type="button" class="ui-btn ui-btn-sm${act === 'ban' ? ' ui-btn-danger' : ''}" tabindex="-1" data-gs-act="${act}" data-gs-at="${index}"`
         + ` aria-label="${escapeHtml(`${GS_ACT_LABELS[act]} ${value}`)}" title="${escapeHtml(gsActTitle(item, act))}"${disabled ? ' disabled' : ''}>${GS_ACT_LABELS[act]}</button>`).join('');
     const menuActs = [item.entity ? 'card' : 'job', ...acts.filter(a => a.act !== 'card' && !a.disabled).map(a => a.act)];
-    const menu = menuActs.length < 2 ? '' : uiMenu(`Actions for ${value}`,
+    const menu = menuActs.length < 2 ? '' : uiMenu(i18n.t("Actions for {0}", value),
         menuActs.map(act => `<button type="button" role="menuitem"${act === 'ban' ? ' class="ui-text-fail"' : ''} data-gs-act="${act}" data-gs-at="${index}">${GS_MENU_LABELS[act]}</button>`).join(''),
         { icon: GS_DOTS, cls: 'ui-gs-dots', attrs: 'tabindex="-1" data-gs-act="menu"' });
     return `<div class="ui-gs-acts" role="gridcell">${buttons}${menu}</div>`;
@@ -398,15 +398,15 @@ function gsCountText(result) {
     if (!result || result.short) return '';
     if (result.loading) return '…';
     if (result.failed) return '!';
-    return Number(result.count).toLocaleString();
+    return Number(result.count).toLocaleString(i18n.language());
 }
 
 function gsPanelParts() {
     const panel = gsEl('ui-gs-panel');
     if (!panel) return null;
     if (!gsEl('ui-gs-grid')) {
-        panel.innerHTML = '<nav class="ui-gs-tabs" role="tablist" aria-label="Result types"></nav>'
-            + '<div class="ui-gs-body" id="ui-gs-grid" role="grid" aria-label="Results" aria-readonly="true"></div>'
+        panel.innerHTML = `<nav class="ui-gs-tabs" role="tablist" aria-label="${i18n.html("Result types")}"></nav>`
+            + `<div class="ui-gs-body" id="ui-gs-grid" role="grid" aria-label="${i18n.html("Results")}" aria-readonly="true"></div>`
             + '<div class="ui-gs-keys" aria-hidden="true"></div>';
     }
     return { panel, tabs: panel.querySelector('.ui-gs-tabs'), grid: gsEl('ui-gs-grid'), keys: panel.querySelector('.ui-gs-keys') };
@@ -434,7 +434,7 @@ function gsRender() {
     if (gsTab !== 'all' && !categories.some(c => c.id === gsTab)) gsTab = 'all';
 
     const tab = (id, label, text, empty) => `<button type="button" class="ui-gs-tab${gsTab === id ? ' is-on' : ''}${empty ? ' is-empty' : ''}" data-gs-tab="${id}" role="tab" aria-selected="${gsTab === id}">${label}<span class="ui-gs-n">${text}</span></button>`;
-    const tabs = tab('all', 'All', loading ? '…' : total.toLocaleString(), false)
+    const tabs = tab('all', i18n.t("All"), loading ? '…' : total.toLocaleString(i18n.language()), false)
         + categories.map(c => {
             const r = gsResults[c.id];
             return tab(c.id, c.label, gsCountText(r), r && !r.loading && !r.count);
@@ -446,42 +446,42 @@ function gsRender() {
         categories.forEach(c => {
             const r = gsResults[c.id];
             if (!r || !r.count) return;
-            body += `<div class="ui-gs-sec" role="row"><span role="gridcell">${escapeHtml(c.label)} · ${Number(r.count).toLocaleString()}</span>${r.count > GS_SUMMARY ? `<span role="gridcell"><button type="button" class="ui-link" data-gs-tab="${c.id}">See all</button></span>` : ''}</div>`
+            body += `<div class="ui-gs-sec" role="row"><span role="gridcell">${escapeHtml(c.label)} · ${Number(r.count).toLocaleString(i18n.language())}</span>${r.count > GS_SUMMARY ? `<span role="gridcell"><button type="button" class="ui-link" data-gs-tab="${c.id}">${i18n.html("See all")}</button></span>` : ''}</div>`
                 + r.items.slice(0, GS_SUMMARY).map(item => gsItem(c.id, item, q)).join('');
         });
         const failed = categories.filter(c => gsResults[c.id] && gsResults[c.id].failed).map(c => c.label);
-        const notSearched = failed.length ? `Could not search ${failed.join(', ')}. Try again in a moment.` : '';
-        if (!body) body = note('ui-gs-empty', loading ? 'Searching…' : short ? GS_SHORT
-            : `Nothing found for “${escapeHtml(gsQuery)}”${notSearched ? `. ${escapeHtml(notSearched)}` : ''}`);
-        else if (loading) body += note('ui-gs-wait', 'Still searching…');
+        const notSearched = failed.length ? i18n.t("Could not search {0}. Try again in a moment.", failed.join(', ')) : '';
+        if (!body) body = note('ui-gs-empty', loading ? i18n.t("Searching…") : short ? GS_SHORT
+            : i18n.t("Nothing found for “{0}”{1}", escapeHtml(gsQuery), notSearched ? `. ${escapeHtml(notSearched)}` : ''));
+        else if (loading) body += note('ui-gs-wait', i18n.t("Still searching…"));
         else if (short) body += note('ui-gs-wait', GS_SHORT);
         else if (notSearched) body += note('ui-gs-wait', escapeHtml(notSearched));
     } else {
         const r = gsResults[gsTab] || { count: 0, items: [] };
         if (r.more && r.count) {
             const index = gsShown.push(r.more) - 1;
-            body += `<div role="row"><div class="ui-gs-more${index === gsActive ? ' is-active' : ''}" id="ui-gs-opt-${index}" data-gs-index="${index}" role="gridcell" aria-selected="${index === gsActive}"><span><b>${Number(r.count).toLocaleString()}</b> found</span><span class="ui-link">${escapeHtml(r.more.label)}</span></div></div>`;
+            body += `<div role="row"><div class="ui-gs-more${index === gsActive ? ' is-active' : ''}" id="ui-gs-opt-${index}" data-gs-index="${index}" role="gridcell" aria-selected="${index === gsActive}"><span><b>${Number(r.count).toLocaleString(i18n.language())}</b> ${i18n.html("found")}</span><span class="ui-link">${escapeHtml(r.more.label)}</span></div></div>`;
         }
         body += r.items.map(item => gsItem(gsTab, item, q)).join('');
-        if (r.count > r.items.length && !r.more) body += note('ui-gs-wait', `The first ${r.items.length} of ${Number(r.count).toLocaleString()}`);
+        if (r.count > r.items.length && !r.more) body += note('ui-gs-wait', i18n.t("The first {0} of {1}", r.items.length, Number(r.count).toLocaleString(i18n.language())));
         if (r.short) body = note('ui-gs-empty', GS_SHORT);
-        else if (r.loading) body = note('ui-gs-empty', 'Searching…');
-        else if (r.failed) body = note('ui-gs-empty', 'This search failed. Try again in a moment.');
-        else if (!r.items.length) body = note('ui-gs-empty', `Nothing found for “${escapeHtml(gsQuery)}”`);
+        else if (r.loading) body = note('ui-gs-empty', i18n.t("Searching…"));
+        else if (r.failed) body = note('ui-gs-empty', i18n.t("This search failed. Try again in a moment."));
+        else if (!r.items.length) body = note('ui-gs-empty', i18n.t("Nothing found for “{0}”", escapeHtml(gsQuery)));
     }
     if (gsActive >= gsShown.length) gsActive = Math.max(0, gsShown.length - 1);
     const hint = (gsShown[gsActive] || {}).hint;
-    const enter = hint === 'card' ? 'open card' : hint === 'job' ? 'open job' : 'open';
+    const enter = hint === 'card' ? i18n.t("open card") : hint === 'job' ? i18n.t("open job") : 'open';
 
     const inActs = !!(document.activeElement && panel.contains(document.activeElement) && document.activeElement.closest('.ui-gs-acts'));
     parts.tabs.innerHTML = tabs;
     grid.innerHTML = body;
-    parts.keys.innerHTML = `<span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Tab</kbd> type</span><span><kbd>Enter</kbd> ${enter}</span><span><kbd>Esc</kbd> close</span>`;
+    parts.keys.innerHTML = `<span><kbd>↑</kbd><kbd>↓</kbd> ${i18n.html("move")}</span><span><kbd>Tab</kbd> ${i18n.html("type")}</span><span><kbd>Enter</kbd> ${enter}</span><span><kbd>${i18n.html("Esc")}</kbd> ${i18n.html("close")}</span>`;
     if (gsDrawn !== `${gsTab}|${gsQuery}`) {
         gsDrawn = `${gsTab}|${gsQuery}`;
         grid.scrollTop = 0;
     }
-    const active = panel.querySelector('.ui-gs-row.is-active > .ui-gs-item, .ui-gs-more.is-active');
+    const active = panel.querySelector(".ui-gs-row.is-active > .ui-gs-item, .ui-gs-more.is-active");
     active?.closest('[role="row"]').scrollIntoView({ block: 'nearest' });
     if (inActs) gsToField();
     const input = gsEl('ui-gs-input');
@@ -490,7 +490,7 @@ function gsRender() {
 }
 
 function gsPhone() {
-    return window.matchMedia('(max-width: 760px)').matches;
+    return window.matchMedia("(max-width: 760px)").matches;
 }
 
 function gsOpen() {
@@ -601,9 +601,9 @@ async function gsRunJob(job) {
     if (!job || job.off || job.running) return;
     const effect = gsJobEffect(job.description);
     const ok = await showConfirmModal({
-        title: `Run ${job.name}`,
-        message: `${job.name} runs once now, outside its schedule${effect ? `, and ${effect}` : ''}.`,
-        confirmText: 'Run',
+        title: i18n.t("Run {0}", job.name),
+        message: i18n.t("{0} runs once now, outside its schedule{1}.", job.name, effect ? i18n.t(", and {0}", effect) : ''),
+        confirmText: i18n.t("Run"),
         focusCancel: true
     });
     if (ok) {
@@ -783,14 +783,14 @@ async function gsOpenJob(key) {
 }
 
 function gsActControls(cell) {
-    const all = [...cell.querySelectorAll(':scope > button')];
+    const all = [...cell.querySelectorAll(":scope > button")];
     return all.filter(b => !b.disabled && (gsPhone() ? b.classList.contains('ui-gs-dots') : !b.classList.contains('ui-gs-dots')));
 }
 
 function gsIntoActs() {
     const input = gsEl('ui-gs-input');
     if (input.selectionStart !== input.value.length || input.selectionEnd !== input.value.length) return false;
-    const cell = gsEl('ui-gs-panel').querySelector('.ui-gs-row.is-active > .ui-gs-acts');
+    const cell = gsEl('ui-gs-panel').querySelector(".ui-gs-row.is-active > .ui-gs-acts");
     const first = cell ? gsActControls(cell)[0] : null;
     if (!first) return false;
     first.focus({ preventScroll: true });

@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
+const { loadI18n } = require('./browser-i18n.cjs');
 
 const modules = process.env.A11Y_MODULES || '/tmp/a11y/node_modules';
 const { JSDOM } = require(path.join(modules, 'jsdom'));
@@ -17,6 +18,7 @@ function page({ basic = false, oauth = false, agents = false } = {}) {
             <input type="checkbox" id="edit-agent_access_enabled" ${agents ? 'checked' : ''}>Enable agent access</label></div>
     </form></body></html>`, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://logs.example.com/settings/agents' });
     const w = dom.window;
+    loadI18n(w);
     w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
     if (!('inert' in w.HTMLElement.prototype)) {
         Object.defineProperty(w.HTMLElement.prototype, 'inert', { configurable: true,

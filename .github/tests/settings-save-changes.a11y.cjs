@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
+const { loadI18n } = require('./browser-i18n.cjs');
 
 const modules = process.env.A11Y_MODULES || '/tmp/a11y/node_modules';
 const { JSDOM } = require(path.join(modules, 'jsdom'));
@@ -19,6 +20,7 @@ function page() {
         <input type="text" name="oauth2_redirect_uri" value="" disabled>
     </form></body></html>`, { runScripts: 'dangerously', url: 'https://logs.example.com/settings' });
     const w = dom.window;
+    loadI18n(w);
     const script = w.document.createElement('script');
     script.textContent = read('settings.js');
     w.document.head.appendChild(script);
@@ -58,6 +60,7 @@ test('a masked secret is never sent, a new one is', () => {
 
 test('the sign-in test opens when OAuth2 becomes or stays the only way in', () => {
     const w = new JSDOM('<!doctype html><html><head></head><body></body></html>', { runScripts: 'dangerously' }).window;
+    loadI18n(w);
     const script = w.document.createElement('script');
     script.textContent = read('settings.js');
     w.document.head.appendChild(script);

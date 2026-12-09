@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
+const { loadI18n } = require('./browser-i18n.cjs');
 
 const modules = process.env.A11Y_MODULES || '/tmp/a11y/node_modules';
 const { JSDOM } = require(path.join(modules, 'jsdom'));
@@ -14,6 +15,7 @@ function app() {
         <section id="content-domains" class="ui-page hidden"><h1>Domains</h1></section></main></body></html>`,
         { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/dashboard' });
     const w = dom.window;
+    loadI18n(w);
     w.Element.prototype.getClientRects = function () { return this.isConnected && !this.closest('.hidden') ? [{}] : []; };
     w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
     const run = source => {

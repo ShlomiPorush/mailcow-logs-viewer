@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { test } = require('node:test');
-const vm = require('node:vm');
+const vm = require('./browser-vm.cjs');
 
 function harness(status = 200, contentType = 'text/csv; charset=utf-8') {
     const requests = [];

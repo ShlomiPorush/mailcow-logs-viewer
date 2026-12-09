@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const vm = require('./browser-vm.cjs');
 const { test } = require('node:test');
 
 const FRONTEND = path.join(__dirname, '..', '..', 'frontend');
@@ -53,6 +53,10 @@ test('the page loads its files with a version stamp, so an update is never serve
         '/static/api-docs.js?v=',
         '/static/assets/css/ui.css?v=',
         '/static/assets/libs/scalar-api-reference.min.js?v=',
+        '/static/i18n/core.js?v=',
+        '/static/i18n/en.js?v=',
+        '/static/i18n/page.js?v=',
+        '/static/i18n/ru.js?v=',
         '/static/session-guard.js?v=',
     ]);
     const markup = withoutComments(html);

@@ -3,8 +3,10 @@
 .git
 .github
 backend/tests
-documentation
+documentation/*
 *.md
-# The demo image serves the help documents locally (see backend/demo)
+# Bundle the release help and its translations in both images
 !documentation/HelpDocs
 !backend/app/agent_access/skill_files/SKILL.md
+!documentation/HelpDocs/*.md
+!frontend/i18n/help/ru/*.md

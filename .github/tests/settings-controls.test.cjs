@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const vm = require('./browser-vm.cjs');
 const { test } = require('node:test');
 
 const frontend = path.join(__dirname, '../../frontend');
@@ -16,12 +16,13 @@ function stub() {
     return proxy;
 }
 
-function load() {
+function load(language) {
     const context = vm.createContext({
-        document: stub(), window: { matchMedia: () => ({ matches: false }), addEventListener() {} }, localStorage: stub(),
+        document: stub(), window: { matchMedia: () => ({ matches: false }), addEventListener() {} }, localStorage: language ? { getItem: key => key === "mailcow.viewer.language" ? language : null, setItem() {}, removeItem() {} } : stub(),
         sessionStorage: stub(), navigator: stub(), location: stub(), console: { log() {}, error() {}, warn() {} },
         setTimeout() {}, setInterval() {}, clearTimeout() {}, URLSearchParams, Intl,
     });
+    if (language) for (const code of ['en', 'ru']) vm.runInContext(fs.readFileSync(path.join(frontend, 'i18n', code + '.js'), 'utf8'), context);
     for (const file of ['utils.js', 'app.js', 'settings.js']) {
         vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     }
@@ -163,4 +164,43 @@ test('each failure Action has an "i" that says which mail is deleted, and the pe
     }
     const suppress = vm.runInContext("SETTINGS_FIELD_OPTIONS.suppression_hard_bounce_action.find(o => o.value === 'suppress')", c);
     assert.equal(suppress.hint, undefined);
+});
+
+test('Russian bounce settings preserve the read-write and Rspamd dependency flags', () => {
+    const c = load('ru');
+    assert.equal(vm.runInContext('i18n.language()', c), 'ru');
+    assert.equal(vm.runInContext('i18n.t("Dashboard")', c), 'Обзор');
+    assert.equal(vm.runInContext('SETTINGS_SOFT_BOUNCE_QUEUE.needs', c), 'rw sync');
+    for (const [kind, expected] of [
+        ['hard', ['logs rw-queue sync', 'logs rw-queue', '']],
+        ['soft', ['rw sync', 'rw', 'logs sync', 'logs sync', '']]
+    ]) {
+        const html = vm.runInContext(`settingsBounceChoice(${JSON.stringify(kind)}, { suppression_hard_bounce_action: 'suppress', suppression_soft_bounce_action: 'count' }, new Set(), {})`, c);
+        assert.deepEqual([...html.matchAll(/data-needs="([^"]*)"/g)].map(m => m[1]), expected, kind);
+        assert.equal((html.match(/data-sync-need hidden/g) || []).length, kind === 'hard' ? 1 : 3);
+    }
+    for (const key of ['rw sync', 'logs rw-queue sync', 'logs rw-queue', 'logs sync']) {
+        assert.equal(vm.runInContext(`i18n.t(${JSON.stringify(key)})`, c), key);
+    }
+});
+
+test('Russian default sort uses the translated header without changing the technical default', () => {
+    const c = load('ru');
+    const header = { dataset: {}, textContent: vm.runInContext('i18n.t("Held")', c) };
+    const table = { dataset: { sortDefault: 'Held:desc' } };
+    const result = c.uiSortDefault(table, [header]);
+    assert.equal(result?.cell, header);
+    assert.equal(result?.dir, -1);
+    assert.equal(table.dataset.sortDefault, 'Held:desc');
+});
+
+test('Russian grouped numbers sort by their complete numeric value', () => {
+    const c = load('ru');
+    const cell = text => ({ cloneNode: () => ({ textContent: text, querySelectorAll: () => [] }) });
+    for (const n of [999, 1234, 1234567]) {
+        assert.equal(c.uiSortValue(cell(n.toLocaleString('ru'))).n, n);
+    }
+    assert.equal(c.uiSortValue(cell('1\u00a0234,5')).n, 1234.5);
+    assert.equal(c.uiSortValue(cell('1\u202f234')).n, 1234);
+    assert.equal(load().uiSortValue(cell('1,234')).n, 1234);
 });

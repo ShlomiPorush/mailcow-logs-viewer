@@ -113,27 +113,27 @@ function uiTag(text, tone) {
     return `<span class="ui-tag${tone ? ` ui-tag-${tone}` : ''}">${escapeHtml(String(text))}</span>`;
 }
 
-const UI_DIRECTION_SHORT = { inbound: 'In', outbound: 'Out', internal: 'Int' };
+const UI_DIRECTION_SHORT = { inbound: i18n.t("In"), outbound: i18n.t("Out"), internal: i18n.t("Int") };
 function uiDirectionTag(direction, { short = false } = {}) {
     const known = ['inbound', 'outbound', 'internal'].includes(direction);
     const cls = `ui-tag ui-tag-dir${known ? ` ui-dir-${direction}` : ''}`;
     if (short && known) {
-        return `<span class="${cls}" title="${direction}"><span aria-hidden="true">${UI_DIRECTION_SHORT[direction]}</span><span class="ui-sr-only">${direction}</span></span>`;
+        return `<span class="${cls}" title="${i18n.html(direction)}"><span aria-hidden="true">${i18n.html(UI_DIRECTION_SHORT[direction])}</span><span class="ui-sr-only">${i18n.html(direction)}</span></span>`;
     }
-    return `<span class="${cls}">${escapeHtml(String(direction))}</span>`;
+    return `<span class="${cls}">${escapeHtml(known ? i18n.t(direction) : String(direction))}</span>`;
 }
 
 function uiStatusTag(status) {
-    return uiTag(status, UI_STATUS_TONE[status]);
+    return uiTag(Object.hasOwn(APP_COLORS.statuses, status) ? i18n.t(status) : status, UI_STATUS_TONE[status]);
 }
 
 function uiCorrelationTag(msg, { folder = false } = {}) {
     const status = getCorrelationStatusDisplay(msg);
     if (!status) return '';
     const tone = UI_STATUS_TONE[msg.final_status] || (msg.is_complete ? 'ok' : 'warn');
-    let title = msg.final_status || (msg.is_complete ? 'Correlation complete' : 'Waiting for Postfix logs');
-    if (folder && msg.dovecot_status === 'stored' && msg.dovecot_mailbox) title += `, folder ${msg.dovecot_mailbox}`;
-    const text = status.display.replace(/^[^A-Za-z0-9]+\s*/, '');
+    let title = (msg.final_status && i18n.t(msg.final_status)) || (msg.is_complete ? i18n.t("Correlation complete") : i18n.t("Waiting for Postfix logs"));
+    if (folder && msg.dovecot_status === 'stored' && msg.dovecot_mailbox) title += i18n.t(", folder {0}", msg.dovecot_mailbox);
+    const text = status.display.replace(/^[✓↩✗⏳⚠⊘⏸•]+\s*/, '');
     return `<span class="ui-tag ui-tag-${tone}" title="${escapeHtml(title)}">${escapeHtml(text)}</span>`;
 }
 
@@ -152,12 +152,12 @@ const UI_LOCK_ICON = '<svg class="ui-locked-icon" fill="none" stroke="currentCol
 
 function uiLocked(title, textHtml, action = 'settings') {
     const button = action === 'settings'
-        ? `<button type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings')" data-acts="admin">Open Settings</button>`
+        ? `<button type="button" class="ui-btn ui-btn-sm" onclick="navigateTo('settings')" data-acts="admin">${i18n.html("Open Settings")}</button>`
         : (action || '');
     return `<div class="ui-locked">${UI_LOCK_ICON}<div><b>${escapeHtml(title)}</b><p>${textHtml}</p></div>${button}</div>`;
 }
 
-const UI_RW_KEY_TEXT = 'requires a <strong>read-write API key</strong>. Add it in Settings > mailcow > Connection.';
+const UI_RW_KEY_TEXT = `${i18n.html("requires a")} <strong>${i18n.html("read-write API key")}</strong>${i18n.html(". Add it in Settings > mailcow > Connection.")}`;
 
 const appAccess = { admin: true, scopes: new Set(), name: '' };
 
@@ -189,7 +189,7 @@ function appAccessCheck(status) {
     if (appAccessKey(status) === appAccessLoaded) return false;
     if (!appAccessReloading) {
         appAccessReloading = true;
-        showToast('Your access changed.', 'info');
+        showToast(i18n.t("Your access changed."), 'info');
         setTimeout(() => {
             location.reload();
             setTimeout(() => { appAccessReloading = false; }, 5000);
@@ -209,7 +209,7 @@ function userCan(area, kind = 'read') {
     return appAccess.scopes.has(`${area}:${kind}`);
 }
 
-const UI_NOT_PERMITTED = 'You do not have permission for this.';
+const UI_NOT_PERMITTED = i18n.t("You do not have permission for this.");
 let uiNotPermittedAt = 0;
 
 function uiNotPermitted() {
@@ -226,10 +226,10 @@ function uiMayAct(area) {
 
 function uiSaveBar(id, { save = '', discard = '', form = '' } = {}) {
     const saveAttrs = form ? `type="submit" form="${form}"` : `type="button" onclick="${save}"`;
-    return `<div class="ui-savebar hidden" id="${id}" role="region" aria-label="Unsaved changes">
+    return `<div class="ui-savebar hidden" id="${id}" role="region" aria-label="${i18n.html("Unsaved changes")}">
             <span class="ui-savebar-count" aria-live="polite"></span>
-            <button type="button" class="ui-btn ui-savebar-discard" onclick="${discard}">Discard</button>
-            <button ${saveAttrs} class="ui-btn ui-savebar-save">Save changes</button>
+            <button type="button" class="ui-btn ui-savebar-discard" onclick="${discard}">${i18n.html("Discard")}</button>
+            <button ${saveAttrs} class="ui-btn ui-savebar-save">${i18n.html("Save changes")}</button>
         </div>`;
 }
 
@@ -238,7 +238,7 @@ function uiSaveBarUpdate(id, count) {
     if (!bar) return;
     bar.classList.toggle('hidden', !count);
     const label = bar.querySelector('.ui-savebar-count');
-    if (label) label.textContent = `${count} unsaved change${count === 1 ? '' : 's'}`;
+    if (label) label.textContent = i18n.count(count, 'unsaved change', 'unsaved changes');
 }
 
 const uiActionsRunning = new Set();
@@ -265,13 +265,13 @@ async function uiOnce(key, work, button = null, busyText = '') {
 }
 
 function uiRetryButton(call) {
-    return ` <button type="button" class="ui-link-row ui-link" onclick="uiRetrying(this); ${call}">Try again</button>`;
+    return ` <button type="button" class="ui-link-row ui-link" onclick="uiRetrying(this); ${call}">${i18n.html("Try again")}</button>`;
 }
 function uiRetrying(button) {
     const note = button.closest('p');
     const host = button.closest('[data-shown]');
     if (host) delete host.dataset.shown;
-    if (note) note.outerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>';
+    if (note) note.outerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.html("Loading...")}</p></div>`;
 }
 
 function uiLoadingShow(el) {
@@ -286,7 +286,7 @@ function uiSaveBarBusy(id, busy) {
     if (!bar) return;
     bar.querySelectorAll('button').forEach(b => { b.disabled = busy; });
     const save = bar.querySelector('.ui-savebar-save');
-    if (save) save.textContent = busy ? 'Saving...' : 'Save changes';
+    if (save) save.textContent = busy ? i18n.t("Saving...") : i18n.t("Save changes");
 }
 
 function getCorrelationStatusDisplay(msg) {
@@ -302,14 +302,14 @@ function getCorrelationStatusDisplay(msg) {
             'expired': '⏸'
         };
         const statusText = {
-            'delivered': 'Delivered',
-            'sent': 'Sent',
-            'bounced': 'Bounced',
-            'rejected': 'Rejected',
-            'deferred': 'Deferred',
-            'spam': 'Spam',
-            'discarded': 'Discarded',
-            'expired': 'Expired'
+            'delivered': i18n.t("Delivered"),
+            'sent': i18n.t("Sent"),
+            'bounced': i18n.t("Bounced"),
+            'rejected': i18n.t("Rejected"),
+            'deferred': i18n.t("Deferred"),
+            'spam': i18n.t("Spam"),
+            'discarded': i18n.t("Discarded"),
+            'expired': i18n.t("Expired")
         };
         const emoji = statusEmoji[msg.final_status] || '•';
         const text = statusText[msg.final_status] || msg.final_status;
@@ -330,15 +330,15 @@ function getCorrelationStatusDisplay(msg) {
 function getActionLabel(action) {
     switch (action) {
         case 'ban':
-            return 'BAN';
+            return i18n.t('BAN');
         case 'unban':
-            return 'UNBAN';
+            return i18n.t('UNBAN');
         case 'banned':
-            return 'BAN';
+            return i18n.t('BAN');
         case 'warning':
-            return 'warning';
+            return i18n.t('warning');
         case 'info':
-            return 'info';
+            return i18n.t('info');
         default:
             return action || 'warning';
     }
@@ -374,8 +374,7 @@ function escapeHtml(text) {
 }
 
 function uiCountLabel(n, one, many) {
-    const count = Number(n) || 0;
-    return `${count.toLocaleString()} ${count === 1 ? one : many}`;
+    return i18n.count(n, one, many);
 }
 
 // escapeHtml is not enough here: the browser decodes &#039; before the JS runs, so a quote breaks out.
@@ -450,7 +449,7 @@ let uiHelpSeq = 0;
 function uiHelp(name, text) {
     const id = `ui-help-${++uiHelpSeq}`;
     const paragraphs = [].concat(text).map(p => `<p>${escapeHtml(p)}</p>`).join('');
-    return `<span class="ui-field-help" role="button" tabindex="0" data-help="${id}" aria-controls="${id}" aria-expanded="false" aria-label="More about ${escapeHtml(name)}">
+    return `<span class="ui-field-help" role="button" tabindex="0" data-help="${id}" aria-controls="${id}" aria-expanded="false" aria-label="${i18n.html("More about {0}", escapeHtml(name))}">
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.3V11M8 4.9v.1"/></svg></span>
         <div id="${id}" popover class="ui-field-help-panel">${paragraphs}</div>`;
 }
@@ -544,11 +543,11 @@ function uiInitMenus() {
 function formatAgo(isoString) {
     if (!isoString) return '-';
     const minutes = Math.max(0, Math.round((Date.now() - new Date(isoString).getTime()) / 60000));
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return `${minutes} min ago`;
+    if (minutes < 1) return i18n.t("just now");
+    if (minutes < 60) return i18n.t("{0} min ago", minutes);
     const hours = Math.round(minutes / 60);
-    if (hours < 48) return `${hours} h ago`;
-    return `${Math.round(hours / 24)} d ago`;
+    if (hours < 48) return i18n.t("{0} h ago", hours);
+    return i18n.t("{0} d ago", Math.round(hours / 24));
 }
 
 const uiAgoLabels = new Map();
@@ -683,7 +682,7 @@ function writeDate(p, { year = true, weekday = '', fmt = appDateFmt() } = {}) {
         text = order.filter(k => year || k !== 'year').map(k => part[k]).join(sep);
     }
     if (!weekday) return text;
-    return `${new Intl.DateTimeFormat('en-US', { weekday, timeZone: 'UTC' }).format(utc)}, ${text}`;
+    return `${new Intl.DateTimeFormat(i18n.language(), { weekday, timeZone: 'UTC' }).format(utc)}, ${text}`;
 }
 
 function writeClock(p, { seconds = false, compact = false, fmt = appTimeFmt() } = {}) {
@@ -743,29 +742,29 @@ function formatSeconds(seconds) {
     if (seconds >= 86400) {
         const days = Math.floor(seconds / 86400);
         const hours = Math.floor((seconds % 86400) / 3600);
-        return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+        return hours > 0 ? i18n.t("{0}d {1}h", days, hours) : i18n.t("{0}d", days);
     }
     if (seconds >= 3600) {
         const hours = Math.floor(seconds / 3600);
         const mins = Math.floor((seconds % 3600) / 60);
-        return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+        return mins > 0 ? i18n.t("{0}h {1}m", hours, mins) : i18n.t("{0}h", hours);
     }
     if (seconds >= 60) {
         const mins = Math.floor(seconds / 60);
-        return `${mins}m`;
+        return i18n.t("{0}m", mins);
     }
-    return `${seconds}s`;
+    return i18n.t("{0}s", seconds);
 }
 
 function formatSize(bytes) {
-    if (!bytes) return '0 B';
+    if (!bytes) return i18n.t("0 B");
     if (bytes < 1024) return bytes + ' B';
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
     return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
 }
 
 function formatBytes(bytes) {
-    if (bytes === 0 || bytes === '0') return '0 B';
+    if (bytes === 0 || bytes === '0') return i18n.t("0 B");
     const k = 1024;
     const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
@@ -778,11 +777,11 @@ function copyToClipboard(text, event, label) {
         event.preventDefault();
     }
     if (!navigator.clipboard) {
-        showToast('Copying needs HTTPS. Select the text and copy it yourself.', 'error');
+        showToast(i18n.t("Copying needs HTTPS. Select the text and copy it yourself."), 'error');
         return;
     }
     navigator.clipboard.writeText(text).then(() => {
-        showToast(label ? `${label} copied` : 'Copied: ' + text, 'success');
+        showToast(label ? `${label} copied` : i18n.t("Copied: ") + text, 'success');
         if (event && event.currentTarget) {
             const icon = event.currentTarget.querySelector('.copy-icon');
             if (icon) {
@@ -796,7 +795,7 @@ function copyToClipboard(text, event, label) {
         }
     }).catch(err => {
         console.error('Copy failed:', err);
-        showToast('Failed to copy', 'error');
+        showToast(i18n.t("Failed to copy"), 'error');
     });
 }
 
@@ -805,7 +804,7 @@ function copyableText(text, extraClasses) {
     const cls = extraClasses ? ' ' + extraClasses : '';
     const escaped = escapeHtml(text);
     const safeText = escapeJsArg(text);
-    return `<span class="copyable${cls}" onclick="copyToClipboard('${safeText}', event)" title="Click to copy"><bdi>${escaped}</bdi><svg class="copy-icon w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg></span>`;
+    return `<span class="copyable${cls}" onclick="copyToClipboard('${safeText}', event)" title="${i18n.html("Click to copy")}"><bdi>${escaped}</bdi><svg class="copy-icon w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg></span>`;
 }
 
 const UI_ENTITY_KINDS = ['ip', 'address', 'domain'];
@@ -868,14 +867,14 @@ function uiEntity(kind, value, { mono = false, cls = '', plain = false, label = 
         if (plain || !text || text === '-') return escapeHtml(text || '-');
         return copyableText(text, [mono ? 'ui-mono' : '', cls].filter(Boolean).join(' '));
     }
-    const what = { ip: 'IP address', address: 'address', domain: 'domain' }[found];
+    const what = { ip: i18n.t("IP address"), address: 'address', domain: 'domain' }[found];
     const v = uiEntityAttr(text);
     const at = text.lastIndexOf('@');
     const shown = label ? escapeHtml(label)
         : fit && found === 'address' && at > 0 ? `<span class="ui-fit-loc">${uiEntityAttr(text.slice(0, at))}</span><span class="ui-fit-dom">${uiEntityAttr(text.slice(at))}</span>`
         : v;
-    return `<span class="ui-ent${cls ? ` ${escapeHtml(cls)}` : ''}"><button type="button" class="ui-ent-btn${mono ? ' ui-mono' : ''}" data-entity-kind="${found}" data-entity-value="${v}" title="Open the card of this ${what}"><bdi>${shown}</bdi></button>`
-        + `<button type="button" class="ui-ent-copy" data-entity-copy="${v}" title="Copy" aria-label="Copy ${v}"><svg class="copy-icon" width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg></button></span>`;
+    return `<span class="ui-ent${cls ? ` ${escapeHtml(cls)}` : ''}"><button type="button" class="ui-ent-btn${mono ? ' ui-mono' : ''}" data-entity-kind="${found}" data-entity-value="${v}" title="${i18n.html("Open the card of this {0}", what)}"><bdi>${shown}</bdi></button>`
+        + `<button type="button" class="ui-ent-copy" data-entity-copy="${v}" title="${i18n.html("Copy")}" aria-label="${i18n.html("Copy {0}", v)}"><svg class="copy-icon" width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg></button></span>`;
 }
 
 function uiEntityAttr(text) {
@@ -940,7 +939,7 @@ function showToast(message, type = 'info', options = {}) {
         <span class="ui-toast-icon" aria-hidden="true">${icons[kind]}</span>
         <p>${escapeHtml(message)}</p>
         ${options.action ? `<button type="button" class="ui-btn ui-btn-sm ui-toast-action"${options.action.ariaLabel ? ` aria-label="${escapeHtml(options.action.ariaLabel)}"` : ''}>${escapeHtml(options.action.label)}</button>` : ''}
-        <button type="button" onclick="this.parentElement.remove()" class="ui-icon-btn" title="Close" aria-label="Close">${UI_CLOSE_ICON}</button>
+        <button type="button" onclick="this.parentElement.remove()" class="ui-icon-btn" title="${i18n.html("Close")}" aria-label="${i18n.html("Close")}">${UI_CLOSE_ICON}</button>
     `;
     let busy = false;
     let holdNow = () => {};
@@ -1018,8 +1017,8 @@ const UI_DIALOG_SIZES = { sm: 'ui-dialog-sm', md: 'ui-dialog-md', wide: '' };
 function uiDialog({ id, title, size, body = '', foot = '', close = null, role = 'dialog', label = '', titleId = '', describedBy = '',
     bodyId = '', bodyClass = '', footId = '', footClass = '', footHidden = false, dialogClass = '', backdropClass = '',
     form = null, dataset = null, backdropClose = null } = {}) {
-    if (!(size in UI_DIALOG_SIZES)) throw new Error(`uiDialog: size must be one of ${Object.keys(UI_DIALOG_SIZES).join(', ')}`);
-    if (role !== 'alertdialog' && typeof close !== 'function') throw new Error('uiDialog: a dialog needs a close function for its X');
+    if (!(size in UI_DIALOG_SIZES)) throw new Error(i18n.t("uiDialog: size must be one of {0}", Object.keys(UI_DIALOG_SIZES).join(', ')));
+    if (role !== 'alertdialog' && typeof close !== 'function') throw new Error(i18n.t("uiDialog: a dialog needs a close function for its X"));
     const backdrop = document.createElement('div');
     if (id) backdrop.id = id;
     backdrop.className = `ui-dialog-backdrop${backdropClass ? ` ${backdropClass}` : ''}`;
@@ -1031,7 +1030,7 @@ function uiDialog({ id, title, size, body = '', foot = '', close = null, role = 
     const bodyTag = form ? 'form' : 'div';
     const bodyAttrs = `${form ? ` id="${escapeHtml(form.id)}"` : bodyId ? ` id="${escapeHtml(bodyId)}"` : ''}${form && form.onsubmit ? ` onsubmit="${escapeHtml(form.onsubmit)}"` : ''} class="ui-dialog-body${bodyClass ? ` ${bodyClass}` : ''}"`;
     const x = typeof close === 'function'
-        ? `<button type="button" class="ui-icon-btn" data-dialog-x title="Close" aria-label="Close">${UI_CLOSE_ICON}</button>` : '';
+        ? `<button type="button" class="ui-icon-btn" data-dialog-x title="${i18n.html("Close")}" aria-label="${i18n.html("Close")}">${UI_CLOSE_ICON}</button>` : '';
     backdrop.innerHTML = `
         <div class="ui-dialog ui-dialog-fit${UI_DIALOG_SIZES[size] ? ` ${UI_DIALOG_SIZES[size]}` : ''}${dialogClass ? ` ${dialogClass}` : ''}">
             <div class="ui-dialog-head"><h3${titleId ? ` id="${escapeHtml(titleId)}"` : ''}>${escapeHtml(title)}</h3>${x}</div>
@@ -1039,11 +1038,11 @@ function uiDialog({ id, title, size, body = '', foot = '', close = null, role = 
             ${foot || footId ? `<div${footId ? ` id="${escapeHtml(footId)}"` : ''} class="${footHidden ? 'hidden' : `ui-dialog-foot${footClass ? ` ${footClass}` : ''}`}">${foot}</div>` : ''}
         </div>`;
     const dialog = backdrop.firstElementChild;
-    const bodyEl = dialog.querySelector(':scope > .ui-dialog-body');
+    const bodyEl = dialog.querySelector(":scope > .ui-dialog-body");
     if (x) dialog.querySelector('[data-dialog-x]').addEventListener('click', () => close());
     if (backdropClose) backdrop.addEventListener('click', event => { if (uiBackdropClick(event)) backdropClose(); });
     document.body.appendChild(backdrop);
-    return { backdrop, dialog, body: bodyEl, foot: footId ? document.getElementById(footId) : dialog.querySelector(':scope > .ui-dialog-foot') };
+    return { backdrop, dialog, body: bodyEl, foot: footId ? document.getElementById(footId) : dialog.querySelector(":scope > .ui-dialog-foot") };
 }
 
 const uiKeysDown = new Set();
@@ -1054,7 +1053,7 @@ if (typeof window !== 'undefined' && window && typeof window.addEventListener ==
 }
 
 let confirmModalClose = null;
-function showConfirmModal({ title = 'Confirm', message = 'Are you sure?', confirmText = 'Confirm', cancelText = 'Cancel', confirmColor, isDangerous = false, focusCancel = false, noHistory = false } = {}) {
+function showConfirmModal({ title = i18n.t("Confirm"), message = i18n.t("Are you sure?"), confirmText = i18n.t("Confirm"), cancelText = i18n.t("Cancel"), confirmColor, isDangerous = false, focusCancel = false, noHistory = false } = {}) {
     if (confirmModalClose) confirmModalClose(false);
     return new Promise((resolve) => {
         const existing = document.getElementById('app-confirm-modal');
@@ -1113,7 +1112,7 @@ function showConfirmModal({ title = 'Confirm', message = 'Are you sure?', confir
 }
 
 let choiceModalClose = null;
-function showChoiceModal({ title, message, choices, cancelText = 'Cancel' }) {
+function showChoiceModal({ title, message, choices, cancelText = i18n.t("Cancel") }) {
     if (choiceModalClose) choiceModalClose(null);
     return new Promise((resolve) => {
         const buttons = choices.map((c, i) => `<button type="button" class="ui-btn${c.kind === 'danger' ? ' ui-btn-danger-solid' : c.kind === 'primary' ? ' ui-btn-primary' : ''}" data-choice="${i}">${escapeHtml(c.label)}</button>`).join('');
@@ -1158,8 +1157,8 @@ async function uiCloseGuarded(modal, close) {
         uiDiscardAsking = modal;
         let discard = false;
         try {
-            discard = await showConfirmModal({ title: 'Discard your changes?', message: 'What you changed in this window is not saved.',
-                confirmText: 'Discard', cancelText: 'Keep editing', isDangerous: true, focusCancel: true });
+            discard = await showConfirmModal({ title: i18n.t("Discard your changes?"), message: i18n.t("What you changed in this window is not saved."),
+                confirmText: i18n.t("Discard"), cancelText: i18n.t("Keep editing"), isDangerous: true, focusCancel: true });
         } finally {
             uiDiscardAsking = null;
         }
@@ -1206,7 +1205,7 @@ function uiApiErrorText(body, fallback) {
             if (!item || typeof item !== 'object') return String(item);
             const loc = Array.isArray(item.loc) ? item.loc.filter(p => p !== 'body' && typeof p === 'string') : [];
             const field = loc.length ? loc[loc.length - 1].replace(/_/g, ' ') : '';
-            return field ? `${field}: ${item.msg || 'not valid'}` : (item.msg || '');
+            return field ? `${field}: ${item.msg || i18n.t("not valid")}` : (item.msg || '');
         }).filter(Boolean);
         return lines.length ? lines.join('; ') : fallback;
     }
@@ -1217,22 +1216,22 @@ function uiApiErrorText(body, fallback) {
 const UI_SERVER_SAYS_NOTHING = new Set(['An error occurred', 'Internal Server Error', 'Internal server error']);
 function uiHttpErrorText(status, body) {
     const said = uiApiErrorText(body, '');
-    if (said && !UI_SERVER_SAYS_NOTHING.has(said)) return said;
-    if (status === 502 || status === 503 || status === 504) return 'The server did not answer. It may be restarting';
-    if (status === 404) return 'Not found. It may have been removed';
-    if (status === 413) return 'Too large for the server';
-    if (status === 429) return 'Too many requests. Wait a moment';
-    if (status >= 500) return 'The server hit an error. If it keeps happening, check the app log';
-    return `The server refused the request (HTTP ${status})`;
+    if (said && !UI_SERVER_SAYS_NOTHING.has(said)) return i18n.t(said);
+    if (status === 502 || status === 503 || status === 504) return i18n.t("The server did not answer. It may be restarting");
+    if (status === 404) return i18n.t("Not found. It may have been removed");
+    if (status === 413) return i18n.t("Too large for the server");
+    if (status === 429) return i18n.t("Too many requests. Wait a moment");
+    if (status >= 500) return i18n.t("The server hit an error. If it keeps happening, check the app log");
+    return i18n.t("The server refused the request (HTTP {0})", status);
 }
 function uiErrorText(error) {
-    if (!error) return 'Something went wrong';
+    if (!error) return i18n.t("Something went wrong");
     if (typeof error === 'string') return error;
-    if (error.name === 'AbortError' || error.name === 'TimeoutError') return 'The server took too long to answer';
-    if (error.name === 'SyntaxError') return 'The server sent an answer the app could not read';
-    if (error.name === 'TypeError' && /fetch|network|load failed/i.test(error.message || '')) return 'Could not reach the server. Check the connection';
-    if (['TypeError', 'ReferenceError', 'RangeError'].includes(error.name)) return 'Something went wrong in the page. Reload it';
-    return error.message || 'Something went wrong';
+    if (error.name === 'AbortError' || error.name === 'TimeoutError') return i18n.t("The server took too long to answer");
+    if (error.name === 'SyntaxError') return i18n.t("The server sent an answer the app could not read");
+    if (error.name === 'TypeError' && /fetch|network|load failed/i.test(error.message || '')) return i18n.t("Could not reach the server. Check the connection");
+    if (['TypeError', 'ReferenceError', 'RangeError'].includes(error.name)) return i18n.t("Something went wrong in the page. Reload it");
+    return (error.message && i18n.t(error.message)) || i18n.t("Something went wrong");
 }
 function uiSentence(text) {
     return String(text).replace(/[^.!?]$/, '$&.');
@@ -1274,11 +1273,11 @@ function uiConfirmLeave(target, { keep = false } = {}) {
     const n = uiUnsavedCount(target);
     if (!n) return Promise.resolve(true);
     if (uiUnsavedAsking) return uiUnsavedAsking;
-    const changes = n === 1 ? '1 unsaved change' : `${n} unsaved changes`;
+    const changes = n === 1 ? i18n.t("1 unsaved change") : i18n.t("{0} unsaved changes", n);
     uiUnsavedAsking = showConfirmModal({
-        title: 'Leave without saving?',
-        message: `You have ${changes}. Leaving drops ${n === 1 ? 'it' : 'them'}.`,
-        confirmText: 'Leave', cancelText: 'Stay', isDangerous: true, focusCancel: true, noHistory: true,
+        title: i18n.t("Leave without saving?"),
+        message: i18n.t("You have {0}. Leaving drops {1}.", changes, n === 1 ? 'it' : 'them'),
+        confirmText: i18n.t("Leave"), cancelText: i18n.t("Stay"), isDangerous: true, focusCancel: true, noHistory: true,
     }).then(leave => {
         if (leave && !keep) uiUnsavedDrop(target);
         return leave;
@@ -1289,11 +1288,29 @@ function uiConfirmLeave(target, { keep = false } = {}) {
 function jobRunsText(job) {
     return [
         job.interval,
-        job.clock ? `${job.clock.weekday ? `Weekly, ${job.clock.weekday}` : 'Daily'} at ${formatClockAt(job.clock.hour, job.clock.minute)} (${job.clock.zone})` : job.schedule,
+        job.clock ? `${job.clock.weekday ? i18n.t("Weekly, {0}", job.clock.weekday) : i18n.t("Daily")} at ${formatClockAt(job.clock.hour, job.clock.minute)} (${job.clock.zone})` : job.schedule,
         job.retention ? `keeps ${job.retention}` : '',
-        job.max_age ? `Max: ${job.max_age}` : '',
-        job.expire_after ? `Expire: ${job.expire_after}` : '',
+        job.max_age ? i18n.t("Max: {0}", job.max_age) : '',
+        job.expire_after ? i18n.t("Expire: {0}", job.expire_after) : '',
     ].filter(Boolean).join(', ');
+}
+
+function uiJobErrorText(message) {
+    function connectionDetail(text) {
+        switch (text) {
+            case "mailcow cannot be reached. It is tried again within 30 seconds.":
+            case "Failed to connect to mailcow API: All connection attempts failed":
+                return i18n.t(text);
+            default:
+                return text;
+        }
+    }
+    const prefix = /^Could not import (Postfix|Netfilter):/.exec(message);
+    if (!prefix) return connectionDetail(message);
+    const details = message.slice(prefix[0].length).split(/(; (?:Postfix|Rspamd|Netfilter):)/);
+    return i18n.t("Could not import {0}:", prefix[1]) + details.map(part =>
+        part.startsWith(' ') ? ' ' + connectionDetail(part.slice(1)) : part
+    ).join('');
 }
 
 function renderJobCard(name, jobKey, job) {
@@ -1308,25 +1325,25 @@ function renderJobCard(name, jobKey, job) {
     let statusBadge = '';
 
     if (isFeatureOff) {
-        statusBadge = '<span class="ui-tag ui-tag-warn" title="The feature this job belongs to is turned off in Settings">feature off</span>';
+        statusBadge = `<span class="ui-tag ui-tag-warn" title="${i18n.html("The feature this job belongs to is turned off in Settings")}">${i18n.html("feature off")}</span>`;
     } else if (isDisabled) {
-        statusBadge = `<span class="ui-tag" title="${escapeHtml(job.disabled_reason || 'This job is turned off in its settings, so it cannot be run')}">off</span>`;
+        statusBadge = `<span class="ui-tag" title="${escapeHtml(job.disabled_reason || i18n.t("This job is turned off in its settings, so it cannot be run"))}">${i18n.html("off")}</span>`;
     } else {
         switch (job.status) {
             case 'running':
-                statusBadge = '<span class="ui-tag ui-tag-info">running</span>';
+                statusBadge = `<span class="ui-tag ui-tag-info">${i18n.html("running")}</span>`;
                 break;
             case 'success':
-                statusBadge = '<span class="ui-tag ui-tag-ok">success</span>';
+                statusBadge = `<span class="ui-tag ui-tag-ok">${i18n.html("success")}</span>`;
                 break;
             case 'failed':
-                statusBadge = '<span class="ui-tag ui-tag-fail">failed</span>';
+                statusBadge = `<span class="ui-tag ui-tag-fail">${i18n.html("failed")}</span>`;
                 break;
             case 'scheduled':
-                statusBadge = '<span class="ui-tag ui-tag-spam">scheduled</span>';
+                statusBadge = `<span class="ui-tag ui-tag-spam">${i18n.html("scheduled")}</span>`;
                 break;
             default:
-                statusBadge = '<span class="ui-tag">idle</span>';
+                statusBadge = `<span class="ui-tag">${i18n.html("idle")}</span>`;
         }
     }
 
@@ -1336,16 +1353,16 @@ function renderJobCard(name, jobKey, job) {
         <div class="ui-jobrow${isDisabled ? ' is-off' : ''}${failed ? ' is-failed' : ''}" data-job="${escapeHtml(jobKey)}">
             <i class="ui-mdot${dot}"></i>
             <span class="ui-jobrow-name"><b>${escapeHtml(name)}</b>${job.description ? `<small title="${escapeHtml(job.description)}">${escapeHtml(job.description)}</small>` : ''}${isDisabled && !isFeatureOff && job.disabled_reason ? `<small class="ui-text-warn">${escapeHtml(job.disabled_reason)}</small>` : ''}</span>
-            <span class="ui-jobrow-runs">${escapeHtml(jobRunsText(job) || '-')}${job.pending_items !== undefined ? ` <small class="ui-text-warn">Pending: ${escapeHtml(String(job.pending_items))}</small>` : ''}</span>
-            <span class="ui-jobrow-last" title="${job.last_run ? escapeHtml(formatTime(job.last_run)) : ''}">${job.last_run ? formatAgo(job.last_run) : 'Not run yet'}</span>
+            <span class="ui-jobrow-runs">${escapeHtml(jobRunsText(job) || '-')}${job.pending_items !== undefined ? ` <small class="ui-text-warn">${i18n.html("Pending: {0}", escapeHtml(String(job.pending_items)))}</small>` : ''}</span>
+            <span class="ui-jobrow-last" title="${job.last_run ? escapeHtml(formatTime(job.last_run)) : ''}">${job.last_run ? formatAgo(job.last_run) : i18n.t("Not run yet")}</span>
             <span class="ui-jobrow-tag">${job.status === 'success' && !isDisabled ? '' : statusBadge}</span>
             <span class="ui-jobrow-act">${!isDisabled ? `
                 <button onclick="triggerBackgroundJob('${escapeJsArg(jobKey)}', this, '${escapeJsArg(name)}')"
-                    class="ui-btn ui-btn-sm" ${isRunning ? 'disabled' : ''} title="${isRunning ? 'Job is running' : 'Run this job now'}" data-acts="admin">Run</button>`
+                    class="ui-btn ui-btn-sm" ${isRunning ? 'disabled' : ''} title="${isRunning ? i18n.t("Job is running") : i18n.t("Run this job now")}" data-acts="admin">${i18n.html("Run")}</button>`
                 : !isFeatureOff && job.settings_section ? `
                 <button onclick="navigateTo('settings', { sub: '${escapeJsArg(job.settings_section)}' })" class="ui-btn ui-btn-sm" data-acts="admin"
-                    title="${escapeHtml(job.disabled_reason || '')}">Settings</button>` : ''}</span>
-            ${job.error ? `<p class="ui-job-error ui-mono">${escapeHtml(job.error)}</p>` : ''}
+                    title="${escapeHtml(job.disabled_reason || '')}">${i18n.html("Settings")}</button>` : ''}</span>
+            ${job.error ? `<p class="ui-job-error ui-mono">${escapeHtml(uiJobErrorText(job.error))}</p>` : ''}
         </div>
     `;
 }
@@ -1353,7 +1370,7 @@ function renderJobCard(name, jobKey, job) {
 function renderRecipientMore(msg) {
     const more = (Number(msg.recipient_count) || 0) - 1;
     if (more < 1) return '';
-    const said = `and ${more} more ${more === 1 ? 'recipient' : 'recipients'}`;
+    const said = i18n.t("and {0} more {1}", more, i18n.word(more, 'recipient', 'recipients'));
     return `<span class="ui-tag ui-rcpt-more" title="${said}"><span aria-hidden="true">+${more}</span><span class="ui-sr-only"> ${said}</span></span>`;
 }
 
@@ -1426,7 +1443,7 @@ if (uiFitObserver && typeof MutationObserver !== 'undefined' && document.body) {
 const uiTableSorts = new Map();
 
 function uiSortHeads(table) {
-    const head = table.tagName === 'TABLE' ? table.querySelector('thead tr') : table.querySelector(':scope > .ui-tr-head');
+    const head = table.tagName === 'TABLE' ? table.querySelector('thead tr') : table.querySelector(":scope > .ui-tr-head");
     return head ? [...head.children] : [];
 }
 
@@ -1457,13 +1474,13 @@ function uiSetSortState(cell, state) {
     } else if (cell.hasAttribute('aria-sort')) {
         cell.removeAttribute('aria-sort');
     }
-    const said = cell.querySelector(':scope > .ui-sort-btn > .ui-sort-said');
-    const words = cell.tagName === 'TH' || state === 'none' ? '' : `, sorted ${state}`;
+    const said = cell.querySelector(":scope > .ui-sort-btn > .ui-sort-said");
+    const words = cell.tagName === 'TH' || state === 'none' ? '' : i18n.t(", sorted {0}", state);
     if (said && said.textContent !== words) said.textContent = words;
 }
 
 function uiSortEnhance(cell) {
-    if (cell.querySelector(':scope > .ui-sort-btn') || cell.querySelector('button, a, input, select, textarea')) return;
+    if (cell.querySelector(":scope > .ui-sort-btn") || cell.querySelector('button, a, input, select, textarea')) return;
     cell.dataset.sortLabel = cell.textContent.trim();
     const button = document.createElement('button');
     button.type = 'button';
@@ -1488,7 +1505,13 @@ function uiSortValue(cell) {
     }
     const copy = cell.cloneNode(true);
     copy.querySelectorAll('.ui-sec-unit, .ui-phone-only').forEach(el => el.remove());
-    const text = copy.textContent.replace(/\s+/g, ' ').trim();
+    const raw = copy.textContent.trim();
+    const grouped = i18n.language() === 'ru' && raw.match(/^(-?\d{1,3}(?:[\u00a0\u202f]\d{3})+(?:,\d+)?)\s*(%|k|m)?$/i);
+    if (grouped) {
+        const n = Number(grouped[1].replace(/[\u00a0\u202f]/g, '').replace(',', '.'));
+        return { n: n * ({ k: 1e3, m: 1e6 }[(grouped[2] || '').toLowerCase()] || 1), t: raw.toLowerCase() };
+    }
+    const text = raw.replace(/\s+/g, ' ').trim();
     const t = text.toLowerCase();
     if (!text || text === '-') return { n: null, t: '' };
     const size = text.match(/^(-?\d+(?:[.,]\d+)?)\s*(b|kb|mb|gb|tb)$/i);
@@ -1588,12 +1611,12 @@ function uiApplyTableSort(table, index, dir) {
 }
 
 const UI_SORT_KINDS = {
-    text: { asc: 'A to Z', desc: 'Z to A', first: 1 },
-    number: { asc: 'Low to high', desc: 'High to low', first: -1 },
-    date: { asc: 'Oldest first', desc: 'Newest first', first: -1 },
+    text: { asc: i18n.t("A to Z"), desc: i18n.t("Z to A"), first: 1 },
+    number: { asc: i18n.t("Low to high"), desc: i18n.t("High to low"), first: -1 },
+    date: { asc: i18n.t("Oldest first"), desc: i18n.t("Newest first"), first: -1 },
 };
 function uiSortWords(cell) {
-    return UI_SORT_KINDS[cell && cell.dataset.sortKind] || { asc: 'Ascending', desc: 'Descending' };
+    return UI_SORT_KINDS[cell && cell.dataset.sortKind] || { asc: i18n.t("Ascending"), desc: i18n.t("Descending") };
 }
 function uiSortFirstDir(table, cell) {
     const kind = UI_SORT_KINDS[cell.dataset.sortKind];
@@ -1666,7 +1689,7 @@ function uiSortReset(table) {
 }
 
 document.addEventListener('click', event => {
-    const cell = event.target.closest('.ui-tr-head > *, thead th');
+    const cell = event.target.closest(".ui-tr-head > *, thead th");
     if (!cell) return;
     const table = cell.closest('.ui-table, table');
     if (!table || !uiSortable(table, cell)) return;
@@ -1714,7 +1737,7 @@ function uiSortTableFor(key) {
 }
 function uiSortDefault(table, heads) {
     const [label, order] = (table.dataset.sortDefault || '').split(':');
-    const cell = label ? heads.find(h => uiSortLabel(h) === label) : null;
+    const cell = label ? heads.find(h => uiSortLabel(h) === i18n.t(label) || uiSortLabel(h) === label) : null;
     return cell ? { cell, dir: order === 'asc' ? 1 : -1 } : null;
 }
 function uiSortCurrent(table, heads) {
@@ -1723,9 +1746,9 @@ function uiSortCurrent(table, heads) {
     return uiSortDefault(table, heads);
 }
 function uiSortSaid(current) {
-    if (!current) return 'Sort: Default order';
+    if (!current) return i18n.t("Sort: Default order");
     const words = uiSortWords(current.cell);
-    return `Sort: ${uiSortLabel(current.cell)}, ${current.dir > 0 ? words.asc : words.desc}`;
+    return i18n.t("Sort: {0}, {1}", uiSortLabel(current.cell), current.dir > 0 ? words.asc : words.desc);
 }
 const UI_SORT_ICON = '<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16m0 0l-3-3m3 3l3-3M17 20V4m0 0l-3 3m3-3l3 3"></path></svg>';
 
@@ -1757,15 +1780,15 @@ function uiSortControlSync(table, heads) {
     if (slot.dataset.columns !== columns || !slot.querySelector('.ui-picker')) {
         slot.dataset.columns = columns;
         const listName = (table.dataset.sortName || '').trim();
-        const panel = `<fieldset class="ui-sort-group"><legend>Sort by</legend>
-            ${fallback ? '' : `<label class="ui-sort-opt"><input type="radio" name="${id}-by" value="" onchange="uiSortPick('${escapeJsArg(key)}', 'by', this.value)"><span>Default order</span></label>`}
+        const panel = `<fieldset class="ui-sort-group"><legend>${i18n.html("Sort by")}</legend>
+            ${fallback ? '' : `<label class="ui-sort-opt"><input type="radio" name="${id}-by" value="" onchange="uiSortPick('${escapeJsArg(key)}', 'by', this.value)"><span>${i18n.html("Default order")}</span></label>`}
             ${sortable.map(h => `<label class="ui-sort-opt"><input type="radio" name="${id}-by" value="${heads.indexOf(h)}" onchange="uiSortPick('${escapeJsArg(key)}', 'by', this.value)"><span>${escapeHtml(uiSortLabel(h))}</span></label>`).join('')}
             </fieldset>
-            <fieldset class="ui-sort-group ui-sort-dir"><legend>Order</legend>
+            <fieldset class="ui-sort-group ui-sort-dir"><legend>${i18n.html("Order")}</legend>
             <label class="ui-sort-opt"><input type="radio" name="${id}-dir" value="1" onchange="uiSortPick('${escapeJsArg(key)}', 'dir', this.value)"><span data-dir="asc"></span></label>
             <label class="ui-sort-opt"><input type="radio" name="${id}-dir" value="-1" onchange="uiSortPick('${escapeJsArg(key)}', 'dir', this.value)"><span data-dir="desc"></span></label>
             </fieldset>`;
-        slot.innerHTML = uiPicker({ id, label: 'Sort', icon: true, panel, panelLabel: listName ? `Sort ${listName}` : 'Sort', panelClass: 'ui-sort-panel' });
+        slot.innerHTML = uiPicker({ id, label: i18n.t("Sort"), icon: true, panel, panelLabel: listName ? i18n.t("Sort {0}", listName) : i18n.t("Sort"), panelClass: 'ui-sort-panel' });
         slot.dataset.sig = '';
         changed = true;
     }
@@ -1867,8 +1890,8 @@ document.addEventListener('click', event => {
     const copy = document.createElement('button');
     copy.type = 'button';
     copy.className = 'ui-line-copy';
-    copy.title = 'Copy line';
-    copy.setAttribute('aria-label', 'Copy line');
+    copy.title = i18n.t("Copy line");
+    copy.setAttribute('aria-label', i18n.t("Copy line"));
     copy.innerHTML = `<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">${UI_COPY_PATH}</svg>`;
     copy.addEventListener('mousedown', e => e.preventDefault());
     copy.addEventListener('click', e => { e.stopPropagation(); uiLineCopy(line, copy); });
@@ -1910,8 +1933,8 @@ async function uiLineCopy(line, button) {
             selection.addRange(range);
         }
     }
-    if (!copied) { showToast('Could not copy. Press Ctrl+C to copy the selected line.', 'error'); return; }
-    showToast('Line copied', 'success');
+    if (!copied) { showToast(i18n.t("Could not copy. Press Ctrl+C to copy the selected line."), 'error'); return; }
+    showToast(i18n.t("Line copied"), 'success');
     button.classList.add('is-copied');
     button.querySelector('svg').innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>';
 }
@@ -1945,7 +1968,7 @@ function uiTextHeld(box) {
 }
 
 const uiSheetClosers = {};
-const uiIsPhone = () => window.matchMedia('(max-width: 760px)').matches;
+const uiIsPhone = () => window.matchMedia("(max-width: 760px)").matches;
 
 function uiSheetShow(id, { label = '', head = '', body = '', expand = false, progress = false, onClose = null } = {}) {
     let sheet = document.getElementById(id);
@@ -1969,7 +1992,7 @@ function uiSheetShow(id, { label = '', head = '', body = '', expand = false, pro
         <div class="ui-sheet-back" onclick="uiSheetDismiss('${id}')"></div>
         <section class="ui-sheet-panel" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}">
             <span class="ui-sheet-grip" aria-hidden="true"></span>
-            <div class="ui-sheet-head">${head}<button type="button" class="ui-icon-btn ui-sheet-x" onclick="uiSheetDismiss('${id}')" aria-label="Close" title="Close">${UI_CLOSE_ICON}</button></div>
+            <div class="ui-sheet-head">${head}<button type="button" class="ui-icon-btn ui-sheet-x" onclick="uiSheetDismiss('${id}')" aria-label="${i18n.html("Close")}" title="${i18n.html("Close")}">${UI_CLOSE_ICON}</button></div>
             <div class="ui-sheet-body">${body}</div>
         </section>`;
     const bodyEl = sheet.querySelector('.ui-sheet-body');
@@ -2002,7 +2025,7 @@ function uiSheetShow(id, { label = '', head = '', body = '', expand = false, pro
 function uiReadProgress(head, scroller) {
     if (!head || !scroller) return;
     const box = head.parentElement;
-    let bar = box.querySelector(':scope > .ui-read-bar');
+    let bar = box.querySelector(":scope > .ui-read-bar");
     if (!bar) {
         bar = document.createElement('span');
         bar.className = 'ui-read-bar';
@@ -2094,7 +2117,7 @@ function uiSwipeBack(row) {
 function uiSwipeDown(event) {
     if (event.pointerType !== 'touch' || uiSwipe) return;
     const row = event.target.closest && event.target.closest('[data-swipe]');
-    const x = row && row.querySelector(':scope > .ui-alert-x');
+    const x = row && row.querySelector(":scope > .ui-alert-x");
     if (!x || x.disabled || x.hasAttribute('aria-busy') || !x.getClientRects().length) return;
     uiSwipe = { row, x, id: event.pointerId, x0: event.clientX, y0: event.clientY, dx: 0, moved: false };
 }
@@ -2194,7 +2217,7 @@ function uiFilterBarSync() {
         slot.innerHTML = uiPicker({
             id: `${select.id}-picker`, label: select.dataset.pickerLabel, hostClass: select.dataset.pickerHost || '',
             value: escapeHtml(short(chosen)), set: uiFilterChanged(select),
-            search: select.dataset.pickerSearch || (options.length > 10 ? `Search ${select.dataset.pickerLabel.toLowerCase()}` : ''),
+            search: select.dataset.pickerSearch || (options.length > 10 ? i18n.t("Search {0}", select.dataset.pickerLabel.toLowerCase()) : ''),
             options: options.map((o, i) => ({ label: o.textContent.trim(), selected: o === chosen, onclick: `uiSelectPick('${escapeJsArg(select.id)}', ${i})` })),
         });
     });
@@ -2210,7 +2233,7 @@ function uiFilterBarSync() {
             const changed = [...more.querySelectorAll('input, select')].filter(uiFilterChanged).length;
             badge.textContent = changed ? String(changed) : '';
             badge.classList.toggle('hidden', !changed);
-            const name = changed ? `Filters, ${changed} in use` : 'Filters';
+            const name = changed ? i18n.t("Filters, {0} in use", changed) : i18n.t("Filters");
             const toggle = badge.closest('.ui-filters-toggle');
             if (toggle.getAttribute('aria-label') !== name) { toggle.setAttribute('aria-label', name); toggle.title = name; }
         }
@@ -2432,7 +2455,7 @@ function uiRedrawKeepingFocus(container, draw) {
     if (target) target.focus({ preventScroll: true });
 }
 
-function uiSparkline(points, { days = 7, now = Date.now(), format = v => String(v), label = 'Trend' } = {}) {
+function uiSparkline(points, { days = 7, now = Date.now(), format = v => String(v), label = i18n.t("Trend") } = {}) {
     const W = 72, H = 18, pad = 2;
     const from = now - days * 86400000;
     const hourly = (points || []).filter(p => p.value !== null && p.value !== undefined && Date.parse(p.slot) >= from)
@@ -2461,7 +2484,7 @@ function uiSparkline(points, { days = 7, now = Date.now(), format = v => String(
     const d = pts.map(p => `${p.start ? 'M' : 'L'}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
     const lone = pts.filter((p, i) => p.start && i < pts.length - 1 && pts[i + 1].start)
         .map(p => `<circle class="is-lone" cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="1.2"/>`).join('');
-    const words = `${label}, last ${days} days: from ${format(firstRead)} to ${format(lastRead)}, as of ${when(Date.parse(last.as_of || last.slot))}`;
+    const words = i18n.t("{0}, last {1} days: from {2} to {3}, as of {4}", label, days, format(firstRead), format(lastRead), when(Date.parse(last.as_of || last.slot)));
     return `<svg class="ui-spark-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escapeHtml(words)}"><title>${escapeHtml(words)}</title><path d="${d}"/>${lone}<circle cx="${x(Date.parse(last.slot)).toFixed(1)}" cy="${y(Number(last.value)).toFixed(1)}" r="1.8"/></svg>`;
 }
 
@@ -2521,7 +2544,7 @@ function uiTimeOverview(box, opts) {
         el.dataset.thumb = edge;
         el.tabIndex = 0;
         el.setAttribute('role', 'slider');
-        el.setAttribute('aria-label', edge === 'start' ? 'Start of the span shown' : 'End of the span shown');
+        el.setAttribute('aria-label', edge === 'start' ? i18n.t("Start of the span shown") : i18n.t("End of the span shown"));
         return el;
     };
     const startThumb = thumb('start'), endThumb = thumb('end');
@@ -2635,7 +2658,7 @@ function uiTimeOverview(box, opts) {
 }
 
 function uiDialogSheet(backdrop) {
-    const dialog = backdrop.querySelector(':scope > .ui-dialog');
+    const dialog = backdrop.querySelector(":scope > .ui-dialog");
     if (!dialog) return;
     dialog.style.height = '';
     if (uiIsPhone()) dialog.querySelectorAll('.ui-dialog-body').forEach(body => { body.scrollTop = 0; });
@@ -2662,7 +2685,7 @@ function uiDialogSheet(backdrop) {
     let ignore = false;
     const closeButton = () => {
         const button = dialog.querySelector('.ui-dialog-head [aria-label="Close"], .ui-dialog-head .ui-icon-btn')
-            || dialog.querySelector(':scope > .ui-dialog-foot :is([data-cancel], [id$="-cancel"])');
+            || dialog.querySelector(":scope > .ui-dialog-foot :is([data-cancel], [id$=\"-cancel\"])");
         return button && !button.disabled ? button : null;
     };
     const cancelPull = () => {
@@ -2731,7 +2754,7 @@ function uiDialogSheet(backdrop) {
 }
 
 function uiDialogSheetFull(backdrop) {
-    const dialog = backdrop && backdrop.querySelector(':scope > .ui-dialog');
+    const dialog = backdrop && backdrop.querySelector(":scope > .ui-dialog");
     if (!dialog || !uiIsPhone() || backdrop.classList.contains('ui-docked') || backdrop.classList.contains('is-full')) return;
     backdrop.classList.add('is-grown', 'is-full');
     dialog.style.height = `${window.innerHeight}px`;
@@ -2776,7 +2799,7 @@ function uiPicker({ id, label, value, set = false, options = null, panel = '', p
         role = 'dialog';
         body = `<input type="search" class="ui-input ui-picker-search" placeholder="${escapeHtml(search)}" aria-label="${escapeHtml(search)}" aria-controls="${escapeHtml(id)}-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" value="${escapeHtml(query)}">
             <span id="${escapeHtml(id)}-list" class="ui-fct-list ui-picker-list" role="listbox" aria-label="${escapeHtml(label)}">${items}</span>
-            <span class="ui-picker-none ui-muted${anyShown ? ' hidden' : ''}" role="status">No matches</span>`;
+            <span class="ui-picker-none ui-muted${anyShown ? ' hidden' : ''}" role="status">${i18n.html("No matches")}</span>`;
     }
     const button = icon
         ? `<button type="button" class="ui-icon-btn ui-sort-btn-icon ui-picker-btn${set ? ' is-set' : ''}" aria-haspopup="${role}" aria-expanded="${open}" aria-controls="${escapeHtml(id)}-panel" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${UI_SORT_ICON}</button>`

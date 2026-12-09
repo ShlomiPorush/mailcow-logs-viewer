@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const vm = require('./browser-vm.cjs');
 const { test } = require('node:test');
 
 const frontend = path.join(__dirname, '../../frontend');
@@ -16,11 +16,12 @@ function stub() {
     return proxy;
 }
 
-function load() {
+function load(locale = 'en') {
     const context = vm.createContext({
-        document: stub(), window: { matchMedia: () => ({ matches: false }), addEventListener() {} }, localStorage: stub(), navigator: stub(),
+        document: stub(), window: { matchMedia: () => ({ matches: false }), addEventListener() {} }, localStorage: locale === 'ru' ? { getItem: key => key === 'mailcow.viewer.language' ? locale : null } : stub(), navigator: stub(),
         location: stub(), console: { log() {}, error() {}, warn() {} }, setTimeout() {}, setInterval() {}, appTimezone: 'UTC',
     });
+    if (locale === 'ru') for (const code of ['en', 'ru']) vm.runInContext(fs.readFileSync(path.join(frontend, 'i18n', code + '.js'), 'utf8'), context);
     for (const file of ['utils.js', 'app.js', 'smtp-abuse.js', 'protection.js', 'security.js']) {
         vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     }
@@ -282,4 +283,12 @@ test('a Fail2ban network ban is a row named by the network, and its attackers ar
     const { sent } = recordRequests(context);
     await context.unbanIP('198.51.96.0/20');
     assert.deepEqual(sent.map(([url, body]) => [url, body.ip]), [['/api/fail2ban/unban', '198.51.96.0/20']]);
+});
+
+
+test('Russian Fail2ban address descriptions inflect failed logins', () => {
+    const c = load('ru');
+    for (const [n, text] of [[1, '1 ошибка входа'], [2, '2 ошибки входа'], [11, '11 ошибок входа'], [21, '21 ошибка входа']]) {
+        assert.ok(c.securityDescribe(address({tries: n})).why.startsWith(text), text);
+    }
 });

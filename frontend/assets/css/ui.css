@@ -1150,6 +1150,24 @@ body { font-family: var(--ui-font); background: var(--ui-bg); color: var(--ui-in
 .ui-icon-btn-sm { width: 24px; height: 24px; }
 .ui-icon-btn-sm svg { width: 14px; height: 14px; }
 .ui-text-info { color: var(--ui-info); }
+/* Native language control; modern browsers display a flag-only trigger and a flag menu. */
+.ui-language { max-width: 100%; padding: 3px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius-sm); background: var(--ui-panel); color: var(--ui-ink); font: inherit; cursor: pointer; }
+.ui-language:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+@supports (appearance: base-select) {
+    .ui-language, .ui-language::picker(select) { appearance: base-select; }
+    .ui-language { display: inline-flex; align-items: center; flex: none; inline-size: 46px; min-block-size: 30px; padding: 4px 5px 4px 27px; gap: 0; font-size: 0;
+        background: var(--ui-panel) url('../flags/24x18/gb.png') 5px center / 20px 15px no-repeat; }
+    .ui-language:has(option[value="ru"]:checked) { background-image: url('../flags/24x18/ru.png'); }
+    .ui-language::picker-icon { margin-inline-start: auto; font-size: 11px; color: var(--ui-ink); }
+    .ui-language::picker(select) { min-inline-size: 148px; padding: 4px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius-sm); background: var(--ui-panel); color: var(--ui-ink); }
+    .ui-language option { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--ui-radius-sm); font-size: 13px; color: var(--ui-ink); cursor: pointer; }
+    .ui-language option::before { content: ''; flex: none; inline-size: 20px; block-size: 15px; background: url('../flags/24x18/gb.png') center / contain no-repeat; }
+    .ui-language option[value="ru"]::before { background-image: url('../flags/24x18/ru.png'); }
+    .ui-language option::checkmark { order: 1; margin-inline-start: auto; }
+    .ui-language option:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--ui-ink) 9%, transparent); }
+}
+.ui-login-head .ui-language { justify-self: end; align-self: flex-end; }
+:lang(ru) .ui-nav-label, :lang(ru) .ui-tab { white-space: normal; overflow-wrap: anywhere; }
 .ui-utilities { display: flex; flex-wrap: wrap; gap: 2px; margin-block: 8px 0; margin-inline: -6px 0; }
 .ui-utilities .ui-icon-btn { width: 30px; height: 30px; color: var(--ui-side-muted); }
 .ui-utilities .ui-icon-btn svg { width: 16px; height: 16px; }
@@ -3105,3 +3123,6 @@ button.ui-aa-col:focus-visible { outline: 2px solid var(--ui-focus); outline-off
         border-start-start-radius: var(--ui-radius); border-start-end-radius: var(--ui-radius); }
     html:not(.ui-has-topbar) .ui-main { margin-block-start: 8px; height: calc(100vh - 8px); height: calc(100dvh - 8px); }
 }
+
+html:lang(ru) .ui-loading:has(> .loading)::after { content: "Загрузка занимает больше времени, чем обычно."; }
+html:lang(ru):has(.demo-banner) [data-agent-lock]::before { content: "В деморежиме вход отключён. Ниже показаны примеры агентов."; }
