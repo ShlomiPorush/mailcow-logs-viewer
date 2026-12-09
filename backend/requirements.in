@@ -28,6 +28,7 @@ pydantic==2.14.4
 pydantic-settings==2.16.3
 
 # Utilities
+packaging==26.4
 tenacity==9.2.1
 
 # DNS queries
