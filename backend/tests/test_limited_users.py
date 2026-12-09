@@ -18,7 +18,7 @@ from app.config import settings  # noqa: E402
 from app.correlation import _PF_DELIVERY_RE  # noqa: E402
 from app.mailcow_api import mailcow_api  # noqa: E402
 from app.main import app  # noqa: E402
-from app.routers import raw_logs  # noqa: E402
+from app.routers import limited, raw_logs  # noqa: E402
 from app.services import mail_scope  # noqa: E402
 from conftest import registered_routes  # noqa: E402
 from test_users_migration import isolated  # noqa: E402,F401
@@ -306,6 +306,39 @@ def test_alias_delivery_shows_the_scan_only_when_it_lists_the_alias(mail):
                                       (None, None, "alias", ANN, "delivered")], key=str)
     assert _rows(client, search="secret") == []
     assert len(_rows(client, search="team")) == 1
+
+
+def test_a_delivery_line_without_orig_to_adds_no_row(mail):
+    mail.message(["someone@else.example"], "expanded elsewhere", lines=[(ANN, "sent", None)])
+    mail.message([], "", scan=False, lines=[(ANN, "sent", None)])
+    assert _rows(_viewer()) == []
+
+
+def test_the_alias_step_reads_only_the_indexed_alias_lines(app_schema):
+    from app.database import engine
+    statement = select(func.count()).select_from(mail_scope.owned_rows(mail_scope.scope_of([ANN])))
+    compiled = statement.compile(dialect=engine.dialect)
+    with engine.begin() as conn:
+        conn.exec_driver_sql("SET LOCAL enable_seqscan = off")
+        plan = "\n".join(row[0] for row in conn.exec_driver_sql("EXPLAIN " + str(compiled), compiled.params))
+    assert "idx_postfix_alias_time" in plan
+
+
+def test_limited_reads_run_without_jit(mail):
+    from app.database import SessionLocal
+    principal = user_access.Principal("local", False, user_access.LIMITED_SCOPES, limit_to=(ANN,))
+    db = SessionLocal()
+    try:
+        db.execute(text("SET jit = on"))
+        db.commit()
+        limited.messages(db, principal, 1, 10, None, None, None, None, None, "desc")
+        assert db.execute(text("SHOW jit")).scalar() == "off"
+        db.rollback()
+        assert db.execute(text("SHOW jit")).scalar() == "on"
+    finally:
+        db.execute(text("RESET jit"))
+        db.commit()
+        db.close()
 
 
 def test_a_recipient_line_is_not_shown_twice_as_an_alias(mail):
@@ -720,26 +753,45 @@ LIMITED_ROW = ("INSERT INTO users (kind, username, username_norm, password_hash,
                "created_at, updated_at) VALUES ('local', 'ann', 'ann', 'h', 'limited', '', 'alpha.example', now(), now())")
 
 
+def _alias_index(engine):
+    with engine.begin() as conn:
+        return conn.execute(text("SELECT indexdef FROM pg_indexes WHERE indexname = 'idx_postfix_alias_time' "
+                                 "AND schemaname = current_schema()")).scalar()
+
+
+def _postfix_table_without_the_alias_index(engine):
+    from app.models import PostfixLog
+    PostfixLog.__table__.create(engine)
+    with engine.begin() as conn:
+        conn.execute(text("DROP INDEX idx_postfix_alias_time"))
+
+
 def test_the_migration_lets_an_existing_table_hold_limited_users(isolated):
     _run(isolated, "0028")
+    _postfix_table_without_the_alias_index(isolated)
     with pytest.raises(Exception):
         with isolated.begin() as conn:
             conn.execute(text(LIMITED_ROW))
     _run(isolated, "0037")
     _run(isolated, "0037")
+    assert _alias_index(isolated).endswith("WHERE (message ~~ '%>, orig_to=<%'::text)")
     with isolated.begin() as conn:
         conn.execute(text(LIMITED_ROW))
     _run(isolated, "0037", "downgrade")
     with isolated.begin() as conn:
         assert conn.execute(text("SELECT count(*) FROM users")).scalar() == 0
+    assert _alias_index(isolated) is None
     _run(isolated, "0037")
 
 
 def test_a_fresh_install_holds_limited_users(isolated):
-    from app.models import User
+    from app.models import PostfixLog, User
     User.__table__.create(isolated)
+    PostfixLog.__table__.create(isolated)
+    fresh = _alias_index(isolated)
     with isolated.begin() as conn:
         conn.execute(text(LIMITED_ROW))
     _run(isolated, "0037")
+    assert fresh is not None and _alias_index(isolated) == fresh
     with isolated.begin() as conn:
         assert conn.execute(text("SELECT limit_to FROM users")).scalar() == "alpha.example"

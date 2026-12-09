@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from fastapi import HTTPException
-from sqlalchemy import and_, func, literal, or_, select, true, String
+from sqlalchemy import and_, func, literal, or_, select, text, true, String
 from starlette.concurrency import run_in_threadpool
 
 from .. import i18n
@@ -24,6 +24,10 @@ QUARANTINE_FIELDS = ("subject", "sender", "rcpt", "score", "action", "virus_flag
 
 def scope(principal) -> mail_scope.Scope:
     return mail_scope.scope_of(principal.limit_to)
+
+
+def without_jit(db) -> None:
+    db.execute(text("SET LOCAL jit = off"))
 
 
 def refuse_filters(*values) -> None:
@@ -56,6 +60,7 @@ def _row(row) -> dict:
 
 
 def messages(db, principal, page: int, limit: int, search, status, start, end, address, order: str) -> dict:
+    without_jit(db)
     mail = mail_scope.annotated(scope(principal), start, end, every_status=bool(status))
     conditions = _filters(mail, search, address)
     if status:
@@ -70,6 +75,7 @@ def messages(db, principal, page: int, limit: int, search, status, start, end, a
 
 
 def facets(db, principal, search, status, start, end, ranges, address) -> dict:
+    without_jit(db)
     mail = mail_scope.annotated(scope(principal), None if ranges else start, None if ranges else end, every_status=True)
     in_range = and_(true(), *([mail.c.time >= start] if start else []), *([mail.c.time <= end] if end else []))
     chosen = mail.c.status == status if status else true()
@@ -93,6 +99,7 @@ def message_details(db, principal, key: str) -> dict:
     second = mail_scope.key_second(key)
     if second is None:
         raise HTTPException(status_code=404, detail=i18n.t(NOT_FOUND))
+    without_jit(db)
     mail = mail_scope.annotated(scope(principal), *mail_scope.second_bounds(second))
     rows = db.execute(select(mail)).all()
     target = next((row for row in rows if row.key == key), None)
@@ -243,6 +250,7 @@ _SORTS = {"sent_total": "sent", "received_total": "received", "username": "addre
 def mailbox_stats(db, principal, domain, active_only, hide_zero, search, username, date_range, start, end,
                   sort_by, sort_order, page, page_size) -> dict:
     from .mailbox_stats import _activity_buckets
+    without_jit(db)
     unit, buckets = _activity_buckets(start, end)
     counts = _counts(db, principal, start, end, unit)
     entries = _entries(db, principal, domain, active_only, search, username)
@@ -271,6 +279,7 @@ def mailbox_stats(db, principal, domain, active_only, hide_zero, search, usernam
 
 
 def mailbox_summary(db, principal, date_range, start, end) -> dict:
+    without_jit(db)
     entries = _entries(db, principal)
     _with_counts(entries, _counts(db, principal, start, end, None))
     sent = sum(e["sent"] for e in entries)

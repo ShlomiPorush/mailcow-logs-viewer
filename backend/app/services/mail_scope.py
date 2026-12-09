@@ -10,7 +10,7 @@ from sqlalchemy.orm import aliased
 
 from .. import i18n
 from ..correlation import POSTFIX_DELIVERY_AGENTS
-from ..models import MessageCorrelation, PostfixLog, RspamdLog
+from ..models import POSTFIX_ALIAS_LINE, MessageCorrelation, PostfixLog, RspamdLog
 from . import entity_values, excluded_addresses
 
 MAX_ENTRIES = 100
@@ -146,12 +146,6 @@ def delivery_orig_to(model):
     return func.substring(model.message, ORIG_TO_PATTERN)
 
 
-def _mentions(scope: Scope, column):
-    domains = {form.rpartition("@")[2] for form in scope.addresses} | set(scope.domains)
-    patterns = [func.lower(literal(f"%@{domain}>%", String)) for domain in sorted(domains) if domain]
-    return or_(*[func.lower(column).like(pattern) for pattern in patterns]) if patterns else false()
-
-
 def latest_line(message_id, address, with_dsn: bool = False):
     leg = aliased(MessageCorrelation)
     line = aliased(PostfixLog)
@@ -218,14 +212,14 @@ def _alias_rows(scope: Scope, start, end):
     line = aliased(PostfixLog)
     candidates = select(line.id, line.queue_id, line.time, delivery_to(line).label("to"),
                         delivery_orig_to(line).label("orig_to")).where(
-        _delivery_agent(line), line.message.like("%: to=<%"), _mentions(scope, line.message),
-        *_bounds(line.time, start, end), excluded_addresses.postfix_line_visible(line),
+        line.message.like(POSTFIX_ALIAS_LINE), _delivery_agent(line), *_bounds(line.time, start, end),
+        excluded_addresses.postfix_line_visible(line),
     ).cte("alias_candidates").prefix_with("MATERIALIZED")
     to, orig_to = candidates.c.to, candidates.c.orig_to
     leg = aliased(MessageCorrelation)
     scan = aliased(RspamdLog)
     named = case((_owns_named(scope, to), func.lower(to)), else_=func.lower(orig_to))
-    linked = and_(scan.id.isnot(None), _scan_lists(scan, [func.coalesce(orig_to, to)]))
+    linked = and_(scan.id.isnot(None), _scan_lists(scan, [orig_to]))
     covered = and_(scan.id.isnot(None), _scan_lists(scan, [to, orig_to], scope))
     per_line = select(
         leg.id.label("leg_id"), leg.message_id.label("message_id"), candidates.c.time.label("time"),
@@ -234,7 +228,7 @@ def _alias_rows(scope: Scope, start, end):
         leg, and_(leg.queue_id == candidates.c.queue_id,
                   leg.postfix_log_ids.op("@>")(func.to_jsonb(candidates.c.id)))
     ).outerjoin(scan, scan.id == leg.rspamd_log_id).where(
-        to.isnot(None), or_(_owns_named(scope, to), _owns_named(scope, orig_to)),
+        orig_to.isnot(None), or_(_owns_named(scope, to), _owns_named(scope, orig_to)),
         excluded_addresses.correlation_visible(leg), or_(scan.id.is_(None), excluded_addresses.rspamd_visible(scan)),
         ~covered,
     ).subquery("alias_lines")

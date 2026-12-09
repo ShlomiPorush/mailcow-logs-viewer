@@ -6,6 +6,9 @@ from datetime import datetime
 from .database import Base
 
 
+POSTFIX_ALIAS_LINE = "%>, orig_to=<%"
+
+
 class PostfixLog(Base):
     __tablename__ = "postfix_logs"
     
@@ -38,6 +41,7 @@ class PostfixLog(Base):
         Index('idx_postfix_no_message_id_anchor', 'time',
               postgresql_where=text("message_id IS NULL AND program LIKE '%/cleanup' AND queue_id IS NOT NULL "
                                     "AND message ~ '^[0-9A-F]+: message-id='")),
+        Index('idx_postfix_alias_time', 'time', postgresql_where=text(f"message LIKE '{POSTFIX_ALIAS_LINE}'")),
         UniqueConstraint('time', 'program', 'queue_id', 'message', name='uq_postfix_log'),
     )
     
