@@ -1164,7 +1164,7 @@ body { font-family: var(--ui-font); background: var(--ui-bg); color: var(--ui-in
 .ui-account-text span { color: var(--ui-side-muted); font-size: 11.5px; }
 #theme-toggle svg { display: none; }
 .ui-theme-is-system #theme-toggle .ui-theme-system, .ui-theme-is-light #theme-toggle .ui-theme-light, .ui-theme-is-dark #theme-toggle .ui-theme-dark { display: block; }
-.ui-menu.ui-account-menu { width: 224px; }
+.ui-menu.ui-account-menu { width: 224px; max-height: calc(100dvh - 16px); overflow-y: auto; }
 .ui-menu.ui-account-menu :is(button, a) { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: 6px; color: inherit;
     font-size: var(--ui-fs-sm); text-decoration: none; }
 .ui-menu.ui-account-menu a:focus-visible { background: color-mix(in srgb, var(--ui-ink) 7%, transparent); outline: 2px solid var(--ui-focus); outline-offset: -2px; }

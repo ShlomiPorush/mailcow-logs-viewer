@@ -249,15 +249,10 @@ Native `title` tooltips. Dynamic ones show the expression that builds the text.
 | Shell | "Logs" | `frontend/index.html:449` |
 | Shell | "Settings" | `frontend/index.html:452` |
 | Shell | "About" | `frontend/index.html:453` |
-| Shell | "mailcow update available" | `frontend/index.html:462` |
-| Shell | "Switch theme" | `frontend/index.html:471` |
-| Shell | "Logout" | `frontend/index.html:483` |
-| Shell | "Created with ❤️ - GitHub" | `frontend/index.html:488` |
-| Shell | "View Container Logs" | `frontend/index.html:492` |
-| Shell | "API reference" | `frontend/index.html:497` |
-| Shell | "Documentation" | `frontend/index.html:500` |
+| Shell | "Account menu" | `frontend/index.html:458` |
+| Shell | "Theme" | `frontend/index.html:463` |
 | Shell | "Close" | `frontend/index.html:1441` |
-| Shell | set in JS: dynamic: `appAccess.name ? `Logout (${appAccess.name})` : 'Logout'` | `frontend/app.js:284` (applyPageAccess) |
+| Shell | set in JS: "Theme: {0}. Switch to {1}" | `frontend/app.js:6181` (showThemeControls) |
 | Shell | set in JS: dynamic: `problems.join(', ')` | `frontend/app.js:877` (loadNavCounters) |
 | Shell | set in JS: "Connected to mailcow" | `frontend/app.js:908` (loadMailcowConnectionStatus) |
 | Shell | set in JS: "Not connected to mailcow" | `frontend/app.js:916` (loadMailcowConnectionStatus) |

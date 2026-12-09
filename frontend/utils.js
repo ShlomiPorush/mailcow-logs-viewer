@@ -565,7 +565,7 @@ function uiInitMenus() {
     }, true);
 
     window.addEventListener('scroll', event => {
-        if (event.target instanceof Element && event.target.closest('.ui-field-help-panel')) return;
+        if (event.target instanceof Element && event.target.closest('.ui-field-help-panel, .ui-menu')) return;
         document.querySelectorAll('.ui-menu:popover-open, .ui-field-help-panel:popover-open').forEach(menu => menu.hidePopover());
     }, true);
 }
