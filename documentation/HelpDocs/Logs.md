@@ -83,5 +83,5 @@ Ratelimited and SOGo stop only when neither Logs nor their dependent feature nee
 - **No log services available.** Enable a service under **Settings** > **Logs** > **Services**.
 - **No log entries found.** Wait for collection. A service your mailcow version does not offer stays empty; fetch failures can also delay entries.
 - **Disconnected.** Check sign-in and WebSocket proxy forwarding. Authentication refusal stops automatic retries.
-- **Failed to load logs** or **Failed to load log services.** Check **View Container Logs** for database or server errors.
+- **Failed to load logs** or **Failed to load log services.** Check **Container log** in the account menu for database or server errors.
 - Older lines may have expired under **Keep service logs (days)**.

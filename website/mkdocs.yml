@@ -103,4 +103,5 @@ nav:
   - Reference:
       - Environment Variables: ENV_Settings.md
       - API: API.md
+      - Translating: Translating.md
       - Changelog: changelog.md
