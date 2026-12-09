@@ -198,7 +198,7 @@ def dovecot_outcome(db, opened: OpenedMessage) -> Optional[dict]:
         RawServiceLog.time >= around - DOVECOT_BEFORE,
         RawServiceLog.time <= around + DOVECOT_AFTER,
         RawServiceLog.raw_data["message"].astext.like(f"%msgid=<{escaped}>%", escape="\\"),
-    ).order_by(RawServiceLog.time).all()
+    ).order_by(RawServiceLog.time, RawServiceLog.id).all()
     found = []
     for row in rows:
         message = (row.raw_data or {}).get("message")
