@@ -4,7 +4,7 @@
 
 - The server card at the top shows the mailcow connection and the number of problems. A problem is a lost connection to mailcow, a stopped container or a listing on a blocklist. The card opens [Status](HelpDocs/Status.md).
 - The counters next to the pages count messages in the queue, quarantined messages, failed logins of the last 24 hours (**Security**), DMARC domains with a recommendation (**DMARC & TLS**) and problems (**Status**). They update every 5 minutes and when you press **Refresh**.
-- **View Container Logs** at the bottom shows the last 500 lines of this app's own log. Look there first when something in the app fails.
+- **Container log**, for admins in the account menu at the bottom, shows the last 500 lines of this app's own log. Look there first when something in the app fails.
 
 ## Refresh
 
@@ -29,6 +29,12 @@ Changing mailcow needs the read-write API key (`MAILCOW_API_KEY_RW`): queue and 
 The app works in one time zone: `TZ` in `.env`, or **Time zone** under **Settings** > **Application**, for example `Europe/Berlin`. Times on screen, what counts as a day, times you type, emails, CSV exports and scheduled jobs all follow it. The time zone of your browser and of the containers does not matter. Without a time zone the app uses UTC, so set the one your mailcow server uses.
 
 **Date format** and **Time format**, in the same place, set how dates and times are written on every page and in emails: for example `14/10/2026` or `2026-10-14`, and `13:05` or `1:05 PM`. **Browser** follows the language of your browser; emails then use `DD/MM/YYYY` and the 24-hour clock. The date fields you type in are the browser's own and keep its format.
+
+## Language
+
+Once the app has a second language, each person picks one with **Language** in the account menu at the bottom of the sidebar, or on the sign-in page. **Automatic** follows the first language of your browser if the app has it, and the system language if not. A user under **Settings** > **Users** keeps the choice on every browser; anyone else keeps it in this browser.
+
+The system language, **Language** under **Settings** > **Application** or `APP_LANGUAGE` in `.env`, is the language of notifications and of the app for anyone who has not picked one. Help pages, this documentation and data from mailcow stay in English. To add a language, see [Translating](Translating.md).
 
 ## Copying
 

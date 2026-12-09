@@ -78,7 +78,7 @@ Text cells starting with `=`, `+`, `-` or `@` get a leading apostrophe so a spre
 - **No folder and no mailbox delivery step.** The message was not delivered to a local mailbox, or the app could not link its Dovecot lines to it. The folder and result stay after the Dovecot lines pass **Keep service logs (days)**.
 - **No Spam Analysis.** Quarantine releases, for example, are delivered again without a new scan.
 - **No country for the client IP.** MaxMind GeoIP is not configured, or the address has no known location.
-- **Failed to load messages.** The app's database did not answer. Check **View Container Logs**.
+- **Failed to load messages.** The app's database did not answer. Check **Container log** in the account menu.
 - **An expected message is absent.** It may be older than **Keep mail logs (days)**, involve an address in **Exclude email addresses**, or have no usable Message-ID (**+ N unlinked messages**).
 
 ## How a message is put together
