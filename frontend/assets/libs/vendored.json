@@ -8,7 +8,9 @@
     "npm_tarball": "https://registry.npmjs.org/chart.js/-/chart.js-4.6.2.tgz",
     "npm_integrity": "sha512-xachB+pPHjp0syJi7llUBA1w3kMYl6NF3o7eVrvjnWCT+IB2zMaF2pX5UYDiwbbfsioFEIRnAjreNOMsGj5TIA==",
     "change": "Removed the trailing '//# sourceMappingURL=chart.umd.min.js.map' line; every other byte is the file from the npm tarball.",
-    "sha256": "2c8bf8979f811bda58120aa42780f8539a45e63b5c2dcf826c735e9e41f713a5"
+    "sha256": "2c8bf8979f811bda58120aa42780f8539a45e63b5c2dcf826c735e9e41f713a5",
+    "license_file": "chart.js.LICENSE.txt",
+    "license_sha256": "41a84aa2caba645f966a18d9c2056b73e6d3a81d80bc0046bc0011a2634d4cce"
   },
   "github-markdown.min.css": {
     "name": "github-markdown-css",
@@ -19,7 +21,9 @@
     "npm_tarball": "https://registry.npmjs.org/github-markdown-css/-/github-markdown-css-5.5.1.tgz",
     "npm_integrity": "sha512-2osyhNgFt7DEHnGHbgIifWawAqlc68gjJiGwO1xNw/S48jivj8kVaocsVkyJqUi3fm7fdYIDi4C6yOtcqR/aEQ==",
     "change": "None; the minified file as published on cdnjs.",
-    "sha256": "a7a15c52ec7512eb6c15c593fb289616c6987dd0e33e8e072d9be3fe79eedb18"
+    "sha256": "a7a15c52ec7512eb6c15c593fb289616c6987dd0e33e8e072d9be3fe79eedb18",
+    "license_file": "github-markdown-css.LICENSE.txt",
+    "license_sha256": "5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3"
   },
   "marked.umd.js": {
     "name": "marked",
@@ -30,7 +34,9 @@
     "npm_tarball": "https://registry.npmjs.org/marked/-/marked-18.3.0.tgz",
     "npm_integrity": "sha512-ed8zmPXlBb3UfGXN5iHMQyMhFpdqLgoV5umUXx/Q1R+FW3q8VpqpyoKUwlENL9appo2UMvNLURDVaT3AMOryGA==",
     "change": "Removed the trailing '//# sourceMappingURL=marked.umd.js.map' line; every other byte is the file from the npm tarball.",
-    "sha256": "683fa5bc767441411e86cbd648be90d03c9670bfbc859a1f1bace36731de6e32"
+    "sha256": "683fa5bc767441411e86cbd648be90d03c9670bfbc859a1f1bace36731de6e32",
+    "license_file": "marked.LICENSE.txt",
+    "license_sha256": "8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c"
   },
   "purify.min.js": {
     "name": "DOMPurify",
@@ -41,7 +47,9 @@
     "npm_tarball": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.0.tgz",
     "npm_integrity": "sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==",
     "change": "Removed the trailing '//# sourceMappingURL=purify.min.js.map' line; every other byte is the file from the npm tarball.",
-    "sha256": "1bb69dcd35ac61a515cd876d9f9024b3117c8b7a1725f9b3097782d8d822e8d3"
+    "sha256": "1bb69dcd35ac61a515cd876d9f9024b3117c8b7a1725f9b3097782d8d822e8d3",
+    "license_file": "dompurify.LICENSE.txt",
+    "license_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
   },
   "scalar-api-reference.min.js": {
     "name": "@scalar/api-reference",
