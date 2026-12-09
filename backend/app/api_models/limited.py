@@ -1,13 +1,18 @@
 from typing import Any, Dict, List, Optional
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from . import Fixed
 
 TIME = "UTC, ISO 8601 with Z"
+LIMITED_USER = "x-limited-user"
 
 
-class LimitedMessageRow(Fixed):
+class Limited(Fixed):
+    model_config = ConfigDict(json_schema_extra={LIMITED_USER: True})
+
+
+class LimitedMessageRow(Limited):
     """One of the user's own messages: one Rspamd scan and one of their addresses."""
     key: str = Field(description="Opens the message with GET /api/message/{key}/details")
     time: Optional[str] = Field(description=TIME)
@@ -24,7 +29,7 @@ class LimitedMessageRow(Fixed):
     recipient_count: Optional[int] = Field(description="A sender row: the envelope recipients of the scan")
 
 
-class LimitedMessageList(Fixed):
+class LimitedMessageList(Limited):
     """For a user limited to their own mail. A page of the user's own messages, newest first."""
     total: int
     page: int
@@ -33,7 +38,7 @@ class LimitedMessageList(Fixed):
     data: List[LimitedMessageRow]
 
 
-class LimitedStatusCounts(Fixed):
+class LimitedStatusCounts(Limited):
     all: int
     delivered: int
     deferred: int
@@ -43,20 +48,20 @@ class LimitedStatusCounts(Fixed):
     discarded: int
 
 
-class LimitedMessageFacets(Fixed):
+class LimitedMessageFacets(Limited):
     """For a user limited to their own mail. Counts of the user's own message rows per outcome."""
     status: LimitedStatusCounts
     time: Dict[str, int] = Field(None, description="Only with `since`: an `all` count and one count per valid range "
                                                    "name. These ignore start_date and end_date.")
 
 
-class LimitedOutcome(Fixed):
+class LimitedOutcome(Limited):
     address: str
     status: Optional[str] = Field(description="As status on a row")
     dsn: Optional[str] = Field(description="The DSN code of the line the status comes from")
 
 
-class LimitedMessageDetails(Fixed):
+class LimitedMessageDetails(Limited):
     """For a user limited to their own mail. One of the user's own messages."""
     key: str
     time: Optional[str] = Field(description=TIME)
@@ -69,7 +74,7 @@ class LimitedMessageDetails(Fixed):
                                                                    "recipient with its outcome; otherwise null")
 
 
-class LimitedQuarantineItem(Fixed):
+class LimitedQuarantineItem(Limited):
     id: str
     subject: Optional[str]
     sender: Optional[str]
@@ -80,13 +85,13 @@ class LimitedQuarantineItem(Fixed):
     created: Optional[str] = Field(description=TIME)
 
 
-class LimitedQuarantine(Fixed):
+class LimitedQuarantine(Limited):
     """For a user limited to their own mail. The quarantined messages to the user's addresses, newest first."""
     total: int
     data: List[LimitedQuarantineItem]
 
 
-class LimitedQuarantineDetails(Fixed):
+class LimitedQuarantineDetails(Limited):
     """For a user limited to their own mail. One quarantined message to the user's address."""
     subject: Optional[str]
     sender: Optional[str] = Field(description="The envelope sender")
@@ -98,12 +103,12 @@ class LimitedQuarantineDetails(Fixed):
     text_html: Optional[str]
 
 
-class LimitedActivity(Fixed):
+class LimitedActivity(Limited):
     sent: List[int]
     received: List[int]
 
 
-class LimitedMailbox(Fixed):
+class LimitedMailbox(Limited):
     kind: str = Field(description="mailbox or alias")
     address: str
     domain: Optional[str]
@@ -129,7 +134,7 @@ class LimitedMailbox(Fixed):
     activity: LimitedActivity = Field(None, description="Per slot of activity_buckets; on the page's rows")
 
 
-class LimitedMailboxPage(Fixed):
+class LimitedMailboxPage(Limited):
     """For a user limited to their own mail. The user's mailboxes and aliases with their messages in the range."""
     total: int
     page: int
@@ -143,7 +148,7 @@ class LimitedMailboxPage(Fixed):
     activity_buckets: List[str]
 
 
-class LimitedMailboxSummary(Fixed):
+class LimitedMailboxSummary(Limited):
     """For a user limited to their own mail. The user's mailboxes and aliases together over the range."""
     total_sent: int
     total_received: int
