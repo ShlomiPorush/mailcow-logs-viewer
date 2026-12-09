@@ -106,6 +106,11 @@ async function viewMessageDetails(correlationKey) {
         if (window.openMessageKey !== correlationKey) return;
         console.log('Message details loaded:', data);
 
+        if (userIsLimited()) {
+            currentModalData = null;
+            renderLimitedMessage(data);
+            return;
+        }
         currentModalData = data;
         currentModalTab = 'overview';
         mdRecipients = messageRecipients(data);
@@ -142,6 +147,60 @@ async function viewMessageDetails(correlationKey) {
         console.error('Failed to load message details:', error);
         content.innerHTML = `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load message details: {0}', i18n.markup(escapeHtml(uiErrorText(error))))}</p>`;
     }
+}
+
+function limitedOutcome(status) {
+    if (!status) return { word: i18n.t('Not logged'), tone: '' };
+    return { word: getCorrelationStatusDisplay({ final_status: status }).text, tone: UI_STATUS_TONE[status] || '' };
+}
+
+function limitedMessageVerdict(outcomes) {
+    const counted = recipientsVerdict({}, outcomes.map(o => ({ status: o.status === 'delivered' ? 'sent' : (o.status || 'none') })));
+    if (counted) return counted;
+    const status = outcomes.length ? outcomes[0].status : null;
+    return status ? messageVerdict({ final_status: status }) : { tone: 'info', text: i18n.t('No delivery logged yet') };
+}
+
+function limitedOutcomeRows(outcomes) {
+    return `<div class="ui-md-rlist">${outcomes.map(o => {
+        const shown = limitedOutcome(o.status);
+        const sub = o.dsn ? i18n.th('DSN {0}', o.dsn) : o.status ? '' : i18n.th('No delivery logged yet');
+        return `
+            <div class="ui-md-rrow is-static">
+                <span class="ui-md-rrow-addr">${uiEntity('address', o.address)}</span>${uiTag(shown.word, shown.tone)}
+                ${sub ? `<span class="ui-md-rrow-sub"><span>${sub}</span></span>` : ''}
+            </div>`;
+    }).join('')}</div>`;
+}
+
+function renderLimitedMessage(data) {
+    const header = document.getElementById('message-modal-header');
+    const content = document.getElementById('message-modal-content');
+    const sent = Array.isArray(data.recipients);
+    const to = sent ? data.recipients : (data.addresses || []);
+    const verdict = limitedMessageVerdict(to);
+    const subject = data.subject || i18n.t('No subject');
+    if (header) header.innerHTML = `
+        <h2 class="ui-md-subject" dir="auto" title="${escapeHtml(subject)}">${escapeHtml(subject)}</h2>
+        <div class="ui-md-who">
+            <span>${i18n.th('From')}</span><div>${uiEntity('address', data.sender || '-')}</div>
+            <span>${to.length > 1 ? i18n.th('To ({0})', to.length) : i18n.th('To')}</span><div>${to.length ? to.map(o => uiEntity('address', o.address, { plain: true })).join(', ') : '-'}</div>
+            <span>${i18n.th('When')}</span><div>${formatTime(data.time)}</div>
+        </div>
+        <div class="ui-md-verdict-bar${verdict.tone ? ` ui-md-verdict-${verdict.tone}` : ''}">
+            <div>${escapeHtml(verdict.text)}</div>
+            ${typeof data.score === 'number' || data.action ? `<div class="ui-md-spam is-static">
+                <span><small>${i18n.th('Spam score')}</small><b class="${data.score >= 15 ? 'ui-text-fail' : 'ui-text-ok'}">${typeof data.score === 'number' ? data.score.toFixed(2) : '-'}</b></span>
+                <span><small>${i18n.th('Action')}</small><b>${escapeHtml(String(data.action || '-'))}</b></span>
+            </div>` : ''}
+        </div>`;
+    if (!content) return;
+    const mine = data.addresses || [];
+    content.innerHTML = `
+        <div class="ui-md-stack">
+            ${mine.length ? `<section><h4 class="ui-md-h">${mine.length > 1 ? i18n.th('Your addresses') : i18n.th('Your address')}</h4>${limitedOutcomeRows(mine)}</section>` : ''}
+            ${sent ? `<section><h4 class="ui-md-h">${i18n.th('Recipients')} <span class="ui-muted">${data.recipients.length}</span></h4>${data.recipients.length ? limitedOutcomeRows(data.recipients) : `<p class="ui-muted">${i18n.th('No recipients recorded.')}</p>`}</section>` : ''}
+        </div>`;
 }
 
 function renderModalTab(tab, data) {
