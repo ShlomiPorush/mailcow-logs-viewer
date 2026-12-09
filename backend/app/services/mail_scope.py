@@ -140,10 +140,10 @@ def delivery_orig_to(model):
     return func.substring(model.message, ORIG_TO_PATTERN)
 
 
-def sent_by(scope: Scope, leg=MessageCorrelation):
+def sent_by(scope: Scope):
     scan = aliased(RspamdLog)
     return exists(select(literal(1)).select_from(scan).where(
-        scan.id == leg.rspamd_log_id, scan.user.isnot(None), func.lower(scan.user) != "unknown",
+        scan.id == MessageCorrelation.rspamd_log_id, scan.user.isnot(None), func.lower(scan.user) != "unknown",
         owns(scope, scan.user)))
 
 
