@@ -121,6 +121,14 @@ jobs:
         with:
           node-version: "24"
 
+      # Exactly what package-lock.json lists, each package checked against its
+      # integrity hash, and no install scripts.
+      - name: Install the Node tools
+        run: |
+          mkdir -p /tmp/tools
+          cp .github/node-tools/package.json .github/node-tools/package-lock.json /tmp/tools/
+          npm ci --prefix /tmp/tools --ignore-scripts --no-audit --no-fund
+
       - name: Syntax-check frontend scripts
         run: |
           for f in frontend/*.js; do
@@ -133,9 +141,8 @@ jobs:
       # no style, so the build must reproduce the committed file exactly.
       - name: Utility CSS matches the markup
         run: |
-          npm install --silent --no-save --prefix /tmp/tw tailwindcss@3.4.17
           printf '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n' > /tmp/in.css
-          /tmp/tw/node_modules/.bin/tailwindcss -c .github/tailwind/tailwind.config.cjs -i /tmp/in.css -o /tmp/utilities.css --minify
+          /tmp/tools/node_modules/.bin/tailwindcss -c .github/tailwind/tailwind.config.cjs -i /tmp/in.css -o /tmp/utilities.css --minify
           if ! cmp -s /tmp/utilities.css frontend/assets/css/utilities.css; then
             echo "::error::frontend/assets/css/utilities.css is out of date; run: bash .github/scripts/build-utilities-css.sh"
             exit 1
@@ -146,8 +153,7 @@ jobs:
       # Escape, Back, focus and inert for dialogs and sheets
       - name: Accessibility of the pickers and the layers
         run: |
-          npm install --silent --no-save --prefix /tmp/a11y jsdom@30.1.2 axe-core@4.14.0
-          A11Y_MODULES=/tmp/a11y/node_modules node --test .github/tests/*.a11y.cjs
+          A11Y_MODULES=/tmp/tools/node_modules node --test .github/tests/*.a11y.cjs
 
   skill-client:
     name: Agent skill client (${{ matrix.os }})
