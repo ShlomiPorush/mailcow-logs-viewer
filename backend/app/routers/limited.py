@@ -171,7 +171,7 @@ def without_queue_id(line) -> SimpleNamespace:
     message = line.message or ""
     prefix = f"{line.queue_id}: " if line.queue_id else None
     return SimpleNamespace(
-        id=line.id, time=line.time, program=line.program, priority=line.priority, queue_id=line.queue_id,
+        time=line.time, program=line.program, priority=line.priority, queue_id=line.queue_id,
         message=message[len(prefix):] if prefix and message.startswith(prefix) else message,
         status=line.status, relay=line.relay, delay=line.delay, dsn=line.dsn, recipient=line.recipient)
 
@@ -179,7 +179,7 @@ def without_queue_id(line) -> SimpleNamespace:
 def shown_recipients(db, opened: OpenedMessage, lines: list) -> List[str]:
     listed = list(opened.scan.recipients_smtp or []) if opened.scan and isinstance(
         opened.scan.recipients_smtp, list) else []
-    found = list(dict.fromkeys(a.lower() for a in listed + [line.recipient for line in lines]
+    found = list(dict.fromkeys(a.lower() for a in (listed or [line.recipient for line in lines])
                                if isinstance(a, str) and a))
     if opened.sent:
         return found

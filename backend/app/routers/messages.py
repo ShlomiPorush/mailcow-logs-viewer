@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session, aliased
 from sqlalchemy import Integer, and_, case, cast, desc, exists, func, literal, or_, select, true, tuple_
 from datetime import datetime, timedelta, timezone
 import re
+from types import SimpleNamespace
 from typing import List, Optional, Union
 
 from .. import i18n
@@ -701,7 +702,9 @@ def _limited_message_details(db: Session, viewer, key: str) -> dict:
         "recipient_count": len(recipients),
         "subject": row.subject,
         "direction": scan.direction if scan else (leg.direction if leg else None),
-        "final_status": derive_final_status(lines, scan, dovecot["status"] if dovecot else None, None),
+        "final_status": derive_final_status(
+            lines, SimpleNamespace(action=scan.action, is_spam=rspamd_marks_spam(scan)) if scan else None,
+            dovecot["status"] if dovecot else None, None),
         "is_complete": leg.is_complete if leg else None,
         "first_seen": format_datetime_utc(min(times)),
         "last_seen": format_datetime_utc(max(times)),

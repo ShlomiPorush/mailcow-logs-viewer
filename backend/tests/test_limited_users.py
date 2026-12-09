@@ -556,6 +556,23 @@ def test_sent_mail_shows_every_recipient_line_and_symbol_option(mail):
     assert details["rspamd"]["symbols"] == SYMBOLS
 
 
+def test_mail_sent_to_an_alias_lists_the_alias_once(mail):
+    mail.message([TEAM], "to the team", sender=ANN, user=ANN, lines=[(ZED, "sent", TEAM), (BOSS, "sent", TEAM)],
+                 real=True)
+    details = _details(_viewer(), "to the team").json()
+    assert details["recipients"] == [TEAM] and len(details["postfix"]) == 3
+
+
+def test_a_spam_flag_set_from_another_recipients_line_does_not_mark_the_users_mail(mail):
+    from app.database import get_db_context
+    from app.models import RspamdLog
+    sent = mail.message([ANN, BEN], "clean", lines=[(BEN, "spam", None)], real=True)
+    with get_db_context() as db:
+        db.query(RspamdLog).filter(RspamdLog.id == sent["scan_id"]).update({"is_spam": True})
+    details = _details(_viewer(), "clean").json()
+    assert details["final_status"] is None and details["rspamd"]["is_spam"] is False
+
+
 def test_mail_the_user_sent_and_also_received_opens_in_full_from_the_recipient_row(mail):
     mail.message([ANN, ZED], "note", sender=ANN, user=ANN, lines=[(ANN, "sent", None), (ZED, "sent", None)],
                  real=True)

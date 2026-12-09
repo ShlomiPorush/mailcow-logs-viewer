@@ -258,7 +258,7 @@ def owned_rows(scope: Scope, start=None, end=None):
 
 def row_key(rows):
     basis = func.concat_ws("|", rows.c.role, func.coalesce(rows.c.message_id, ""), cast(rows.c.time, String),
-                           rows.c.address, func.coalesce(cast(rows.c.leg_id, String), ""))
+                           rows.c.address, cast(rows.c.leg_id, String))
     digest = func.left(func.encode(func.sha256(func.convert_to(basis, "UTF8")), "hex"), 32)
     epoch = cast(func.floor(func.extract("epoch", rows.c.time)), BigInteger)
     return func.concat(cast(epoch, String), _KEY_SPLIT, digest)
