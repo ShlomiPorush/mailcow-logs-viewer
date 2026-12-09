@@ -255,6 +255,20 @@ function userCanView(page) {
     return !area || userCan(area);
 }
 
+const LIMITED_CLOSED_SUBPAGES = { quarantine: { sub: 'rules', bar: 'quarantine-tabs', tab: 'quarantine-tab-btn-rules' },
+    'mailbox-stats': { sub: 'rate-limits', bar: 'mailbox-stats-views', tab: 'mailbox-stats-view-rate-limits' } };
+
+function subpageClosed(page, sub) {
+    return userIsLimited() && LIMITED_CLOSED_SUBPAGES[page]?.sub === sub;
+}
+
+function applyClosedSubpages() {
+    for (const [page, closed] of Object.entries(LIMITED_CLOSED_SUBPAGES)) {
+        for (const id of [closed.bar, closed.tab]) document.getElementById(id)?.classList.toggle('hidden', userIsLimited());
+        document.getElementById(`tab-${page}`)?.classList.toggle('has-sub', navSubpageTabs(page).length > 1);
+    }
+}
+
 function landingPage() {
     return MENU_ORDER.find(page => userCanView(page) && !pageIsOff(page)) || '';
 }
@@ -272,6 +286,9 @@ function applyPageAccess() {
     }
     document.querySelectorAll('.ui-server').forEach(el => el.classList.toggle('ui-no-view', !userCan('status')));
     document.getElementById('suppression-open-map')?.classList.toggle('ui-no-view', !userCan('rspamd'));
+    applyClosedSubpages();
+    const search = document.getElementById('messages-filter-search');
+    if (search && userIsLimited()) search.placeholder = i18n.t('Search subject and sender...');
     document.querySelectorAll('[data-nav-group]').forEach(group => {
         group.classList.toggle('ui-no-view', ![...group.querySelectorAll('button')].some(navEntryShown));
     });
@@ -1213,6 +1230,15 @@ async function smartRefreshMessages() {
             loadMessageFacets(filters, gen);
             return;
         }
+        if (userIsLimited()) {
+            if (messagesOrder === 'asc' && free()) {
+                messagesRefreshing = false;
+                await messagesShowNew({ quiet: true });
+                return;
+            }
+            messagesReloadAtTop = true;
+            return;
+        }
         if (messagesNew.watermark === null) return;
         const params = messagesFilterParams(filters);
         params.set('after_id', messagesNew.watermark);
@@ -1236,6 +1262,13 @@ async function smartRefreshMessages() {
 }
 
 const messagesNew = { watermark: null, count: 0 };
+
+let messagesReloadAtTop = false;
+document.addEventListener('scroll', () => {
+    if (!messagesReloadAtTop || currentTab !== 'messages' || !messagesAtNewEdge()) return;
+    messagesReloadAtTop = false;
+    pageRefreshNow();
+}, { capture: true, passive: true });
 
 function messagesSameAsShown(data) {
     const shown = lastDataCache.messages;
@@ -1319,7 +1352,26 @@ function messagesScrollToEnd(container) {
     scroller.scrollTop = scroller.scrollHeight;
 }
 
+function renderLimitedMessageRow(msg) {
+    const tone = UI_STATUS_TONE[msg.status] || '';
+    const subject = msg.subject || i18n.t('No subject');
+    const to = msg.role === 'sender' ? escapeHtml(uiCountLabel(msg.recipient_count || 0, 'recipient', 'recipients')) : messageRowAddress(msg.address);
+    return `
+        <div class="ui-msg-item${tone ? ` ui-msg-${tone}` : ''}" data-key="${escapeHtml(msg.key || '')}" onclick="if (!uiRowHeld(event)) viewMessageDetails('${escapeJsArg(msg.key)}')">
+            <div class="ui-msg-l1">
+                <b class="ui-msg-from ui-fit" title="${escapeHtml(msg.sender || '')}">${messageRowAddress(msg.sender)}</b>
+                <button type="button" class="ui-row-open ui-msg-at" aria-label="${msg.time ? i18n.th('{0}, open the message: {1}', formatListTime(msg.time), subject) : i18n.th('Open the message: {0}', subject)}">${uiTime(msg.time, formatListTime(msg.time), { title: formatTime(msg.time) })}</button>
+            </div>
+            <div class="ui-msg-to ui-fit" title="${escapeHtml(msg.role === 'sender' ? '' : msg.address || '')}"><span class="ui-msg-to-word">${i18n.th('to')}</span> ${to}</div>
+            <div class="ui-msg-l3">
+                <p class="ui-msg-sub" dir="auto" title="${escapeHtml(subject)}">${escapeHtml(subject)}</p>
+                <span class="ui-msg-tags">${msg.status ? uiCorrelationTag({ final_status: msg.status }) : ''}</span>
+            </div>
+        </div>`;
+}
+
 function renderMessageRow(msg) {
+    if (userIsLimited()) return renderLimitedMessageRow(msg);
     const tone = messageRowTone(msg);
     return `
         <div class="ui-msg-item${tone ? ` ui-msg-${tone}` : ''}" data-key="${escapeHtml(msg.correlation_key || '')}"${msg.message_id ? ` data-mid="${encodeURIComponent(msg.message_id)}"` : ''} onclick="if (!uiRowHeld(event)) viewMessageDetails('${escapeJsArg(msg.correlation_key)}')">
@@ -1360,7 +1412,7 @@ function showMessagesFirstPage(container, data) {
     const rows = data.data || [];
     messagesPaging.page = 1;
     messagesPaging.total = data.total || rows.length;
-    messagesPaging.cursor = rows.length ? data.next_cursor || null : null;
+    messagesPaging.cursor = rows.length ? messagesNextCursor(data) : null;
     currentPage.messages = 1;
     setMessagesCount(messagesPaging.total);
     if (!rows.length) {
@@ -1409,6 +1461,22 @@ async function messagesFetch(url, timeout = 0) {
 }
 
 const MESSAGES_FILTER_KEYS = ['search', 'sender', 'recipient', 'direction', 'user', 'status', 'ip', 'address', 'domain', 'exact_ip', 'exact', 'start_date', 'end_date'];
+const MESSAGES_LIMITED_FILTER_KEYS = ['search', 'status', 'address', 'start_date', 'end_date'];
+const MESSAGES_LIMITED_PAGE = 50;
+
+function messagesFilterKeys() {
+    return userIsLimited() ? MESSAGES_LIMITED_FILTER_KEYS : MESSAGES_FILTER_KEYS;
+}
+
+function messageKey(msg) {
+    return (msg && (msg.correlation_key || msg.key)) || '';
+}
+
+function messagesNextCursor(data) {
+    if (!userIsLimited()) return data.next_cursor || null;
+    const loaded = (data.page || 1) * (data.limit || MESSAGES_LIMITED_PAGE);
+    return loaded < (data.total || 0) ? String(Math.floor(loaded / MESSAGES_LIMITED_PAGE) + 1) : null;
+}
 
 let messagesExact = null;
 const MESSAGES_EXACT_FIELDS = ['ip'];
@@ -1491,6 +1559,7 @@ function renderMessagesNoId() {
 
 let messagesNoIdAsked = '';
 async function refreshMessagesNoId() {
+    if (userIsLimited()) return;
     if (messagesNoId) return renderMessagesNoId();
     const filters = messagesRangeFilters(currentFilters.messages || {});
     const params = new URLSearchParams({ limit: 1 });
@@ -1520,6 +1589,14 @@ function messagesQueryParams(cursor = null, limit = 50, upto = null) {
         }
         if (messagesOrder === 'asc') params.append('order', 'asc');
         if (cursor) params.append('cursor', cursor);
+        return params;
+    }
+    if (userIsLimited()) {
+        const params = new URLSearchParams({ page: cursor || 1, limit: cursor ? MESSAGES_LIMITED_PAGE : limit });
+        for (const key of MESSAGES_LIMITED_FILTER_KEYS) {
+            if (filters[key]) params.append(key, filters[key]);
+        }
+        if (messagesOrder === 'asc') params.append('order', 'asc');
         return params;
     }
     const params = new URLSearchParams({ page: 1, limit });
@@ -1596,12 +1673,12 @@ async function loadMoreMessages(retry = false) {
         if (gen !== messagesGen) return;
         const seen = new Set([...list.querySelectorAll('.ui-msg-item[data-key]')].map(row => row.dataset.key));
         const ids = new Set([...list.querySelectorAll('.ui-msg-item[data-mid]')].map(row => row.dataset.mid));
-        const added = (data.data || []).filter(msg => !seen.has(msg.correlation_key || '') && !(msg.message_id && ids.has(encodeURIComponent(msg.message_id))));
+        const added = (data.data || []).filter(msg => !seen.has(messageKey(msg)) && !(msg.message_id && ids.has(encodeURIComponent(msg.message_id))));
         list.insertAdjacentHTML('beforeend', added.map(renderMessageRow).join(''));
         if (lastDataCache.messages) lastDataCache.messages = { ...lastDataCache.messages, data: (lastDataCache.messages.data || []).concat(added), total: data.total ?? lastDataCache.messages.total, next_cursor: data.next_cursor || null };
         messagesPaging.page += 1;
         currentPage.messages = messagesPaging.page;
-        messagesPaging.cursor = data.next_cursor || null;
+        messagesPaging.cursor = messagesNextCursor(data);
         messagesPaging.total = data.total ?? messagesPaging.total;
         setMessagesCount(messagesPaging.total);
         const more = document.getElementById('messages-more');
@@ -2158,7 +2235,7 @@ function switchTab(tab, params = {}) {
             break;
         case 'quarantine':
             loadQuarantine();
-            initQuarantineRules();
+            if (!userIsLimited()) initQuarantineRules();
             break;
         case 'rspamd':
             loadRspamdMaps();
@@ -3988,11 +4065,12 @@ function drawQuarantineRows(data) {
 
     const mayAct = userCan('quarantine', 'write');
     const canAct = mailcowRwConfigured && mayAct;
+    const mayLearn = !userIsLimited();
     const items = data.data;
 
     const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked(i18n.t('Quarantine actions are locked'), i18n.th('Release, delete, spam learning and the auto-rules requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
     const cols = canAct
-        ? '--ui-cols: 20px minmax(200px, 2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) 56px 64px 336px; --ui-table-min: 1080px'
+        ? `--ui-cols: 20px minmax(200px, 2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) 56px 64px ${mayLearn ? '336px; --ui-table-min: 1080px' : '160px; --ui-table-min: 900px'}`
         : '--ui-cols: minmax(200px, 2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) 56px 64px 76px; --ui-table-min: 760px';
 
     container.innerHTML = `
@@ -4003,8 +4081,8 @@ function drawQuarantineRows(data) {
                 <button onclick="quarantineSelectAll()" id="quarantine-select-all-btn" class="ui-btn ui-btn-sm">${i18n.th('Select All')}</button>
                 <button onclick="quarantineBulkRelease()" id="quarantine-bulk-release-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Release Selected')}</button>
                 <button onclick="quarantineBulkDelete()" id="quarantine-bulk-delete-btn" class="hidden ui-btn ui-btn-sm ui-btn-danger-solid">${i18n.th('Delete Selected')}</button>
-                <button onclick="quarantineBulkLearnHam()" id="quarantine-bulk-learnham-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Not Spam')}</button>
-                <button onclick="quarantineBulkLearnSpam()" id="quarantine-bulk-learnspam-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Learn Spam')}</button>
+                ${mayLearn ? `<button onclick="quarantineBulkLearnHam()" id="quarantine-bulk-learnham-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Not Spam')}</button>
+                <button onclick="quarantineBulkLearnSpam()" id="quarantine-bulk-learnspam-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Learn Spam')}</button>` : ''}
                 <span id="quarantine-selection-count" class="hidden ui-muted"></span>
                 <span class="ui-toolbar-gap"></span>
                 <button onclick="quarantineReleaseAll()" id="quarantine-release-all-btn" class="ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Release All')}</button>
@@ -4030,9 +4108,9 @@ function drawQuarantineRows(data) {
                     <span class="ui-td ui-td-end ui-row-actions">
                         ${canAct ? `
                             <button onclick="quarantineRelease('${idArg}')" title="${i18n.th('Release message')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Release')}</button>
-                            <button onclick="quarantineLearnHam('${idArg}')" title="${i18n.th('Release and train as not spam')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Not spam')}</button>
+                            ${mayLearn ? `<button onclick="quarantineLearnHam('${idArg}')" title="${i18n.th('Release and train as not spam')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Not spam')}</button>
                             <button onclick="quarantineLearnSpam('${idArg}')" title="${i18n.th('Delete and train as spam')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Spam')}</button>
-                            <button onclick="showAddRuleFromQuarantine('${escapeJsArg(item.sender || '')}', '${escapeJsArg(item.rcpt || '')}', '${escapeJsArg(item.subject || '')}')" title="${i18n.th('Create an auto-rule from this message')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Rule')}</button>
+                            <button onclick="showAddRuleFromQuarantine('${escapeJsArg(item.sender || '')}', '${escapeJsArg(item.rcpt || '')}', '${escapeJsArg(item.subject || '')}')" title="${i18n.th('Create an auto-rule from this message')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Rule')}</button>` : ''}
                             <button onclick="quarantineDelete('${idArg}')" title="${i18n.th('Delete message')}" class="quarantine-action-btn ui-btn ui-btn-sm ui-btn-danger">${i18n.th('Delete')}</button>
                         ` : `<button onclick="showQuarantineDetails('${idArg}')" title="${i18n.th('View details')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Details')}</button>`}
                     </span>
@@ -4247,8 +4325,27 @@ function renderQuarantineDetailContent(data, itemId) {
     const textContent = (plainText && plainText !== '-') ? data.text_plain : (data.text_html || '');
     const mayAct = userCan('quarantine', 'write');
     const canAct = mailcowRwConfigured && mayAct;
+    const limited = userIsLimited();
+    const scoreValue = Number(data.score);
+    const textSection = textContent ? `
+            <div>
+                <h4 class="ui-md-h">${i18n.th('Email Content')}</h4>
+                <pre class="ui-qd-text" dir="auto">${escapeHtml(textContent)}</pre>
+            </div>` : '';
 
-    content.innerHTML = `
+    content.innerHTML = limited ? `
+        <div class="ui-qd">
+            <div class="ui-md-ids ui-qd-facts">
+                <div class="ui-md-fact ui-qd-wide"><span>${i18n.th('Subject')}</span><div dir="auto">${copyableText(data.subject || '-')}</div></div>
+                <div class="ui-md-fact"><span>${i18n.th('From (Header)')}</span><div>${uiEntity('address', data.header_from || '-')}</div></div>
+                <div class="ui-md-fact"><span>${i18n.th('Envelope From')}</span><div class="ui-mono">${uiEntity('address', data.sender || '-', { mono: true })}</div></div>
+                <div class="ui-md-fact"><span>${i18n.th('For')}</span><div>${uiEntity('address', data.rcpt || '-')}</div></div>
+                <div class="ui-md-fact"><span>${i18n.th('Held')}</span><div>${data.created ? escapeHtml(formatTime(data.created)) : '-'}</div></div>
+                <div class="ui-md-fact"><span>${i18n.th('Score')}</span><div class="ui-text-${scoreValue >= 15 ? 'fail' : scoreValue >= 6 ? 'warn' : 'ok'}"><b>${isFinite(scoreValue) && data.score !== null ? scoreValue.toFixed(2) : '-'}</b></div></div>
+            </div>
+            ${textSection}
+        </div>
+    ` : `
         <div class="ui-qd">
             <div class="ui-md-ids ui-qd-facts">
                 <div class="ui-md-fact ui-qd-wide"><span>${i18n.th('Subject')}</span><div dir="auto">${copyableText(data.subject || '-')}</div></div>
@@ -4269,11 +4366,7 @@ function renderQuarantineDetailContent(data, itemId) {
                 </details>` : ''}
             </div>
 
-            ${textContent ? `
-            <div>
-                <h4 class="ui-md-h">${i18n.th('Email Content')}</h4>
-                <pre class="ui-qd-text" dir="auto">${escapeHtml(textContent)}</pre>
-            </div>` : ''}
+            ${textSection}
 
             ${data.fuzzy_hashes && data.fuzzy_hashes.length > 0 ? `
             <div>
@@ -4286,8 +4379,8 @@ function renderQuarantineDetailContent(data, itemId) {
     if (footer && canAct) {
         footer.className = 'ui-dialog-foot';
         footer.innerHTML = `
-            <button onclick="closeQuarantineDetails(); quarantineLearnSpam('${escapeJsArg(itemId)}')" class="ui-btn" title="${i18n.th('Delete & train as Spam')}">${i18n.th('Spam')}</button>
-            <button onclick="closeQuarantineDetails(); quarantineLearnHam('${escapeJsArg(itemId)}')" class="ui-btn" title="${i18n.th('Release & train as Not Spam')}">${i18n.th('Not Spam')}</button>
+            ${limited ? '' : `<button onclick="closeQuarantineDetails(); quarantineLearnSpam('${escapeJsArg(itemId)}')" class="ui-btn" title="${i18n.th('Delete & train as Spam')}">${i18n.th('Spam')}</button>
+            <button onclick="closeQuarantineDetails(); quarantineLearnHam('${escapeJsArg(itemId)}')" class="ui-btn" title="${i18n.th('Release & train as Not Spam')}">${i18n.th('Not Spam')}</button>`}
             <span class="ui-toolbar-gap"></span>
             <button onclick="closeQuarantineDetails(); quarantineDelete('${escapeJsArg(itemId)}')" class="ui-btn ui-btn-danger">${i18n.th('Delete')}</button>
             <button onclick="closeQuarantineDetails(); quarantineRelease('${escapeJsArg(itemId)}')" class="ui-btn ui-btn-primary">${i18n.th('Release')}</button>
@@ -4327,8 +4420,10 @@ function showPageTab(page, tab) {
 
 let quarantineTab = 'messages';
 function quarantineShowTab(tab) {
+    const asked = tab;
+    if (subpageClosed('quarantine', tab)) tab = 'messages';
     quarantineTab = tab;
-    routerSyncSubpage('quarantine', tab);
+    routerSyncSubpage('quarantine', tab, tab !== asked);
     ['messages', 'rules'].forEach(name => {
         const btn = document.getElementById(`quarantine-tab-btn-${name}`);
         if (btn) { btn.classList.toggle('active', name === tab); btn.setAttribute('aria-selected', name === tab); }
@@ -4963,7 +5058,7 @@ const MESSAGE_DIRECTION_FACETS = [['', i18n.t('Any direction')], ['inbound', i18
 function messagesFilterParams(filters) {
     filters = messagesRangeFilters(filters);
     const params = new URLSearchParams();
-    for (const key of MESSAGES_FILTER_KEYS) {
+    for (const key of messagesFilterKeys()) {
         if (filters[key]) params.append(key, filters[key]);
     }
     return params;
@@ -5054,7 +5149,7 @@ function afterMessagesRendered(data) {
     const modal = document.getElementById('message-modal');
     const slot = typeof messageReaderSlot === 'function' ? messageReaderSlot() : null;
     if (slot && modal && modal.classList.contains('hidden') && data.data && data.data.length) {
-        viewMessageDetails(data.data[0].correlation_key);
+        viewMessageDetails(messageKey(data.data[0]));
     }
 }
 

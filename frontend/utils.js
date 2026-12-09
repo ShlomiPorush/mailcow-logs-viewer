@@ -181,7 +181,7 @@ function uiRwKeyName() {
     return i18n.markup(`<strong>${i18n.th('read-write API key')}</strong>`);
 }
 
-const appAccess = { admin: true, scopes: new Set(), name: '' };
+const appAccess = { admin: true, scopes: new Set(), name: '', limited: false };
 
 const ACCESS_ACT_AREAS = ['status', 'outbound', 'quarantine', 'security', 'rspamd', 'dmarc', 'domains', 'mailboxes'];
 
@@ -192,7 +192,7 @@ let appAccessReloading = false;
 
 function appAccessKey(status) {
     const scopes = status && Array.isArray(status.scopes) ? [...status.scopes].sort() : [];
-    return JSON.stringify([!status || status.is_admin !== false, scopes]);
+    return JSON.stringify([!status || status.is_admin !== false, scopes, (status && status.limit_key) || null]);
 }
 
 function setAppAccess(status) {
@@ -200,7 +200,9 @@ function setAppAccess(status) {
     appAccess.admin = !status || status.is_admin !== false;
     appAccess.scopes = new Set(status && Array.isArray(status.scopes) ? status.scopes : []);
     appAccess.name = status && typeof status.user_name === 'string' ? status.user_name : '';
+    appAccess.limited = !!(status && status.limited === true);
     const root = document.documentElement;
+    root.classList.toggle('ui-limited', appAccess.limited);
     ACCESS_ACT_AREAS.forEach(area => root.classList.toggle(`ui-no-act-${area}`, !userCan(area, 'write')));
     root.classList.toggle('ui-no-act-alerts', !userCan('alerts', 'write'));
     root.classList.toggle('ui-no-admin', !appAccess.admin);
@@ -222,6 +224,10 @@ function appAccessCheck(status) {
 
 function userIsAdmin() {
     return appAccess.admin;
+}
+
+function userIsLimited() {
+    return appAccess.limited;
 }
 
 function userCan(area, kind = 'read') {

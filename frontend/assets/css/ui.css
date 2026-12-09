@@ -402,6 +402,8 @@
 .ui-md-rlist > :last-child { border-end-start-radius: calc(var(--ui-radius) - 1px); border-end-end-radius: calc(var(--ui-radius) - 1px); }
 .ui-md-rrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 9px 12px; background: var(--ui-bg); cursor: pointer; }
 @media (hover: hover) { .ui-md-rrow:hover { background: color-mix(in srgb, var(--ui-ink) 4%, var(--ui-bg)); } }
+.ui-md-rrow.is-static { cursor: default; }
+@media (hover: hover) { .ui-md-rrow.is-static:hover { background: var(--ui-bg); } }
 .ui-md-rrow:has(> .ui-row-open[aria-pressed="true"]) { background: color-mix(in srgb, var(--ui-info) 10%, var(--ui-bg)); box-shadow: inset 3px 0 0 var(--ui-info); }
 .ui-md-rrow-addr { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .ui-md-rrow-sub { grid-column: 1 / -1; display: flex; gap: 6px; min-width: 0; color: var(--ui-muted); font-size: 12px; }
@@ -654,6 +656,8 @@
 .ui-md-spam small { color: var(--ui-muted); font-size: 11px; font-weight: 600; }
 .ui-md-spam b { font-size: 15px; }
 .ui-md-spam svg { color: var(--ui-muted); }
+.ui-md-spam.is-static { cursor: default; }
+@media (hover: hover) { .ui-md-spam.is-static:hover { background: color-mix(in srgb, var(--ui-bg) 55%, transparent); } }
 .ui-md-verdict-ok { color: var(--ui-ok-text); background: color-mix(in srgb, var(--ui-ok) 13%, transparent); }
 .ui-md-verdict-warn { color: var(--ui-warn-text); background: color-mix(in srgb, var(--ui-warn) 14%, transparent); }
 .ui-md-verdict-fail { color: var(--ui-fail-text); background: color-mix(in srgb, var(--ui-fail) 13%, transparent); }
@@ -2205,6 +2209,7 @@ html body .ui-main .ui-set-choice-opt > input[type="radio"] { accent-color: var(
 .ui-no-act-domains [data-acts~="domains"], .ui-no-act-mailboxes [data-acts~="mailboxes"],
 .ui-no-act-alerts [data-acts~="alerts"], .ui-no-admin [data-acts~="admin"] { display: none !important; }
 .ui-no-view { display: none !important; }
+.ui-limited [data-limited-hide], .ui-limited .ui-help-btn { display: none !important; }
 .ui-form-split { padding-top: 14px; border-top: 1px solid var(--ui-line); gap: 10px; }
 .ui-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ui-dialog.ui-dialog-md { width: min(680px, 100%); }

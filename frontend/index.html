@@ -618,8 +618,8 @@
                             </button></h1>
                         <h3 data-noid-hide>Outcome</h3>
                         <div id="messages-facet-status" class="ui-fct-list" data-noid-hide></div>
-                        <h3 data-noid-hide>Direction</h3>
-                        <div id="messages-facet-direction" class="ui-fct-list" data-noid-hide></div>
+                        <h3 data-noid-hide data-limited-hide>Direction</h3>
+                        <div id="messages-facet-direction" class="ui-fct-list" data-noid-hide data-limited-hide></div>
                         <h3>Time</h3>
                         <div class="ui-fct-list">
                             <button type="button" onclick="selectMessagesDatePreset('')" data-preset="" class="messages-date-preset-btn ui-fct" aria-pressed="true"><span>All Time</span></button>
@@ -642,7 +642,7 @@
                                 <input type="hidden" id="messages-end-date" value="">
                             </div>
                         </div>
-                        <button onclick="exportCSV('messages')" class="ui-btn ui-btn-sm ui-fct-export" data-noid-hide>Export CSV</button>
+                        <button onclick="exportCSV('messages')" class="ui-btn ui-btn-sm ui-fct-export" data-noid-hide data-limited-hide>Export CSV</button>
                     </aside>
 
                     <section class="ui-msg-col" aria-label="All Messages">
@@ -651,8 +651,8 @@
                                 <input type="text" id="messages-filter-search" placeholder="Search (sender, recipient, subject, IP, user)..." aria-label="Search" onkeypress="if(event.key==='Enter') applyMessagesFilters()">
                             </label>
                             <span id="messages-sort" class="ui-msg-sort"></span>
-                            <button type="button" id="messages-filters-btn" data-noid-hide class="ui-icon-btn ui-msg-filter-btn" aria-expanded="false" aria-controls="messages-more-filters" title="Filter by sender, recipient, user or IP" onclick="toggleMessagesFilters()"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg><span id="messages-filters-n" class="ui-msg-filter-n hidden"></span></button>
-                            <div id="messages-more-filters" class="ui-msg-filters hidden" data-noid-hide>
+                            <button type="button" id="messages-filters-btn" data-noid-hide data-limited-hide class="ui-icon-btn ui-msg-filter-btn" aria-expanded="false" aria-controls="messages-more-filters" title="Filter by sender, recipient, user or IP" onclick="toggleMessagesFilters()"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg><span id="messages-filters-n" class="ui-msg-filter-n hidden"></span></button>
+                            <div id="messages-more-filters" class="ui-msg-filters hidden" data-noid-hide data-limited-hide>
                                 <input type="text" id="messages-filter-sender" class="ui-input" placeholder="Sender" aria-label="Sender" onkeypress="if(event.key==='Enter') applyMessagesFilters()">
                                 <input type="text" id="messages-filter-recipient" class="ui-input" placeholder="Recipient" aria-label="Recipient" onkeypress="if(event.key==='Enter') applyMessagesFilters()">
                                 <input type="text" id="messages-filter-user" class="ui-input" placeholder="Authenticated User" aria-label="Authenticated User" onkeypress="if(event.key==='Enter') applyMessagesFilters()">
@@ -687,7 +687,7 @@
                                         <span id="messages-status-options" class="ui-fct-list"></span>
                                     </span>
                                 </span>
-                                <span class="ui-popover-host ui-msg-range-host ui-picker" id="messages-direction-host" data-picker="messages-direction" data-noid-hide>
+                                <span class="ui-popover-host ui-msg-range-host ui-picker" id="messages-direction-host" data-picker="messages-direction" data-noid-hide data-limited-hide>
                                     <button type="button" id="messages-direction-pick" class="ui-msg-range ui-picker-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="messages-direction-panel"><span class="ui-picker-name">Direction:</span> <span id="messages-direction-value">Any</span></button>
                                     <span id="messages-direction-panel" class="ui-popover ui-msg-time-panel ui-picker-panel hidden" role="listbox" aria-label="Direction">
                                         <span class="ui-label" aria-hidden="true">Direction</span>
@@ -1136,8 +1136,8 @@
                     <div id="mailbox-stats-summary" class="ui-kpis">
                         <div class="ui-kpi"><b id="mailbox-stats-sent">-</b>Messages Sent<small id="mailbox-stats-date-label-sent" class="ui-kpi-note">Last 30 days</small></div>
                         <div class="ui-kpi"><b id="mailbox-stats-received">-</b>Messages Received<small id="mailbox-stats-date-label-recv" class="ui-kpi-note">Last 30 days</small></div>
-                        <div class="ui-kpi"><b id="mailbox-stats-failed">-</b>Failed<small id="mailbox-stats-date-label-failed" class="ui-kpi-note">Last 30 days</small></div>
-                        <div class="ui-kpi"><b id="mailbox-stats-failure-rate">-</b>Failure Rate<small id="mailbox-stats-date-label-rate" class="ui-kpi-note">Last 30 days</small></div>
+                        <div class="ui-kpi" data-limited-hide><b id="mailbox-stats-failed">-</b>Failed<small id="mailbox-stats-date-label-failed" class="ui-kpi-note">Last 30 days</small></div>
+                        <div class="ui-kpi" data-limited-hide><b id="mailbox-stats-failure-rate">-</b>Failure Rate<small id="mailbox-stats-date-label-rate" class="ui-kpi-note">Last 30 days</small></div>
                     </div>
 
                     <div class="ui-panel ui-table-card">
@@ -1404,7 +1404,7 @@
                 <div id="message-modal-body" class="ui-dialog-body ui-md-body">
                     <div id="message-modal-header" class="ui-md-header"></div>
 
-                    <div class="ui-tabs" role="tablist" aria-label="Message details">
+                    <div class="ui-tabs" role="tablist" aria-label="Message details" data-limited-hide>
                         <button type="button" id="modal-tab-overview" class="modal-tab active" role="tab" aria-selected="true" onclick="switchModalTab('overview')"><span>Overview</span></button>
                         <button type="button" id="modal-tab-postfix" class="modal-tab" role="tab" aria-selected="false" onclick="switchModalTab('postfix')"><span>Logs</span></button>
                         <button type="button" id="modal-tab-spam" class="modal-tab" role="tab" aria-selected="false" onclick="switchModalTab('spam')"><span>Spam Analysis</span></button>
