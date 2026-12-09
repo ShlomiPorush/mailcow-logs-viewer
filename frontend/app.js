@@ -1237,6 +1237,7 @@ async function smartRefreshMessages() {
                 return;
             }
             messagesReloadAtTop = true;
+            loadMessageFacets(filters, gen);
             return;
         }
         if (messagesNew.watermark === null) return;
