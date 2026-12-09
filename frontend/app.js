@@ -4068,7 +4068,9 @@ function drawQuarantineRows(data) {
     const mayLearn = !userIsLimited();
     const items = data.data;
 
-    const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked(i18n.t('Quarantine actions are locked'), i18n.th('Release, delete, spam learning and the auto-rules requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
+    const lockedWhy = mayLearn ? i18n.th('Release, delete, spam learning and the auto-rules requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName())
+        : i18n.th('Release and delete need a {0}, which an administrator adds in Settings.', uiRwKeyName());
+    const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked(i18n.t('Quarantine actions are locked'), lockedWhy)}</div>`;
     const cols = canAct
         ? `--ui-cols: 20px minmax(200px, 2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) 56px 64px ${mayLearn ? '336px; --ui-table-min: 1080px' : '160px; --ui-table-min: 900px'}`
         : '--ui-cols: minmax(200px, 2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) 56px 64px 76px; --ui-table-min: 760px';

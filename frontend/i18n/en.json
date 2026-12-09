@@ -2706,6 +2706,7 @@
   "Release All": "Release All",
   "Release Selected": "Release Selected",
   "Release all": "Release all",
+  "Release and delete need a {0}, which an administrator adds in Settings.": "Release and delete need a {0}, which an administrator adds in Settings.",
   "Release and train as not spam": "Release and train as not spam",
   "Release failed": "Release failed",
   "Release from hold": "Release from hold",
