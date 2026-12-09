@@ -414,6 +414,41 @@ def test_the_alias_step_reads_only_the_indexed_alias_lines(app_schema):
     assert "idx_postfix_alias_time" in plan
 
 
+@pytest.mark.parametrize("entries,lookups", [
+    ((ANN,), {"idx_postfix_recipient_plus_free": "regexp_replace"}),
+    (("alpha.example",), {"idx_postfix_recipient_domain": "substring"}),
+    ((ANN, "other.example"), {"idx_postfix_recipient_plus_free": "regexp_replace",
+                              "idx_postfix_recipient_domain": "substring"}),
+])
+def test_the_recipient_step_looks_up_the_indexed_recipients(app_schema, entries, lookups):
+    from app.database import engine
+    from app.models import MessageCorrelation
+    statement = select(func.count()).select_from(MessageCorrelation).where(
+        mail_scope.owned_leg(mail_scope.scope_of(list(entries))))
+    compiled = statement.compile(dialect=engine.dialect, compile_kwargs={"render_postcompile": True})
+    with engine.begin() as conn:
+        conn.exec_driver_sql("SET LOCAL enable_seqscan = off")
+        plan = [row[0] for row in conn.exec_driver_sql("EXPLAIN " + str(compiled), compiled.params)]
+    conditions = {name: plan[i + 1] for i, line in enumerate(plan) for name in lookups
+                  if "Scan" in line and f" {name} " in line}
+    assert set(conditions) == set(lookups)
+    for name, expression in lookups.items():
+        assert "Index Cond" in conditions[name] and expression in conditions[name]
+
+
+@pytest.mark.parametrize("entries,seen", [
+    ((ANN,), {"tagged in capitals"}),
+    (("alpha.example",), {"tagged in capitals", "ben tagged"}),
+    ((ANN, "other.example"), {"tagged in capitals", "to zed"}),
+])
+def test_delivery_lines_alone_find_the_users_mail_in_any_case_and_tag(mail, entries, seen):
+    mail.message([], "tagged in capitals", scan=False, lines=[("Ann+News@Alpha.Example", "sent", None)])
+    mail.message([], "ben tagged", scan=False, lines=[("ben+x@ALPHA.example", "sent", None)])
+    mail.message([], "to zed", scan=False, lines=[(ZED, "sent", None)])
+    mail.message([], "longer domain", scan=False, lines=[("ann@alpha.example.org", "sent", None)])
+    assert {r["subject"] for r in _rows(_viewer(entries))} == seen
+
+
 @pytest.mark.parametrize("read", ["mailbox summary", "messages", "message details"])
 def test_limited_reads_run_without_jit(mail, read):
     from app.database import SessionLocal
@@ -1064,3 +1099,23 @@ def test_a_fresh_install_holds_limited_users(isolated):
     assert fresh is not None and _alias_index(isolated) == fresh
     with isolated.begin() as conn:
         assert conn.execute(text("SELECT limit_to FROM users")).scalar() == "alpha.example"
+
+
+def _recipient_indexes(engine):
+    with engine.begin() as conn:
+        return dict(conn.execute(text(
+            "SELECT indexname, indexdef FROM pg_indexes WHERE indexname LIKE 'idx_postfix_recipient_%' "
+            "AND schemaname = current_schema()")).all())
+
+
+def test_the_recipient_indexes_match_a_fresh_install_and_go_away_on_the_way_back(isolated):
+    from app.models import PostfixLog
+    PostfixLog.__table__.create(isolated)
+    fresh = _recipient_indexes(isolated)
+    _run(isolated, "0038")
+    assert len(fresh) == 2 and _recipient_indexes(isolated) == fresh
+    _run(isolated, "0038", "downgrade")
+    assert _recipient_indexes(isolated) == {}
+    _run(isolated, "0038")
+    _run(isolated, "0038")
+    assert _recipient_indexes(isolated) == fresh

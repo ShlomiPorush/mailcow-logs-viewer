@@ -7,6 +7,16 @@ from .database import Base
 
 
 POSTFIX_ALIAS_LINE = "%>, orig_to=<%"
+ADDRESS_DOMAIN_PATTERN = '@([^@]*)$'
+PLUS_TAG_PATTERN = r'^([^@+]*)\+[^@]*(@[^@]*)$'
+
+
+def address_domain(column):
+    return func.lower(func.substring(column, ADDRESS_DOMAIN_PATTERN))
+
+
+def plus_free_address(column):
+    return func.regexp_replace(func.lower(column), PLUS_TAG_PATTERN, r'\1\2')
 
 
 class PostfixLog(Base):
@@ -42,6 +52,8 @@ class PostfixLog(Base):
               postgresql_where=text("message_id IS NULL AND program LIKE '%/cleanup' AND queue_id IS NOT NULL "
                                     "AND message ~ '^[0-9A-F]+: message-id='")),
         Index('idx_postfix_alias_time', 'time', postgresql_where=text(f"message LIKE '{POSTFIX_ALIAS_LINE}'")),
+        Index('idx_postfix_recipient_plus_free', plus_free_address(recipient), postgresql_where=recipient.isnot(None)),
+        Index('idx_postfix_recipient_domain', address_domain(recipient), postgresql_where=recipient.isnot(None)),
         UniqueConstraint('time', 'program', 'queue_id', 'message', name='uq_postfix_log'),
     )
     

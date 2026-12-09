@@ -10,7 +10,8 @@ from sqlalchemy.orm import aliased
 
 from .. import i18n
 from ..correlation import POSTFIX_DELIVERY_AGENTS
-from ..models import POSTFIX_ALIAS_LINE, MessageCorrelation, PostfixLog, RspamdLog
+from ..models import (POSTFIX_ALIAS_LINE, PLUS_TAG_PATTERN, MessageCorrelation, PostfixLog, RspamdLog, address_domain,
+                      plus_free_address)
 from . import entity_values, excluded_addresses
 
 MAX_ENTRIES = 100
@@ -22,8 +23,6 @@ _ADDR = r'(?:"(?:[^"\\]|\\.)*"|[^>"])*'
 _DELIVERY_REST = r'(?:[a-z_]+=[^,\s<>]*, )*dsn=\d\.\d{1,3}\.\d{1,3}, status=\w+'
 TO_PATTERN = r'^[0-9A-F]+: to=<(' + _ADDR + r')>, (?:orig_to=<' + _ADDR + r'>, )?' + _DELIVERY_REST
 ORIG_TO_PATTERN = r'^[0-9A-F]+: to=<' + _ADDR + r'>, orig_to=<(' + _ADDR + r')>, ' + _DELIVERY_REST
-_DOMAIN_PATTERN = '@([^@]*)$'
-_PLUS_PATTERN = r'^([^@+]*)\+[^@]*(@[^@]*)$'
 
 
 class EntryError(ValueError):
@@ -108,16 +107,21 @@ def owns(scope: Scope, column):
     if scope.addresses:
         conditions.append(func.lower(column).in_(_lowered(scope.addresses)))
     if scope.domains:
-        conditions.append(func.lower(func.substring(column, _DOMAIN_PATTERN)).in_(_lowered(scope.domains)))
+        conditions.append(address_domain(column).in_(_lowered(scope.domains)))
     return or_(*conditions) if conditions else false()
 
 
-def _plus_free(column):
-    return func.regexp_replace(func.lower(column), _PLUS_PATTERN, r'\1\2')
-
-
 def owns_recipient(scope: Scope, column):
-    return or_(owns(scope, column), owns(scope, _plus_free(column)))
+    return or_(owns(scope, column), owns(scope, plus_free_address(column)))
+
+
+def _indexed_recipient_key(scope: Scope, column):
+    keys = []
+    if scope.addresses:
+        keys.append(plus_free_address(column).in_([plus_free_address(literal(a, String)) for a in scope.addresses]))
+    if scope.domains:
+        keys.append(address_domain(column).in_(_lowered(scope.domains)))
+    return or_(*keys) if keys else false()
 
 
 def _array(column):
@@ -154,7 +158,7 @@ def _scan_recipients(scan, name: str):
 
 def _own_delivery(scope: Scope, line):
     return and_(_delivery_agent(line), line.message.like("%: to=<%"), excluded_addresses.postfix_line_visible(line),
-                or_(owns(scope, _plus_free(delivery_to(line))), owns(scope, delivery_orig_to(line))))
+                or_(owns(scope, plus_free_address(delivery_to(line))), owns(scope, delivery_orig_to(line))))
 
 
 def owned_leg(scope: Scope, leg=MessageCorrelation):
@@ -164,7 +168,8 @@ def owned_leg(scope: Scope, leg=MessageCorrelation):
         and_(scan.user.isnot(None), func.lower(scan.user) != "unknown", owns(scope, scan.user)),
         exists(select(literal(1)).select_from(rcpt).where(owns(scope, rcpt.c.value)))))
     return or_(leg.rspamd_log_id.in_(owned_scans), leg.id.in_(union_all(
-        _legs_delivered(scope, lambda line: and_(line.recipient.isnot(None), owns_recipient(scope, line.recipient))),
+        _legs_delivered(scope, lambda line: and_(line.recipient.isnot(None), _indexed_recipient_key(scope, line.recipient),
+                                                 owns_recipient(scope, line.recipient))),
         _legs_delivered(scope, lambda line: and_(line.message.like(POSTFIX_ALIAS_LINE),
                                                  owns(scope, delivery_orig_to(line))))).subquery().select()))
 
@@ -241,7 +246,7 @@ def _sender_rows(scope: Scope, start, end):
 def _scan_lists(scan, addresses):
     rcpt = _elements(scan.recipients_smtp, "scan_rcpt")
     listed = or_(*[and_(address.isnot(None),
-                        func.lower(rcpt.c.value).in_([func.lower(address), _plus_free(address)]))
+                        func.lower(rcpt.c.value).in_([func.lower(address), plus_free_address(address)]))
                    for address in addresses])
     return exists(select(literal(1)).select_from(rcpt).where(listed))
 
@@ -303,7 +308,7 @@ def owned_indexes(db, scope: Scope, values: Sequence) -> set:
 
 
 def plus_free(address: str) -> str:
-    return re.sub(_PLUS_PATTERN, r"\1\2", address.lower())
+    return re.sub(PLUS_TAG_PATTERN, r"\1\2", address.lower())
 
 
 def owned_addresses(db, scope: Scope, values: Iterable, exact: bool = False) -> set:
