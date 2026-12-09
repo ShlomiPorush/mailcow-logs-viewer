@@ -1,4 +1,4 @@
-// Tailwind 3.4.19 build for the utility classes the markup still uses.
+// Tailwind build for the utility classes the markup still uses.
 // Regenerate after changing markup:
 //   bash .github/scripts/build-utilities-css.sh
 // Class names that the scripts assemble at runtime (for example
