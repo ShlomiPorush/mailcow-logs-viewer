@@ -1,17 +1,16 @@
-import math
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from types import SimpleNamespace
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from fastapi import HTTPException
-from sqlalchemy import and_, func, literal, or_, select, text, true, String
+from sqlalchemy import func, literal, or_, select, text, String
 from starlette.concurrency import run_in_threadpool
 
 from .. import i18n
 from ..app_time import app_tz, utc_naive
-from ..correlation import occurrence_for, queue_occurrences
+from ..correlation import occurrence_for, queue_occurrences, rspamd_marks_spam
 from ..mailcow_api import mailcow_api
 from ..database import SessionLocal
 from ..models import AliasStatistics, MailboxStatistics, MessageCorrelation, RawServiceLog, RspamdLog
@@ -19,12 +18,10 @@ from ..services import entity_values, excluded_addresses, mail_scope
 from ..services.protection_rules import postfix_login
 from ..services.dovecot_parser import (dovecot_line_user, parse_dovecot_message, pick_worst_verdict,
                                        resolve_session_verdicts)
-from ..user_access import NOT_PERMITTED
+from ..user_access import NOT_PERMITTED, limited_viewer
 from ..utils import format_datetime_for_api as format_datetime_utc
 
-STATUSES = ("delivered", "deferred", "bounced", "rejected", "spam", "discarded")
 NOT_FOUND = "Message not found"
-FILTER_REFUSED = i18n.mark("This filter is not available for your account.")
 DETAILS_UNAVAILABLE = i18n.mark("The details of this message are not available.")
 QUARANTINE_FIELDS = ("subject", "sender", "rcpt", "score", "action", "virus_flag", "created")
 DOVECOT_BEFORE = timedelta(minutes=5)
@@ -35,13 +32,13 @@ def scope(principal) -> mail_scope.Scope:
     return mail_scope.scope_of(principal.limit_to)
 
 
+def viewer_scope(request) -> Optional[mail_scope.Scope]:
+    viewer = limited_viewer(request)
+    return scope(viewer) if viewer is not None else None
+
+
 def without_jit(db) -> None:
     db.execute(text("SET LOCAL jit = off"))
-
-
-def refuse_filters(*values) -> None:
-    if any(value not in (None, False, "") for value in values):
-        raise HTTPException(status_code=422, detail=i18n.t(FILTER_REFUSED))
 
 
 def _like(term: str):
@@ -49,91 +46,49 @@ def _like(term: str):
     return func.lower(literal(f"%{escaped}%", String))
 
 
-def _filters(mail, search: Optional[str], address: Optional[str]) -> list:
-    conditions = []
-    if isinstance(search, str) and search.strip():
-        term = _like(search.strip())
-        conditions.append(or_(func.lower(mail.c.subject).like(term, escape="\\"),
-                              func.lower(mail.c.sender).like(term, escape="\\")))
-    forms = _address_forms(address)
-    if forms is not None:
-        conditions.append(mail.c.address.in_(forms))
-    return conditions
+def sent_scans(db, own: mail_scope.Scope, scans: Iterable[Optional[RspamdLog]]) -> set:
+    scans = [scan for scan in scans if scan is not None and isinstance(scan.user, str)]
+    users = mail_scope.owned_addresses(db, own, [scan.user for scan in scans], exact=True)
+    return {scan.id for scan in scans if scan.user.lower() in users}
 
 
-def _row(row) -> dict:
-    return {
-        "key": row.key, "time": format_datetime_utc(row.time), "role": row.role, "address": row.address,
-        "sender": row.sender, "subject": row.subject, "score": row.score, "action": row.action,
-        "status": row.status, "recipient_count": row.recipient_count,
-    }
+def received_view(scan: Optional[RspamdLog], addresses: List[str]) -> Dict[str, Any]:
+    return {"recipient": addresses[0] if addresses else None, "recipient_count": len(addresses),
+            "dovecot_mailbox": None, "is_spam": rspamd_marks_spam(scan) if scan else None}
 
 
-def messages(db, principal, page: int, limit: int, search, status, start, end, address, order: str) -> dict:
-    without_jit(db)
-    mail = mail_scope.annotated(scope(principal), start, end, every_status=bool(status))
-    conditions = _filters(mail, search, address)
-    if status:
-        conditions.append(mail.c.status == status)
-    ordering = (mail.c.time.asc(), mail.c.key.asc()) if order == "asc" else (mail.c.time.desc(), mail.c.key.desc())
-    found = db.execute(select(mail, func.count().over().label("total")).where(*conditions).order_by(
-        *ordering).offset((page - 1) * limit).limit(limit)).all()
-    total = found[0].total if found else (
-        db.execute(select(func.count()).select_from(mail).where(*conditions)).scalar() if page > 1 else 0)
-    return {"total": total, "page": page, "limit": limit, "pages": math.ceil(total / limit) if total else 0,
-            "data": [_row(row) for row in found]}
-
-
-def facets(db, principal, search, status, start, end, ranges, address) -> dict:
-    without_jit(db)
-    mail = mail_scope.annotated(scope(principal), None if ranges else start, None if ranges else end, every_status=True)
-    in_range = and_(true(), *([mail.c.time >= start] if start else []), *([mail.c.time <= end] if end else []))
-    chosen = mail.c.status == status if status else true()
-    counts = {("status", "all"): in_range}
-    for value in STATUSES:
-        counts[("status", value)] = and_(in_range, mail.c.status == value)
-    if ranges:
-        counts[("time", "all")] = chosen
-        for name, at in ranges:
-            counts[("time", name)] = and_(chosen, mail.c.time >= at)
-    keys = list(counts)
-    values = db.execute(select(*[func.count().filter(counts[key]) for key in keys]).where(
-        *_filters(mail, search, address))).one()
-    result: dict = {}
-    for (group, name), count in zip(keys, values):
-        result.setdefault(group, {})[name] = count
-    return result
+def mask_rows(db, own: mail_scope.Scope, rows: List[dict], legs: List[MessageCorrelation],
+              row_legs: Dict[str, List[MessageCorrelation]], scans: Dict[int, RspamdLog]) -> None:
+    sent = sent_scans(db, own, scans.values())
+    owned = mail_scope.owned_leg_addresses(db, own, [one.id for leg in legs for one in row_legs[leg.correlation_key]])
+    for row, leg in zip(rows, legs):
+        row["queue_id"] = None
+        if leg.rspamd_log_id not in sent:
+            addresses = list(dict.fromkeys(address for one in row_legs[leg.correlation_key]
+                                           for address in owned.get(one.id, [])))
+            row.update(received_view(scans.get(leg.rspamd_log_id), addresses))
 
 
 @dataclass(frozen=True)
 class OpenedMessage:
     row: Any
     scan: Optional[RspamdLog]
-    leg: Optional[MessageCorrelation]
+    leg: MessageCorrelation
     sent: bool
     scope: mail_scope.Scope
 
 
 def opened_message(db, principal, key: str) -> OpenedMessage:
-    second = mail_scope.key_second(key)
-    if second is None:
-        raise HTTPException(status_code=404, detail=i18n.t(NOT_FOUND))
-    without_jit(db)
     own = scope(principal)
-    mail = mail_scope.annotated(own, *mail_scope.second_bounds(second))
-    target = next((row for row in db.execute(select(mail)).all() if row.key == key), None)
-    if target is None:
+    leg = db.query(MessageCorrelation).filter(
+        MessageCorrelation.correlation_key == key, excluded_addresses.correlation_visible(),
+        mail_scope.owned_leg(own)).first()
+    if leg is None or leg.correlation_key in excluded_addresses.hidden_deliveries(db, [leg]):
         raise HTTPException(status_code=404, detail=i18n.t(NOT_FOUND))
-    scan = db.get(RspamdLog, target.scan_id) if target.scan_id else None
-    if target.leg_id:
-        leg = db.get(MessageCorrelation, target.leg_id)
-    else:
-        legs = db.query(MessageCorrelation).filter(MessageCorrelation.rspamd_log_id == scan.id).limit(2).all() \
-            if scan else []
-        leg = legs[0] if len(legs) == 1 else None
-    sent = bool(scan and scan.user and scan.user.lower() != "unknown"
-                and mail_scope.owned_addresses(db, own, [scan.user], exact=True))
-    return OpenedMessage(target, scan, leg, sent, own)
+    scan = db.get(RspamdLog, leg.rspamd_log_id) if leg.rspamd_log_id else None
+    addresses = mail_scope.owned_leg_addresses(db, own, [leg.id]).get(leg.id, [])
+    row = SimpleNamespace(message_id=leg.message_id, time=leg.first_seen, address=addresses[0] if addresses else None)
+    return OpenedMessage(row, scan, leg, leg.rspamd_log_id in sent_scans(db, own, [scan]), own)
 
 
 def _delivery(line) -> Tuple[Optional[str], Optional[str]]:
@@ -145,7 +100,7 @@ def _delivery(line) -> Tuple[Optional[str], Optional[str]]:
 
 def shown_lines(db, opened: OpenedMessage) -> list:
     leg, message_id = opened.leg, opened.row.message_id
-    if leg is None or not leg.queue_id:
+    if not leg.queue_id or not message_id:
         return []
     occurrence = occurrence_for(queue_occurrences(db, leg.queue_id), message_id, strict=True)
     if occurrence is None or occurrence.message_ids != {message_id}:
@@ -181,7 +136,7 @@ def shown_recipients(db, opened: OpenedMessage, lines: list) -> List[str]:
     if opened.sent:
         return found
     own = mail_scope.owned_addresses(db, opened.scope, found)
-    return list(dict.fromkeys([opened.row.address] + [a for a in found if a in own]))
+    return list(dict.fromkeys([a for a in [opened.row.address] if a] + [a for a in found if a in own]))
 
 
 def _log_verdict(event) -> Optional[str]:
@@ -192,6 +147,8 @@ def _log_verdict(event) -> Optional[str]:
 
 def dovecot_outcome(db, opened: OpenedMessage) -> Optional[dict]:
     message_id, around = opened.row.message_id, opened.row.time
+    if not message_id or around is None:
+        return None
     escaped = message_id.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     rows = db.query(RawServiceLog).filter(
         RawServiceLog.service == "dovecot",

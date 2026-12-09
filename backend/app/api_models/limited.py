@@ -12,49 +12,6 @@ class Limited(Fixed):
     model_config = ConfigDict(json_schema_extra={LIMITED_USER: True})
 
 
-class LimitedMessageRow(Limited):
-    """One of the user's own messages: one Rspamd scan and one of their addresses."""
-    key: str = Field(description="Opens the message with GET /api/message/{key}/details")
-    time: Optional[str] = Field(description=TIME)
-    role: str = Field(description="recipient (to one of the user's addresses), alias (delivered to the user's "
-                                  "address through an alias) or sender (sent by the user's login)")
-    address: str = Field(description="The user's address the row is about: the recipient, or the login that sent it")
-    sender: Optional[str] = Field(description="The envelope sender; null on an alias row whose scan is not certain")
-    subject: Optional[str] = Field(description="null on an alias row whose scan is not certain")
-    score: Optional[float]
-    action: Optional[str] = Field(description="Rspamd's action")
-    status: Optional[str] = Field(description="The outcome for the address: delivered, deferred, bounced, rejected, "
-                                              "spam, discarded or another Postfix status; null while queued or "
-                                              "unknown, and on a sender row")
-    recipient_count: Optional[int] = Field(description="A sender row: the envelope recipients of the scan")
-
-
-class LimitedMessageList(Limited):
-    """For a user limited to their own mail. A page of the user's own messages, newest first."""
-    total: int
-    page: int
-    limit: int
-    pages: int
-    data: List[LimitedMessageRow]
-
-
-class LimitedStatusCounts(Limited):
-    all: int
-    delivered: int
-    deferred: int
-    bounced: int
-    rejected: int
-    spam: int
-    discarded: int
-
-
-class LimitedMessageFacets(Limited):
-    """For a user limited to their own mail. Counts of the user's own message rows per outcome."""
-    status: LimitedStatusCounts
-    time: Dict[str, int] = Field(None, description="Only with `since`: an `all` count and one count per valid range "
-                                                   "name. These ignore start_date and end_date.")
-
-
 class LimitedQuarantineItem(Limited):
     id: str
     subject: Optional[str]

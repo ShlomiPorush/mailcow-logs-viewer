@@ -1,7 +1,10 @@
 import builtins
+import csv
+import io
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -18,7 +21,7 @@ from app import main as main_module
 from app import session as session_module
 from app import user_access
 from app.config import settings
-from app.correlation import _PF_DELIVERY_RE
+from app.correlation import _PF_DELIVERY_RE, derive_final_status
 from app.mailcow_api import mailcow_api
 from app.main import app
 from app.routers import limited, raw_logs
@@ -36,7 +39,8 @@ BOSS = "boss@beta.example"
 REMOTE = "news@remote.example"
 SESSION_ROUTES = {("POST", "/api/auth/logout"), ("GET", "/api/auth/logout"), ("POST", "/api/auth/activity")}
 LIMITED_USER_ROUTES = {
-    ("GET", "/api/messages"), ("GET", "/api/messages/facets"), ("GET", "/api/message/{correlation_key}/details"),
+    ("GET", "/api/messages"), ("GET", "/api/messages/facets"), ("GET", "/api/messages/new"),
+    ("GET", "/api/export/messages/csv"), ("GET", "/api/message/{correlation_key}/details"),
     ("GET", "/api/quarantine"), ("GET", "/api/quarantine/{item_id}/details"), ("POST", "/api/quarantine/release"),
     ("POST", "/api/quarantine/delete"), ("GET", "/api/rw-status"), ("GET", "/api/mailbox-stats/all"),
     ("GET", "/api/mailbox-stats/summary"), ("GET", "/api/mailbox-stats/domains"), ("GET", "/api/devices"),
@@ -75,17 +79,19 @@ class Mail:
         return self.clock
 
     def message(self, rcpts, subject, sender=REMOTE, user=None, action="no action", lines=(), msgid=None,
-                has_auth=None, scan=True, score=1.5, real=False, symbols=None, login=None):
+                has_auth=None, scan=True, score=1.5, real=False, symbols=None, login=None, direction="inbound",
+                shared=False, written=None, leg_recipient=None, leg_sender=None, line_recipient=None):
         from app.models import MessageCorrelation, PostfixLog, RspamdLog
         when = self.tick()
         msgid = msgid or f"{uuid.uuid4().hex}@limited.test"
         queue = uuid.uuid4().hex[:10].upper()
+        key = uuid.uuid4().hex
         scan_id = None
         if scan:
             scan_id = self._add(RspamdLog(
                 time=when, message_id=msgid, queue_id=queue, subject=subject, sender_smtp=sender,
                 recipients_smtp=list(rcpts), score=score, action=action, user=user, symbols=symbols,
-                has_auth=bool(user) if has_auth is None else has_auth, direction="inbound"))
+                has_auth=bool(user) if has_auth is None else has_auth, direction=direction))
         line_ids = [self._add(PostfixLog(
             time=when, program="postfix/qmgr", priority="info", queue_id=queue, sender=sender,
             message=f"{queue}: from=<{sender}>, size=100, nrcpt={len(lines) or 1} (queue active)"))] if real else []
@@ -100,13 +106,16 @@ class Mail:
                 time=when + timedelta(seconds=1 + i), program="postfix/lmtp", priority="info", queue_id=queue,
                 message=f"{queue}: to=<{to}>, {orig}relay=dovecot, delay=0.1, delays=0/0/0/0.1, dsn={dsn}, "
                         f"status={status} (to=<{ZED}> ok)",
-                message_id=msgid, sender=sender if real else None, recipient=to if real else ANN, status=status,
-                dsn=dsn)))
+                message_id=msgid, sender=sender, recipient=line_recipient or to, status=status, dsn=dsn)))
+        final_status = derive_final_status([SimpleNamespace(status=status) for _, status, _ in lines],
+                                           SimpleNamespace(action=action, is_spam=False) if scan else None, None, None)
         self._add(MessageCorrelation(
-            correlation_key=uuid.uuid4().hex, message_id=msgid, queue_id=queue, postfix_log_ids=line_ids,
-            rspamd_log_id=scan_id, sender=sender if real else ANN, subject="copied subject", recipient=ANN,
-            final_status="delivered", direction="inbound", first_seen=when, last_seen=when))
-        return {"time": when, "msgid": msgid, "queue": queue, "scan_id": scan_id}
+            correlation_key=key, message_id=msgid, queue_id=queue, postfix_log_ids=line_ids, rspamd_log_id=scan_id,
+            sender=leg_sender or sender, subject=subject,
+            recipient=leg_recipient or (lines[0][0] if lines else next(iter(rcpts), None)),
+            written_recipients=written, final_status=final_status, direction=direction, shares_message_id=shared,
+            first_seen=when, last_seen=when))
+        return {"time": when, "msgid": msgid, "queue": queue, "scan_id": scan_id, "key": key}
 
     def dovecot(self, sent, recipient, rest):
         from app.models import RawServiceLog
@@ -137,8 +146,14 @@ def _rows(client, **params):
     return r.json()["data"]
 
 
-def _by_subject(rows):
-    return {(row["subject"], row["role"], row["address"]): row for row in rows}
+def _subjects(client, **params):
+    return sorted(row["subject"] for row in _rows(client, **params))
+
+
+def _csv(client, **params):
+    r = client.get("/api/export/messages/csv", params=params)
+    assert r.status_code == 200, r.text
+    return list(csv.DictReader(io.StringIO(r.content.decode("utf-8-sig"))))
 
 
 def _fill(path):
@@ -163,7 +178,8 @@ def test_every_other_route_answers_403_to_a_limited_user(people, monkeypatch):
             need = user_access.need_for(method, route.path)
             if need is None or need.kind in (user_access.PUBLIC, user_access.PAGE, user_access.TOKEN):
                 continue
-            if (method, route.path) in LIMITED_USER_ROUTES or (method, route.path) in SESSION_ROUTES:
+            if ("GET" if method == "HEAD" else method, route.path) in LIMITED_USER_ROUTES \
+                    or (method, route.path) in SESSION_ROUTES:
                 continue
             kwargs = {"json": {}} if method in ("POST", "PUT", "PATCH", "DELETE") else {}
             r = client.request(method, _fill(route.path), follow_redirects=False, **kwargs)
@@ -309,37 +325,40 @@ def test_an_empty_list_owns_nothing(app_schema):
         assert mail_scope.owned_indexes(db, scope, [ANN, "alpha.example"]) == set()
 
 
-def test_mail_with_one_message_id_to_two_domains_shows_only_its_own_scan(mail):
+def test_a_received_row_does_not_merge_another_recipients_leg_of_the_message(mail):
     msgid = f"{uuid.uuid4().hex}@limited.test"
-    mail.message([ANN], "for ann", msgid=msgid, lines=[(ANN, "sent", None)])
-    mail.message([BOSS], "for boss", msgid=msgid, lines=[(BOSS, "bounced", None)])
-    rows = _rows(_viewer())
-    assert [(r["subject"], r["address"], r["status"], r["role"]) for r in rows] == [
-        ("for ann", ANN, "delivered", "recipient")]
+    mail.message([ANN], "for ann", msgid=msgid, lines=[(ANN, "sent", None)], shared=True)
+    mail.message([BOSS], "for boss", msgid=msgid, lines=[(BOSS, "bounced", None)], shared=True)
+    r = _viewer().get("/api/messages")
+    assert [(row["subject"], row["recipient"], row["recipient_count"], row["deliveries"], row["final_status"])
+            for row in r.json()["data"]] == [("for ann", ANN, 1, 1, "delivered")]
+    assert BOSS not in r.text and "for boss" not in r.text
+    shown = [row for row in _rows(_admin()) if row["message_id"] == msgid]
+    assert [(row["deliveries"], row["recipient_count"]) for row in shown] == [(2, 2)]
 
 
-def test_a_second_envelope_recipient_and_a_plus_tag_are_the_users(mail):
+def test_a_received_row_names_only_the_users_address(mail):
     mail.message([ZED, ANN], "second", lines=[(ZED, "sent", None), ("ann+news@alpha.example", "deferred", None)])
-    rows = _rows(_viewer())
-    assert [(r["subject"], r["address"], r["status"]) for r in rows] == [("second", ANN, "deferred")]
+    r = _viewer().get("/api/messages")
+    [row] = r.json()["data"]
+    assert (row["subject"], row["recipient"], row["queue_id"], row["dovecot_mailbox"]) == ("second", ANN, None, None)
+    assert ZED not in r.text
 
 
 def test_a_domain_entry_covers_each_address_of_the_domain(mail):
     mail.message([ANN, BEN, ZED], "to both", lines=[(ANN, "sent", None), (BEN, "bounced", None)])
-    rows = _rows(_viewer(("alpha.example",)))
-    assert sorted((r["address"], r["status"]) for r in rows) == [(ANN, "delivered"), (BEN, "bounced")]
+    r = _viewer(("alpha.example",)).get("/api/messages")
+    assert [(row["recipient"], row["recipient_count"]) for row in r.json()["data"]] == [(ANN, 2)]
+    assert ZED not in r.text
 
 
-def test_alias_delivery_shows_the_scan_only_when_it_lists_the_alias(mail):
+def test_an_alias_delivery_shows_the_member_their_own_address(mail):
     mail.message([TEAM], "to the team", lines=[(ANN, "sent", TEAM)])
-    mail.message(["someone@else.example"], "secret subject", lines=[(ANN, "sent", TEAM)])
-    client = _viewer()
-    rows = _rows(client)
-    assert sorted(((r["subject"], r["sender"], r["role"], r["address"], r["status"]) for r in rows),
-                  key=str) == sorted([("to the team", REMOTE, "alias", ANN, "delivered"),
-                                      (None, None, "alias", ANN, "delivered")], key=str)
-    assert _rows(client, search="secret") == []
-    assert len(_rows(client, search="team")) == 1
+    mail.message(["someone@else.example"], "redirected", lines=[(ANN, "sent", TEAM)])
+    r = _viewer().get("/api/messages")
+    assert sorted((row["subject"], row["recipient"], row["recipient_count"]) for row in r.json()["data"]) == [
+        ("redirected", ANN, 1), ("to the team", ANN, 1)]
+    assert "someone@else.example" not in r.text and TEAM not in r.text
 
 
 def test_a_tagged_alias_line_that_went_to_another_mailbox_is_not_the_users(mail):
@@ -347,25 +366,24 @@ def test_a_tagged_alias_line_that_went_to_another_mailbox_is_not_the_users(mail)
     assert _rows(_viewer()) == []
 
 
-def test_an_alias_delivery_counts_for_the_mailbox_even_when_the_scan_lists_the_alias(mail):
+def test_an_alias_delivery_names_the_alias_when_the_user_owns_it(mail):
     sales = "sales@alpha.example"
     mail.message([sales], "to sales", lines=[(ANN, "sent", sales)])
     rows = _rows(_viewer(("alpha.example",)))
-    assert sorted((r["role"], r["address"]) for r in rows) == [("alias", ANN), ("recipient", sales)]
+    assert [(r["subject"], r["recipient"], r["recipient_count"]) for r in rows] == [("to sales", sales, 1)]
 
 
 def test_an_exact_tagged_alias_on_the_list_keeps_its_row(mail):
     tagged = "ann+shop@alpha.example"
     mail.message([ANN], "to the shop address", lines=[(ANN, "sent", tagged)])
     rows = _rows(_viewer((tagged,)))
-    assert [(r["role"], r["address"], r["subject"], r["status"]) for r in rows] == [
-        ("alias", tagged, "to the shop address", "delivered")]
+    assert [(r["subject"], r["recipient"], r["recipient_count"]) for r in rows] == [("to the shop address", tagged, 1)]
 
 
-def test_a_tagged_alias_to_another_mailbox_does_not_set_the_users_status(mail):
+def test_a_tagged_alias_to_another_mailbox_is_not_counted_as_the_users(mail):
     mail.message([ANN], "mine", lines=[(ANN, "sent", None), (ZED, "bounced", "ann+promo@alpha.example")])
     rows = _rows(_viewer())
-    assert [(r["address"], r["status"]) for r in rows] == [(ANN, "delivered")]
+    assert [(r["recipient"], r["recipient_count"]) for r in rows] == [(ANN, 1)]
 
 
 def test_a_scan_without_a_message_id_is_not_shown(mail):
@@ -377,10 +395,13 @@ def test_a_scan_without_a_message_id_is_not_shown(mail):
     assert _rows(_viewer()) == []
 
 
-def test_a_delivery_line_without_orig_to_adds_no_row(mail):
+def test_a_delivery_to_the_user_shows_only_the_users_address(mail):
     mail.message(["someone@else.example"], "expanded elsewhere", lines=[(ANN, "sent", None)])
-    mail.message([], "", scan=False, lines=[(ANN, "sent", None)])
-    assert _rows(_viewer()) == []
+    mail.message([], "without a scan", scan=False, lines=[(ANN, "sent", None)])
+    r = _viewer().get("/api/messages")
+    assert sorted((row["subject"], row["recipient"], row["recipient_count"]) for row in r.json()["data"]) == [
+        ("expanded elsewhere", ANN, 1), ("without a scan", ANN, 1)]
+    assert "someone@else.example" not in r.text
 
 
 def test_the_alias_step_reads_only_the_indexed_alias_lines(app_schema):
@@ -400,7 +421,7 @@ def test_limited_reads_run_without_jit(mail):
     try:
         db.execute(text("SET jit = on"))
         db.commit()
-        limited.messages(db, principal, 1, 10, None, None, None, None, None, "desc")
+        limited.mailbox_summary(db, principal, "7days", mail.clock - timedelta(days=7), mail.clock)
         assert db.execute(text("SHOW jit")).scalar() == "off"
         db.rollback()
         assert db.execute(text("SHOW jit")).scalar() == "on"
@@ -410,10 +431,10 @@ def test_limited_reads_run_without_jit(mail):
         db.close()
 
 
-def test_a_recipient_line_is_not_shown_twice_as_an_alias(mail):
+def test_a_recipient_line_is_one_row(mail):
     mail.message([ANN], "plain", lines=[(ANN, "sent", None)])
     rows = _rows(_viewer())
-    assert [(r["role"], r["subject"]) for r in rows] == [("recipient", "plain")]
+    assert [(r["subject"], r["recipient"], r["recipient_count"]) for r in rows] == [("plain", ANN, 1)]
 
 
 def test_a_forged_sender_and_a_scan_without_login_are_not_the_users(mail):
@@ -424,23 +445,12 @@ def test_a_forged_sender_and_a_scan_without_login_are_not_the_users(mail):
 
 
 def test_send_as_belongs_to_the_login_not_to_the_sender_address(mail):
-    mail.message([ZED], "sent as boss", sender=BOSS, user=ANN, lines=[(ZED, "sent", None)])
+    mail.message([ZED], "sent as boss", sender=BOSS, user=ANN, lines=[(ZED, "sent", None)], direction="outbound")
     rows = _rows(_viewer())
-    assert [(r["role"], r["address"], r["sender"], r["status"], r["recipient_count"]) for r in rows] == [
-        ("sender", ANN, BOSS, None, 1)]
-    admin = _admin()
-    _limited(admin, (BOSS,), name="boss")
+    assert [(r["sender"], r["recipient"], r["recipient_count"], r["user"], r["queue_id"]) for r in rows] == [
+        (BOSS, ZED, 1, ANN, None)]
+    _limited(_admin(), (BOSS,), name="boss")
     assert _rows(_sign_in("boss")) == []
-
-
-def test_a_status_comes_only_from_the_users_own_line(mail):
-    mail.message([ANN, ZED], "mixed", lines=[(ZED, "bounced", None), (ANN, "sent", None), (ZED, "bounced", None)])
-    mail.message([ANN, ZED], "rejected", action="reject")
-    mail.message([ANN], "queued")
-    rows = _by_subject(_rows(_viewer()))
-    assert rows[("mixed", "recipient", ANN)]["status"] == "delivered"
-    assert rows[("rejected", "recipient", ANN)]["status"] == "rejected"
-    assert rows[("queued", "recipient", ANN)]["status"] is None
 
 
 def test_a_hidden_scan_hides_the_alias_lines_of_its_message(mail, monkeypatch):
@@ -452,29 +462,95 @@ def test_a_hidden_scan_hides_the_alias_lines_of_its_message(mail, monkeypatch):
 
 
 def test_the_recipient_column_of_a_line_is_never_the_users(mail):
-    mail.message([ZED], "for zed", lines=[(ZED, "sent", None)])
-    mail.message([ANN, ZED], "zed bounced", lines=[(ZED, "bounced", None)])
-    rows = _rows(_viewer())
-    assert [(r["subject"], r["status"]) for r in rows] == [("zed bounced", None)]
-
-
-def test_copied_correlation_fields_never_reach_a_limited_user(mail):
-    mail.message([ZED], "not hers")
-    mail.message([], "no recipients", scan=True)
-    mail.message([], "", scan=False, lines=[(ZED, "sent", None)])
+    mail.message([ZED], "for zed", lines=[(ZED, "sent", None)], line_recipient=ANN)
     assert _rows(_viewer()) == []
 
 
-@pytest.mark.parametrize("param", [
-    {"sender": REMOTE}, {"recipient": ZED}, {"direction": "inbound"}, {"user": ANN}, {"ip": "192.0.2.1"},
-    {"domain": "other.example"}, {"cursor": "x"}, {"upto_id": 1}, {"exact": "true"}, {"exact_ip": "true"},
-])
-def test_filters_beyond_the_list_answer_422(people, param):
+def test_copied_correlation_fields_never_reach_a_limited_user(mail):
+    mail.message([ZED], "not hers", lines=[(ZED, "sent", None)], leg_recipient=ANN, leg_sender=ANN)
+    mail.message([], "no recipients", leg_recipient=ANN)
+    mail.message([], "", scan=False, lines=[(ZED, "sent", None)], leg_recipient=ANN)
     client = _viewer()
-    r = client.get("/api/messages", params=param)
-    assert r.status_code == 422 and r.json()["detail"] == "This filter is not available for your account."
-    if "cursor" not in param and "upto_id" not in param:
-        assert client.get("/api/messages/facets", params=param).status_code == 422
+    assert _rows(client) == [] and _rows(client, search=ANN) == [] and _rows(client, address=ANN) == []
+
+
+def test_a_received_message_is_found_only_by_the_users_own_address(mail):
+    both = mail.message([ZED, ANN], "to both", lines=[(ZED, "sent", None), (ANN, "sent", None)],
+                        written={ZED: "z.alias@other.example"})
+    hers = mail.message([ANN], "to her", lines=[(ANN, "sent", None)])
+    mail.message([ZED], "sent by her", sender=ANN, user=ANN, lines=[(ZED, "sent", None)], direction="outbound")
+    client, admin = _viewer(), _admin()
+    by_others = [({"search": "zed@other"}, ["sent by her"]), ({"search": "z.alias"}, []),
+                 ({"recipient": ZED}, ["sent by her"]), ({"address": ZED}, ["sent by her"]),
+                 ({"domain": "other.example"}, ["sent by her"])]
+    for params, found in by_others:
+        assert _subjects(client, **params) == found, params
+        if found or "search" in params:
+            assert "to both" in _subjects(admin, **params), params
+    by_her = [({"search": ANN}, ["sent by her", "to her"]), ({"recipient": ANN}, ["to her"]),
+              ({"address": ANN}, ["sent by her", "to her"]), ({"domain": "alpha.example"}, ["sent by her", "to her"])]
+    for params, found in by_her:
+        assert _subjects(client, **params) == found, params
+    assert _subjects(client, recipient=BOSS) == []
+    for queue in (both["queue"], hers["queue"]):
+        assert _subjects(client, search=queue) == [] and _subjects(admin, search=queue) != []
+
+
+def test_new_messages_count_only_the_users_legs(mail):
+    shared = f"{uuid.uuid4().hex}@limited.test"
+    mail.message([ZED], "zed first", msgid=shared, lines=[(ZED, "sent", None)])
+    mail.message([ANN], "old", lines=[(ANN, "sent", None)])
+    client, admin = _viewer(), _admin()
+    watermark = client.get("/api/messages").json()["watermark"]
+    mail.message([ANN], "then her", msgid=shared, lines=[(ANN, "sent", None)])
+    mail.message([ANN], "new for her", lines=[(ANN, "sent", None)])
+    mail.message([ZED], "new for zed", lines=[(ZED, "sent", None)])
+    for who, expected in ((client, 2), (admin, 2)):
+        r = who.get("/api/messages/new", params={"after_id": watermark})
+        assert r.status_code == 200 and r.json()["count"] == expected, r.text
+    assert client.get("/api/messages/new", params={"after_id": watermark, "search": "zed"}).json()["count"] == 0
+
+
+def test_a_limited_user_exports_only_their_own_rows_masked(mail):
+    both = mail.message([ZED, ANN], "to both", lines=[(ZED, "sent", None), (ANN, "sent", None)], action="add header")
+    sent = mail.message([ZED], "sent by her", sender=ANN, user=ANN, lines=[(ZED, "sent", None)],
+                        direction="outbound")
+    mail.message([BOSS], "not hers", lines=[(BOSS, "sent", None)])
+    client = _viewer()
+    r = client.get("/api/export/messages/csv")
+    assert r.status_code == 200, r.text
+    assert both["queue"] not in r.text and sent["queue"] not in r.text and BOSS not in r.text
+    rows = {row["Subject"]: row for row in _csv(client)}
+    assert set(rows) == {"to both", "sent by her"}
+    assert (rows["to both"]["Recipient"], rows["to both"]["Queue ID"], rows["to both"]["Is Spam"]) == (ANN, "", "True")
+    assert (rows["sent by her"]["Recipient"], rows["sent by her"]["Queue ID"]) == (ZED, "")
+    assert [row["Subject"] for row in _csv(client, direction="outbound")] == ["sent by her"]
+    assert client.head("/api/export/messages/csv").status_code == 200
+    assert {row["Queue ID"] for row in _csv(_admin())} >= {both["queue"], sent["queue"]}
+
+
+def test_every_batch_of_a_limited_export_is_masked(mail, monkeypatch):
+    from app.routers import export
+    monkeypatch.setattr(export, "CSV_QUERY_BATCH_SIZE", 1)
+    queues = [mail.message([ZED, ANN], f"to both {i}", lines=[(ZED, "sent", None), (ANN, "sent", None)])["queue"]
+              for i in range(3)]
+    mail.message([BOSS], "not hers", lines=[(BOSS, "sent", None)])
+    rows = _csv(_viewer())
+    assert sorted((row["Subject"], row["Recipient"], row["Queue ID"]) for row in rows) == [
+        (f"to both {i}", ANN, "") for i in range(3)]
+    assert not any(queue in str(rows) for queue in queues)
+
+
+def test_direction_filter_and_facets_apply_to_the_users_rows(mail):
+    mail.message([ANN], "in", lines=[(ANN, "sent", None)])
+    mail.message([ZED], "out", sender=ANN, user=ANN, lines=[(ZED, "sent", None)], direction="outbound")
+    mail.message([ZED], "not hers", lines=[(ZED, "bounced", None)], direction="outbound")
+    client = _viewer()
+    assert _subjects(client, direction="outbound") == ["out"]
+    facets = client.get("/api/messages/facets").json()
+    assert facets["direction"] == {"all": 2, "inbound": 1, "outbound": 1, "internal": 0}
+    assert (facets["status"]["all"], facets["status"]["delivered"], facets["status"]["bounced"]) == (2, 2, 0)
+    assert client.get("/api/messages/facets", params={"direction": "inbound"}).json()["status"]["all"] == 1
 
 
 def test_search_status_address_and_order_apply_to_the_users_rows(mail):
@@ -488,6 +564,10 @@ def test_search_status_address_and_order_apply_to_the_users_rows(mail):
     assert [r["subject"] for r in _rows(client, search=REMOTE, limit=1)] == ["weekly report"]
     paged = client.get("/api/messages", params={"limit": 2, "page": 2}).json()
     assert paged["total"] == 3 and paged["pages"] == 2 and len(paged["data"]) == 1
+    first = client.get("/api/messages", params={"limit": 2}).json()
+    after = client.get("/api/messages", params={"limit": 2, "cursor": first["next_cursor"],
+                                                "upto_id": first["watermark"]}).json()
+    assert [r["subject"] for r in first["data"] + after["data"]] == ["weekly report", "second invoice", "first invoice"]
     assert _rows(client, address=ZED) == []
 
 
@@ -523,9 +603,9 @@ def test_an_address_excluded_after_storage_hides_its_mail(mail, monkeypatch):
 SYMBOLS = {"FORGED_RECIPIENTS": {"name": "FORGED_RECIPIENTS", "score": 2.0, "options": [BEN]}}
 
 
-def _details(client, subject, role=None):
-    row = next(r for r in _rows(client) if r["subject"] == subject and role in (None, r["role"]))
-    r = client.get(f"/api/message/{row['key']}/details")
+def _details(client, subject):
+    row = next(r for r in _rows(client) if r["subject"] == subject)
+    r = client.get(f"/api/message/{row['correlation_key']}/details")
     assert r.status_code == 200, r.text
     return r
 
@@ -540,7 +620,10 @@ def test_received_mail_shows_the_users_own_deliveries_and_hides_the_other_recipi
     mail.dovecot(sent, ANN, "stored mail into mailbox 'INBOX'")
     mail.dovecot(sent, BEN, "stored mail into mailbox 'Secret'")
     mail.dovecot(sent, ANN, "sent vacation response to <news@remote.example>")
-    r = _details(_viewer(), "hello")
+    client = _viewer()
+    listed = client.get("/api/messages")
+    assert BEN not in listed.text and sent["queue"] not in listed.text
+    r = _details(client, "hello")
     details = r.json()
     assert BEN not in r.text and sent["queue"] not in r.text and "Secret" not in r.text
     assert details["recipients"] == [ANN] and details["recipient_count"] == 1 and details["queue_id"] is None
@@ -555,7 +638,7 @@ def test_received_mail_shows_the_users_own_deliveries_and_hides_the_other_recipi
 
 def test_sent_mail_shows_every_recipient_line_and_symbol_option(mail):
     mail.message([ZED, BOSS], "outgoing", sender=ANN, user=ANN, lines=[(ZED, "sent", None), (BOSS, "deferred", None)],
-                 real=True, symbols=SYMBOLS)
+                 real=True, symbols=SYMBOLS, direction="outbound")
     details = _details(_viewer(), "outgoing").json()
     assert details["recipients"] == [ZED, BOSS] and details["recipient_count"] == 2
     assert [line["recipient"] for line in details["postfix"]] == [None, None, ZED, BOSS]
@@ -564,7 +647,7 @@ def test_sent_mail_shows_every_recipient_line_and_symbol_option(mail):
 
 def test_mail_sent_to_an_alias_lists_the_alias_once(mail):
     mail.message([TEAM], "to the team", sender=ANN, user=ANN, lines=[(ZED, "sent", TEAM), (BOSS, "sent", TEAM)],
-                 real=True)
+                 real=True, direction="outbound")
     details = _details(_viewer(), "to the team").json()
     assert details["recipients"] == [TEAM] and len(details["postfix"]) == 4
 
@@ -575,14 +658,18 @@ def test_a_spam_flag_set_from_another_recipients_line_does_not_mark_the_users_ma
     sent = mail.message([ANN, BEN], "clean", lines=[(BEN, "spam", None)], real=True)
     with get_db_context() as db:
         db.query(RspamdLog).filter(RspamdLog.id == sent["scan_id"]).update({"is_spam": True})
-    details = _details(_viewer(), "clean").json()
+    client = _viewer()
+    assert [row["is_spam"] for row in _rows(client)] == [False]
+    details = _details(client, "clean").json()
     assert details["final_status"] is None and details["rspamd"]["is_spam"] is False
 
 
-def test_mail_the_user_sent_and_also_received_opens_in_full_from_the_recipient_row(mail):
+def test_mail_the_user_sent_and_also_received_opens_in_full(mail):
     mail.message([ANN, ZED], "note", sender=ANN, user=ANN, lines=[(ANN, "sent", None), (ZED, "sent", None)],
                  real=True)
-    details = _details(_viewer(), "note", role="recipient").json()
+    client = _viewer()
+    assert [(row["recipient"], row["recipient_count"]) for row in _rows(client)] == [(ANN, 2)]
+    details = _details(client, "note").json()
     assert details["recipients"] == [ANN, ZED] and len(details["postfix"]) == 4
 
 
@@ -606,34 +693,33 @@ def test_a_queue_that_is_not_tied_to_the_message_shows_no_postfix_lines(mail):
 
 def test_an_alias_member_sees_their_own_line_and_the_alias_owner_sees_every_member(mail):
     mail.message([TEAM], "team news", lines=[(ANN, "sent", TEAM), (BEN, "sent", TEAM)], real=True)
-    r = _details(_viewer(), "team news")
+    _limited(_admin(), (BEN,), name="bert")
+    bert = _sign_in("bert")
+    listed = bert.get("/api/messages")
+    assert [(row["recipient"], row["recipient_count"]) for row in listed.json()["data"]] == [(BEN, 1)]
+    assert ANN not in listed.text
+    r = _details(bert, "team news")
     member = r.json()
-    assert BEN not in r.text and member["recipients"] == [ANN]
-    assert _first_words(member) == [f"from=<{REMOTE}>", f"to=<{ANN}>"]
+    assert ANN not in r.text and member["recipients"] == [BEN] and member["recipient"] == BEN
+    assert _first_words(member) == [f"from=<{REMOTE}>", f"to=<{BEN}>"]
     assert f"orig_to=<{TEAM}>" in member["postfix"][1]["message"]
     _limited(_admin(), (TEAM,), name="tara")
-    owner = _details(_sign_in("tara"), "team news").json()
+    tara = _sign_in("tara")
+    assert [(row["recipient"], row["recipient_count"]) for row in _rows(tara)] == [(TEAM, 1)]
+    owner = _details(tara, "team news").json()
     assert _first_words(owner) == [f"from=<{REMOTE}>", f"to=<{ANN}>", f"to=<{BEN}>"]
 
 
-def test_two_alias_deliveries_in_one_second_have_their_own_keys(mail):
-    mail.message([TEAM], "first", lines=[(ANN, "sent", TEAM)], msgid="same@limited.test", scan=False)
-    mail.clock -= timedelta(seconds=7)
-    mail.message([TEAM], "second", lines=[(ANN, "sent", TEAM)], msgid="same@limited.test", scan=False)
-    rows = _rows(_viewer())
-    assert len(rows) == 2 and rows[0]["key"] != rows[1]["key"]
-
-
-def test_details_of_a_key_that_is_not_the_users_answer_404(mail):
-    mail.message([ZED], "not hers", lines=[(ZED, "sent", None)])
-    mail.message([ANN], "hers", lines=[(ANN, "sent", None)])
+def test_details_open_by_the_rows_key_and_other_keys_answer_404(mail):
+    zed = mail.message([ZED], "not hers", lines=[(ZED, "sent", None)])
+    hers = mail.message([ANN], "hers", lines=[(ANN, "sent", None)])
     client = _viewer()
-    key = _rows(client)[0]["key"]
-    epoch = key.split("-")[0]
-    for other in (f"{epoch}-{'0' * 32}", f"{int(epoch) - 7}-{key.split('-')[1]}", "not-a-key", "noid-" + "0" * 32,
-                  "1-2", "x" * 70):
+    assert [row["correlation_key"] for row in _rows(client)] == [hers["key"]]
+    details = client.get(f"/api/message/{hers['key']}/details")
+    assert details.status_code == 200 and details.json()["queue_id"] is None and hers["queue"] not in details.text
+    for other in (zed["key"], "not-a-key", "noid-1", "x" * 70):
         assert client.get(f"/api/message/{other}/details").status_code == 404
-    assert _admin().get(f"/api/message/{key}/details").status_code == 404
+    assert _admin().get(f"/api/message/{zed['key']}/details").status_code == 200
 
 
 def _quarantine(monkeypatch, details=None):

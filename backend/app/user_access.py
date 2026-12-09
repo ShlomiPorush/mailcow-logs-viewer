@@ -452,7 +452,8 @@ for _entry, _need in HUMAN_ENTRIES:
 ADMIN_PREFIXES = (policy.AGENTS_API_PREFIX, policy.USERS_API_PREFIX)
 
 LIMITED_ROUTES = frozenset(tuple(entry.split(" ", 1)) for entry in (
-    "GET /api/messages", "GET /api/messages/facets", "GET /api/message/{correlation_key}/details",
+    "GET /api/messages", "GET /api/messages/facets", "GET /api/messages/new", "GET /api/export/messages/csv",
+    "GET /api/message/{correlation_key}/details",
     "GET /api/quarantine", "GET /api/quarantine/{item_id}/details", "POST /api/quarantine/release",
     "POST /api/quarantine/delete", "GET /api/rw-status", "GET /api/mailbox-stats/all",
     "GET /api/mailbox-stats/summary", "GET /api/mailbox-stats/domains", "GET /api/devices",

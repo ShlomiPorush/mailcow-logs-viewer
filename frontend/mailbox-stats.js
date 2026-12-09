@@ -435,7 +435,6 @@ function openMailboxActivity(username) {
     totals.forEach((v, i) => { if (v > 0 && (busiest === null || v > totals[busiest])) busiest = i; });
     const range = document.getElementById('date-range-label')?.textContent || '';
     const limited = userIsLimited();
-    const messagesFilter = limited ? `{ address: '${escapeJsArg(mb.address)}' }` : `{ email: '${escapeJsArg(mb.username)}', filterType: 'search' }`;
     document.getElementById('mailbox-activity-title').textContent = mailboxKey(mb);
     document.getElementById('mailbox-activity-content').innerHTML = `
         <p class="ui-muted ui-aa-sub">${mb.name ? `${escapeHtml(mb.name)} · ` : ''}${limited ? escapeHtml(range) : i18n.th('{0}, aliases included', range)}</p>
@@ -458,7 +457,7 @@ function openMailboxActivity(username) {
             <div class="ui-aa-x"><span>${escapeHtml(mailboxActivityLabel(buckets[0], unit))}</span><span>${escapeHtml(mailboxActivityLabel(buckets[buckets.length - 1], unit))}</span></div>
             <p class="ui-aa-legend"><span><i class="is-sent"></i>${i18n.th('Sent')}</span><span><i class="is-recv"></i>${i18n.th('Received')}</span></p>` : `<p class="ui-empty">${i18n.th('No activity in this range.')}</p>`}
         </section>
-        <div class="ui-aa-acts"><button type="button" class="ui-btn" onclick="closeMailboxActivity(); navigateToMessagesWithFilter(${messagesFilter})">${i18n.th('Open its messages')}</button></div>`;
+        <div class="ui-aa-acts"><button type="button" class="ui-btn" onclick="closeMailboxActivity(); navigateToMessagesWithFilter({ email: '${escapeJsArg(mailboxKey(mb))}', filterType: 'search' })">${i18n.th('Open its messages')}</button></div>`;
     document.getElementById('mailbox-activity-modal').classList.remove('hidden');
 }
 

@@ -3,18 +3,21 @@ from fastapi import APIRouter, Depends, Query, HTTPException, Request
 from sqlalchemy.orm import Session, aliased, load_only
 from sqlalchemy import or_, and_, desc, func
 from datetime import datetime
+from itertools import islice
 from typing import Optional
 
 from ..models import PostfixLog, RspamdLog, NetfilterLog, MessageCorrelation
 from ..app_time import local_now, to_local
 from ..config import settings
+from ..correlation import rspamd_marks_spam
 from ..utils import internal_error, RangeStart, RangeEnd
 from .messages import (ADDRESS_DESCRIPTION, DOMAIN_DESCRIPTION, EXACT_DESCRIPTION, EXACT_IP_DESCRIPTION,
                        _filtered_messages_query,
                        address_equals, message_sort_time, on_domain)
+from . import limited
 from ..services.entity_values import spellings_of_typed_ip
-from ..services import excluded_addresses, written_recipients
-from ..services.csv_export import csv_download, csv_query_rows, get_csv_db
+from ..services import excluded_addresses, mail_scope, written_recipients
+from ..services.csv_export import CSV_QUERY_BATCH_SIZE, csv_download, csv_query_rows, get_csv_db
 from ..api_models import CsvFile, Invalid, documented
 
 CSV_ERRORS = {404: None, 422: Invalid, 500: None}
@@ -315,47 +318,62 @@ def export_messages_csv(
 ):
     """
     Export Messages (correlations) to CSV
+
+    A user limited to their own mail gets the same over their own mail, without other recipients of mail they
+    received and without queue ids.
     """
     try:
+        own = limited.viewer_scope(request)
         scan = aliased(RspamdLog)
         query = db.query(MessageCorrelation, scan).outerjoin(
             scan, MessageCorrelation.rspamd_log_id == scan.id,
         )
         query = _filtered_messages_query(db, search, sender, recipient, direction, status, user, ip,
                                          start_date, end_date, exact=exact, base=query,
-                                         address=address, domain=domain, exact_ip=exact_ip)
+                                         address=address, domain=domain, exact_ip=exact_ip, scope=own)
         query = query.options(load_only(
             MessageCorrelation.first_seen, MessageCorrelation.sender, MessageCorrelation.recipient,
             MessageCorrelation.written_recipients,
             MessageCorrelation.subject, MessageCorrelation.direction, MessageCorrelation.final_status,
             MessageCorrelation.queue_id, MessageCorrelation.message_id,
             MessageCorrelation.rspamd_log_id, MessageCorrelation.is_complete,
-        ), load_only(scan.id, scan.score, scan.is_spam, scan.user, scan.ip))
+        ), load_only(scan.id, scan.score, scan.is_spam, scan.user, scan.ip, scan.action, scan.symbols))
 
         by = (message_sort_time().asc(), MessageCorrelation.id.asc()) if order == "asc" \
             else (desc(message_sort_time()), desc(MessageCorrelation.id))
         messages = csv_query_rows(query.order_by(*by).limit(settings.csv_export_limit))
-        
-        def rows():
-            for msg, rspamd in messages:
-                yield {
-                    "Time": _csv_time(msg.first_seen),
-                    "Sender": msg.sender,
-                    "Recipient": written_recipients.shown(msg.recipient, msg.written_recipients),
-                    "Subject": msg.subject,
-                    "Direction": msg.direction,
-                    "Status": msg.final_status,
-                    "Queue ID": msg.queue_id,
-                    "Message ID": msg.message_id,
-                    "Spam Score": rspamd.score if rspamd else "",
-                    "Is Spam": rspamd.is_spam if rspamd else "",
-                    "User": rspamd.user if rspamd else "",
-                    "IP": rspamd.ip if rspamd else "",
-                    "Is Complete": msg.is_complete
-                }
+
+        def row(msg, rspamd):
+            return {
+                "Time": _csv_time(msg.first_seen),
+                "Sender": msg.sender,
+                "Recipient": written_recipients.shown(msg.recipient, msg.written_recipients),
+                "Subject": msg.subject,
+                "Direction": msg.direction,
+                "Status": msg.final_status,
+                "Queue ID": msg.queue_id,
+                "Message ID": msg.message_id,
+                "Spam Score": rspamd.score if rspamd else "",
+                "Is Spam": rspamd.is_spam if rspamd else "",
+                "User": rspamd.user if rspamd else "",
+                "IP": rspamd.ip if rspamd else "",
+                "Is Complete": msg.is_complete
+            }
+
+        def own_rows():
+            while batch := list(islice(messages, CSV_QUERY_BATCH_SIZE)):
+                sent = limited.sent_scans(db, own, [rspamd for _, rspamd in batch])
+                owned = mail_scope.owned_leg_addresses(db, own, [msg.id for msg, _ in batch])
+                for msg, rspamd in batch:
+                    shown = {**row(msg, rspamd), "Queue ID": ""}
+                    if not (rspamd and rspamd.id in sent):
+                        shown.update({"Recipient": ", ".join(owned.get(msg.id, [])),
+                                      "Is Spam": rspamd_marks_spam(rspamd) if rspamd else ""})
+                    yield shown
 
         return csv_download(
-            rows(), f"messages_{local_now().strftime('%Y%m%d_%H%M%S')}.csv",
+            own_rows() if own is not None else (row(msg, rspamd) for msg, rspamd in messages),
+            f"messages_{local_now().strftime('%Y%m%d_%H%M%S')}.csv",
             head_only=request.method == "HEAD",
         )
     except HTTPException:

@@ -2954,7 +2954,6 @@
   "Search sender or recipient": "Search sender or recipient",
   "Search sender/recipient...": "Search sender/recipient...",
   "Search senders": "Search senders",
-  "Search subject and sender...": "Search subject and sender...",
   "Search suppressions": "Search suppressions",
   "Search time zones": "Search time zones",
   "Search user, device or IP...": "Search user, device or IP...",
@@ -3611,7 +3610,6 @@
   "This domain is not on this server.": "This domain is not on this server.",
   "This email address already has a user entry. Edit that user instead.": "This email address already has a user entry. Edit that user instead.",
   "This feature has been turned off by the administrator in Settings → Features.": "This feature has been turned off by the administrator in Settings → Features.",
-  "This filter is not available for your account.": "This filter is not available for your account.",
   "This is a dry-run preview. No actions were taken.": "This is a dry-run preview. No actions were taken.",
   "This is a test email from mailcow Logs Viewer.": "This is a test email from mailcow Logs Viewer.",
   "This is a test email. Alerts and the weekly summary can reach you.": "This is a test email. Alerts and the weekly summary can reach you.",
@@ -4229,10 +4227,6 @@
   },
   "quarantined messages": "quarantined messages",
   "read-write API key": "read-write API key",
-  "recipient|recipients": {
-    "one": "recipient",
-    "other": "recipients"
-  },
   "rejected": "rejected",
   "relaxed": "relaxed",
   "reported by {0}, SPF {1}, DKIM {2}": "reported by {0}, SPF {1}, DKIM {2}",

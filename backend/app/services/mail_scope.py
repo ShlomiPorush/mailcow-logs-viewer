@@ -1,12 +1,11 @@
 import hashlib
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
-from sqlalchemy import (BigInteger, Integer, String, Text, and_, case, cast, exists, false, func, literal, null, or_,
-                        select, true, union_all)
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, aggregate_order_by
+from sqlalchemy import (Integer, String, Text, and_, case, cast, exists, false, func, literal, null, or_, select, true,
+                        union_all)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import aliased
 
 from .. import i18n
@@ -25,7 +24,6 @@ TO_PATTERN = r'^[0-9A-F]+: to=<(' + _ADDR + r')>, (?:orig_to=<' + _ADDR + r'>, )
 ORIG_TO_PATTERN = r'^[0-9A-F]+: to=<' + _ADDR + r'>, orig_to=<(' + _ADDR + r')>, ' + _DELIVERY_REST
 _DOMAIN_PATTERN = '@([^@]*)$'
 _PLUS_PATTERN = r'^([^@+]*)\+[^@]*(@[^@]*)$'
-_KEY_SPLIT = "-"
 
 
 class EntryError(ValueError):
@@ -118,8 +116,8 @@ def _plus_free(column):
     return func.regexp_replace(func.lower(column), _PLUS_PATTERN, r'\1\2')
 
 
-def _names(column, plus_free_address):
-    return _plus_free(column) == plus_free_address
+def owns_recipient(scope: Scope, column):
+    return or_(owns(scope, column), owns(scope, _plus_free(column)))
 
 
 def _array(column):
@@ -142,24 +140,56 @@ def delivery_orig_to(model):
     return func.substring(model.message, ORIG_TO_PATTERN)
 
 
-def latest_line(message_id, address, with_dsn: bool = False):
-    leg = aliased(MessageCorrelation)
+def sent_by(scope: Scope, leg=MessageCorrelation):
+    scan = aliased(RspamdLog)
+    return exists(select(literal(1)).select_from(scan).where(
+        scan.id == leg.rspamd_log_id, scan.user.isnot(None), func.lower(scan.user) != "unknown",
+        owns(scope, scan.user)))
+
+
+def _scan_recipients(scan, name: str):
+    return func.jsonb_array_elements_text(_array(scan.recipients_smtp)).table_valued(
+        "value", with_ordinality="position").render_derived(name=name)
+
+
+def _own_delivery(scope: Scope, line):
+    return and_(_delivery_agent(line), line.message.like("%: to=<%"), excluded_addresses.postfix_line_visible(line),
+                or_(owns(scope, _plus_free(delivery_to(line))), owns(scope, delivery_orig_to(line))))
+
+
+def owned_leg(scope: Scope, leg=MessageCorrelation):
+    scan = aliased(RspamdLog)
+    rcpt = _scan_recipients(scan, "owned_rcpt")
     line = aliased(PostfixLog)
-    to, orig_to = delivery_to(line), delivery_orig_to(line)
-    named = _plus_free(address)
-    ids = _elements(leg.postfix_log_ids, "leg_ids")
-    shown = case((line.status == "sent", "delivered"), else_=line.status)
-    latest = [func.array_agg(aggregate_order_by(column, line.time.desc(), line.id.desc()))[1].label(name)
-              for name, column in ([("status", shown), ("dsn", line.dsn)] if with_dsn else [("status", shown)])]
-    return select(*latest).select_from(leg).join(ids, true()).join(line, line.id == cast(ids.c.value, Integer)).where(
-        message_id.isnot(None), message_id != "", leg.message_id == message_id,
-        excluded_addresses.correlation_visible(leg), _delivery_agent(line), line.message.like("%: to=<%"),
-        or_(_names(to, named), func.lower(orig_to) == func.lower(address)),
-        excluded_addresses.postfix_line_visible(line))
+    ids = _elements(leg.postfix_log_ids, "owned_line_ids")
+    return or_(
+        sent_by(scope, leg),
+        exists(select(literal(1)).select_from(scan).join(rcpt, true()).where(
+            scan.id == leg.rspamd_log_id, owns(scope, rcpt.c.value))),
+        exists(select(literal(1)).select_from(ids).join(line, line.id == cast(ids.c.value, Integer)).where(
+            _own_delivery(scope, line))))
 
 
-def outcome(line_status, action):
-    return func.coalesce(line_status, case((action == "reject", "rejected")))
+def owned_leg_addresses(db, scope: Scope, leg_ids: Iterable[int]) -> Dict[int, List[str]]:
+    ids = sorted({i for i in leg_ids if isinstance(i, int)})
+    if not ids:
+        return {}
+    leg = aliased(MessageCorrelation)
+    scan = aliased(RspamdLog)
+    rcpt = _scan_recipients(scan, "rcpt")
+    listed = db.execute(select(leg.id, rcpt.c.value).select_from(leg).join(scan, scan.id == leg.rspamd_log_id).join(
+        rcpt, true()).where(leg.id.in_(ids), owns(scope, rcpt.c.value)).order_by(leg.id, rcpt.c.position)).all()
+    line = aliased(PostfixLog)
+    line_ids = _elements(leg.postfix_log_ids, "line_ids")
+    orig_to = delivery_orig_to(line)
+    delivered = db.execute(select(leg.id, case((owns(scope, orig_to), orig_to), else_=delivery_to(line))).select_from(
+        leg).join(line_ids, true()).join(line, line.id == cast(line_ids.c.value, Integer)).where(
+        leg.id.in_(ids), _own_delivery(scope, line)).order_by(leg.id, line.time, line.id)).all()
+    found: Dict[int, List[str]] = {}
+    for leg_id, address in [*listed, *delivered]:
+        if isinstance(address, str) and address.lower() not in found.setdefault(leg_id, []):
+            found[leg_id].append(address.lower())
+    return found
 
 
 def _bounds(column, start, end) -> list:
@@ -253,39 +283,6 @@ def _alias_rows(scope: Scope, start, end):
 def owned_rows(scope: Scope, start=None, end=None):
     return union_all(_recipient_rows(scope, start, end), _sender_rows(scope, start, end),
                      _alias_rows(scope, start, end)).subquery("owned")
-
-
-def row_key(rows):
-    basis = func.concat_ws("|", rows.c.role, func.coalesce(rows.c.message_id, ""), cast(rows.c.time, String),
-                           rows.c.address, cast(rows.c.leg_id, String))
-    digest = func.left(func.encode(func.sha256(func.convert_to(basis, "UTF8")), "hex"), 32)
-    epoch = cast(func.floor(func.extract("epoch", rows.c.time)), BigInteger)
-    return func.concat(cast(epoch, String), _KEY_SPLIT, digest)
-
-
-def annotated(scope: Scope, start=None, end=None, every_status: bool = False):
-    rows = owned_rows(scope, start, end)
-    status = case((rows.c.role == ROLE_SENDER, null()),
-                  else_=outcome(latest_line(rows.c.message_id, rows.c.address).scalar_subquery(), rows.c.action))
-    mail = select(rows, status.label("status"), row_key(rows).label("key"))
-    return mail.cte("mail").prefix_with("MATERIALIZED") if every_status else mail.subquery("mail")
-
-
-def key_second(key) -> Optional[datetime]:
-    if not isinstance(key, str) or len(key) > 60:
-        return None
-    epoch, split, digest = key.partition(_KEY_SPLIT)
-    if not split or not epoch.isdigit() or len(epoch) > 12 or len(digest) != 32 \
-            or any(c not in "0123456789abcdef" for c in digest):
-        return None
-    try:
-        return datetime.fromtimestamp(int(epoch), tz=timezone.utc).replace(tzinfo=None)
-    except (OverflowError, OSError, ValueError):
-        return None
-
-
-def second_bounds(second: datetime) -> Tuple[datetime, datetime]:
-    return second, second + timedelta(microseconds=999999)
 
 
 def owned_indexes(db, scope: Scope, values: Sequence) -> set:

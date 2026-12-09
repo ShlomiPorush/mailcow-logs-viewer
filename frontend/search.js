@@ -119,20 +119,6 @@ async function gsJson(url, signal) {
 
 async function gsSearchMessages(q, signal) {
     const data = await gsJson(`/api/messages?search=${encodeURIComponent(q)}&page=1&limit=${GS_LIMIT}`, signal);
-    const more = { label: i18n.t('Open in Messages'), open: () => navigateToMessagesWithFilter({ email: q, filterType: 'search' }) };
-    if (userIsLimited()) {
-        return {
-            count: data.total || 0,
-            items: (data.data || []).map(m => ({
-                title: m.subject || i18n.t('(no subject)'),
-                sub: (m.sender || '') + ' → ' + (m.role === 'sender' ? uiCountLabel(m.recipient_count || 0, 'recipient', 'recipients') : (m.address || '')),
-                at: formatAgo(m.time),
-                open: () => viewMessageDetails(m.key),
-                keep: 'message-modal'
-            })),
-            more
-        };
-    }
     return {
         count: data.total || 0,
         items: (data.data || []).map(m => ({
@@ -143,7 +129,7 @@ async function gsSearchMessages(q, signal) {
             open: () => viewMessageDetails(m.correlation_key),
             keep: 'message-modal'
         })),
-        more
+        more: { label: i18n.t('Open in Messages'), open: () => navigateToMessagesWithFilter({ email: q, filterType: 'search' }) }
     };
 }
 

@@ -68,16 +68,12 @@ function harness(filters, appTimezone = 'Europe/Berlin') {
         loadMessageFacets: () => { calls.facets++; },
         messagesNoId: false,
         refreshMessagesNoId: () => {},
-        userIsLimited: () => false,
         leaveMessagesWithoutId: () => {},
     });
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(zoneHelpers, context);
     vm.runInContext([
         source.match(/^const MESSAGES_FILTER_KEYS = .*$/m)[0],
-        source.match(/^const MESSAGES_LIMITED_FILTER_KEYS = .*$/m)[0],
-        source.match(/^const MESSAGES_LIMITED_PAGE = .*$/m)[0],
-        extract('messagesFilterKeys'),
         extract('smartRefreshMessages'),
         extract('messagesQueryParams'),
         extract('messagesFilterParams'),
