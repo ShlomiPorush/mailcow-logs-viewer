@@ -46,8 +46,9 @@ def _filters(mail, search: Optional[str], address: Optional[str]) -> list:
         term = _like(search.strip())
         conditions.append(or_(func.lower(mail.c.subject).like(term, escape="\\"),
                               func.lower(mail.c.sender).like(term, escape="\\")))
-    if isinstance(address, str) and address.strip():
-        conditions.append(mail.c.address == func.lower(literal(address.strip(), String)))
+    forms = _address_forms(address)
+    if forms is not None:
+        conditions.append(mail.c.address.in_(forms))
     return conditions
 
 
@@ -229,7 +230,7 @@ def _counts(db, principal, start: datetime, end: datetime, unit: Optional[str]) 
     grouped = [rows.c.address, rows.c.role] + ([_bucket(rows.c.time, unit)] if unit else [])
     counts: dict = {}
     for row in db.execute(select(*grouped, func.count()).group_by(*grouped)).all():
-        address, role = row[0], ("sent" if row[1] == mail_scope.ROLE_SENDER else "received")
+        address, role = _address_forms(row[0])[0], ("sent" if row[1] == mail_scope.ROLE_SENDER else "received")
         bucket = row[2] if unit else None
         counts.setdefault(address, {}).setdefault(role, {})
         counts[address][role][bucket] = counts[address][role].get(bucket, 0) + row[-1]
@@ -238,7 +239,7 @@ def _counts(db, principal, start: datetime, end: datetime, unit: Optional[str]) 
 
 def _with_counts(entries: List[dict], counts: dict) -> None:
     for entry in entries:
-        sides = counts.get(entry["address"].lower(), {})
+        sides = counts.get(_address_forms(entry["address"])[0], {})
         entry["sent"] = sum(sides.get("sent", {}).values())
         entry["received"] = sum(sides.get("received", {}).values())
         entry["total"] = entry["sent"] + entry["received"]

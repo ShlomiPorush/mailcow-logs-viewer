@@ -17,7 +17,6 @@ MAX_ENTRIES = 100
 ROLE_RECIPIENT = "recipient"
 ROLE_SENDER = "sender"
 ROLE_ALIAS = "alias"
-RECEIVED_ROLES = (ROLE_RECIPIENT, ROLE_ALIAS)
 
 _ADDR = r'(?:"(?:[^"\\]|\\.)*"|[^>"])*'
 _DELIVERY_REST = r'(?:[a-z_]+=[^,\s<>]*, )*dsn=\d\.\d{1,3}\.\d{1,3}, status=\w+'
@@ -154,7 +153,8 @@ def latest_line(message_id, address, with_dsn: bool = False):
     return select(*latest).select_from(leg).join(ids, true()).join(line, line.id == cast(ids.c.value, Integer)).where(
         message_id.isnot(None), message_id != "", leg.message_id == message_id,
         excluded_addresses.correlation_visible(leg), _delivery_agent(line), line.message.like("%: to=<%"),
-        or_(_names(to, named), _names(orig_to, named)), excluded_addresses.postfix_line_visible(line))
+        or_(_names(to, named), func.lower(orig_to) == func.lower(address)),
+        excluded_addresses.postfix_line_visible(line))
 
 
 def outcome(line_status, action):
@@ -171,7 +171,7 @@ def _bounds(column, start, end) -> list:
 
 
 def _has_message_id(scan):
-    return and_(scan.message_id.isnot(None), scan.message_id != "")
+    return scan.message_id != ""
 
 
 def _row(role, scan_id, message_id, time, address, sender, subject, score, action, recipient_count):
@@ -208,6 +208,11 @@ def _scan_lists(scan, addresses):
     return exists(select(literal(1)).select_from(rcpt).where(listed))
 
 
+def _scan_has(scan, address):
+    rcpt = _elements(scan.recipients_smtp, "scan_has")
+    return exists(select(literal(1)).select_from(rcpt).where(func.lower(rcpt.c.value) == address))
+
+
 def _alias_rows(scope: Scope, start, end):
     line = aliased(PostfixLog)
     candidates = select(line.id, line.queue_id, line.time, delivery_to(line).label("to"),
@@ -220,7 +225,7 @@ def _alias_rows(scope: Scope, start, end):
     scan = aliased(RspamdLog)
     named = case((owns(scope, to), func.lower(to)), else_=func.lower(orig_to))
     linked = and_(scan.id.isnot(None), _scan_lists(scan, [orig_to]))
-    covered = and_(scan.id.isnot(None), _scan_lists(scan, [named]))
+    covered = and_(scan.id.isnot(None), _scan_has(scan, named))
     per_line = select(
         leg.id.label("leg_id"), leg.message_id.label("message_id"), candidates.c.time.label("time"),
         named.label("address"), scan.id.label("scan_id"), linked.label("linked"),

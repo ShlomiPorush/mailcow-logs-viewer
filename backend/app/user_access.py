@@ -162,8 +162,9 @@ class NotPermitted(Exception):
 
 def oauth2_ref(user_info: Dict[str, Any]) -> Dict[str, Any]:
     claim = (user_info or {}).get("email")
-    return {"kind": "oauth2", "email": normalize_email(claim),
-            "unverified": (user_info or {}).get("email_verified") is False, "own": mail_scope.own_address(claim)}
+    unverified = (user_info or {}).get("email_verified") is False
+    return {"kind": "oauth2", "email": normalize_email(claim), "unverified": unverified,
+            "own": None if unverified else mail_scope.own_address(claim)}
 
 
 def session_ref(record: Dict[str, Any]) -> Dict[str, Any]:

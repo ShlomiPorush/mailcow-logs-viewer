@@ -9,23 +9,23 @@ import starlette.staticfiles as sf
 _orig_init = sf.StaticFiles.__init__
 sf.StaticFiles.__init__ = lambda s, *a, **k: _orig_init(s, *a, **{**k, "check_dir": False})
 
-from fastapi import FastAPI  # noqa: E402
-from sqlalchemy import literal, select, text  # noqa: E402
-from sqlalchemy import func  # noqa: E402
-from starlette.websockets import WebSocketDisconnect  # noqa: E402
+from fastapi import FastAPI
+from sqlalchemy import literal, select, text
+from sqlalchemy import func
+from starlette.websockets import WebSocketDisconnect
 
-from app import main as main_module  # noqa: E402
-from app import session as session_module  # noqa: E402
-from app import user_access  # noqa: E402
-from app.config import settings  # noqa: E402
-from app.correlation import _PF_DELIVERY_RE  # noqa: E402
-from app.mailcow_api import mailcow_api  # noqa: E402
-from app.main import app  # noqa: E402
-from app.routers import limited, raw_logs  # noqa: E402
-from app.services import mail_scope  # noqa: E402
-from conftest import registered_routes  # noqa: E402
-from test_users_migration import isolated  # noqa: E402,F401
-from test_users import (APP, PASSWORD, _add, _admin, _callback, _change, _client, _ended,  # noqa: E402,F401
+from app import main as main_module
+from app import session as session_module
+from app import user_access
+from app.config import settings
+from app.correlation import _PF_DELIVERY_RE
+from app.mailcow_api import mailcow_api
+from app.main import app
+from app.routers import limited, raw_logs
+from app.services import mail_scope
+from conftest import registered_routes
+from test_users_migration import isolated
+from test_users import (APP, PASSWORD, _add, _admin, _callback, _change, _client, _ended,
                         _oauth2_client, _set_default, _sign_in, _store_default, oauth2, people, provider)
 
 ANN = "ann@alpha.example"
@@ -344,6 +344,20 @@ def test_an_alias_delivery_counts_for_the_mailbox_even_when_the_scan_lists_the_a
     assert sorted((r["role"], r["address"]) for r in rows) == [("alias", ANN), ("recipient", sales)]
 
 
+def test_an_exact_tagged_alias_on_the_list_keeps_its_row(mail):
+    tagged = "ann+shop@alpha.example"
+    mail.message([ANN], "to the shop address", lines=[(ANN, "sent", tagged)])
+    rows = _rows(_viewer((tagged,)))
+    assert [(r["role"], r["address"], r["subject"], r["status"]) for r in rows] == [
+        ("alias", tagged, "to the shop address", "delivered")]
+
+
+def test_a_tagged_alias_to_another_mailbox_does_not_set_the_users_status(mail):
+    mail.message([ANN], "mine", lines=[(ANN, "sent", None), (ZED, "bounced", "ann+promo@alpha.example")])
+    rows = _rows(_viewer())
+    assert [(r["address"], r["status"]) for r in rows] == [(ANN, "delivered")]
+
+
 def test_a_scan_without_a_message_id_is_not_shown(mail):
     from app.models import RspamdLog
     for user in (None, ANN):
@@ -646,6 +660,18 @@ def test_mailbox_stats_show_only_the_users_mailboxes_and_aliases(mail):
                                                                             "mailbox_count": 1}]}
 
 
+def test_a_unicode_scan_counts_for_a_punycode_mailbox_and_its_filter(mail):
+    from app.models import MailboxStatistics
+    stored = "dana@xn--bcher-kva.example"
+    mail.add(MailboxStatistics(username=stored, domain="xn--bcher-kva.example", name="dana", quota=1000,
+                               quota_used=10, messages=3, active=True))
+    mail.message(["dana@bücher.example"], "idn")
+    client = _viewer(("bücher.example",))
+    shown = client.get("/api/mailbox-stats/all", params={"date_range": "7days"}).json()["mailboxes"]
+    assert [(m["address"], m["received"]) for m in shown] == [(stored, 1)]
+    assert [r["subject"] for r in _rows(client, address=stored)] == ["idn"]
+
+
 def test_devices_show_only_the_users_mailboxes(mail):
     _mailboxes(mail)
     body = _viewer().get("/api/devices").json()
@@ -691,10 +717,11 @@ def test_own_mail_only_refuses_a_claim_that_is_not_one_address(own, email):
     _ended(_oauth2_client(email).get("/api/messages"))
 
 
-def test_own_mail_only_refuses_an_unverified_address_unless_trusted(own, monkeypatch):
+def test_own_mail_only_refuses_an_unverified_address_even_when_the_list_trusts_it(own, monkeypatch):
     _ended(_oauth2_client(ANN, verified=False).get("/api/messages"))
     monkeypatch.setattr(settings._inner, "oauth2_trust_unverified_email", True)
-    assert _oauth2_client(ANN, verified=False).get("/api/messages").status_code == 200
+    _ended(_oauth2_client(ANN, verified=False).get("/api/messages"))
+    assert _oauth2_client(ANN).get("/api/messages").status_code == 200
 
 
 def test_a_session_from_before_own_mail_only_signs_in_again(own):
