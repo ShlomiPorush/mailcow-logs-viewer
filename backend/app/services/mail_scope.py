@@ -1,4 +1,5 @@
 import hashlib
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Iterable, List, Optional, Sequence, Tuple
@@ -22,6 +23,7 @@ _ADDR = r'(?:"(?:[^"\\]|\\.)*"|[^>"])*'
 _DELIVERY_REST = r'(?:[a-z_]+=[^,\s<>]*, )*dsn=\d\.\d{1,3}\.\d{1,3}, status=\w+'
 TO_PATTERN = r'^[0-9A-F]+: to=<(' + _ADDR + r')>, (?:orig_to=<' + _ADDR + r'>, )?' + _DELIVERY_REST
 ORIG_TO_PATTERN = r'^[0-9A-F]+: to=<' + _ADDR + r'>, orig_to=<(' + _ADDR + r')>, ' + _DELIVERY_REST
+FROM_PATTERN = r'^[0-9A-F]+: from=<(' + _ADDR + r')>, '
 _DOMAIN_PATTERN = '@([^@]*)$'
 _PLUS_PATTERN = r'^([^@+]*)\+[^@]*(@[^@]*)$'
 _KEY_SPLIT = "-"
@@ -174,9 +176,9 @@ def _has_message_id(scan):
     return scan.message_id != ""
 
 
-def _row(role, scan_id, message_id, time, address, sender, subject, score, action, recipient_count):
-    return (literal(role, String).label("role"), cast(scan_id, Integer).label("scan_id"),
-            cast(message_id, String).label("message_id"), time.label("time"), cast(address, String).label("address"),
+def _row(role, scan_id, message_id, time, address, sender, subject, score, action, recipient_count, leg_id=None):
+    return (cast(leg_id, Integer).label("leg_id"), literal(role, String).label("role"),
+            cast(scan_id, Integer).label("scan_id"), cast(message_id, String).label("message_id"), time.label("time"), cast(address, String).label("address"),
             cast(sender, String).label("sender"), cast(subject, Text).label("subject"),
             cast(score, RspamdLog.score.type).label("score"), cast(action, String).label("action"),
             cast(recipient_count, Integer).label("recipient_count"))
@@ -245,7 +247,7 @@ def _alias_rows(scope: Scope, start, end):
     on = grouped.c.linked
     return select(*_row(ROLE_ALIAS, case((on, shown.id)), grouped.c.message_id, grouped.c.time, grouped.c.address,
                         case((on, shown.sender_smtp)), case((on, shown.subject)), case((on, shown.score)),
-                        case((on, shown.action)), null())).select_from(grouped).outerjoin(
+                        case((on, shown.action)), null(), grouped.c.leg_id)).select_from(grouped).outerjoin(
         shown, shown.id == grouped.c.scan_id)
 
 
@@ -256,7 +258,7 @@ def owned_rows(scope: Scope, start=None, end=None):
 
 def row_key(rows):
     basis = func.concat_ws("|", rows.c.role, func.coalesce(rows.c.message_id, ""), cast(rows.c.time, String),
-                           rows.c.address)
+                           rows.c.address, func.coalesce(cast(rows.c.leg_id, String), ""))
     digest = func.left(func.encode(func.sha256(func.convert_to(basis, "UTF8")), "hex"), 32)
     epoch = cast(func.floor(func.extract("epoch", rows.c.time)), BigInteger)
     return func.concat(cast(epoch, String), _KEY_SPLIT, digest)
@@ -297,18 +299,11 @@ def owned_indexes(db, scope: Scope, values: Sequence) -> set:
         select(table.c.position).where(owns(scope, table.c.value))).all()}
 
 
-def address_outcomes(db, message_id: Optional[str], action: Optional[str], addresses: Iterable[str]) -> List[dict]:
-    out = []
-    for address in addresses:
-        latest = latest_line(literal(message_id, String), literal(address, String), with_dsn=True).subquery()
-        status, dsn = db.execute(select(outcome(latest.c.status, literal(action, String)), latest.c.dsn)).one()
-        out.append({"address": address, "status": status, "dsn": dsn})
-    return out
+def plus_free(address: str) -> str:
+    return re.sub(_PLUS_PATTERN, r"\1\2", address.lower())
 
 
-def scan_recipients(db, scan_id: int) -> List[str]:
-    scan = aliased(RspamdLog)
-    rcpt = _elements(scan.recipients_smtp, "rcpt")
-    found = db.execute(select(func.lower(rcpt.c.value)).select_from(scan).join(rcpt, true()).where(
-        scan.id == scan_id)).scalars().all()
-    return list(dict.fromkeys(found))
+def owned_addresses(db, scope: Scope, values: Iterable, exact: bool = False) -> set:
+    given = list(dict.fromkeys(v.lower() for v in values if isinstance(v, str) and v))
+    forms = given if exact else given + [plus_free(v) for v in given]
+    return {given[i % len(given)] for i in owned_indexes(db, scope, forms)}

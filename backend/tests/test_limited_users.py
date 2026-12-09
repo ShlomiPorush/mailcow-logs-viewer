@@ -75,7 +75,7 @@ class Mail:
         return self.clock
 
     def message(self, rcpts, subject, sender=REMOTE, user=None, action="no action", lines=(), msgid=None,
-                has_auth=None, scan=True, score=1.5, real=False):
+                has_auth=None, scan=True, score=1.5, real=False, symbols=None):
         from app.models import MessageCorrelation, PostfixLog, RspamdLog
         when = self.tick()
         msgid = msgid or f"{uuid.uuid4().hex}@limited.test"
@@ -84,7 +84,7 @@ class Mail:
         if scan:
             scan_id = self._add(RspamdLog(
                 time=when, message_id=msgid, queue_id=queue, subject=subject, sender_smtp=sender,
-                recipients_smtp=list(rcpts), score=score, action=action, user=user,
+                recipients_smtp=list(rcpts), score=score, action=action, user=user, symbols=symbols,
                 has_auth=bool(user) if has_auth is None else has_auth, direction="inbound"))
         line_ids = [self._add(PostfixLog(
             time=when, program="postfix/qmgr", priority="info", queue_id=queue, sender=sender,
@@ -103,6 +103,12 @@ class Mail:
             rspamd_log_id=scan_id, sender=sender if real else ANN, subject="copied subject", recipient=ANN,
             final_status="delivered", direction="inbound", first_seen=when, last_seen=when))
         return {"time": when, "msgid": msgid, "queue": queue, "scan_id": scan_id}
+
+    def dovecot(self, sent, recipient, rest):
+        from app.models import RawServiceLog
+        message = f"lmtp({recipient})<1234><{uuid.uuid4().hex[:12]}>: sieve: msgid=<{sent['msgid']}>: {rest}"
+        return self._add(RawServiceLog(service="dovecot", time=sent["time"] + timedelta(seconds=5),
+                                       message_hash=uuid.uuid4().hex, raw_data={"message": message, "priority": "info"}))
 
     def add(self, row):
         return self._add(row)
@@ -510,25 +516,85 @@ def test_an_address_excluded_after_storage_hides_its_mail(mail, monkeypatch):
     assert _rows(client) == []
 
 
-def test_details_as_a_recipient_show_only_the_users_outcome(mail):
-    mail.message([ANN, ZED], "hello", lines=[(ANN, "sent", None), (ZED, "bounced", None)])
-    client = _viewer()
-    row = _rows(client)[0]
+SYMBOLS = {"FORGED_RECIPIENTS": {"name": "FORGED_RECIPIENTS", "score": 2.0, "options": [BEN]}}
+
+
+def _details(client, subject, role=None):
+    row = next(r for r in _rows(client) if r["subject"] == subject and role in (None, r["role"]))
     r = client.get(f"/api/message/{row['key']}/details")
     assert r.status_code == 200, r.text
+    return r
+
+
+def _first_words(details):
+    return [line["message"].split(",")[0] for line in details["postfix"]]
+
+
+def test_received_mail_shows_the_users_own_deliveries_and_hides_the_other_recipients(mail):
+    sent = mail.message([ANN, BEN], "hello", lines=[(ANN, "sent", None), (BEN, "bounced", None)], real=True,
+                        symbols=SYMBOLS)
+    mail.dovecot(sent, ANN, "stored mail into mailbox 'INBOX'")
+    mail.dovecot(sent, BEN, "stored mail into mailbox 'Secret'")
+    r = _details(_viewer(), "hello")
     details = r.json()
-    assert details["subject"] == "hello" and details["sender"] == REMOTE and details["recipients"] is None
-    assert details["addresses"] == [{"address": ANN, "status": "delivered", "dsn": "2.0.0"}]
+    assert BEN not in r.text and sent["queue"] not in r.text and "Secret" not in r.text
+    assert details["recipients"] == [ANN] and details["recipient_count"] == 1 and details["queue_id"] is None
+    assert _first_words(details) == [f"from=<{REMOTE}>", f"to=<{ANN}>"]
+    assert set(details["postfix_by_recipient"]) == {"_system", ANN}
+    assert details["final_status"] == "delivered" and details["subject"] == "hello"
+    assert (details["dovecot"]["status"], details["dovecot"]["mailbox"]) == ("stored", "INBOX")
+    assert details["rspamd"]["symbols"] == {"FORGED_RECIPIENTS": {"name": "FORGED_RECIPIENTS", "score": 2.0}}
+    assert details["related_deliveries"] == [] and details["netfilter"] == []
 
 
-def test_details_as_the_sender_show_every_recipient(mail):
-    mail.message([ZED, BOSS], "outgoing", sender=ANN, user=ANN, lines=[(ZED, "sent", None), (BOSS, "deferred", None)])
+def test_sent_mail_shows_every_recipient_line_and_symbol_option(mail):
+    mail.message([ZED, BOSS], "outgoing", sender=ANN, user=ANN, lines=[(ZED, "sent", None), (BOSS, "deferred", None)],
+                 real=True, symbols=SYMBOLS)
+    details = _details(_viewer(), "outgoing").json()
+    assert details["recipients"] == [ZED, BOSS] and details["recipient_count"] == 2
+    assert [line["recipient"] for line in details["postfix"]] == [None, ZED, BOSS]
+    assert details["rspamd"]["symbols"] == SYMBOLS
+
+
+def test_mail_the_user_sent_and_also_received_opens_in_full_from_the_recipient_row(mail):
+    mail.message([ANN, ZED], "note", sender=ANN, user=ANN, lines=[(ANN, "sent", None), (ZED, "sent", None)],
+                 real=True)
+    details = _details(_viewer(), "note", role="recipient").json()
+    assert details["recipients"] == [ANN, ZED] and len(details["postfix"]) == 3
+
+
+def test_a_queue_that_is_not_tied_to_the_message_shows_no_postfix_lines(mail):
+    from app.models import PostfixLog
+    mail.message([ANN, ZED], "no delivery to her", lines=[(ZED, "sent", None)], real=True)
+    shared = mail.message([ANN], "shared queue", lines=[(ANN, "sent", None)], real=True)
+    mail.add(PostfixLog(time=shared["time"], program="postfix/cleanup", priority="info", queue_id=shared["queue"],
+                        message=f"{shared['queue']}: message-id=<other@limited.test>",
+                        message_id="other@limited.test"))
+    mail.message([ZED], "no queue sender", sender=ANN, user=ANN, lines=[(ZED, "sent", None)])
     client = _viewer()
-    row = _rows(client)[0]
-    details = client.get(f"/api/message/{row['key']}/details").json()
-    assert details["addresses"] == []
-    assert sorted((o["address"], o["status"]) for o in details["recipients"]) == [(BOSS, "deferred"),
-                                                                                  (ZED, "delivered")]
+    for subject in ("no delivery to her", "shared queue", "no queue sender"):
+        details = _details(client, subject).json()
+        assert details["postfix"] == [] and details["postfix_by_recipient"] == {}, subject
+
+
+def test_an_alias_member_sees_their_own_line_and_the_alias_owner_sees_every_member(mail):
+    mail.message([TEAM], "team news", lines=[(ANN, "sent", TEAM), (BEN, "sent", TEAM)], real=True)
+    r = _details(_viewer(), "team news")
+    member = r.json()
+    assert BEN not in r.text and member["recipients"] == [ANN]
+    assert _first_words(member) == [f"from=<{REMOTE}>", f"to=<{ANN}>"]
+    assert f"orig_to=<{TEAM}>" in member["postfix"][1]["message"]
+    _limited(_admin(), (TEAM,), name="tara")
+    owner = _details(_sign_in("tara"), "team news").json()
+    assert _first_words(owner) == [f"from=<{REMOTE}>", f"to=<{ANN}>", f"to=<{BEN}>"]
+
+
+def test_two_alias_deliveries_in_one_second_have_their_own_keys(mail):
+    mail.message([TEAM], "first", lines=[(ANN, "sent", TEAM)], msgid="same@limited.test", scan=False)
+    mail.clock -= timedelta(seconds=7)
+    mail.message([TEAM], "second", lines=[(ANN, "sent", TEAM)], msgid="same@limited.test", scan=False)
+    rows = _rows(_viewer())
+    assert len(rows) == 2 and rows[0]["key"] != rows[1]["key"]
 
 
 def test_details_of_a_key_that_is_not_the_users_answer_404(mail):
@@ -560,8 +626,11 @@ def _quarantine(monkeypatch, details=None):
             return details
         item = next(i for i in items if str(i["id"]) == str(item_id))
         return {"subject": item["subject"], "env_from": REMOTE, "header_from": "News <news@remote.example>",
-                "score": item["score"], "recipients": [{"address": item["rcpt"].lower(), "type": "smtp"}],
-                "text_plain": "body", "text_html": "<p>body</p>", "symbols": [{"name": "X"}]}
+                "score": item["score"], "action": item["action"], "fuzzy_hashes": [],
+                "recipients": [{"address": item["rcpt"].lower(), "type": "smtp"}, {"address": ZED, "type": "to"},
+                               {"address": BEN, "type": "bcc"}],
+                "text_plain": "body", "text_html": "<p>body</p>",
+                "symbols": [{"name": "FORGED_RECIPIENTS", "score": 2.0, "options": [BEN]}]}
 
     async def act(ids):
         calls.append(ids)
@@ -589,9 +658,13 @@ def test_quarantine_details_need_the_users_own_recipient(people, monkeypatch):
     client = _viewer()
     details = client.get("/api/quarantine/11/details")
     assert details.status_code == 200, details.text
-    assert details.json() == {"subject": "spam for ann", "sender": REMOTE, "header_from": "News <news@remote.example>",
-                              "rcpt": "Ann@Alpha.Example", "score": 15.2, "created": "2025-12-08T13:20:00Z",
-                              "text_plain": "body", "text_html": "<p>body</p>"}
+    assert BEN not in details.text
+    assert details.json() == {
+        "subject": "spam for ann", "env_from": REMOTE, "header_from": "News <news@remote.example>",
+        "rcpt": "Ann@Alpha.Example", "created": "2025-12-08T13:20:00Z",
+        "recipients": [{"type": "smtp", "address": ANN}, {"type": "to", "address": ZED}],
+        "score": 15.2, "action": "reject", "symbols": [{"name": "FORGED_RECIPIENTS", "score": 2.0}],
+        "fuzzy_hashes": [], "text_plain": "body", "text_html": "<p>body</p>"}
     assert client.get("/api/quarantine/12/details").status_code == 404
     assert client.get("/api/quarantine/99/details").status_code == 404
 

@@ -1423,7 +1423,7 @@ async def get_quarantine_details(item_id: str, request: Request = None):
     Get detailed information for a quarantine item.
     Proxies to mailcow's qitem_details.php for full email details
     including Rspamd symbols, email content, and recipients. A user limited to their own mail gets 404 for a
-    message to another address, and only the subject, senders, their address, score, time and text.
+    message to another address, and the same details without Bcc recipients and without symbol options.
     """
     try:
         viewer = limited_viewer(request)

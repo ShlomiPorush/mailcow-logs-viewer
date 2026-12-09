@@ -1,6 +1,9 @@
 import math
-from datetime import datetime
-from typing import List, Optional
+import re
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+from typing import Any, List, Optional, Tuple
 
 from fastapi import HTTPException
 from sqlalchemy import and_, func, literal, or_, select, text, true, String
@@ -8,10 +11,13 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import i18n
 from ..app_time import app_tz, utc_naive
+from ..correlation import occurrence_for, queue_occurrences
 from ..mailcow_api import mailcow_api
 from ..database import SessionLocal
-from ..models import AliasStatistics, MailboxStatistics
-from ..services import entity_values, mail_scope
+from ..models import AliasStatistics, MailboxStatistics, MessageCorrelation, RawServiceLog, RspamdLog
+from ..services import entity_values, excluded_addresses, mail_scope
+from ..services.dovecot_parser import (dovecot_line_user, parse_dovecot_message, pick_worst_verdict,
+                                       resolve_session_verdicts)
 from ..user_access import NOT_PERMITTED
 from ..utils import format_datetime_for_api as format_datetime_utc
 
@@ -20,6 +26,8 @@ NOT_FOUND = "Message not found"
 FILTER_REFUSED = i18n.mark("This filter is not available for your account.")
 DETAILS_UNAVAILABLE = i18n.mark("The details of this message are not available.")
 QUARANTINE_FIELDS = ("subject", "sender", "rcpt", "score", "action", "virus_flag", "created")
+DOVECOT_BEFORE = timedelta(minutes=5)
+DOVECOT_AFTER = timedelta(hours=6)
 
 
 def scope(principal) -> mail_scope.Scope:
@@ -96,29 +104,129 @@ def facets(db, principal, search, status, start, end, ranges, address) -> dict:
     return result
 
 
-def message_details(db, principal, key: str) -> dict:
+@dataclass(frozen=True)
+class OpenedMessage:
+    row: Any
+    scan: Optional[RspamdLog]
+    leg: Optional[MessageCorrelation]
+    sent: bool
+    scope: mail_scope.Scope
+
+
+def opened_message(db, principal, key: str) -> OpenedMessage:
     second = mail_scope.key_second(key)
     if second is None:
         raise HTTPException(status_code=404, detail=i18n.t(NOT_FOUND))
     without_jit(db)
-    mail = mail_scope.annotated(scope(principal), *mail_scope.second_bounds(second))
-    rows = db.execute(select(mail)).all()
-    target = next((row for row in rows if row.key == key), None)
+    own = scope(principal)
+    mail = mail_scope.annotated(own, *mail_scope.second_bounds(second))
+    target = next((row for row in db.execute(select(mail)).all() if row.key == key), None)
     if target is None:
         raise HTTPException(status_code=404, detail=i18n.t(NOT_FOUND))
-    if target.role == mail_scope.ROLE_ALIAS or target.scan_id is None:
-        group = [target]
+    scan = db.get(RspamdLog, target.scan_id) if target.scan_id else None
+    if target.leg_id:
+        leg = db.get(MessageCorrelation, target.leg_id)
     else:
-        group = [row for row in rows if row.scan_id == target.scan_id and row.role != mail_scope.ROLE_ALIAS]
-    mine = [row.address for row in group if row.role != mail_scope.ROLE_SENDER]
-    sent = any(row.role == mail_scope.ROLE_SENDER for row in group)
+        legs = db.query(MessageCorrelation).filter(MessageCorrelation.rspamd_log_id == scan.id).limit(2).all() \
+            if scan else []
+        leg = legs[0] if len(legs) == 1 else None
+    sent = bool(scan and scan.user and scan.user.lower() != "unknown"
+                and mail_scope.owned_addresses(db, own, [scan.user], exact=True))
+    return OpenedMessage(target, scan, leg, sent, own)
+
+
+def _delivery(line) -> Tuple[Optional[str], Optional[str]]:
+    message = line.message or ""
+    to = re.match(mail_scope.TO_PATTERN, message)
+    orig_to = re.match(mail_scope.ORIG_TO_PATTERN, message)
+    return (to.group(1).lower() if to else None), (orig_to.group(1).lower() if orig_to else None)
+
+
+def _queue_sender(line) -> Optional[str]:
+    found = re.match(mail_scope.FROM_PATTERN, line.message or "")
+    return found.group(1).lower() if found else None
+
+
+def shown_lines(db, opened: OpenedMessage) -> list:
+    leg, message_id = opened.leg, opened.row.message_id
+    if leg is None or not leg.queue_id:
+        return []
+    occurrence = occurrence_for(queue_occurrences(db, leg.queue_id), message_id, strict=True)
+    if occurrence is None or occurrence.message_ids != {message_id}:
+        return []
+    lines = excluded_addresses.visible_postfix_lines(sorted(occurrence.lines, key=lambda line: (line.time, line.id)))
+    if opened.sent:
+        sender = (opened.scan.sender_smtp or "").lower()
+        return lines if any(_queue_sender(line) == sender for line in lines) else []
+    deliveries = {line.id: _delivery(line) for line in lines}
+    own_to = mail_scope.owned_addresses(db, opened.scope, [to for to, _ in deliveries.values()])
+    own_orig_to = mail_scope.owned_addresses(db, opened.scope, [orig for _, orig in deliveries.values()], exact=True)
+    kept = [line for line in lines if (
+        "to=<" not in (line.message or "") if deliveries[line.id] == (None, None)
+        else deliveries[line.id][0] in own_to or deliveries[line.id][1] in own_orig_to)]
+    return kept if any(deliveries[line.id] != (None, None) for line in kept) else []
+
+
+def without_queue_id(line) -> SimpleNamespace:
+    message = line.message or ""
+    prefix = f"{line.queue_id}: " if line.queue_id else None
+    return SimpleNamespace(
+        id=line.id, time=line.time, program=line.program, priority=line.priority, queue_id=line.queue_id,
+        message=message[len(prefix):] if prefix and message.startswith(prefix) else message,
+        status=line.status, relay=line.relay, delay=line.delay, dsn=line.dsn, recipient=line.recipient)
+
+
+def shown_recipients(db, opened: OpenedMessage, lines: list) -> List[str]:
+    listed = list(opened.scan.recipients_smtp or []) if opened.scan and isinstance(
+        opened.scan.recipients_smtp, list) else []
+    found = list(dict.fromkeys(a.lower() for a in listed + [line.recipient for line in lines]
+                               if isinstance(a, str) and a))
+    if opened.sent:
+        return found
+    own = mail_scope.owned_addresses(db, opened.scope, found)
+    return list(dict.fromkeys([opened.row.address] + [a for a in found if a in own]))
+
+
+def dovecot_outcome(db, opened: OpenedMessage) -> Optional[dict]:
+    message_id, around = opened.row.message_id, opened.row.time
+    escaped = message_id.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    rows = db.query(RawServiceLog).filter(
+        RawServiceLog.service == "dovecot",
+        RawServiceLog.time >= around - DOVECOT_BEFORE,
+        RawServiceLog.time <= around + DOVECOT_AFTER,
+        RawServiceLog.raw_data["message"].astext.like(f"%msgid=<{escaped}>%", escape="\\"),
+    ).order_by(RawServiceLog.time).all()
+    parsed = []
+    for row in rows:
+        message = (row.raw_data or {}).get("message")
+        event = parse_dovecot_message(message)
+        if event and event["message_id"] == message_id and not excluded_addresses.is_listed(
+                dovecot_line_user(message)):
+            parsed.append((row, message, event))
+    own = mail_scope.owned_addresses(db, opened.scope, [event["recipient"] for _, _, event in parsed])
+    kept = [(row, message, event) for row, message, event in parsed if (event["recipient"] or "").lower() in own]
+    if not kept:
+        return None
+    resolved = resolve_session_verdicts([dict(event, time=row.time) for row, _, event in kept if event["verdict"]])
+    status = pick_worst_verdict([event["verdict"] for event in resolved])
+    winner = next((event for event in reversed(resolved) if event["verdict"] == status), {})
     return {
-        "key": target.key, "time": format_datetime_utc(target.time), "sender": target.sender,
-        "subject": target.subject, "score": target.score, "action": target.action,
-        "addresses": mail_scope.address_outcomes(db, target.message_id, target.action, mine),
-        "recipients": mail_scope.address_outcomes(db, target.message_id, target.action,
-                                                  mail_scope.scan_recipients(db, target.scan_id)) if sent else None,
+        "status": status, "mailbox": winner.get("mailbox"), "detail": winner.get("detail"),
+        "logs": [{
+            "time": format_datetime_utc(row.time), "priority": (row.raw_data or {}).get("priority"),
+            "message": message,
+            "verdict": "discarded" if event["verdict"] == "discard_pending" else event["verdict"],
+            "recipient": event["recipient"], "mailbox": event["mailbox"],
+        } for row, message, event in kept],
     }
+
+
+def shown_symbols(opened: OpenedMessage) -> Optional[dict]:
+    symbols = opened.scan.symbols if isinstance(opened.scan.symbols, dict) else None
+    if opened.sent or symbols is None:
+        return symbols
+    return {name: {k: v for k, v in symbol.items() if k != "options"} if isinstance(symbol, dict) else symbol
+            for name, symbol in symbols.items()}
 
 
 def _owned_items(principal, items: List[dict]) -> List[dict]:
@@ -158,9 +266,16 @@ async def quarantine_details(principal, item_id: str, items: List[dict]) -> dict
     if not rcpt or len(smtp) != 1 or not isinstance(smtp[0].get("address"), str) \
             or smtp[0]["address"].strip().lower() != rcpt:
         raise HTTPException(status_code=502, detail=i18n.t(DETAILS_UNAVAILABLE))
+    symbols = details.get("symbols") if isinstance(details.get("symbols"), list) else []
     return {
-        "subject": details.get("subject"), "sender": details.get("env_from"), "header_from": details.get("header_from"),
-        "rcpt": item.get("rcpt"), "score": details.get("score"), "created": item.get("created"),
+        "subject": details.get("subject"), "env_from": details.get("env_from"),
+        "header_from": details.get("header_from"), "rcpt": item.get("rcpt"), "created": item.get("created"),
+        "recipients": [{"type": r.get("type"), "address": r.get("address")}
+                       for r in details["recipients"] if isinstance(r, dict) and r.get("type") != "bcc"],
+        "score": details.get("score"), "action": details.get("action"),
+        "symbols": [{k: v for k, v in symbol.items() if k != "options"}
+                    for symbol in symbols if isinstance(symbol, dict)],
+        "fuzzy_hashes": details.get("fuzzy_hashes"),
         "text_plain": details.get("text_plain"), "text_html": details.get("text_html"),
     }
 

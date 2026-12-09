@@ -55,25 +55,6 @@ class LimitedMessageFacets(Limited):
                                                    "name. These ignore start_date and end_date.")
 
 
-class LimitedOutcome(Limited):
-    address: str
-    status: Optional[str] = Field(description="As status on a row")
-    dsn: Optional[str] = Field(description="The DSN code of the line the status comes from")
-
-
-class LimitedMessageDetails(Limited):
-    """For a user limited to their own mail. One of the user's own messages."""
-    key: str
-    time: Optional[str] = Field(description=TIME)
-    sender: Optional[str]
-    subject: Optional[str]
-    score: Optional[float]
-    action: Optional[str]
-    addresses: List[LimitedOutcome] = Field(description="The user's addresses among the recipients, with their outcome")
-    recipients: Optional[List[LimitedOutcome]] = Field(description="When the user's login sent it: every envelope "
-                                                                   "recipient with its outcome; otherwise null")
-
-
 class LimitedQuarantineItem(Limited):
     id: str
     subject: Optional[str]
@@ -91,14 +72,24 @@ class LimitedQuarantine(Limited):
     data: List[LimitedQuarantineItem]
 
 
+class LimitedQuarantineRecipient(Limited):
+    type: Optional[str] = Field(description="smtp for the user's envelope address, else the header field it came from")
+    address: Optional[str]
+
+
 class LimitedQuarantineDetails(Limited):
-    """For a user limited to their own mail. One quarantined message to the user's address."""
+    """For a user limited to their own mail. One quarantined message to the user's address, as mailcow shows it,
+    without Bcc recipients and without symbol options."""
     subject: Optional[str]
-    sender: Optional[str] = Field(description="The envelope sender")
+    env_from: Optional[str] = Field(description="The envelope sender")
     header_from: Optional[str]
     rcpt: Optional[str]
-    score: Any = Field(description="As mailcow reports it")
     created: Optional[str] = Field(description=TIME)
+    recipients: List[LimitedQuarantineRecipient]
+    score: Any = Field(description="As mailcow reports it")
+    action: Optional[str]
+    symbols: List[Dict[str, Any]] = Field(description="Rspamd symbols with their name, score and group")
+    fuzzy_hashes: Any = Field(description="As mailcow reports it")
     text_plain: Optional[str]
     text_html: Optional[str]
 

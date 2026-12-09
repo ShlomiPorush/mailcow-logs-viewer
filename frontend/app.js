@@ -4320,26 +4320,13 @@ function renderQuarantineDetailContent(data, itemId) {
     const mayAct = userCan('quarantine', 'write');
     const canAct = mailcowRwConfigured && mayAct;
     const limited = userIsLimited();
-    const scoreValue = Number(data.score);
     const textSection = textContent ? `
             <div>
                 <h4 class="ui-md-h">${i18n.th('Email Content')}</h4>
                 <pre class="ui-qd-text" dir="auto">${escapeHtml(textContent)}</pre>
             </div>` : '';
 
-    content.innerHTML = limited ? `
-        <div class="ui-qd">
-            <div class="ui-md-ids ui-qd-facts">
-                <div class="ui-md-fact ui-qd-wide"><span>${i18n.th('Subject')}</span><div dir="auto">${copyableText(data.subject || '-')}</div></div>
-                <div class="ui-md-fact"><span>${i18n.th('From (Header)')}</span><div>${uiEntity('address', data.header_from || '-')}</div></div>
-                <div class="ui-md-fact"><span>${i18n.th('Envelope From')}</span><div class="ui-mono">${uiEntity('address', data.sender || '-', { mono: true })}</div></div>
-                <div class="ui-md-fact"><span>${i18n.th('For')}</span><div>${uiEntity('address', data.rcpt || '-')}</div></div>
-                <div class="ui-md-fact"><span>${i18n.th('Held')}</span><div>${data.created ? escapeHtml(formatTime(data.created)) : '-'}</div></div>
-                <div class="ui-md-fact"><span>${i18n.th('Score')}</span><div class="ui-text-${scoreValue >= 15 ? 'fail' : scoreValue >= 6 ? 'warn' : 'ok'}"><b>${isFinite(scoreValue) && data.score !== null ? scoreValue.toFixed(2) : '-'}</b></div></div>
-            </div>
-            ${textSection}
-        </div>
-    ` : `
+    content.innerHTML = `
         <div class="ui-qd">
             <div class="ui-md-ids ui-qd-facts">
                 <div class="ui-md-fact ui-qd-wide"><span>${i18n.th('Subject')}</span><div dir="auto">${copyableText(data.subject || '-')}</div></div>
@@ -4348,6 +4335,7 @@ function renderQuarantineDetailContent(data, itemId) {
                 <div class="ui-md-fact ui-qd-wide"><span>${i18n.th('Recipients')}</span><div class="ui-chip-row">${recipientsHtml || '<span class="ui-muted">-</span>'}</div></div>
                 <div class="ui-md-fact"><span>${i18n.th('Score')}</span><div class="ui-text-${scoreTone}"><b>${score.toFixed(2)}</b></div></div>
                 <div class="ui-md-fact"><span>${i18n.th('Action')}</span><div>${uiTag(data.action || '-', quarantineActionTone(data.action))}</div></div>
+                ${data.created ? `<div class="ui-md-fact"><span>${i18n.th('Held')}</span><div>${escapeHtml(formatTime(data.created))}</div></div>` : ''}
             </div>
 
             <div>

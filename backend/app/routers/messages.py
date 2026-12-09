@@ -9,7 +9,7 @@ from typing import List, Optional, Union
 from .. import i18n
 from ..database import get_db
 from ..models import MessageCorrelation, PostfixLog, RspamdLog, NetfilterLog, RawServiceLog
-from ..correlation import shown_postfix_lines
+from ..correlation import derive_final_status, rspamd_marks_spam, shown_postfix_lines
 from ..config import settings
 from ..app_time import range_bound
 from ..services import entity_values, excluded_addresses, written_recipients
@@ -22,7 +22,7 @@ from ..api_models.messages import (MessageDetailsResponse, MessageFacetsResponse
                                    NewMessagesResponse, NoMessageIdListResponse)
 from ..services import no_message_id
 from ..agent_access.scopes import READ
-from ..api_models.limited import LimitedMessageDetails, LimitedMessageFacets, LimitedMessageList
+from ..api_models.limited import LimitedMessageFacets, LimitedMessageList
 from ..user_access import caller_may, limited_viewer
 from . import limited
 
@@ -683,8 +683,69 @@ def _no_message_id_details(db: Session, key: str, with_security: bool = True) ->
     }
 
 
+def _limited_message_details(db: Session, viewer, key: str) -> dict:
+    opened = limited.opened_message(db, viewer, key)
+    row, scan, leg = opened.row, opened.scan, opened.leg
+    lines = limited.shown_lines(db, opened)
+    recipients = limited.shown_recipients(db, opened, lines)
+    dovecot = limited.dovecot_outcome(db, opened)
+    shown = [limited.without_queue_id(line) for line in lines]
+    times = [line.time for line in lines if line.time] + [row.time]
+    return {
+        "correlation_key": row.key,
+        "message_id": row.message_id,
+        "queue_id": None,
+        "sender": row.sender,
+        "recipient": row.address,
+        "recipients": recipients,
+        "recipient_count": len(recipients),
+        "subject": row.subject,
+        "direction": scan.direction if scan else (leg.direction if leg else None),
+        "final_status": derive_final_status(lines, scan, dovecot["status"] if dovecot else None, None),
+        "is_complete": leg.is_complete if leg else None,
+        "first_seen": format_datetime_utc(min(times)),
+        "last_seen": format_datetime_utc(max(times)),
+        "related_deliveries": [],
+        "rspamd": {
+            "time": format_datetime_utc(scan.time),
+            "score": scan.score,
+            "required_score": scan.required_score,
+            "action": scan.action,
+            "symbols": limited.shown_symbols(opened),
+            "is_spam": rspamd_marks_spam(scan),
+            "direction": scan.direction,
+            "ip": scan.ip,
+            "user": scan.user,
+            "has_auth": scan.has_auth,
+            "size": scan.size,
+            "country_code": scan.country_code,
+            "country_name": scan.country_name,
+            "city": scan.city,
+            "asn": scan.asn,
+            "asn_org": scan.asn_org
+        } if scan else None,
+        "dovecot": dovecot,
+        "postfix_by_recipient": _group_postfix_by_recipient(shown),
+        "postfix": [
+            {
+                "time": format_datetime_utc(line.time),
+                "program": line.program,
+                "priority": line.priority,
+                "message": line.message,
+                "status": line.status,
+                "relay": line.relay,
+                "delay": line.delay,
+                "dsn": line.dsn,
+                "recipient": line.recipient
+            }
+            for line in shown
+        ],
+        "netfilter": [],
+    }
+
+
 @router.get("/message/{correlation_key}/details",
-            responses=documented(Union[MessageDetailsResponse, LimitedMessageDetails], errors={404: None, 500: None}))
+            responses=documented(MessageDetailsResponse, errors={404: None, 500: None}))
 def get_message_full_details(
     correlation_key: str,
     request: Request = None,
@@ -695,13 +756,14 @@ def get_message_full_details(
     Including Postfix, Rspamd, and Netfilter logs. A noid- key (GET /api/messages/without-message-id)
     opens a message without a Message-ID: its Postfix lines only, rspamd and dovecot null.
     The Netfilter events belong to Security: empty for a caller without View for Security.
-    A user limited to their own mail opens a row key of their list and gets its scan's facts and the
-    outcome of each of their addresses; any other key answers 404.
+    A user limited to their own mail opens a row key of their list and gets the same shape: their own
+    deliveries only in mail they received, no queue IDs, no related deliveries and no Netfilter events;
+    any other key answers 404.
     """
     viewer = limited_viewer(request)
     if viewer is not None:
         try:
-            return limited.message_details(db, viewer, correlation_key)
+            return _limited_message_details(db, viewer, correlation_key)
         except HTTPException:
             raise
         except Exception as e:
