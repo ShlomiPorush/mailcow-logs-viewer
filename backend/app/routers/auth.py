@@ -34,7 +34,7 @@ from ..session import (
 )
 from ..services.oauth2_client import oauth2_client, OAuth2ClientError
 from ..services import oauth2_sign_in_test as sign_in_tests
-from ..services import users_store
+from ..services import mail_scope, users_store
 from .. import i18n, user_access
 from ..agent_access.scopes import all_scopes
 from ..api_models import documented
@@ -157,7 +157,7 @@ def _tested_access(test: sign_in_tests.SignInTest, user_info: dict, hidden: list
     db = SessionLocal()
     try:
         access, _ = user_access.oauth2_access(
-            db, email, ref["unverified"] and not test.candidate.oauth2_trust_unverified_email)
+            db, email, ref["unverified"] and not test.candidate.oauth2_trust_unverified_email, ref["own"])
     except user_access.AccessEnded:
         return _test_failure(test, "access", f"{who} signed in, but would not get in: their user entry is "
                              "disabled, or people who are not on the list have no access.", hidden, claims=user_info)
@@ -171,7 +171,7 @@ def _tested_access(test: sign_in_tests.SignInTest, user_info: dict, hidden: list
     message = f"Signed in as {email}." if email else (f"Signed in, but {test.provider} sent no email address, "
                                                        "so the access for everyone else applies.")
     return {"ok": True, "message": sign_in_tests.shown(message, [test.client.client_secret, *hidden]),
-            "email": email, "unverified": ref["unverified"], "access": access, "access_label": label}
+            "email": email, "unverified": ref["unverified"], "own": ref["own"], "access": access, "access_label": label}
 
 
 def _test_page(state: str, request: Request) -> HTMLResponse:
@@ -589,6 +589,8 @@ def auth_status(request: Request):
         "is_admin": bool(principal is not None and principal.is_admin),
         "scopes": [s for s in all_scopes() if principal is not None
                    and (principal.is_admin or s in principal.scopes)],
+        "limited": bool(principal is not None and principal.limited),
+        "limit_key": mail_scope.list_key(principal.limit_to) if principal is not None and principal.limited else None,
     }
     session_data = get_session_from_request(request)
     limits = session_limits(request) if session_data else None

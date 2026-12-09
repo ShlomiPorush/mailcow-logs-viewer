@@ -49,10 +49,12 @@ def demo_users(monkeypatch):
 def test_the_examples_show_in_settings(demo_users):
     body = demo_users.get("/api/users").json()
     users = {u["username"] or u["email"]: u for u in body["users"]}
-    assert set(users) == {"maria", "helpdesk", "contractor", "it-lead@example.org", "dana@example.com"}
+    assert set(users) == {"maria", "helpdesk", "contractor", "it-lead@example.org", "dana@example.com",
+                          "grace@example.org"}
     assert {u["access"] for u in users.values()} == set(user_access.ACCESS_LEVELS)
     assert users["maria"]["kind"] == "local" and users["dana@example.com"]["kind"] == "oauth2"
     assert users["dana@example.com"]["areas"] == {"messages": "view", "outbound": "view", "security": "act"}
+    assert users["grace@example.org"]["limit_to"] == ["grace@example.org"]
     assert [n for n, u in users.items() if u["disabled"]] == ["contractor"]
     assert not any(u["name_conflict"] for u in users.values())
     assert all(users[n]["last_login_at"] for n in ("maria", "helpdesk", "contractor"))

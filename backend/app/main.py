@@ -567,7 +567,8 @@ async def app_info(request: Request):
 
     This endpoint is reachable without authentication (the login page needs
     the title/auth flags), so infrastructure details (mailcow URL, hosted
-    domains, version) are only included for authenticated requests.
+    domains, version) are only included for authenticated requests. A user
+    limited to their own mail gets only the time zone and date and time formats.
     """
     from .auth import is_request_authenticated
 
@@ -581,8 +582,11 @@ async def app_info(request: Request):
     }
 
     from starlette.concurrency import run_in_threadpool
-    cookie = "none" if not settings.is_authentication_enabled else await run_in_threadpool(user_access.cookie_access, request)
-    if cookie == "ok" or (cookie == "none" and is_request_authenticated(request)):
+    cookie, principal = ("none", None) if not settings.is_authentication_enabled else await run_in_threadpool(
+        user_access.cookie_principal, request)
+    if principal is not None and principal.limited:
+        info.update({**tz_status(), **display_formats()})
+    elif cookie == "ok" or (cookie == "none" and is_request_authenticated(request)):
         info.update({
             "version": __version__,
             "mailcow_url": settings.mailcow_url,

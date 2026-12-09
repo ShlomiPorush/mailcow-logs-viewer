@@ -961,7 +961,8 @@ def test_an_oauth2_login_stores_the_normalized_email(provider):
     client = _client()
     assert _callback(client).headers["location"] == "/"
     record = next(iter(session_module._session_store.values()))
-    assert record["principal"] == {"kind": "oauth2", "email": "dave@example.com", "unverified": True}
+    assert record["principal"] == {"kind": "oauth2", "email": "dave@example.com", "unverified": True,
+                                   "own": "Dave@Example.com"}
 
 
 def test_an_unverified_address_matches_its_entry_only_while_trusted(oauth2, monkeypatch):

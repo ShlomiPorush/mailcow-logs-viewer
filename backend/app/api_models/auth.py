@@ -48,6 +48,8 @@ class AuthStatus(Fixed):
     is_admin: bool = Field(description="Whether this person is an admin (always while sign-in is off)")
     scopes: List[str] = Field(description="What this person may do, as area:read and area:write, in menu order; "
                                           "an admin has every scope")
+    limited: bool = Field(description="Whether this person sees only the mail of their own domains and addresses")
+    limit_key: Optional[str] = Field(description="Changes when a limited person's list changes; null otherwise")
 
 
 class LanguageSaved(Fixed):
