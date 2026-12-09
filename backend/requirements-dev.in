@@ -1,0 +1,9 @@
+# Test dependencies, not installed in the image. Constrained by the runtime
+# lock so the tests run the same versions as the image.
+-c requirements.txt
+-r requirements.in
+
+pytest==9.2.0
+pytest-asyncio==1.5.0
+# Checks every API answer in the tests against /openapi.json
+jsonschema==4.26.0

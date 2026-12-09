@@ -3,7 +3,9 @@
 # on pushes to main: main only changes through merged PRs and releases,
 # and both of those are already covered.
 #
-# Five jobs, each catching a different class of failure:
+# Six jobs, each catching a different class of failure:
+#   lock-files      the Python lock files are exactly what their inputs generate
+#                   (.github/scripts/lock-requirements.sh --check).
 #   backend-tests   unit + database tests against a real PostgreSQL. A test
 #                   that skips for lack of a database is treated as a failure,
 #                   so the suite cannot quietly go green by skipping.
@@ -36,6 +38,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lock-files:
+    name: Lock files match their inputs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+          checksum: bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c
+          enable-cache: false
+
+      - name: Regenerate the lock files and compare
+        run: bash .github/scripts/lock-requirements.sh --check
+
   backend-tests:
     name: Backend tests (PostgreSQL)
     runs-on: ubuntu-latest
@@ -71,12 +88,13 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: |
-            backend/requirements.txt
-            backend/requirements-dev.txt
+          cache-dependency-path: backend/requirements-dev.txt
 
       - name: Install dependencies
-        run: pip install -r backend/requirements-dev.txt
+        run: |
+          pip install --disable-pip-version-check \
+            --require-hashes --no-deps --only-binary=:all: -r backend/requirements-dev.txt
+          pip check
 
       - name: Run tests
         working-directory: backend
