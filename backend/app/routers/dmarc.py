@@ -5,7 +5,7 @@ import json
 from typing import Annotated, List, Optional, Union
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, BackgroundTasks, Query
-from .. import leader
+from .. import i18n, leader, stored_texts
 from sqlalchemy.orm import Session, load_only
 from sqlalchemy import func, and_, or_, case, literal, cast, Float
 
@@ -281,7 +281,7 @@ def _report_domain_key(column):
 def _normalize_report_domain(domain: str) -> str:
     name = (domain or "").strip().lower()
     if not name or len(name) > 255:
-        raise HTTPException(status_code=400, detail="A domain name is required")
+        raise HTTPException(status_code=400, detail=i18n.t("A domain name is required"))
     return name
 
 
@@ -331,7 +331,7 @@ def delete_domain_reports(domain: str, db: Session = Depends(get_db)):
     if not settings.dmarc_allow_report_delete:
         raise HTTPException(
             status_code=403,
-            detail="Report deletion is disabled. Set DMARC_ALLOW_REPORT_DELETE=true to enable."
+            detail=i18n.t("Report deletion is disabled. Set DMARC_ALLOW_REPORT_DELETE=true to enable.")
         )
     name = _normalize_report_domain(domain)
 
@@ -354,7 +354,7 @@ def delete_domain_reports(domain: str, db: Session = Depends(get_db)):
 
         if dmarc_reports == 0 and tls_reports == 0:
             db.rollback()
-            raise HTTPException(status_code=404, detail="No reports found for this domain")
+            raise HTTPException(status_code=404, detail=i18n.t("No reports found for this domain"))
 
         db.commit()
         clear_dmarc_cache(db)
@@ -392,7 +392,7 @@ def delete_report(
     if not settings.dmarc_allow_report_delete:
         raise HTTPException(
             status_code=403, 
-            detail="Report deletion is disabled. Set DMARC_ALLOW_REPORT_DELETE=true to enable."
+            detail=i18n.t("Report deletion is disabled. Set DMARC_ALLOW_REPORT_DELETE=true to enable.")
         )
     
     try:
@@ -404,7 +404,7 @@ def delete_report(
             result = db.query(DMARCReport).filter(DMARCReport.id == report_id).delete()
             
             if result == 0:
-                raise HTTPException(status_code=404, detail="Report not found")
+                raise HTTPException(status_code=404, detail=i18n.t("Report not found"))
                 
         elif report_type == "tls":
             db.query(TLSReportPolicy).filter(
@@ -414,9 +414,9 @@ def delete_report(
             result = db.query(TLSReport).filter(TLSReport.id == report_id).delete()
             
             if result == 0:
-                raise HTTPException(status_code=404, detail="Report not found")
+                raise HTTPException(status_code=404, detail=i18n.t("Report not found"))
         else:
-            raise HTTPException(status_code=400, detail="Invalid report type. Use 'dmarc' or 'tls'.")
+            raise HTTPException(status_code=400, detail=i18n.t("Invalid report type. Use 'dmarc' or 'tls'."))
         
         db.commit()
         
@@ -696,7 +696,8 @@ async def get_domain_overview(domain: str, days: int = 30):
             dmarc_record = await check_dmarc_record(domain)
         if tls_rpt_record is None:
             tls_rpt_record = await check_tls_rpt_record(domain)
-        overview = await asyncio.to_thread(_load_domain_overview, domain, days, dmarc_record, tls_rpt_record)
+        overview = await asyncio.to_thread(_load_domain_overview, domain, days,
+                                           stored_texts.render_check(dmarc_record), stored_texts.render_check(tls_rpt_record))
         overview['on_mailcow'] = _on_mailcow_check()(domain)
         return overview
     except Exception as e:
@@ -711,7 +712,7 @@ async def get_domain_tls_rpt_record(domain: str):
         _, record = await asyncio.to_thread(_load_overview_dns, domain)
         if record is None:
             record = await check_tls_rpt_record(domain)
-        return {'domain': domain, 'tls_rpt_record': record}
+        return {'domain': domain, 'tls_rpt_record': stored_texts.render_check(record)}
     except Exception as e:
         logger.error(f"Error fetching the TLS-RPT record: {e}")
         raise internal_error(e)
@@ -994,7 +995,7 @@ def get_report_details(
         ).all()
         
         if not reports:
-            raise HTTPException(status_code=404, detail="Report not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Report not found"))
         
         sources = {}
         total_messages = 0
@@ -1083,7 +1084,7 @@ def get_report_details(
     except HTTPException:
         raise
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=i18n.t("Invalid date format. Use YYYY-MM-DD"))
     except Exception as e:
         logger.error(f"Error fetching report details: {e}")
         raise internal_error(e)
@@ -1218,7 +1219,7 @@ def get_source_details(
         ).all()
         
         if not records:
-            raise HTTPException(status_code=404, detail="Source not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Source not found"))
         
         source_data = enrich_dmarc_record({'source_ip': source_ip})
         
@@ -1507,7 +1508,7 @@ def get_tls_report_details(
         ).all()
         
         if not reports:
-            raise HTTPException(status_code=404, detail="No TLS reports found for this date")
+            raise HTTPException(status_code=404, detail=i18n.t("No TLS reports found for this date"))
         
         total_success = 0
         total_fail = 0
@@ -1569,7 +1570,7 @@ def get_tls_report_details(
     except HTTPException:
         raise
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=i18n.t("Invalid date format. Use YYYY-MM-DD"))
     except Exception as e:
         logger.error(f"Error fetching TLS report details for {domain}/{report_date}: {e}")
         raise internal_error(e)
@@ -1619,7 +1620,7 @@ def get_imap_status(request: Request = None, db: Session = Depends(get_db)):
                 'reports_created': latest_sync.reports_created,
                 'reports_duplicate': latest_sync.reports_duplicate,
                 'reports_failed': latest_sync.reports_failed,
-                'error_message': job_error(request, latest_sync.error_message)
+                'error_message': job_error(request, stored_texts.stored(latest_sync.error_message))
             } if latest_sync else None,
             'stats_24h': {
                 'total_syncs': len(recent_syncs),
@@ -1641,13 +1642,13 @@ def trigger_manual_sync(background_tasks: BackgroundTasks):
     if not settings.dmarc_imap_enabled:
         raise HTTPException(
             status_code=400,
-            detail="The IMAP import of DMARC and TLS reports is not set up."
+            detail=i18n.t("The IMAP import of DMARC and TLS reports is not set up.")
         )
 
     if is_sync_running():
         return {
             'status': 'already_running',
-            'message': 'Reports are already being fetched'
+            'message': i18n.t('Reports are already being fetched')
         }
 
     try:
@@ -1660,23 +1661,23 @@ def trigger_manual_sync(background_tasks: BackgroundTasks):
                 if result.get('status') == 'already_running':
                     return
                 if result.get('status') == 'error':
-                    update_job_status('dmarc_imap_sync', 'failed', result.get('error_message'))
+                    update_job_status('dmarc_imap_sync', 'failed', stored_texts.stored(result.get('error_message')))
                 else:
                     update_job_status('dmarc_imap_sync', 'success')
             except Exception as e:
                 logger.error(f"Manual sync background error: {e}")
-                update_job_status('dmarc_imap_sync', 'failed', str(e))
+                update_job_status('dmarc_imap_sync', 'failed', stored_texts.error_text(e))
 
         background_tasks.add_task(manual_sync_wrapper)
         
         return {
             'status': 'started',
-            'message': 'IMAP import of DMARC and TLS reports started'
+            'message': i18n.t('IMAP import of DMARC and TLS reports started')
         }
         
     except Exception as e:
         logger.error(f"Error triggering manual sync: {e}")
-        update_job_status('dmarc_imap_sync', 'failed', str(e))
+        update_job_status('dmarc_imap_sync', 'failed', stored_texts.error_text(e))
         raise HTTPException(status_code=500, detail="Internal Server Error")
 
 
@@ -1685,7 +1686,7 @@ def _failure_for(request, item, settings_reader: bool):
         return item
     item = dict(item)
     if 'error' in item:
-        item['error'] = job_error(request, item.get('error'))
+        item['error'] = job_error(request, stored_texts.stored(item.get('error')))
     if not settings_reader:
         item.pop('folder', None)
     return item
@@ -1728,7 +1729,7 @@ def get_sync_history(
                     'reports_created': sync.reports_created,
                     'reports_duplicate': sync.reports_duplicate,
                     'reports_failed': sync.reports_failed,
-                    'error_message': job_error(request, sync.error_message),
+                    'error_message': job_error(request, stored_texts.stored(sync.error_message)),
                     'failed_emails': [_failure_for(request, item, settings_reader)
                                       for item in sync.failed_emails] if sync.failed_emails else sync.failed_emails
                 }
@@ -1755,7 +1756,7 @@ async def upload_report(
     if not settings.dmarc_manual_upload_enabled:
         raise HTTPException(
             status_code=403,
-            detail="Manual report upload is disabled"
+            detail=i18n.t("Manual report upload is disabled")
         )
 
     try:
@@ -1764,7 +1765,7 @@ async def upload_report(
         if len(file_content) > MAX_COMPRESSED_BYTES:
             raise HTTPException(
                 status_code=413,
-                detail=f"File too large (max {MAX_COMPRESSED_BYTES // (1024 * 1024)} MB)"
+                detail=i18n.t("File too large (max {0} MB)", MAX_COMPRESSED_BYTES // (1024 * 1024))
             )
         return await asyncio.to_thread(_upload_report_worker, file_content, file.filename)
         
@@ -1797,9 +1798,9 @@ def _upload_report(kind: str, file_content: bytes, filename: str, db: Session):
         if prepared is not None:
             ReportBudget().add(prepared.items, prepared.size)
     except ReportRejectedError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=stored_texts.render(e.text))
     if prepared is None:
-        raise HTTPException(status_code=400, detail=f"Failed to parse {label} report")
+        raise HTTPException(status_code=400, detail=i18n.t("Failed to parse {0} report", label))
 
     status, report = store_report(db, prepared)
     db.commit()

@@ -5,7 +5,7 @@ import threading
 import httpx
 from pydantic import ValidationError
 from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, Request, Response
-from .. import leader
+from .. import i18n, leader, stored_texts
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc, text, or_
@@ -50,23 +50,23 @@ router = APIRouter()
 def _job_off_reason(key: str):
     rw = mailcow_api.has_rw_key
     checks = {
-        'dmarc_imap_sync': [(not settings.dmarc_imap_enabled, 'IMAP import of DMARC and TLS reports is not set up', 'dmarc_imap')],
-        'update_geoip': [(not is_license_configured(), 'Needs a MaxMind Account ID and License Key', 'maxmind')],
+        'dmarc_imap_sync': [(not settings.dmarc_imap_enabled, i18n.mark('IMAP import of DMARC and TLS reports is not set up'), 'dmarc_imap')],
+        'update_geoip': [(not is_license_configured(), i18n.mark('Needs a MaxMind Account ID and License Key'), 'maxmind')],
         'check_credentials': [(not rw and not settings.is_rspamd_configured,
-                               'Needs the Read-Write API key or the Rspamd password', 'mailcow')],
-        'send_weekly_summary': [(not settings.enable_weekly_summary, 'The weekly summary is turned off', 'notifications')],
-        'detect_suppressions': [(not settings.suppression_enabled, '"Handle failed mail automatically" is off', 'outbound'),
-                                (not settings.suppression_auto_detect, 'No choice under Outbound needs the mail logs', 'outbound')],
-        'sync_suppressions': [(not settings.suppression_rspamd_sync, '"Sync with Rspamd" is off', 'outbound'),
-                              (not settings.is_rspamd_configured, 'Needs the Rspamd password', 'mailcow')],
-        'expire_suppressions': [(not settings.suppression_enabled, '"Handle failed mail automatically" is off', 'outbound')],
-        'process_quarantine_rules': [(not rw, 'Needs the Read-Write API key (MAILCOW_API_KEY_RW)', 'mailcow')],
-        'cleanup_deferred_queue': [(not settings.suppression_enabled, '"Handle failed mail automatically" is off', 'outbound'),
-                                   (not settings.queue_cleanup_enabled, 'Temporary delivery failure is set to keep retrying', 'outbound'),
-                                   (not rw, 'Needs the Read-Write API key (MAILCOW_API_KEY_RW)', 'mailcow')],
-        'anomaly_detection': [(not settings.anomaly_detection_enabled, 'Anomaly detection is turned off', 'anomaly')],
-        'smtp_abuse': [(not settings.smtp_abuse_enabled, 'Outgoing spam protection is turned off', 'smtp_abuse'),
-                       (not rw, 'Needs the Read-Write API key (MAILCOW_API_KEY_RW)', 'mailcow')],
+                               i18n.mark('Needs the Read-Write API key or the Rspamd password'), 'mailcow')],
+        'send_weekly_summary': [(not settings.enable_weekly_summary, i18n.mark('The weekly summary is turned off'), 'notifications')],
+        'detect_suppressions': [(not settings.suppression_enabled, i18n.mark('"Handle failed mail automatically" is off'), 'outbound'),
+                                (not settings.suppression_auto_detect, i18n.mark('No choice under Outbound needs the mail logs'), 'outbound')],
+        'sync_suppressions': [(not settings.suppression_rspamd_sync, i18n.mark('"Sync with Rspamd" is off'), 'outbound'),
+                              (not settings.is_rspamd_configured, i18n.mark('Needs the Rspamd password'), 'mailcow')],
+        'expire_suppressions': [(not settings.suppression_enabled, i18n.mark('"Handle failed mail automatically" is off'), 'outbound')],
+        'process_quarantine_rules': [(not rw, i18n.mark('Needs the Read-Write API key (MAILCOW_API_KEY_RW)'), 'mailcow')],
+        'cleanup_deferred_queue': [(not settings.suppression_enabled, i18n.mark('"Handle failed mail automatically" is off'), 'outbound'),
+                                   (not settings.queue_cleanup_enabled, i18n.mark('Temporary delivery failure is set to keep retrying'), 'outbound'),
+                                   (not rw, i18n.mark('Needs the Read-Write API key (MAILCOW_API_KEY_RW)'), 'mailcow')],
+        'anomaly_detection': [(not settings.anomaly_detection_enabled, i18n.mark('Anomaly detection is turned off'), 'anomaly')],
+        'smtp_abuse': [(not settings.smtp_abuse_enabled, i18n.mark('Outgoing spam protection is turned off'), 'smtp_abuse'),
+                       (not rw, i18n.mark('Needs the Read-Write API key (MAILCOW_API_KEY_RW)'), 'mailcow')],
     }
     for off, reason, section in checks.get(key, []):
         if off:
@@ -89,10 +89,10 @@ _JOB_FEATURES = {
 
 def _job_cannot_run(key: str):
     if key == 'mailbox_stats':
-        return None if _mailbox_sync_needed() else 'Mailbox Stats and Rate Limits are both turned off'
+        return None if _mailbox_sync_needed() else i18n.mark('Mailbox Stats and Rate Limits are both turned off')
     feature = _JOB_FEATURES.get(key)
     if feature and not settings.is_feature_enabled(feature):
-        return 'The feature this job belongs to is turned off'
+        return i18n.mark('The feature this job belongs to is turned off')
     off = _job_off_reason(key)
     return off[0] if off else None
 
@@ -134,12 +134,12 @@ _SECRET_BINDINGS = {
     "mailcow_api_key_rw": ("mailcow_url",),
 }
 _SECRET_LABELS = {
-    "smtp_password": "SMTP password",
-    "rspamd_password": "Rspamd password",
-    "dmarc_imap_password": "IMAP password",
-    "oauth2_client_secret": "OAuth2 client secret",
-    "mailcow_api_key": "mailcow API key",
-    "mailcow_api_key_rw": "mailcow Read-Write API key",
+    "smtp_password": i18n.mark("SMTP password"),
+    "rspamd_password": i18n.mark("Rspamd password"),
+    "dmarc_imap_password": i18n.mark("IMAP password"),
+    "oauth2_client_secret": i18n.mark("OAuth2 client secret"),
+    "mailcow_api_key": i18n.mark("mailcow API key"),
+    "mailcow_api_key_rw": i18n.mark("mailcow Read-Write API key"),
 }
 
 
@@ -160,7 +160,7 @@ def _normalize_booleans(allowed: Dict[str, Any]) -> None:
             continue
         parsed = False if value is None else parse_bool(value)
         if parsed is None:
-            raise HTTPException(status_code=400, detail=f"Enter a valid value for {key}.")
+            raise HTTPException(status_code=400, detail=i18n.t("Enter a valid value for {0}.", key))
         allowed[key] = parsed
 
 
@@ -181,22 +181,27 @@ def _reject_moved_secrets(allowed: Dict[str, Any], current: Optional[Settings] =
             (from_env if secret in env_locked else reenter).append((secret, moved))
     if from_env:
         secret, moved = from_env[0]
-        raise HTTPException(status_code=400, detail=(
-            f"The {_SECRET_LABELS[secret]} is set by the {secret.upper()} environment variable, so it can only "
-            f"be sent to a different server from there. Change {', '.join(k.upper() for k in moved)} in the "
-            f"environment as well, or undo the change here."))
+        raise HTTPException(status_code=400, detail=i18n.t(
+            "The {0} is set by the {1} environment variable, so it can only "
+            "be sent to a different server from there. Change {2} in the "
+            "environment as well, or undo the change here.",
+            i18n.t(_SECRET_LABELS[secret]), secret.upper(), ', '.join(k.upper() for k in moved)))
     if reenter:
-        labels = [_SECRET_LABELS[secret] for secret, _ in reenter]
-        names = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]
-        raise HTTPException(status_code=400, detail=(
-            f"You changed the server the {names} {'is' if len(labels) == 1 else 'are'} sent to. "
-            f"Enter the {names} again: a stored secret is only sent to the server it was entered for."))
+        labels = [i18n.t(_SECRET_LABELS[secret]) for secret, _ in reenter]
+        names = labels[0] if len(labels) == 1 else i18n.t("{0} and {1}", ", ".join(labels[:-1]), labels[-1])
+        raise HTTPException(status_code=400, detail=i18n.tn(
+            len(labels),
+            "You changed the server the {0} is sent to. "
+            "Enter the {0} again: a stored secret is only sent to the server it was entered for.",
+            "You changed the server the {0} are sent to. "
+            "Enter the {0} again: a stored secret is only sent to the server it was entered for.",
+            names))
 
 
 _ADDRESS_LIST_LABELS = {
-    "admin_email": "Admin email",
-    "blacklist_alert_email": "Blocklist alert email",
-    "dmarc_error_email": "Report import error email",
+    "admin_email": i18n.mark("Admin email"),
+    "blacklist_alert_email": i18n.mark("Blocklist alert email"),
+    "dmarc_error_email": i18n.mark("Report import error email"),
 }
 
 
@@ -207,9 +212,9 @@ def _normalize_address_lists(allowed: Dict[str, Any]) -> None:
             continue
         bad = invalid_addresses(str(allowed[key]))
         if bad:
-            raise HTTPException(status_code=400, detail=(
-                f"{label}: \"{bad[0]}\" is not an email address. "
-                f"Separate several addresses with commas."))
+            raise HTTPException(status_code=400, detail=i18n.t(
+                '{0}: "{1}" is not an email address. '
+                "Separate several addresses with commas.", i18n.t(label), bad[0]))
         allowed[key] = ", ".join(split_addresses(str(allowed[key])))
 
 
@@ -224,12 +229,12 @@ def _validate_bounce_actions(allowed: Dict[str, Any]) -> None:
         elif value == str(getattr(settings, key) or ''):
             allowed.pop(key)
         else:
-            raise HTTPException(status_code=400, detail=f"{key} accepts only: {', '.join(known)}.")
+            raise HTTPException(status_code=400, detail=i18n.t("{0} accepts only: {1}.", key, ', '.join(known)))
 
 
 def _normalize_bounce_codes(allowed: Dict[str, Any]) -> None:
     from ..services.bounce_policy import EXCLUDED_CODES_KEYS, normalize_codes
-    labels = {'5': 'Permanent delivery failure', '4': 'Temporary delivery failure'}
+    labels = {'5': i18n.mark('Permanent delivery failure'), '4': i18n.mark('Temporary delivery failure')}
     for kind, key in EXCLUDED_CODES_KEYS.items():
         if key not in allowed:
             continue
@@ -239,8 +244,8 @@ def _normalize_bounce_codes(allowed: Dict[str, Any]) -> None:
             if str(allowed[key] or '') == str(getattr(settings, key) or ''):
                 allowed.pop(key)
                 continue
-            raise HTTPException(status_code=400, detail=(
-                f"{labels[kind]}: \"{bad}\" is not a {kind}.x.x code, such as {kind}.2.2."))
+            raise HTTPException(status_code=400, detail=i18n.t(
+                '{0}: "{1}" is not a {2}.x.x code, such as {2}.2.2.', i18n.t(labels[kind]), bad, kind))
 
 
 def _validate_agent_access(allowed: Dict[str, Any], current: Optional[Settings] = None) -> None:
@@ -257,7 +262,7 @@ def _validate_agent_access(allowed: Dict[str, Any], current: Optional[Settings] 
         return on("agent_access_enabled", after) and not sign_in
 
     if agents_without_sign_in(True) and not agents_without_sign_in(False):
-        raise HTTPException(status_code=400, detail=(
+        raise HTTPException(status_code=400, detail=i18n.t(
             "Agent access needs Basic Auth or OAuth2 sign-in. Turn on sign-in, or turn off agent access."))
 
 
@@ -278,12 +283,25 @@ def _validate_session_limits(allowed: Dict[str, Any]) -> None:
         try:
             value = _whole_number(allowed[key])
         except (TypeError, ValueError):
-            raise HTTPException(status_code=400, detail=f"Enter a valid value for {key}.")
+            raise HTTPException(status_code=400, detail=i18n.t("Enter a valid value for {0}.", key))
         allowed[key] = value
         if value == getattr(settings, key, None):
             continue
         if value < low or (high is not None and value > high):
-            raise HTTPException(status_code=400, detail=f"Enter a valid value for {key}.")
+            raise HTTPException(status_code=400, detail=i18n.t("Enter a valid value for {0}.", key))
+
+
+def _validate_language(allowed: Dict[str, Any]) -> None:
+    if "app_language" not in allowed:
+        return
+    value = str(allowed["app_language"] or "").strip()
+    if value in i18n.offered(i18n.catalogs()):
+        allowed["app_language"] = value
+    elif value == settings.app_language:
+        allowed.pop("app_language")
+    else:
+        raise HTTPException(status_code=400, detail=i18n.t("{0} accepts only: {1}.", "app_language",
+                                                           ", ".join(i18n.offered(i18n.catalogs()))))
 
 
 def _validate_display_formats(allowed: Dict[str, Any]) -> None:
@@ -297,7 +315,7 @@ def _validate_display_formats(allowed: Dict[str, Any]) -> None:
         elif value == str(getattr(settings, key) or ''):
             allowed.pop(key)
         else:
-            raise HTTPException(status_code=400, detail=f"{key} accepts only: {', '.join(known)}.")
+            raise HTTPException(status_code=400, detail=i18n.t("{0} accepts only: {1}.", key, ', '.join(known)))
 
 
 def _validate_time_zone(allowed: Dict[str, Any], db: Session) -> None:
@@ -313,7 +331,7 @@ def _validate_time_zone(allowed: Dict[str, Any], db: Session) -> None:
         if "tz" in get_env_locked_keys():
             del allowed["tz"]
         return
-    raise HTTPException(status_code=400, detail=f"Unknown time zone: {zone}. Select a time zone from the list.")
+    raise HTTPException(status_code=400, detail=i18n.t("Unknown time zone: {0}. Select a time zone from the list.", zone))
 
 
 def _admin_name_problem(before: Settings, after: Settings) -> Optional[str]:
@@ -322,10 +340,10 @@ def _admin_name_problem(before: Settings, after: Settings) -> Optional[str]:
         return None
     name = after.auth_username or ""
     if not name.strip():
-        return "Enter a username for the built-in admin. Basic Auth cannot sign in without one."
+        return i18n.mark("Enter a username for the built-in admin. Basic Auth cannot sign in without one.")
     if ":" in name:
-        return "The built-in admin's username cannot contain a colon (:), because Basic Auth cannot sign in with it."
-    return "The built-in admin's username cannot contain line breaks or other control characters."
+        return i18n.mark("The built-in admin's username cannot contain a colon (:), because Basic Auth cannot sign in with it.")
+    return i18n.mark("The built-in admin's username cannot contain line breaks or other control characters.")
 
 
 _SIGN_IN_FIELDS = frozenset({"basic_auth_enabled", "auth_username", "auth_password"})
@@ -445,6 +463,7 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                 "timezone": app_tz().key,
                 "date_format": settings.date_format,
                 "time_format": settings.time_format,
+                "app_language": settings.app_language,
                 "app_title": settings.app_title,
                 "log_level": settings.log_level,
                 "blacklist_enabled": len(settings.blacklist_emails_list) > 0,
@@ -494,55 +513,55 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
             },
             "background_jobs": {
                 "fetch_logs": {
-                    "interval": f"{settings.fetch_interval} seconds",
-                    "description": "Imports logs from mailcow API",
+                    "interval": i18n.t("{0} seconds", settings.fetch_interval),
+                    "description": i18n.t("Imports logs from mailcow API"),
                     "status": jobs_status.get('fetch_logs', {}).get('status', 'unknown'),
                     "last_run": format_datetime_utc(jobs_status.get('fetch_logs', {}).get('last_run')),
                     "error": jobs_status.get('fetch_logs', {}).get('error')
                 },
                 "complete_correlations": {
-                    "interval": f"{settings.correlation_check_interval} seconds ({settings.correlation_check_interval // 60} minutes)",
-                    "description": "Links Postfix logs to messages",
+                    "interval": i18n.t("{0} seconds ({1} minutes)", settings.correlation_check_interval, settings.correlation_check_interval // 60),
+                    "description": i18n.t("Links Postfix logs to messages"),
                     "status": jobs_status.get('complete_correlations', {}).get('status', 'unknown'),
                     "last_run": format_datetime_utc(jobs_status.get('complete_correlations', {}).get('last_run')),
                     "error": jobs_status.get('complete_correlations', {}).get('error'),
                     "pending_items": incomplete_correlations or 0
                 },
                 "update_final_status": {
-                    "interval": f"{settings.correlation_check_interval} seconds ({settings.correlation_check_interval // 60} minutes)",
-                    "description": "Updates final status for correlations with late-arriving Postfix logs",
-                    "max_age": f"{settings.max_correlation_age_minutes} minutes",
+                    "interval": i18n.t("{0} seconds ({1} minutes)", settings.correlation_check_interval, settings.correlation_check_interval // 60),
+                    "description": i18n.t("Updates final status for correlations with late-arriving Postfix logs"),
+                    "max_age": i18n.t("{0} minutes", settings.max_correlation_age_minutes),
                     "status": jobs_status.get('update_final_status', {}).get('status', 'unknown'),
                     "last_run": format_datetime_utc(jobs_status.get('update_final_status', {}).get('last_run')),
                     "error": jobs_status.get('update_final_status', {}).get('error'),
                     "pending_items": correlations_needing_status or 0
                 },
                 "trend_samples": {
-                    "interval": "1 hour",
-                    "description": "Samples the dashboard figures that show a trend (storage, linking, blocklists, Security), kept 90 days",
+                    "interval": i18n.t("1 hour"),
+                    "description": i18n.t("Samples the dashboard figures that show a trend (storage, linking, blocklists, Security), kept 90 days"),
                     "status": jobs_status.get('trend_samples', {}).get('status', 'unknown'),
                     "last_run": format_datetime_utc(jobs_status.get('trend_samples', {}).get('last_run')),
                     "error": jobs_status.get('trend_samples', {}).get('error')
                 },
                 "feature_data_sweep": {
-                    "interval": "10 minutes",
-                    "description": "Deletes the data of turned-off features, except the suppression list, and loads this app's Rspamd blocks into an empty suppression list",
+                    "interval": i18n.t("10 minutes"),
+                    "description": i18n.t("Deletes the data of turned-off features, except the suppression list, and loads this app's Rspamd blocks into an empty suppression list"),
                     "status": jobs_status.get('feature_data_sweep', {}).get('status', 'unknown'),
                     "last_run": format_datetime_utc(jobs_status.get('feature_data_sweep', {}).get('last_run')),
                     "error": jobs_status.get('feature_data_sweep', {}).get('error')
                 },
                 "expire_correlations": {
-                    "interval": "60 seconds (1 minute)",
-                    "description": "Marks old incomplete correlations as expired",
-                    "expire_after": f"{settings.max_correlation_age_minutes} minutes",
+                    "interval": i18n.t("60 seconds (1 minute)"),
+                    "description": i18n.t("Marks old incomplete correlations as expired"),
+                    "expire_after": i18n.t("{0} minutes", settings.max_correlation_age_minutes),
                     "status": jobs_status.get('expire_correlations', {}).get('status', 'unknown'),
                     "last_run": format_datetime_utc(jobs_status.get('expire_correlations', {}).get('last_run')),
                     "error": jobs_status.get('expire_correlations', {}).get('error')
                 },
                 "correlate_dovecot": {
-                    "interval": "60 seconds (1 minute)" if dovecot_correlation_available()
-                               else "Disabled (needs raw log collection with the 'dovecot' service)",
-                    "description": "Adds the Dovecot delivery outcome (Sieve discard, target folder, quota errors) to messages",
+                    "interval": i18n.t("60 seconds (1 minute)") if dovecot_correlation_available()
+                               else i18n.t("Disabled (needs raw log collection with the 'dovecot' service)"),
+                    "description": i18n.t("Adds the Dovecot delivery outcome (Sieve discard, target folder, quota errors) to messages"),
                     "feature_disabled": not dovecot_correlation_available(),
                     "status": jobs_status.get('correlate_dovecot', {}).get('status', 'unknown'),
                     "last_run": format_datetime_utc(jobs_status.get('correlate_dovecot', {}).get('last_run')),
@@ -550,53 +569,53 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                 },
                 "cleanup_logs": {
                     "schedule": clock_schedule('cleanup_logs'),
-                    "description": "Removes old logs based on retention period",
-                    "retention": f"{settings.retention_days} days",
+                    "description": i18n.t("Removes old logs based on retention period"),
+                    "retention": i18n.t("{0} days", settings.retention_days),
                     "status": jobs_status.get('cleanup_logs', {}).get('status', 'unknown'),
                     "last_run": format_datetime_utc(jobs_status.get('cleanup_logs', {}).get('last_run')),
                     "error": jobs_status.get('cleanup_logs', {}).get('error')
                 },
                 "cleanup_dmarc_reports": {
-                    "schedule": clock_schedule('cleanup_dmarc_reports') if settings.is_feature_enabled('dmarc') else "Disabled (feature off)",
-                    "description": "Removes DMARC and TLS reports older than the retention period",
-                    "retention": f"{settings.dmarc_retention_days} days",
+                    "schedule": clock_schedule('cleanup_dmarc_reports') if settings.is_feature_enabled('dmarc') else i18n.t("Disabled (feature off)"),
+                    "description": i18n.t("Removes DMARC and TLS reports older than the retention period"),
+                    "retention": i18n.t("{0} days", settings.dmarc_retention_days),
                     "feature_disabled": not settings.is_feature_enabled('dmarc'),
                     "status": jobs_status.get('cleanup_dmarc_reports', {}).get('status', 'unknown') if settings.is_feature_enabled('dmarc') else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('cleanup_dmarc_reports', {}).get('last_run')) if settings.is_feature_enabled('dmarc') else None,
                     "error": jobs_status.get('cleanup_dmarc_reports', {}).get('error') if settings.is_feature_enabled('dmarc') else None
                 },
                 "check_credentials": {
-                    "interval": "6 hours, and after a start",
-                    "description": "Checks that mailcow accepts the Read-Write API key and Rspamd the password, as Validate does; changes nothing",
+                    "interval": i18n.t("6 hours, and after a start"),
+                    "description": i18n.t("Checks that mailcow accepts the Read-Write API key and Rspamd the password, as Validate does; changes nothing"),
                     "status": jobs_status.get('check_credentials', {}).get('status', 'idle') if (mailcow_api.has_rw_key or settings.is_rspamd_configured) else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('check_credentials', {}).get('last_run')),
                     "error": jobs_status.get('check_credentials', {}).get('error')
                 },
                 "check_app_version": {
-                    "interval": "6 hours",
-                    "description": "Checks for application updates from GitHub",
+                    "interval": i18n.t("6 hours"),
+                    "description": i18n.t("Checks for application updates from GitHub"),
                     "status": jobs_status.get('check_app_version', {}).get('status', 'unknown'),
                     "last_run": format_datetime_utc(jobs_status.get('check_app_version', {}).get('last_run')),
                     "error": jobs_status.get('check_app_version', {}).get('error')
                 },
                 "dns_check": {
-                    "interval": "6 hours" if settings.is_feature_enabled('domains') else "Disabled (feature off)",
-                    "description": "Validates DNS records (SPF, DKIM, DMARC) for all active domains",
+                    "interval": i18n.t("6 hours") if settings.is_feature_enabled('domains') else i18n.t("Disabled (feature off)"),
+                    "description": i18n.t("Validates DNS records (SPF, DKIM, DMARC) for all active domains"),
                     "feature_disabled": not settings.is_feature_enabled('domains'),
                     "status": jobs_status.get('dns_check', {}).get('status', 'unknown') if settings.is_feature_enabled('domains') else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('dns_check', {}).get('last_run')) if settings.is_feature_enabled('domains') else None,
                     "error": jobs_status.get('dns_check', {}).get('error') if settings.is_feature_enabled('domains') else None
                 },
                 "sync_local_domains": {
-                    "interval": "6 hours",
-                    "description": "Syncs active domains list from mailcow API",
+                    "interval": i18n.t("6 hours"),
+                    "description": i18n.t("Syncs active domains list from mailcow API"),
                     "status": jobs_status.get('sync_local_domains', {}).get('status', 'unknown'),
                     "last_run": format_datetime_utc(jobs_status.get('sync_local_domains', {}).get('last_run')),
                     "error": jobs_status.get('sync_local_domains', {}).get('error')
                 },
                 "dmarc_imap_sync": {
-                    "interval": f"{settings.dmarc_imap_interval} seconds ({settings.dmarc_imap_interval // 60} minutes)" if (settings.is_feature_enabled('dmarc') and settings.dmarc_imap_enabled) else ("Disabled (feature off)" if not settings.is_feature_enabled('dmarc') else "Disabled"),
-                    "description": "Imports DMARC and TLS reports from an IMAP mailbox",
+                    "interval": i18n.t("{0} seconds ({1} minutes)", settings.dmarc_imap_interval, settings.dmarc_imap_interval // 60) if (settings.is_feature_enabled('dmarc') and settings.dmarc_imap_enabled) else (i18n.t("Disabled (feature off)") if not settings.is_feature_enabled('dmarc') else i18n.t("Disabled")),
+                    "description": i18n.t("Imports DMARC and TLS reports from an IMAP mailbox"),
                     "enabled": settings.is_feature_enabled('dmarc') and settings.dmarc_imap_enabled,
                     "feature_disabled": not settings.is_feature_enabled('dmarc'),
                     "status": jobs_status.get('dmarc_imap_sync', {}).get('status', 'idle') if (settings.is_feature_enabled('dmarc') and settings.dmarc_imap_enabled) else 'disabled',
@@ -604,73 +623,73 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                     "error": jobs_status.get('dmarc_imap_sync', {}).get('error') if (settings.is_feature_enabled('dmarc') and settings.dmarc_imap_enabled) else None
                 },
                 "update_geoip": {
-                    "schedule": clock_schedule('update_geoip') if is_license_configured() else "Disabled",
-                    "description": "Updates MaxMind GeoIP databases (City & ASN)",
+                    "schedule": clock_schedule('update_geoip') if is_license_configured() else i18n.t("Disabled"),
+                    "description": i18n.t("Updates MaxMind GeoIP databases (City & ASN)"),
                     "enabled": is_license_configured(),
                     "status": jobs_status.get('update_geoip', {}).get('status', 'idle') if is_license_configured() else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('update_geoip', {}).get('last_run')) if is_license_configured() else None,
                     "error": jobs_status.get('update_geoip', {}).get('error') if is_license_configured() else None
                 },
                 "mailbox_stats": {
-                    "interval": "5 minutes" if settings.is_feature_enabled('mailbox-stats') else "Disabled (feature off)",
-                    "description": "Fetches mailbox statistics from mailcow API",
+                    "interval": i18n.t("5 minutes") if settings.is_feature_enabled('mailbox-stats') else i18n.t("Disabled (feature off)"),
+                    "description": i18n.t("Fetches mailbox statistics from mailcow API"),
                     "feature_disabled": not settings.is_feature_enabled('mailbox-stats'),
                     "status": jobs_status.get('mailbox_stats', {}).get('status', 'unknown') if settings.is_feature_enabled('mailbox-stats') else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('mailbox_stats', {}).get('last_run')) if settings.is_feature_enabled('mailbox-stats') else None,
                     "error": jobs_status.get('mailbox_stats', {}).get('error') if settings.is_feature_enabled('mailbox-stats') else None
                 },
                 "alias_stats": {
-                    "interval": "5 minutes" if settings.is_feature_enabled('mailbox-stats') else "Disabled (feature off)",
-                    "description": "Syncs alias data from mailcow API",
+                    "interval": i18n.t("5 minutes") if settings.is_feature_enabled('mailbox-stats') else i18n.t("Disabled (feature off)"),
+                    "description": i18n.t("Syncs alias data from mailcow API"),
                     "feature_disabled": not settings.is_feature_enabled('mailbox-stats'),
                     "status": jobs_status.get('alias_stats', {}).get('status', 'unknown') if settings.is_feature_enabled('mailbox-stats') else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('alias_stats', {}).get('last_run')) if settings.is_feature_enabled('mailbox-stats') else None,
                     "error": jobs_status.get('alias_stats', {}).get('error') if settings.is_feature_enabled('mailbox-stats') else None
                 },
                 "eas_devices": {
-                    "interval": "1 minute" if settings.is_feature_enabled('devices') else "Disabled (feature off)",
-                    "description": "Records ActiveSync devices from the SOGo log",
+                    "interval": i18n.t("1 minute") if settings.is_feature_enabled('devices') else i18n.t("Disabled (feature off)"),
+                    "description": i18n.t("Records ActiveSync devices from the SOGo log"),
                     "feature_disabled": not settings.is_feature_enabled('devices'),
                     "status": jobs_status.get('eas_devices', {}).get('status', 'unknown') if settings.is_feature_enabled('devices') else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('eas_devices', {}).get('last_run')) if settings.is_feature_enabled('devices') else None,
                     "error": jobs_status.get('eas_devices', {}).get('error') if settings.is_feature_enabled('devices') else None
                 },
                 "cleanup_eas_devices": {
-                    "schedule": clock_schedule('cleanup_eas_devices') if settings.is_feature_enabled('devices') else "Disabled (feature off)",
-                    "description": "Removes ActiveSync devices not seen within the retention period",
-                    "retention": (f"{settings.eas_devices_retention_days} days" if settings.eas_devices_retention_days > 0 else "Forever") if settings.is_feature_enabled('devices') else None,
+                    "schedule": clock_schedule('cleanup_eas_devices') if settings.is_feature_enabled('devices') else i18n.t("Disabled (feature off)"),
+                    "description": i18n.t("Removes ActiveSync devices not seen within the retention period"),
+                    "retention": (i18n.t("{0} days", settings.eas_devices_retention_days) if settings.eas_devices_retention_days > 0 else i18n.t("Forever")) if settings.is_feature_enabled('devices') else None,
                     "feature_disabled": not settings.is_feature_enabled('devices'),
                     "status": jobs_status.get('cleanup_eas_devices', {}).get('status', 'unknown') if settings.is_feature_enabled('devices') else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('cleanup_eas_devices', {}).get('last_run')) if settings.is_feature_enabled('devices') else None,
                     "error": jobs_status.get('cleanup_eas_devices', {}).get('error') if settings.is_feature_enabled('devices') else None
                 },
                 "blacklist_check": {
-                    "schedule": clock_schedule('blacklist_check') if settings.is_feature_enabled('blacklist') else "Disabled (feature off)",
-                    "description": "Checks monitored hosts against DNS blacklists",
+                    "schedule": clock_schedule('blacklist_check') if settings.is_feature_enabled('blacklist') else i18n.t("Disabled (feature off)"),
+                    "description": i18n.t("Checks monitored hosts against DNS blacklists"),
                     "feature_disabled": not settings.is_feature_enabled('blacklist'),
                     "status": jobs_status.get('blacklist_check', {}).get('status', 'unknown') if settings.is_feature_enabled('blacklist') else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('blacklist_check', {}).get('last_run')) if settings.is_feature_enabled('blacklist') else None,
                     "error": jobs_status.get('blacklist_check', {}).get('error') if settings.is_feature_enabled('blacklist') else None
                 },
                 "sync_transports": {
-                    "interval": "6 hours" if settings.is_feature_enabled('blacklist') else "Disabled (feature off)",
-                    "description": "Syncs transports and relayhosts from mailcow",
+                    "interval": i18n.t("6 hours") if settings.is_feature_enabled('blacklist') else i18n.t("Disabled (feature off)"),
+                    "description": i18n.t("Syncs transports and relayhosts from mailcow"),
                     "feature_disabled": not settings.is_feature_enabled('blacklist'),
                     "status": jobs_status.get('sync_transports', {}).get('status', 'unknown') if settings.is_feature_enabled('blacklist') else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('sync_transports', {}).get('last_run')) if settings.is_feature_enabled('blacklist') else None,
                     "error": jobs_status.get('sync_transports', {}).get('error') if settings.is_feature_enabled('blacklist') else None
                 },
                 "send_weekly_summary": {
-                    "schedule": clock_schedule('send_weekly_summary') if settings.enable_weekly_summary else "Disabled",
-                    "description": "Sends a weekly summary report via email",
+                    "schedule": clock_schedule('send_weekly_summary') if settings.enable_weekly_summary else i18n.t("Disabled"),
+                    "description": i18n.t("Sends a weekly summary report via email"),
                     "enabled": settings.enable_weekly_summary,
                     "status": jobs_status.get('send_weekly_summary', {}).get('status', 'idle') if settings.enable_weekly_summary else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('send_weekly_summary', {}).get('last_run')) if settings.enable_weekly_summary else None,
                     "error": jobs_status.get('send_weekly_summary', {}).get('error') if settings.enable_weekly_summary else None
                 },
                 "fetch_raw_logs": {
-                    "interval": f"{settings.raw_logs_fetch_interval} seconds",
-                    "description": "Fetches raw logs from mailcow services for the Logs page and the pages that read them",
+                    "interval": i18n.t("{0} seconds", settings.raw_logs_fetch_interval),
+                    "description": i18n.t("Fetches raw logs from mailcow services for the Logs page and the pages that read them"),
                     "services": ", ".join(settings.raw_logs_collected_list),
                     "enabled": True,
                     "status": _get_raw_logs_job_status('fetch_raw_logs', 'status', True),
@@ -679,16 +698,16 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                 },
                 "cleanup_raw_logs": {
                     "schedule": clock_schedule('cleanup_raw_logs'),
-                    "description": "Removes raw logs older than retention period",
-                    "retention": f"{settings.raw_logs_retention_days} days, rate limit log {settings.rate_limits_retention_effective} days",
+                    "description": i18n.t("Removes raw logs older than retention period"),
+                    "retention": i18n.t("{0} days, rate limit log {1} days", settings.raw_logs_retention_days, settings.rate_limits_retention_effective),
                     "enabled": True,
                     "status": _get_raw_logs_job_status('cleanup_raw_logs', 'status', True),
                     "last_run": _get_raw_logs_job_status('cleanup_raw_logs', 'last_run', True),
                     "error": _get_raw_logs_job_status('cleanup_raw_logs', 'error', True)
                 },
                 "detect_suppressions": {
-                    "interval": "5 minutes" if (settings.is_feature_enabled('suppressions') and settings.suppression_enabled) else ("Disabled (feature off)" if not settings.is_feature_enabled('suppressions') else "Disabled (suppression off)"),
-                    "description": "Reads delivery failures and handles queued mail using the Outbound settings",
+                    "interval": i18n.t("5 minutes") if (settings.is_feature_enabled('suppressions') and settings.suppression_enabled) else (i18n.t("Disabled (feature off)") if not settings.is_feature_enabled('suppressions') else i18n.t("Disabled (suppression off)")),
+                    "description": i18n.t("Reads delivery failures and handles queued mail using the Outbound settings"),
                     "enabled": settings.is_feature_enabled('suppressions') and settings.suppression_enabled and settings.suppression_auto_detect,
                     "feature_disabled": not settings.is_feature_enabled('suppressions'),
                     "status": jobs_status.get('detect_suppressions', {}).get('status', 'idle') if (settings.is_feature_enabled('suppressions') and settings.suppression_enabled) else 'disabled',
@@ -696,8 +715,8 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                     "error": jobs_status.get('detect_suppressions', {}).get('error') if (settings.is_feature_enabled('suppressions') and settings.suppression_enabled) else None
                 },
                 "sync_suppressions": {
-                    "interval": "10 minutes" if (settings.is_feature_enabled('suppressions') and settings.suppression_rspamd_sync and settings.is_rspamd_configured) else ("Disabled (feature off)" if not settings.is_feature_enabled('suppressions') else ("Disabled (Rspamd sync off)" if not settings.suppression_rspamd_sync else "Disabled (no Rspamd password)")),
-                    "description": "Keeps the suppression list and this app's Rspamd blocks in step, both ways",
+                    "interval": i18n.t("10 minutes") if (settings.is_feature_enabled('suppressions') and settings.suppression_rspamd_sync and settings.is_rspamd_configured) else (i18n.t("Disabled (feature off)") if not settings.is_feature_enabled('suppressions') else (i18n.t("Disabled (Rspamd sync off)") if not settings.suppression_rspamd_sync else i18n.t("Disabled (no Rspamd password)"))),
+                    "description": i18n.t("Keeps the suppression list and this app's Rspamd blocks in step, both ways"),
                     "enabled": settings.is_feature_enabled('suppressions') and settings.suppression_rspamd_sync and settings.is_rspamd_configured,
                     "feature_disabled": not settings.is_feature_enabled('suppressions'),
                     "status": jobs_status.get('sync_suppressions', {}).get('status', 'idle') if (settings.is_feature_enabled('suppressions') and settings.suppression_rspamd_sync and settings.is_rspamd_configured) else 'disabled',
@@ -705,8 +724,8 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                     "error": jobs_status.get('sync_suppressions', {}).get('error') if (settings.is_feature_enabled('suppressions') and settings.suppression_rspamd_sync and settings.is_rspamd_configured) else None
                 },
                 "expire_suppressions": {
-                    "interval": "1 hour" if (settings.is_feature_enabled('suppressions') and settings.suppression_enabled) else ("Disabled (feature off)" if not settings.is_feature_enabled('suppressions') else "Disabled (suppression off)"),
-                    "description": "Deactivates expired suppression entries",
+                    "interval": i18n.t("1 hour") if (settings.is_feature_enabled('suppressions') and settings.suppression_enabled) else (i18n.t("Disabled (feature off)") if not settings.is_feature_enabled('suppressions') else i18n.t("Disabled (suppression off)")),
+                    "description": i18n.t("Deactivates expired suppression entries"),
                     "enabled": settings.is_feature_enabled('suppressions') and settings.suppression_enabled,
                     "feature_disabled": not settings.is_feature_enabled('suppressions'),
                     "status": jobs_status.get('expire_suppressions', {}).get('status', 'idle') if (settings.is_feature_enabled('suppressions') and settings.suppression_enabled) else 'disabled',
@@ -714,8 +733,8 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                     "error": jobs_status.get('expire_suppressions', {}).get('error') if (settings.is_feature_enabled('suppressions') and settings.suppression_enabled) else None
                 },
                 "process_quarantine_rules": {
-                    "interval": f"{settings.quarantine_rules_interval} minutes" if (settings.is_feature_enabled('quarantine') and mailcow_api.has_rw_key) else ("Disabled (feature off)" if not settings.is_feature_enabled('quarantine') else "Disabled (no RW API key)"),
-                    "description": "Processes quarantine auto-rules (release/delete matching emails)",
+                    "interval": i18n.t("{0} minutes", settings.quarantine_rules_interval) if (settings.is_feature_enabled('quarantine') and mailcow_api.has_rw_key) else (i18n.t("Disabled (feature off)") if not settings.is_feature_enabled('quarantine') else i18n.t("Disabled (no RW API key)")),
+                    "description": i18n.t("Processes quarantine auto-rules (release/delete matching emails)"),
                     "enabled": settings.is_feature_enabled('quarantine') and mailcow_api.has_rw_key,
                     "feature_disabled": not settings.is_feature_enabled('quarantine'),
                     "status": jobs_status.get('process_quarantine_rules', {}).get('status', 'idle') if (settings.is_feature_enabled('quarantine') and mailcow_api.has_rw_key) else 'disabled',
@@ -723,9 +742,10 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                     "error": jobs_status.get('process_quarantine_rules', {}).get('error') if (settings.is_feature_enabled('quarantine') and mailcow_api.has_rw_key) else None
                 },
                 "cleanup_deferred_queue": {
-                    "interval": "5 minutes" if (settings.is_feature_enabled('suppressions') and settings.suppression_enabled and settings.queue_cleanup_enabled and mailcow_api.has_rw_key) else ("Disabled (feature off)" if not settings.is_feature_enabled('suppressions') else ("Disabled (suppression off)" if not settings.suppression_enabled else ("Disabled (queue cleanup off)" if not settings.queue_cleanup_enabled else "Disabled (no RW API key)"))),
-                    "description": (f"Deletes deferred mail after {settings.queue_cleanup_threshold_minutes} minutes in the queue"
-                                    + (" and blocks its recipients" if cleanup_blocks() else "")),
+                    "interval": i18n.t("5 minutes") if (settings.is_feature_enabled('suppressions') and settings.suppression_enabled and settings.queue_cleanup_enabled and mailcow_api.has_rw_key) else (i18n.t("Disabled (feature off)") if not settings.is_feature_enabled('suppressions') else (i18n.t("Disabled (suppression off)") if not settings.suppression_enabled else (i18n.t("Disabled (queue cleanup off)") if not settings.queue_cleanup_enabled else i18n.t("Disabled (no RW API key)")))),
+                    "description": (i18n.t("Deletes deferred mail after {0} minutes in the queue and blocks its recipients", settings.queue_cleanup_threshold_minutes)
+                                    if cleanup_blocks() else
+                                    i18n.t("Deletes deferred mail after {0} minutes in the queue", settings.queue_cleanup_threshold_minutes)),
                     "enabled": settings.is_feature_enabled('suppressions') and settings.suppression_enabled and settings.queue_cleanup_enabled and mailcow_api.has_rw_key,
                     "feature_disabled": not settings.is_feature_enabled('suppressions'),
                     "status": jobs_status.get('cleanup_deferred_queue', {}).get('status', 'idle') if (settings.is_feature_enabled('suppressions') and settings.suppression_enabled and settings.queue_cleanup_enabled) else 'disabled',
@@ -733,24 +753,24 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                     "error": jobs_status.get('cleanup_deferred_queue', {}).get('error') if (settings.is_feature_enabled('suppressions') and settings.suppression_enabled and settings.queue_cleanup_enabled) else None
                 },
                 "anomaly_detection": {
-                    "interval": f"{settings.anomaly_check_interval} minutes" if settings.anomaly_detection_enabled else "Disabled (anomaly detection off)",
-                    "description": "Detects outbound volume spikes and auth-failure bursts, and raises security alerts",
+                    "interval": i18n.t("{0} minutes", settings.anomaly_check_interval) if settings.anomaly_detection_enabled else i18n.t("Disabled (anomaly detection off)"),
+                    "description": i18n.t("Detects outbound volume spikes and auth-failure bursts, and raises security alerts"),
                     "enabled": settings.anomaly_detection_enabled,
                     "status": jobs_status.get('anomaly_detection', {}).get('status', 'idle') if settings.anomaly_detection_enabled else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('anomaly_detection', {}).get('last_run')) if settings.anomaly_detection_enabled else None,
                     "error": jobs_status.get('anomaly_detection', {}).get('error') if settings.anomaly_detection_enabled else None
                 },
                 "smtp_abuse": {
-                    "interval": "1 minute" if (settings.smtp_abuse_enabled and mailcow_api.has_rw_key) else ("Disabled (abuse protection off)" if not settings.smtp_abuse_enabled else "Disabled (no RW API key)"),
-                    "description": f"Disables SMTP for mailboxes sending > {settings.smtp_abuse_threshold} messages / {settings.smtp_abuse_window_minutes}m",
+                    "interval": i18n.t("1 minute") if (settings.smtp_abuse_enabled and mailcow_api.has_rw_key) else (i18n.t("Disabled (abuse protection off)") if not settings.smtp_abuse_enabled else i18n.t("Disabled (no RW API key)")),
+                    "description": i18n.t("Disables SMTP for mailboxes sending > {0} messages / {1}m", settings.smtp_abuse_threshold, settings.smtp_abuse_window_minutes),
                     "enabled": settings.smtp_abuse_enabled and mailcow_api.has_rw_key,
                     "status": jobs_status.get('smtp_abuse', {}).get('status', 'idle') if (settings.smtp_abuse_enabled and mailcow_api.has_rw_key) else 'disabled',
                     "last_run": format_datetime_utc(jobs_status.get('smtp_abuse', {}).get('last_run')) if (settings.smtp_abuse_enabled and mailcow_api.has_rw_key) else None,
                     "error": jobs_status.get('smtp_abuse', {}).get('error') if (settings.smtp_abuse_enabled and mailcow_api.has_rw_key) else None
                 },
                 "protection_rules": {
-                    "interval": "After each log fetch" if settings.is_feature_enabled('netfilter') else "Disabled (Security feature off)",
-                    "description": "Notes the addresses the protection rules would ban (watch mode)",
+                    "interval": i18n.t("After each log fetch") if settings.is_feature_enabled('netfilter') else i18n.t("Disabled (Security feature off)"),
+                    "description": i18n.t("Notes the addresses the protection rules would ban (watch mode)"),
                     "enabled": settings.is_feature_enabled('netfilter'),
                     "feature_disabled": not settings.is_feature_enabled('netfilter'),
                     "status": jobs_status.get('protection_rules', {}).get('status', 'idle') if settings.is_feature_enabled('netfilter') else 'disabled',
@@ -803,10 +823,10 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                 job["error"] = job_error(request, job["error"])
             off = None if job.get("feature_disabled") else _job_off_reason(key)
             if off:
-                job["disabled_reason"], job["settings_section"] = off
+                job["disabled_reason"], job["settings_section"] = i18n.t(off[0]), off[1]
             if key in CLOCK_JOBS and job.get("schedule") == clock_schedule(key):
                 job["clock"] = clock_parts(key)
-        result["raw_logs_required"] = settings.raw_logs_required
+        result["raw_logs_required"] = {service: [i18n.t(name) for name in names] for service, names in settings.raw_logs_required.items()}
         if settings.edit_settings_via_ui_enabled and with_settings:
             result["editable_config"] = _effective_config_for_editable(settings)
             result["default_config"] = _get_field_defaults()
@@ -858,20 +878,21 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     """
     import secrets as _secrets
     if not settings.edit_settings_via_ui_enabled:
-        raise HTTPException(status_code=403, detail=EDITING_OFF)
+        raise HTTPException(status_code=403, detail=i18n.t(EDITING_OFF))
     if any(key in body for key in ("oauth2_default_access", DEFAULT_ACCESS_KEY, DEFAULT_VERSION_KEY)):
-        raise HTTPException(status_code=400, detail="The OAuth2 default access is changed under Users, not in Settings.")
+        raise HTTPException(status_code=400, detail=i18n.t("The OAuth2 default access is changed under Users, not in Settings."))
     allowed = {k: v for k, v in body.items() if k in EDITABLE_SETTING_KEYS}
     if "disabled_features" in allowed:
         features = normalize_disabled_features(str(allowed["disabled_features"] or ""))
         if any(f not in FEATURE_IDS for f in features):
-            raise HTTPException(status_code=400, detail="disabled_features accepts only known feature names.")
+            raise HTTPException(status_code=400, detail=i18n.t("disabled_features accepts only known feature names."))
         allowed["disabled_features"] = ",".join(features)
     _normalize_booleans(allowed)
     _reject_moved_secrets(allowed)
     _normalize_address_lists(allowed)
     _validate_time_zone(allowed, db)
     _validate_display_formats(allowed)
+    _validate_language(allowed)
     _validate_bounce_actions(allowed)
     _normalize_bounce_codes(allowed)
     _validate_agent_access(allowed)
@@ -893,14 +914,14 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
         if not _eff_password or not str(_eff_password).strip():
             raise HTTPException(
                 status_code=400,
-                detail="Set a password before enabling Basic Auth."
+                detail=i18n.t("Set a password before enabling Basic Auth.")
             )
         _verify_user = body.get("verify_username", "")
         _verify_pass = body.get("verify_password", "")
         if not _verify_user or not _verify_pass:
             raise HTTPException(
                 status_code=400,
-                detail="Enter your configured username and password to enable Basic Auth."
+                detail=i18n.t("Enter your configured username and password to enable Basic Auth.")
             )
         _user_ok = _secrets.compare_digest(
             str(_verify_user).encode("utf-8"),
@@ -913,7 +934,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
         if not (_user_ok and _pass_ok):
             raise HTTPException(
                 status_code=400,
-                detail="The username or password does not match the configured credentials. Check both and try again."
+                detail=i18n.t("The username or password does not match the configured credentials. Check both and try again.")
             )
         logger.info("Basic Auth credential verification passed - enabling authentication")
 
@@ -927,7 +948,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     if _basic_auth_active and _clearing_password:
         raise HTTPException(
             status_code=400,
-            detail="Cannot clear the password while Basic Auth is enabled. Disable Basic Auth first, or set a new password."
+            detail=i18n.t("Cannot clear the password while Basic Auth is enabled. Disable Basic Auth first, or set a new password.")
         )
 
     try:
@@ -959,12 +980,12 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
             str(error["loc"][0]) for error in e.errors(include_input=False, include_context=False)
             if error["loc"] and error["loc"][0] in Settings.model_fields
         })
-        detail = "Invalid settings. Check the submitted values."
+        detail = i18n.t("Invalid settings. Check the submitted values.")
         if fields:
-            detail = "Invalid settings for: " + ", ".join(fields)
+            detail = i18n.t("Invalid settings for: {0}", ", ".join(fields))
         raise HTTPException(status_code=400, detail=detail) from e
     except Exception as e:
-        raise HTTPException(status_code=400, detail="Invalid settings. Check the submitted values.") from e
+        raise HTTPException(status_code=400, detail=i18n.t("Invalid settings. Check the submitted values.")) from e
     prev_sync_sources =(settings.blacklist_source_transports, settings.blacklist_source_relayhosts)
     prev_credentials = {name: check["fingerprint"]() for name, check in _CREDENTIAL_CHECKS.items()}
     operator_session = get_session_from_request(request) if request is not None else None
@@ -978,13 +999,13 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
         after = before.model_copy(update={k: v for k, v in allowed.items() if k not in locked})
         problem = sign_in_problem(after) or _admin_name_problem(before, after)
         if problem:
-            raise HTTPException(status_code=400, detail=problem)
+            raise HTTPException(status_code=400, detail=i18n.t(problem))
         tested = None
         try:
             if sign_in_tests.needed(before, after):
                 tested = sign_in_tests.find(body.get("verify_oauth2_test"))
                 if tested is not None and sign_in_tests.tested_values(tested.candidate) != sign_in_tests.tested_values(after):
-                    raise users_store.UserError(400, users_store.SIGN_IN_TEST_CHANGED)
+                    raise users_store.UserError(400, i18n.t(users_store.SIGN_IN_TEST_CHANGED))
                 users_store.check_tested_sign_in(db, tested.result if tested else None, after)
             users_store.check_admin_name(db, before, after)
             if tested is None and after.oauth2_trust_unverified_email != before.oauth2_trust_unverified_email:
@@ -1085,23 +1106,23 @@ def purge_feature_data(body: Dict[str, Any], db: Session = Depends(get_db)):
     Only allowed when SETTINGS_EDIT_VIA_UI_ENABLED is true and the feature is currently disabled.
     """
     if not settings.edit_settings_via_ui_enabled:
-        raise HTTPException(status_code=403, detail="Settings editing is off. Enable SETTINGS_EDIT_VIA_UI_ENABLED in the environment.")
+        raise HTTPException(status_code=403, detail=i18n.t("Settings editing is off. Enable SETTINGS_EDIT_VIA_UI_ENABLED in the environment."))
 
     feature = body.get("feature", "").strip().lower()
     if feature == 'spam-filter':
         feature = 'suppressions'
     if feature not in _FEATURE_TABLES:
-        raise HTTPException(status_code=400, detail=f"Unknown feature: {feature}")
+        raise HTTPException(status_code=400, detail=i18n.t("Unknown feature: {0}", feature))
 
     if settings.is_feature_enabled(feature):
-        raise HTTPException(status_code=400, detail=f"Feature '{feature}' is currently enabled. Disable it first.")
+        raise HTTPException(status_code=400, detail=i18n.t("Feature '{0}' is currently enabled. Disable it first.", feature))
 
     if feature != 'suppressions':
         return _purge_tables(feature, db)
 
     rspamd = str(body.get("rspamd", "")).strip().lower()
     if rspamd not in ("remove", "keep"):
-        raise HTTPException(status_code=400, detail='Say what happens to the Rspamd blocks: "rspamd": "remove" or "keep".')
+        raise HTTPException(status_code=400, detail=i18n.t('Say what happens to the Rspamd blocks: "rspamd": "remove" or "keep".'))
     from .suppressions import _run_on_worker_loop, _clear_managed_section, MapUnavailable, _map_error
     from ..services.rspamd_map_lock import MapBusyError, map_write_lock
     transition = body.get("transition") or None
@@ -1112,7 +1133,7 @@ def purge_feature_data(body: Dict[str, Any], db: Session = Depends(get_db)):
     try:
         with map_write_lock():
             if not still_off():
-                raise HTTPException(status_code=400, detail=f"Feature '{feature}' is currently enabled. Disable it first.")
+                raise HTTPException(status_code=400, detail=i18n.t("Feature '{0}' is currently enabled. Disable it first.", feature))
             if rspamd == "remove":
                 _run_on_worker_loop(lambda worker_db: _clear_managed_section(
                     worker_db, 'remove', str(transition) if transition else None))
@@ -1127,7 +1148,7 @@ def _purge_tables(feature: str, db: Session, still_off=None):
         deleted = purge_feature(db, feature, still_off=still_off)
     except Exception as e:
         logger.error(f"Failed to purge data for feature '{feature}': {e}")
-        raise HTTPException(status_code=500, detail="Could not delete the feature data. Check the application logs before trying again.")
+        raise HTTPException(status_code=500, detail=i18n.t("Could not delete the feature data. Check the application logs before trying again."))
     tables = {k: v for k, v in deleted.items() if not k.startswith('system_settings:')}
     total = sum(tables.values())
     logger.info(f"Purged data for feature '{feature}': {deleted} (total {total} rows)")
@@ -1143,7 +1164,7 @@ def import_settings_from_env(db: Session = Depends(get_db)):
     Returns env_locked_keys: keys where ENV is set and overrides DB.
     """
     if not settings.edit_settings_via_ui_enabled:
-        raise HTTPException(status_code=403, detail="Settings editing is off. Set SETTINGS_EDIT_VIA_UI_ENABLED=true in the environment to enable it.")
+        raise HTTPException(status_code=403, detail=i18n.t("Settings editing is off. Set SETTINGS_EDIT_VIA_UI_ENABLED=true in the environment to enable it."))
     with _LIST_TRANSITION_LOCK, settings_reload_lock:
         users_store.lock(db)
         current = build_settings(db)
@@ -1169,8 +1190,8 @@ def test_smtp():
     result = test_smtp_connection()
     return result
 
-EDITING_OFF = "Settings editing is off. Set SETTINGS_EDIT_VIA_UI_ENABLED=true in the environment to enable it."
-OAUTH2_LOCKED_OFF = "OAUTH2_ENABLED is set to false in the environment, so OAuth2 cannot be turned on here."
+EDITING_OFF = i18n.mark("Settings editing is off. Set SETTINGS_EDIT_VIA_UI_ENABLED=true in the environment to enable it.")
+OAUTH2_LOCKED_OFF = i18n.mark("OAUTH2_ENABLED is set to false in the environment, so OAuth2 cannot be turned on here.")
 
 
 def _oauth2_candidate(before: Settings, body: Dict[str, Any]) -> Settings:
@@ -1192,9 +1213,9 @@ async def start_oauth2_test(body: Dict[str, Any], db: Session = Depends(get_db))
     Open start_url in a new tab, then read GET /api/settings/test/oauth2/{test_id}.
     """
     if not settings.edit_settings_via_ui_enabled:
-        raise HTTPException(status_code=403, detail=EDITING_OFF)
+        raise HTTPException(status_code=403, detail=i18n.t(EDITING_OFF))
     if "oauth2_enabled" in get_env_locked_keys() and not settings.oauth2_enabled:
-        raise HTTPException(status_code=400, detail=OAUTH2_LOCKED_OFF)
+        raise HTTPException(status_code=400, detail=i18n.t(OAUTH2_LOCKED_OFF))
     candidate = _oauth2_candidate(await run_in_threadpool(build_settings, db), body)
     client = OAuth2Client(candidate)
     if not client.is_configured():
@@ -1310,11 +1331,11 @@ async def validate_maxmind_license() -> Dict[str, Any]:
             if response.status_code == 204:
                 result = {"configured": True, "valid": True, "error": None}
             elif response.status_code == 401:
-                result = {"configured": True, "valid": False, "error": "Invalid"}
+                result = {"configured": True, "valid": False, "error": stored_texts.text("maxmind.invalid")}
             else:
-                result = {"configured": True, "valid": False, "error": f"Status {response.status_code}"}
+                result = {"configured": True, "valid": False, "error": stored_texts.text("maxmind.status", response.status_code)}
     except Exception:
-        result = {"configured": True, "valid": False, "error": "Connection error"}
+        result = {"configured": True, "valid": False, "error": stored_texts.text("maxmind.connection_error")}
     
     return result
 
@@ -1355,7 +1376,7 @@ def get_geoip_detailed_status():
         "db_valid": get_geoip_db_valid(),
         "databases": geoip_status,
         "job_status": geoip_job.get('status', 'idle'),
-        "job_error": geoip_job.get('error'),
+        "job_error": stored_texts.render(geoip_job.get('error')),
         "job_last_run": _precise_utc(geoip_job.get('last_run')),
     }
 
@@ -1368,7 +1389,7 @@ def trigger_geoip_download(background_tasks: BackgroundTasks):
     Returns immediately; use GET /settings/geoip/status to poll progress.
     """
     if not is_license_configured():
-        raise HTTPException(status_code=400, detail="Add a MaxMind account ID and license key in Settings > MaxMind before downloading.")
+        raise HTTPException(status_code=400, detail=i18n.t("Add a MaxMind account ID and license key in Settings > MaxMind before downloading."))
     
     logger.info("Manual GeoIP download triggered from setup modal")
     from ..scheduler import update_geoip_database
@@ -1385,7 +1406,7 @@ async def validate_maxmind_license_endpoint():
     """
     result = await validate_maxmind_license()
     await asyncio.to_thread(_persist_maxmind_validation_worker, result)
-    return result
+    return {**result, "error": stored_texts.render(result["error"])}
 
 
 _CREDENTIAL_CHECKS = {
@@ -1470,7 +1491,7 @@ def validate_geoip_db():
             "valid": False,
             "city_ok": False,
             "asn_ok": False,
-            "error": "The City database is missing. Download the GeoIP databases again."
+            "error": i18n.t("The City database is missing. Download the GeoIP databases again.")
         }
     
     reload_geoip_readers()
@@ -1589,7 +1610,7 @@ async def trigger_job(job_name: str, background_tasks: BackgroundTasks):
     }
     
     if job_name not in job_mapping:
-        raise HTTPException(status_code=404, detail=f"Unknown job: {job_name}")
+        raise HTTPException(status_code=404, detail=i18n.t("Unknown job: {0}", job_name))
 
     reason = _job_cannot_run(job_name)
     if reason:
@@ -1615,6 +1636,7 @@ async def trigger_job(job_name: str, background_tasks: BackgroundTasks):
         mark = update_job_status(status_key, 'running')
 
     async def run_job_wrapper():
+        i18n.use_language(i18n.DEFAULT_LANGUAGE)
         try:
             if asyncio.iscoroutinefunction(job_func):
                 result = await job_func()
@@ -1628,7 +1650,7 @@ async def trigger_job(job_name: str, background_tasks: BackgroundTasks):
         except Exception as e:
             logger.error(f"Manual job {job_name} failed: {e}")
             if not self_managing:
-                update_job_status(status_key, 'failed', str(e))
+                update_job_status(status_key, 'failed', stored_texts.error_text(e))
     
     background_tasks.add_task(run_job_wrapper)
     

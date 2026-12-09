@@ -47,7 +47,7 @@ function runHandlers(html, functions) {
 }
 
 test('the DMARC breadcrumb passes the domain as data', () => {
-    const context = load(['utils.js', 'dmarc.js']);
+    const context = load(['i18n.js', 'utils.js', 'dmarc.js']);
     const domain = "x');window.injected=1;('";
     let html = '';
     for (const view of ['reportDetails', 'sourceDetails', 'tlsDetails']) {
@@ -68,14 +68,14 @@ test('a report URI is only a link when it is a mailto address', () => {
     const start = src.indexOf('const formatUriAsEmail');
     assert.ok(start > 0);
     const body = src.slice(start, src.indexOf('};', start) + 2);
-    const context = load(['utils.js']);
+    const context = load(['i18n.js', 'utils.js']);
     vm.runInContext(body.replace('const formatUriAsEmail', 'globalThis.formatUriAsEmail'), context);
     assert.match(context.formatUriAsEmail('mailto:dmarc@example.com'), /^<a href="mailto:dmarc@example.com"/);
     assert.doesNotMatch(context.formatUriAsEmail('javascript:alert(1)'), /<a /);
 });
 
 test('the disabled_features field keeps its value inside the attribute', () => {
-    const context = load(['utils.js', 'settings.js'], {
+    const context = load(['i18n.js', 'utils.js', 'settings.js'], {
         TOGGLEABLE_FEATURES: [{ id: 'queue', label: 'Queue', description: 'Mail queue monitoring' }],
     });
     const html = context.renderSettingsEditField('disabled_features', 'queue" data-injected="1', [], '', false, '');
@@ -85,7 +85,7 @@ test('the disabled_features field keeps its value inside the attribute', () => {
 });
 
 test('the suppression Edit button passes only the row id', () => {
-    const context = load(['utils.js', 'spam_filter.js']);
+    const context = load(['i18n.js', 'utils.js', 'spam_filter.js']);
     const notes = "&#34;});window.injected=1;//' \"); window.injected=1; //";
     const row = context.renderSuppressionItem({
         id: 7, email: 'user@example.com', type: 'email', reason: 'manual', source: 'manual',
@@ -100,7 +100,7 @@ test('the suppression Edit button passes only the row id', () => {
 
 test('the Edit button opens the row it belongs to', () => {
     const opened = [];
-    const context = load(['utils.js', 'spam_filter.js']);
+    const context = load(['i18n.js', 'utils.js', 'spam_filter.js']);
     context.showEditSuppressionModal = s => opened.push(s);
     vm.runInContext('suppressionItemsById.set(7, { id: 7, email: "user@example.com" })', context);
     context.showEditSuppressionModalById(7);
@@ -115,7 +115,7 @@ test('the Logs page passes a service name as data', () => {
             ? id => (elements[id] = elements[id] || { innerHTML: '', classList: stub(), style: {} })
             : stub(),
     });
-    const context = load(['utils.js', 'logs-viewer.js'], { document });
+    const context = load(['i18n.js', 'utils.js', 'logs-viewer.js'], { document });
     const id = "x');window.injected=1;('\" data-injected=\"1";
     context.renderLogServiceList([{ id, name: 'X', icon: 'file', log_count: 0 }]);
     const html = elements['logs-service-list'].innerHTML;

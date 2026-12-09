@@ -35,7 +35,7 @@ job_status = {
 }
 
 
-def update_job_status(job_name: str, status: str, error: str = None, retryable: bool = False) -> dict:
+def update_job_status(job_name: str, status: str, error=None, retryable: bool = False) -> dict:
     entry = {
         'last_run': datetime.now(timezone.utc),
         'status': status,

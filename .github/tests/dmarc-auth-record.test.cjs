@@ -21,6 +21,7 @@ function load() {
         dmarcRate: pct => `${Math.round(pct)}%`,
         dmarcTag: (tone, text) => `<span class="tag">${text}</span>`,
     });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(source.slice(start, end) + records + policyTag, context);
     return context;
 }

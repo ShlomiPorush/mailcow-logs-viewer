@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
+from .. import i18n
 from ..auth import _client_ip
 from ..database import SessionLocal
 from ..frontend_assets import stamp_asset_versions
@@ -104,17 +105,29 @@ def client_redirect(uri: str, state: Optional[str], **params) -> RedirectRespons
     return RedirectResponse(with_params(uri, params), status_code=302, headers=_NO_STORE)
 
 
-def error_page(title: str, message: str, status_code: int = 400) -> HTMLResponse:
+def _page_language(request: Request) -> str:
+    from ..user_access import page_account
+    return i18n.page_language(request, *page_account(request))
+
+
+def _people_page(page: str, status_code: int) -> HTMLResponse:
+    language = i18n.current_language()
+    return HTMLResponse(i18n.render(stamp_asset_versions(page, "/app/frontend"), language, i18n.catalogs()),
+                        status_code=status_code, headers=_NO_STORE)
+
+
+def error_page(request: Request, title: str, message: str, status_code: int = 400) -> HTMLResponse:
+    i18n.use_language(_page_language(request))
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)} - mailcow Logs Viewer</title>
+<title>{html.escape(i18n.t("{0} - mailcow Logs Viewer", i18n.t(title)))}</title>
 <link rel="stylesheet" href="/static/assets/css/ui.css">
 <script>if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')</script>
 </head><body class="ui-login"><main class="ui-panel ui-login-card ui-consent-card">
-<h1 class="ui-h1">{html.escape(title)}</h1><p>{html.escape(message)}</p>
-<p class="ui-muted">Close this window and connect the agent again. Nothing was shared with it.</p>
+<h1 class="ui-h1">{html.escape(i18n.t(title))}</h1><p>{html.escape(i18n.t(message))}</p>
+<p class="ui-muted">{html.escape(i18n.t("Close this window and connect the agent again. Nothing was shared with it."))}</p>
 </main></body></html>"""
-    return HTMLResponse(page, status_code=status_code, headers=_NO_STORE)
+    return _people_page(page, status_code)
 
 
 def _protected_resource() -> Dict:
@@ -163,32 +176,32 @@ async def authorize(request: Request):
     q = request.query_params
     session_key = session_key_from_request(request)
     if not session_key:
-        return error_page("Sign in first", "Open this page again after signing in.", 401)
+        return error_page(request, i18n.mark("Sign in first"), i18n.mark("Open this page again after signing in."), 401)
     client_id = q.get("client_id") or ""
     redirect_uri = q.get("redirect_uri") or ""
     if cimd.is_document_client_id(client_id):
         try:
             document = await cimd.fetch(client_id)
         except cimd.ClientDocumentError as e:
-            return error_page("This agent cannot connect", cimd.reason_text(e))
+            return error_page(request, i18n.mark("This agent cannot connect"), cimd.reason_text(e))
         kind, declared, publisher, registered = "cimd", document.client_name, document.publisher, list(document.redirect_uris)
     else:
         client = await db_call(store.get_client, client_id)
         if client is None:
-            return error_page("This agent cannot connect", "The app does not know this agent. Connect it again so it can register.")
+            return error_page(request, i18n.mark("This agent cannot connect"), i18n.mark("The app does not know this agent. Connect it again so it can register."))
         kind, declared, publisher, registered = "dcr", client.client_name, None, list(client.redirect_uris or [])
     if not redirect_matches(registered, redirect_uri):
-        return error_page("This agent cannot connect", "The agent asked to send the answer to an address it did not register.")
+        return error_page(request, i18n.mark("This agent cannot connect"), i18n.mark("The agent asked to send the answer to an address it did not register."))
 
     state = q.get("state")
     if q.get("response_type") != "code":
-        return error_page("This agent cannot connect", "The agent asked for an answer type this app does not offer.")
+        return error_page(request, i18n.mark("This agent cannot connect"), i18n.mark("The agent asked for an answer type this app does not offer."))
     challenge = q.get("code_challenge") or ""
     if q.get("code_challenge_method") != "S256" or not (43 <= len(challenge) <= 128):
-        return error_page("This agent cannot connect", "The agent did not send the PKCE S256 check this app requires.")
+        return error_page(request, i18n.mark("This agent cannot connect"), i18n.mark("The agent did not send the PKCE S256 check this app requires."))
     resource = q.get("resource")
     if resource is not None and not live.same_resource(resource, live.resource()):
-        return error_page("This agent cannot connect", "The agent asked for access to another server.")
+        return error_page(request, i18n.mark("This agent cannot connect"), i18n.mark("The agent asked for access to another server."))
     entry = pending.add(
         session_key=session_key, client_id=client_id, client_kind=kind, declared_name=declared,
         publisher=publisher, redirect_uri=redirect_uri, state=state, code_challenge=challenge,
@@ -249,24 +262,25 @@ async def device_authorization(request: Request):
     }, headers=_NO_STORE)
 
 
-def code_page(message: Optional[str] = None, status_code: int = 200, value: str = "") -> HTMLResponse:
-    note = f'<p class="ui-banner ui-banner-fail" role="alert">{html.escape(message)}</p>' if message else ""
+def code_page(request: Request, message: Optional[str] = None, status_code: int = 200, value: str = "") -> HTMLResponse:
+    i18n.use_language(_page_language(request))
+    note = f'<p class="ui-banner ui-banner-fail" role="alert">{html.escape(i18n.t(message))}</p>' if message else ""
     page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Connect an agent - mailcow Logs Viewer</title>
+<title>{html.escape(i18n.t("{0} - mailcow Logs Viewer", i18n.t("Connect an agent")))}</title>
 <link rel="stylesheet" href="/static/assets/css/ui.css">
 <script>if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')</script>
 </head><body class="ui-login"><main class="ui-login-card ui-consent-card">
 <div class="ui-login-head"><img src="/static/assets/icons/app-icon.svg" alt="" class="ui-login-logo">
-<h1 class="ui-h1">Connect an agent</h1></div>
+<h1 class="ui-h1">{html.escape(i18n.t("Connect an agent"))}</h1></div>
 {note}
 <form method="get" action="/oauth/device" class="ui-consent-form">
-<label class="ui-label" for="user-code">Enter the code your agent shows</label>
+<label class="ui-label" for="user-code">{html.escape(i18n.t("Enter the code your agent shows"))}</label>
 <input id="user-code" name="user_code" class="ui-input ui-consent-code-input" autocomplete="off" autocapitalize="characters"
  spellcheck="false" placeholder="XXXX-XXXX" maxlength="16" required value="{html.escape(value)}" autofocus>
-<div class="ui-consent-actions"><button type="submit" class="ui-btn ui-btn-primary">Continue</button></div>
-</form></main><script src="/static/session-guard.js?v="></script></body></html>"""
-    return HTMLResponse(stamp_asset_versions(page, "/app/frontend"), status_code=status_code, headers=_NO_STORE)
+<div class="ui-consent-actions"><button type="submit" class="ui-btn ui-btn-primary">{html.escape(i18n.t("Continue"))}</button></div>
+</form></main><script src="/static/i18n.js?v="></script><script src="/static/session-guard.js?v="></script></body></html>"""
+    return _people_page(page, status_code)
 
 
 @router.get("/oauth/device")
@@ -274,20 +288,20 @@ async def device_page(request: Request):
     require_live()
     session_key = session_key_from_request(request)
     if not session_key:
-        return error_page("Sign in first", "Open this page again after signing in.", 401)
+        return error_page(request, i18n.mark("Sign in first"), i18n.mark("Open this page again after signing in."), 401)
     raw = request.query_params.get("user_code")
     if raw is None or not raw.strip():
-        return code_page()
+        return code_page(request)
     ip = _client_ip(request)
     by_session = "session:" + session_key
     if code_lookups.full(ip) or code_lookups.full(by_session):
-        return code_page("Too many codes tried. Wait 10 minutes, then try again.", 429)
+        return code_page(request, i18n.mark("Too many codes tried. Wait 10 minutes, then try again."), 429)
     code_lookups.hit(ip)
     code_lookups.hit(by_session)
     found = await db_call(store.find_device_request, raw)
     if found is None:
-        return code_page("This code is not valid or has expired. Check the code your agent shows, "
-                         "or ask it to connect again.", 404, raw[:16])
+        return code_page(request, i18n.mark("This code is not valid or has expired. Check the code your agent shows, "
+                         "or ask it to connect again."), 404, raw[:16])
     entry = pending.add(
         session_key=session_key, client_id=found["client_id"], client_kind="device",
         declared_name=found["label"], publisher=None, redirect_uri="", state=None, code_challenge="",

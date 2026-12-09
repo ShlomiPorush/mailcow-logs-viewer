@@ -6,10 +6,14 @@ from unittest.mock import Mock
 import pytest
 
 import app.services.dmarc_imap_service as imap_module
+from app import stored_texts
 from app.services import connection_test
 from app.services.dmarc_imap_service import DMARCImapService
 from app.services.imap_folders import (Entry, Folder, decode_mutf7, describe_setting, folder_targets,
                                        legacy_match, parse_list, parse_setting, resolve)
+
+def _english(value):
+    return stored_texts.english(stored_texts.stored(value))
 
 
 @pytest.mark.parametrize('value', ['INBOX', 'inbox', 'Reports', '[Gmail]/Spam', 'Reports,Archive', '[]',
@@ -213,7 +217,7 @@ def test_a_run_reads_every_chosen_folder_and_subfolders_added_later(monkeypatch)
     assert processed == [('INBOX/dmarc', '1'), ('INBOX/dmarc/google.com', '1'), ('INBOX/dmarc/google.com', '2'),
                          ('INBOX/dmarc/added-later', '7')]
     assert result['emails_found'] == 4 and result['reports_created'] == 3
-    assert result['failed_emails'] == [{'email_id': '2', 'folder': 'INBOX/dmarc/google.com',
+    assert [{**e, 'error': _english(e['error'])} for e in result['failed_emails']] == [{'email_id': '2', 'folder': 'INBOX/dmarc/google.com',
                                         'message_id': '<2@x>', 'subject': 'Report Domain: x', 'error': 'broken'}]
     assert notified and cleared
     assert [c for c in server.calls if c[0] == 'LIST'] == [('LIST', '""', '*')]
@@ -249,7 +253,7 @@ def test_a_missing_folder_does_not_stop_the_others(monkeypatch):
     result, processed, *_ = _run(monkeypatch, server, '["INBOX/dmarc","INBOX/tls-rpt","Shared"]')
     assert processed == [('INBOX/tls-rpt', '1')]
     assert result['status'] == 'error'
-    assert result['error_message'] == 'Folder not found or not readable: INBOX/dmarc, Shared'
+    assert _english(result['error_message']) == 'Folder not found or not readable: INBOX/dmarc, Shared'
 
 
 def test_a_stored_single_name_is_selected_as_stored_without_listing(monkeypatch):
@@ -261,14 +265,14 @@ def test_a_stored_single_name_is_selected_as_stored_without_listing(monkeypatch)
     _run(monkeypatch, server, 'Reports/&ZeVnLIqe-')
     assert ('SELECT', 'Reports/&ZeVnLIqe-') in server.calls
     result, *_ = _run(monkeypatch, server, 'Gone')
-    assert result['status'] == 'error' and result['error_message'] == 'Failed to select folder Gone'
+    assert result['status'] == 'error' and _english(result['error_message']) == 'Failed to select folder Gone'
 
 
 def test_flags_the_server_does_not_keep_stop_the_folder(monkeypatch):
     server = Server({'INBOX': {1: REPORT, 2: REPORT, 3: REPORT}}, keep_seen=False)
     result, processed, *_ = _run(monkeypatch, server, 'INBOX')
     assert result['status'] == 'error'
-    assert 'already handled as unread' in result['error_message']
+    assert 'already handled as unread' in _english(result['error_message'])
     assert processed == [('INBOX', '1'), ('INBOX', '2'), ('INBOX', '3')]
     assert result['emails_processed'] == 3
 
@@ -279,14 +283,14 @@ def test_a_refused_search_or_store_is_an_error_not_an_empty_folder(monkeypatch):
     monkeypatch.setattr(server, 'uid', lambda command, *args: ('NO', [b'busy']) if command == 'SEARCH'
                         else real_uid(command, *args))
     result, *_ = _run(monkeypatch, server, 'INBOX')
-    assert result['status'] == 'error' and 'refused the search' in result['error_message']
+    assert result['status'] == 'error' and 'refused the search' in _english(result['error_message'])
 
     server = Server({'INBOX': {1: REPORT}})
     real_uid = server.uid
     monkeypatch.setattr(server, 'uid', lambda command, *args: ('NO', [b'read-only']) if command == 'STORE'
                         else real_uid(command, *args))
     result, processed, cleared, _ = _run(monkeypatch, server, 'INBOX')
-    assert result['status'] == 'error' and 'refused to set' in result['error_message']
+    assert result['status'] == 'error' and 'refused to set' in _english(result['error_message'])
     assert processed == [('INBOX', '1')]
     assert cleared
 
@@ -296,7 +300,7 @@ def test_unreadable_list_lines_end_the_run_with_an_error_after_the_readable_fold
     result, processed, *_ = _run(monkeypatch, server, '[{"name":"INBOX/dmarc","subfolders":true}]')
     assert processed == [('INBOX/dmarc', '1')]
     assert result['status'] == 'error'
-    assert result['error_message'] == "1 folders could not be read from the server's folder list"
+    assert _english(result['error_message']) == "1 folders could not be read from the server's folder list"
 
 
 def test_capabilities_are_read_again_after_login(monkeypatch):
@@ -380,7 +384,7 @@ def test_a_read_only_folder_does_not_stop_the_others(monkeypatch):
     monkeypatch.setattr(server, 'select', select)
     result, processed, *_ = _run(monkeypatch, server, '["Shared/reports","INBOX/dmarc"]')
     assert processed == [('INBOX/dmarc', '1')]
-    assert result['status'] == 'error' and result['error_message'] == 'Failed to select folder Shared/reports'
+    assert result['status'] == 'error' and _english(result['error_message']) == 'Failed to select folder Shared/reports'
 
 
 def test_a_shifted_separator_does_not_make_a_subfolder():

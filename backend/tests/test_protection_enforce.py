@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from app import stored_texts
 from test_protection_rules import (  # noqa: F401
     ALL_IPS, DOMAIN, MARKER, SPRAY_IP, SUBNET, SUBNET_IPS, TRAP_IP, TYPO_IP,
     _context, _fail, _hits, _rules, db,
@@ -199,7 +200,7 @@ def test_an_address_fail2ban_banned_again_and_again_is_caught(db):
     protection_rules.evaluate(db, _context())
     hits = _hits(db)
     assert [(h.ip, h.rule) for h in hits] == [(SPRAY_IP, 'repeat_offender')]
-    assert '3 times' in hits[0].reason
+    assert '3 times' in stored_texts.english(stored_texts.stored(hits[0].reason))
 
 
 def test_many_addresses_of_one_network_catch_the_network(db):

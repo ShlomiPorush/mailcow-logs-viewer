@@ -8,6 +8,7 @@ import re
 from sqlalchemy import case, desc, distinct, func
 from sqlalchemy.orm import Session
 
+from .. import i18n
 from ..models import NetfilterLog, ProtectionHit
 from . import geoip_service, protection_rules
 from .netfilter_address import mailcowauth_failure
@@ -17,10 +18,10 @@ CACHE_SECONDS = 10
 
 _LINE_START = r'(?s)^(?:\S+ matched rule id \d+ \()?'
 _NETFILTER_SERVICES = tuple((_LINE_START + start, service, is_login) for start, service, is_login in (
-    (r'(?:warning: non-SMTP command from |NOQUEUE: reject: RCPT from )', 'SMTP probe', False),
+    (r'(?:warning: non-SMTP command from |NOQUEUE: reject: RCPT from )', i18n.mark('SMTP probe'), False),
     (r'warning: \S*\[[0-9a-f.:]+\]: SASL \S+ authentication failed(?!: Connection lost to authentication server)',
-     'SMTP auth', True),
-    (r'warning: \S*\[[0-9a-f.:]+\]: SASL ', 'SMTP auth', False),
+     i18n.mark('SMTP auth'), True),
+    (r'warning: \S*\[[0-9a-f.:]+\]: SASL ', i18n.mark('SMTP auth'), False),
     (r'(?:dovecot: )?imap-login: (?:Disconnected|Aborted login)[^<]*\(auth failed', 'IMAP', True),
     (r'(?:dovecot: )?pop3-login: (?:Disconnected|Aborted login)[^<]*\(auth failed', 'POP3', True),
     (r'(?:dovecot: )?managesieve-login: (?:Disconnected|Aborted login)[^<]*\(auth failed', 'Sieve', True),
@@ -28,15 +29,15 @@ _NETFILTER_SERVICES = tuple((_LINE_START + start, service, is_login) for start, 
     (r'(?:dovecot: )?pop3-login: ', 'POP3', False),
     (r'(?:dovecot: )?managesieve-login: ', 'Sieve', False),
     (r'(?:\[\d+\]: )?SOGo', 'SOGo', True),
-    (r'(?:auth: )?[A-Za-z0-9_-]+\([^,]*,[0-9a-f.:]+,', 'Master user', True),
-    (r'mailcow UI: ', 'mailcow UI', True),
-    (r'Rspamd UI: ', 'Rspamd UI', True),
+    (r'(?:auth: )?[A-Za-z0-9_-]+\([^,]*,[0-9a-f.:]+,', i18n.mark('Master user'), True),
+    (r'mailcow UI: ', i18n.mark('mailcow UI'), True),
+    (r'Rspamd UI: ', i18n.mark('Rspamd UI'), True),
     (r'.*"GET /SOGo/', 'SOGo', False),
 ))
 
 
-_MAILCOWAUTH_SERVICES = {'imap': 'IMAP', 'pop3': 'POP3', 'sieve': 'Sieve', 'smtp': 'SMTP auth'}
-_MAILCOWAUTH_OTHER = 'Mail login'
+_MAILCOWAUTH_SERVICES = {'imap': 'IMAP', 'pop3': 'POP3', 'sieve': 'Sieve', 'smtp': i18n.mark('SMTP auth')}
+_MAILCOWAUTH_OTHER = i18n.mark('Mail login')
 
 
 def _mailcowauth_pattern(service: str) -> str:
@@ -55,7 +56,7 @@ def netfilter_service(message: Optional[str]):
     return None, False
 
 
-_LOGIN_NAMES = {'SMTP auth': 'SMTP', 'Mail login': 'Mail'}
+_LOGIN_NAMES = {'SMTP auth': 'SMTP', 'Mail login': i18n.mark('Mail')}
 _RULE_NUMBER = re.compile(r'^\S+ matched rule id (\d+) \(')
 _BAN_MINUTES = re.compile(r'^Banning \S+ for (\d+) minutes')
 
@@ -63,19 +64,19 @@ _BAN_MINUTES = re.compile(r'^Banning \S+ for (\d+) minutes')
 def netfilter_description(message: Optional[str], attempts_left: Optional[int]) -> str:
     service, is_login = netfilter_service(message)
     if is_login:
-        return f"{_LOGIN_NAMES.get(service, service)} login failed"
+        return i18n.t("{0} login failed", i18n.t(_LOGIN_NAMES.get(service, service)))
     if service == 'SMTP probe':
-        return 'SMTP probe'
+        return i18n.t('SMTP probe')
     if service == 'SOGo':
-        return 'SOGo request refused'
+        return i18n.t('SOGo request refused')
     if attempts_left is not None:
-        return f"{attempts_left} {'attempt' if attempts_left == 1 else 'attempts'} left before a ban"
+        return i18n.tn(attempts_left, "{0} attempt left before a ban", "{0} attempts left before a ban", attempts_left)
     rule = _RULE_NUMBER.match(message or '')
     if rule:
-        return f"Matched rule {rule.group(1)}"
+        return i18n.t("Matched rule {0}", rule.group(1))
     ban = _BAN_MINUTES.match(message or '')
     if ban:
-        return f"Banned for {ban.group(1)} minutes"
+        return i18n.t("Banned for {0} minutes", ban.group(1))
     return message or ''
 
 

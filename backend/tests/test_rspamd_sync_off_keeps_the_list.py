@@ -10,6 +10,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import text
 
+from app import stored_texts
 from app.config import settings
 from test_rspamd_two_way import (  # noqa: F401
     MARK, _add, _forget_target, _key, _line, _managed, _rows, _rw, _section, _sync_setting, db, rspamd)
@@ -191,7 +192,7 @@ def test_without_the_password_an_owed_load_waits_and_so_do_the_jobs(db, rspamd, 
     status = Mock()
     monkeypatch.setattr(scheduler, 'update_job_status', status)
     assert asyncio.run(scheduler._spam_blocks_loaded('detect_suppressions')) is False
-    assert 'Rspamd password is not set' in status.call_args.args[2]
+    assert 'Rspamd password is not set' in stored_texts.english(status.call_args.args[2])
     monkeypatch.setattr(type(settings._inner), 'is_rspamd_configured', property(lambda self: True))
     assert asyncio.run(scheduler._spam_blocks_loaded('detect_suppressions')) is True
     assert _rows(db)[kept] == (True, True, 'rspamd', None) and _key(db, PENDING) is None

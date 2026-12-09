@@ -2,6 +2,7 @@ import imaplib
 import smtplib
 import ssl
 from typing import Dict, List
+from .. import i18n, stored_texts
 from ..config import settings, settings_snapshot
 from .imap_folders import describe_setting, folder_targets, legacy_match, list_folders, parse_setting
 from .mail_tls import mail_tls_context, certificate_error_hint, verify_mode
@@ -71,16 +72,20 @@ def test_smtp_connection() -> Dict:
             return {"success": False, "logs": logs}
         recipient = ", ".join(recipients)
         logs.append(f"Sending test email to {recipient}...")
-        body = "This is a test email from mailcow Logs Viewer.\n\nIf you received this, SMTP is working correctly."
-        msg = build_message(sender, recipient, 'SMTP Test - mailcow Logs Viewer', body, e.render(
-            title='SMTP works', topic='Test', tone='ok',
-            intro='This is a test email. Alerts and the weekly summary can reach you.',
-            blocks=[e.panel('Sent through', e.kv([
-                ('Server', f"{settings.smtp_host}:{settings.smtp_port}"),
-                ('From', sender),
-                ('To', recipient),
-            ]))],
-            footer='The Test SMTP button sent this email.'))
+        with i18n.speaking(i18n.system_language()):
+            subject = i18n.t('SMTP Test - mailcow Logs Viewer')
+            body = "\n\n".join([i18n.t("This is a test email from mailcow Logs Viewer."),
+                                i18n.t("If you received this, SMTP is working correctly.")])
+            html = e.render(
+                title=i18n.t('SMTP works'), topic=i18n.t('Test'), tone='ok',
+                intro=i18n.t('This is a test email. Alerts and the weekly summary can reach you.'),
+                blocks=[e.panel(i18n.t('Sent through'), e.kv([
+                    (i18n.t('Server'), f"{settings.smtp_host}:{settings.smtp_port}"),
+                    (i18n.t('From'), sender),
+                    (i18n.t('To'), recipient),
+                ]))],
+                footer=i18n.t('The Test SMTP button sent this email.'))
+        msg = build_message(sender, recipient, subject, body, html)
         
         server.send_message(msg)
         logs.append("SMTP server accepted the test email")
@@ -92,7 +97,7 @@ def test_smtp_connection() -> Dict:
         logs.append("✓ SMTP test completed successfully")
         
     except ssl.SSLCertVerificationError as e:
-        logs.append(f"✗ {certificate_error_hint(e, 'SMTP_VERIFY_SSL')}")
+        logs.append(f"✗ {stored_texts.english(certificate_error_hint(e, 'SMTP_VERIFY_SSL'))}")
     except smtplib.SMTPAuthenticationError as e:
         logs.append(f"✗ Sign-in failed. Check the SMTP username and password. Details: {e}")
     except smtplib.SMTPException as e:
@@ -176,7 +181,7 @@ def test_imap_connection() -> Dict:
             logs.append("✓ IMAP test completed successfully")
 
     except ssl.SSLCertVerificationError as e:
-        logs.append(f"✗ {certificate_error_hint(e, 'DMARC_IMAP_VERIFY_SSL')}")
+        logs.append(f"✗ {stored_texts.english(certificate_error_hint(e, 'DMARC_IMAP_VERIFY_SSL'))}")
     except imaplib.IMAP4.error as e:
         logs.append(f"✗ IMAP test failed. Check the credentials and report folder, then try again. Details: {e}")
     except Exception as e:
@@ -202,22 +207,25 @@ def list_imap_folders() -> Dict:
         return answer
 
     if not current.dmarc_imap_host or not current.dmarc_imap_user or not current.dmarc_imap_password:
-        return failed("not_configured", "Set the IMAP host, username and password, and save them first.")
+        return failed("not_configured", i18n.t("Set the IMAP host, username and password, and save them first."))
     connection = None
     try:
         connection = _open_imap(current)
         folders, unreadable = list_folders(connection)
-    except ssl.SSLError as e:
-        hint = certificate_error_hint(e, 'DMARC_IMAP_VERIFY_SSL') if isinstance(e, ssl.SSLCertVerificationError) else None
-        return failed("tls", hint or "The secure connection to the IMAP server failed. Check the port and the TLS settings.")
+    except ssl.SSLCertVerificationError as e:
+        return failed("tls", stored_texts.render(certificate_error_hint(e, "DMARC_IMAP_VERIFY_SSL")))
+    except ssl.SSLError:
+        return failed("tls", i18n.t("The secure connection to the IMAP server failed. Check the port and the TLS settings."))
     except imaplib.IMAP4.abort:
-        return failed("unreachable", "The IMAP server closed the connection. Try again in a moment.")
+        return failed("unreachable", i18n.t("The IMAP server closed the connection. Try again in a moment."))
     except imaplib.IMAP4.error:
-        return failed("auth_failed", "The IMAP server refused the sign-in. Check the IMAP username and password.")
+        return failed("auth_failed", i18n.t("The IMAP server refused the sign-in. Check the IMAP username and password."))
     except (OSError, TimeoutError):
-        return failed("unreachable", "The IMAP server could not be reached. Check the host and the port.")
+        return failed("unreachable", i18n.t("The IMAP server could not be reached. Check the host and the port."))
+    except stored_texts.TextError as e:
+        return failed("failed", stored_texts.render(e.text))
     except Exception as e:
-        return failed("failed", f"The folders could not be listed: {type(e).__name__}.")
+        return failed("failed", i18n.t("The folders could not be listed: {0}.", type(e).__name__))
     finally:
         if connection is not None:
             _close(connection)

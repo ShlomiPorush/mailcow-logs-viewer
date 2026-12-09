@@ -20,6 +20,10 @@ class SecurityAlert(Fixed):
     detail: Optional[str]
     metric_value: Optional[float] = Field(description="What was seen")
     baseline_value: Optional[float] = Field(description="What was expected")
+    window_minutes: Optional[int] = Field(description="The window the alert states, in minutes; null when it "
+                                                      "states none")
+    app_passwords_revoked: Optional[int] = Field(description="How many app passwords an SMTP block revoked; null "
+                                                             "for other alerts")
     acknowledged: Optional[bool]
     created_at: Optional[str] = Field(description=TIME)
 

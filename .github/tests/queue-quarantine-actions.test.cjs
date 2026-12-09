@@ -39,7 +39,7 @@ function loadApp() {
         document, window, localStorage: stub(), navigator: stub(), location: stub(),
         console: { log() {}, error() {}, warn() {} }, setTimeout() {}, setInterval() {}, appTimezone: 'UTC',
     });
-    for (const file of ['utils.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
+    for (const file of ['i18n.js', 'utils.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     context.showToast = () => {};
     context.uiDialog = options => {
         inserted.push(options.body);

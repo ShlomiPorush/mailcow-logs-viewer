@@ -30,7 +30,7 @@ function page() {
         script.textContent = source;
         w.document.head.appendChild(script);
     };
-    [read('utils.js'), read('router.js'), read('app.js'), read('users.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('router.js'), read('app.js'), read('users.js')].forEach(run);
     run(`var served = {}; authenticatedFetch = async (url, options) => {
         const answer = served[((options && options.method) || 'GET') + ' ' + url.split('?')[0]];
         const data = typeof answer === 'function' ? await answer() : answer;

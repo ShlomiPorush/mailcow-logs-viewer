@@ -28,7 +28,7 @@ function load({ zone = 'Europe/Berlin', date = 'browser', time = '24h', language
         setTimeout() {}, setInterval() {}, clearTimeout() {}, URLSearchParams,
         Intl: { ...Intl, DateTimeFormat },
     });
-    for (const file of ['utils.js', 'app.js', ...files]) {
+    for (const file of ['i18n.js', 'utils.js', 'app.js', ...files]) {
         vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     }
     context.setAppTimezone({ timezone: zone, timezone_valid: true, timezone_configured: zone, date_format: date, time_format: time });

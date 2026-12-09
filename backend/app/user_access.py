@@ -8,6 +8,7 @@ from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
 
+from . import i18n, stored_texts
 from . import session as sessions
 from .agent_access import scopes as policy
 from .agent_access.context import agent_call
@@ -23,7 +24,8 @@ CUSTOM = "custom"
 NONE = "none"
 ACCESS_LEVELS = (ADMIN, OPERATOR, VIEWER, CUSTOM)
 OAUTH2_DEFAULTS = (ADMIN, OPERATOR, VIEWER, NONE)
-ACCESS_LABELS = {ADMIN: "Admin", OPERATOR: "Operator", VIEWER: "Viewer", CUSTOM: "Custom"}
+ACCESS_LABELS = {ADMIN: i18n.mark("Admin"), OPERATOR: i18n.mark("Operator"), VIEWER: i18n.mark("Viewer"),
+                 CUSTOM: i18n.mark("Custom")}
 SETTINGS_AREA = "settings"
 VIEW_ONLY_FOR_OPERATORS = frozenset({"rspamd"})
 
@@ -31,7 +33,7 @@ DEFAULT_ACCESS_KEY = "users.oauth2_default_access"
 DEFAULT_VERSION_KEY = "users.oauth2_default_version"
 
 NOT_PERMITTED = "You do not have permission for this."
-NOT_AVAILABLE = "Your access could not be checked right now. Try again in a moment."
+NOT_AVAILABLE = i18n.mark("Your access could not be checked right now. Try again in a moment.")
 READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -99,6 +101,7 @@ class Principal:
     auth_version: Optional[int] = None
     email: Optional[str] = None
     email_unverified: bool = False
+    language: Optional[str] = None
 
     def may(self, area: str, kind: str) -> bool:
         if self.is_admin:
@@ -164,9 +167,9 @@ def _stored_default(value: Optional[str]) -> str:
     return value if value in OAUTH2_DEFAULTS else NONE
 
 
-def oauth2_access(db, email: str, unverified: bool) -> Tuple[str, Optional[str]]:
+def _oauth2_entry(db, email: str, unverified: bool):
     row = db.execute(text(
-        "SELECT s.value AS default_access, u.id, u.access, u.scopes, u.disabled "
+        "SELECT s.value AS default_access, u.id, u.access, u.scopes, u.disabled, u.language "
         "FROM (SELECT 1) AS one "
         "LEFT JOIN system_settings s ON s.key = :key "
         "LEFT JOIN users u ON u.kind = 'oauth2' AND u.email_norm = :email AND :email <> '' AND NOT :unverified"),
@@ -174,11 +177,15 @@ def oauth2_access(db, email: str, unverified: bool) -> Tuple[str, Optional[str]]
     if row.id is not None:
         if row.disabled:
             raise AccessEnded()
-        return row.access, row.scopes
+        return row.access, row.scopes, row.id, row.language
     default = _stored_default(row.default_access)
     if default == NONE:
         raise AccessEnded()
-    return default, None
+    return default, None, None, None
+
+
+def oauth2_access(db, email: str, unverified: bool) -> Tuple[str, Optional[str]]:
+    return _oauth2_entry(db, email, unverified)[:2]
 
 
 def resolve(db, ref: Optional[Dict[str, Any]], name: Optional[str] = None) -> Principal:
@@ -187,18 +194,18 @@ def resolve(db, ref: Optional[Dict[str, Any]], name: Optional[str] = None) -> Pr
         return builtin_admin(name)
     if kind == "local":
         row = db.execute(text(
-            "SELECT id, username, username_norm, access, scopes, disabled, auth_version FROM users "
+            "SELECT id, username, username_norm, access, scopes, disabled, auth_version, language FROM users "
             "WHERE id = :id AND kind = 'local'"), {"id": ref.get("user_id")}).first()
         if (row is None or row.disabled or row.auth_version != ref.get("auth_version")
                 or row.username_norm == normalize_username(settings.auth_username)):
             raise AccessEnded()
         return Principal("local", row.access == ADMIN, scopes_for(row.access, row.scopes), row.username,
-                         row.id, row.auth_version)
+                         row.id, row.auth_version, language=row.language)
     if kind == "oauth2":
         email = ref.get("email") or ""
-        access, stored = oauth2_access(db, email, not entries_match(bool(ref.get("unverified"))))
-        return Principal("oauth2", access == ADMIN, scopes_for(access, stored), name or email or None,
-                         email=email, email_unverified=bool(ref.get("unverified")))
+        access, stored, user_id, language = _oauth2_entry(db, email, not entries_match(bool(ref.get("unverified"))))
+        return Principal("oauth2", access == ADMIN, scopes_for(access, stored), name or email or None, user_id,
+                         email=email, email_unverified=bool(ref.get("unverified")), language=language)
     raise AccessEnded()
 
 
@@ -225,6 +232,25 @@ def still_permits(ref: Optional[Dict[str, Any]], area: str, kind: str) -> bool:
     except Exception as e:
         logger.warning(f"Could not check a person's access: {e}")
         return False
+
+
+def page_account(connection: HTTPConnection) -> Tuple[Optional[str], bool]:
+    principal = getattr(connection.state, "principal", None)
+    admission = getattr(connection.state, "auth_admission", None)
+    if principal is None and isinstance(admission, tuple) and len(admission) == 2 and admission[0] == "session":
+        record = sessions.session_by_key(admission[1]).data
+        ref = session_ref(record) if record else None
+        if ref and ref.get("kind") != "builtin":
+            try:
+                principal = _resolve_now(ref, None)
+            except AccessEnded:
+                principal = None
+            except Exception as e:
+                logger.warning(f"Could not read a person's language: {e}")
+                principal = None
+    if principal is None or principal.user_id is None:
+        return None, False
+    return principal.language, True
 
 
 def _display_name(record: Dict[str, Any]) -> Optional[str]:
@@ -258,7 +284,7 @@ async def request_principal(connection: HTTPConnection) -> Optional[Principal]:
         raise SessionEnded(sessions.SESSION_ACCESS_CHANGED)
     except Exception as e:
         logger.error(f"Could not check a person's access: {e}")
-        raise HTTPException(status_code=503, detail=NOT_AVAILABLE, headers={"Retry-After": "5"})
+        raise HTTPException(status_code=503, detail=i18n.t(NOT_AVAILABLE), headers={"Retry-After": "5"})
 
 
 def cookie_access(request) -> str:
@@ -302,13 +328,13 @@ def caller_is_admin(request) -> bool:
     return principal.is_admin
 
 
-FAILED_RUN = "The last run failed."
+FAILED_RUN = i18n.mark("The last run failed.")
 
 
 def job_error(request, error):
     if not error or caller_may(request, SETTINGS_AREA, policy.READ):
-        return error
-    return FAILED_RUN
+        return stored_texts.render(error)
+    return i18n.t(FAILED_RUN)
 
 
 PUBLIC = "public"
@@ -349,7 +375,7 @@ HUMAN_ENTRIES: List[Tuple[str, Need]] = [
     ("GET /api/health", _PUBLIC), ("GET /api/startup", _PUBLIC), ("GET /api/info", _PUBLIC),
     ("GET /api/auth/login", _PUBLIC), ("GET /api/auth/callback", _PUBLIC), ("GET /api/auth/provider-info", _PUBLIC),
     ("POST /api/auth/session", _PUBLIC), ("POST /api/auth/activity", _PUBLIC),
-    ("GET /api/auth/verify", _SIGNED_IN), ("GET /api/auth/status", _SIGNED_IN),
+    ("GET /api/auth/verify", _SIGNED_IN), ("GET /api/auth/status", _SIGNED_IN), ("PUT /api/auth/language", _SIGNED_IN),
     ("POST /api/auth/logout", _PUBLIC), ("GET /api/auth/logout", _PUBLIC),
     ("GET /api/auth/oauth2-test/{test_id}", _ADMIN),
     ("GET /api/rw-status", _SIGNED_IN),
@@ -427,7 +453,7 @@ async def enforce_people_policy(connection: HTTPConnection) -> None:
         return
     principal = await request_principal(connection)
     if principal is None:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail=i18n.t("Authentication required"))
     connection.state.principal = principal
     if method not in READ_ONLY_METHODS:
         connection.state.people_action = (principal.label, method, template or connection.url.path)

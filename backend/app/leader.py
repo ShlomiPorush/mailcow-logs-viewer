@@ -3,9 +3,11 @@ from typing import IO, Optional
 
 from fastapi import HTTPException
 
+from . import i18n
+
 LOCK_PATH = "/app/data/leader.lock"
 RETRY_SECONDS = 2
-NOT_LEADER_DETAIL = "Background jobs are starting on this server. Try again in a minute."
+NOT_LEADER_DETAIL = i18n.mark("Background jobs are starting on this server. Try again in a minute.")
 
 _lock_file: Optional[IO] = None
 
@@ -30,4 +32,4 @@ def is_leader() -> bool:
 
 def require_leader() -> None:
     if not is_leader():
-        raise HTTPException(status_code=503, detail=NOT_LEADER_DETAIL)
+        raise HTTPException(status_code=503, detail=i18n.t(NOT_LEADER_DETAIL))

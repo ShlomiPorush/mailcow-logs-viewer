@@ -253,9 +253,8 @@ function closeTopOverlay() {
         closeMobileMenu();
         return true;
     }
-    const button = top.querySelector('[aria-label="Close"], [id$="-cancel"], [data-cancel]')
-        || [...top.querySelectorAll('button')].find(b => /^(cancel|close)$/i.test(b.textContent.trim())
-            || /^close/i.test(b.getAttribute('onclick') || ''));
+    const button = top.querySelector('[data-dialog-x], [id$="-cancel"], [data-cancel]')
+        || [...top.querySelectorAll('button')].find(b => /^close/i.test(b.getAttribute('onclick') || ''));
     if (button) button.click();
     else {
         layerOwnEscape = true;
@@ -497,6 +496,12 @@ function getFullRoute() {
     return parseRoute();
 }
 
+let routerReloading = false;
+function routerReloadAfterSave() {
+    routerReloading = true;
+    uiUnsavedDrop();
+}
+
 function initRouter() {
     console.log('Initializing SPA router...');
 
@@ -579,32 +584,33 @@ function initRouter() {
         routeInfo.moved ? buildPath(routeInfo.baseRoute, routeInfo.params) : window.location.pathname);
 
     window.addEventListener('beforeunload', event => {
-        if (typeof uiUnsavedCount === 'function' && uiUnsavedCount()) {
+        if (!routerReloading && typeof uiUnsavedCount === 'function' && uiUnsavedCount()) {
             event.preventDefault();
             event.returnValue = '';
         }
     });
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    i18n.menus({ leave: opener => { if (uiUnsavedCount()) uiLayerOpener(opener); return uiConfirmLeave(undefined, { keep: true }); }, saved: routerReloadAfterSave, server: true });
 
     console.log('Router initialized, initial route:', routeInfo);
     return routeInfo;
 }
 
 const TAB_LABELS = {
-    'dashboard': 'Dashboard',
-    'messages': 'Messages',
-    'netfilter': 'Security',
-    'outbound': 'Outbound',
-    'quarantine': 'Quarantine',
+    'dashboard': i18n.t('Dashboard'),
+    'messages': i18n.t('Messages'),
+    'netfilter': i18n.t('Security'),
+    'outbound': i18n.t('Outbound'),
+    'quarantine': i18n.t('Quarantine'),
     'rspamd': 'Rspamd',
-    'status': 'Status',
-    'domains': 'Domains',
-    'dmarc': 'DMARC & TLS',
-    'mailbox-stats': 'Mailbox Stats',
-    'devices': 'Devices',
-    'logs': 'Logs',
-    'settings': 'Settings',
-    'about': 'About'
+    'status': i18n.t('Status'),
+    'domains': i18n.t('Domains'),
+    'dmarc': i18n.t('DMARC & TLS'),
+    'mailbox-stats': i18n.t('Mailbox Stats'),
+    'devices': i18n.t('Devices'),
+    'logs': i18n.t('Logs'),
+    'settings': i18n.t('Settings'),
+    'about': i18n.t('About')
 };
 
 function toggleMobileMenu() {

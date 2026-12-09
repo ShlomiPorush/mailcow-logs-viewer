@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from .. import i18n
 from ..config import settings
 from ..database import get_db
 from ..session import get_session_from_request, session_key_from_request
@@ -42,11 +43,15 @@ def periods() -> List[dict]:
 
 def _period_label(days: float) -> str:
     if days < 1:
-        return "1 hour"
+        return i18n.t("1 hour")
     if days == 365:
-        return "1 year"
+        return i18n.t("1 year")
     days = int(days)
-    return "1 day" if days == 1 else f"{days} days"
+    return i18n.tn(days, "{0} day", "{0} days", days)
+
+
+def _shown_areas() -> List[dict]:
+    return [{"id": a.id, "label": i18n.t(a.label), "view": i18n.t(a.view), "act": i18n.t(a.act)} for a in AREAS]
 
 
 def _who(request: Request) -> Optional[str]:
@@ -61,10 +66,10 @@ def _who(request: Request) -> Optional[str]:
 @router.get("/consent/{request_id}", dependencies=[Depends(operator)], responses=documented(m.ConsentRequest, errors={404: None}))
 def get_consent(request_id: str, request: Request):
     if not live.is_live():
-        raise HTTPException(status_code=404, detail="Agent access is not available. Check Settings → Agents.")
+        raise HTTPException(status_code=404, detail=i18n.t("Agent access is not available. Check Settings → Agents."))
     entry = pending.get(request_id, session_key_from_request(request))
     if entry is None:
-        raise HTTPException(status_code=404, detail="This access request has expired or was already answered. Start a new request from your agent.")
+        raise HTTPException(status_code=404, detail=i18n.t("This access request has expired or was already answered. Start a new request from your agent."))
     max_days = settings.agent_access_max_days
     return {
         "client": {
@@ -74,7 +79,7 @@ def get_consent(request_id: str, request: Request):
             "redirect_uri": entry.redirect_uri or None,
             "user_code": entry.user_code,
         },
-        "areas": [{"id": a.id, "label": a.label, "view": a.view, "act": a.act} for a in AREAS],
+        "areas": _shown_areas(),
         "preselected_views": list(requested_views(entry.requested)),
         "periods": periods(),
         "default_days": DEFAULT_PERIOD_DAYS if DEFAULT_PERIOD_DAYS <= max_days else max_days,
@@ -95,14 +100,14 @@ class ConsentAnswer(BaseModel):
 def answer_consent(request_id: str, answer: ConsentAnswer, request: Request, db: Session = Depends(get_db)):
     """Allow or deny; the answer is the address to send the browser back to the agent."""
     if not live.is_live():
-        raise HTTPException(status_code=404, detail="Agent access is not available. Check Settings → Agents.")
+        raise HTTPException(status_code=404, detail=i18n.t("Agent access is not available. Check Settings → Agents."))
     session_key = session_key_from_request(request)
     scopes = grant_scopes(answer.views, answer.acts)
     if answer.allow and not scopes and pending.get(request_id, session_key) is not None:
-        raise HTTPException(status_code=400, detail="Select View for at least one area, or choose Deny.")
+        raise HTTPException(status_code=400, detail=i18n.t("Select View for at least one area, or choose Deny."))
     entry = pending.take(request_id, session_key)
     if entry is None:
-        raise HTTPException(status_code=404, detail="This access request has expired or was already answered. Start a new request from your agent.")
+        raise HTTPException(status_code=404, detail=i18n.t("This access request has expired or was already answered. Start a new request from your agent."))
     if entry.device_id is not None and not answer.allow:
         logger.info(f"Agent access: a person denied '{entry.declared_name}' (code {entry.user_code})")
         store.answer_device_request(db, entry.device_id, approve=False, details=None)
@@ -112,7 +117,7 @@ def answer_consent(request_id: str, answer: ConsentAnswer, request: Request, db:
         return {"redirect": client_redirect(entry.redirect_uri, entry.state, error="access_denied",
                                             error_description="The request was denied.").headers["location"]}
     if not scopes:
-        raise HTTPException(status_code=400, detail="Select View for at least one area, or choose Deny.")
+        raise HTTPException(status_code=400, detail=i18n.t("Select View for at least one area, or choose Deny."))
     allowed_days = {p["days"] for p in periods()}
     days = answer.days if answer.days in allowed_days else min(DEFAULT_PERIOD_DAYS, settings.agent_access_max_days)
     name = " ".join(answer.name.split())[:100] or entry.declared_name
@@ -125,7 +130,7 @@ def answer_consent(request_id: str, answer: ConsentAnswer, request: Request, db:
             "sign_in": entry.sign_in,
         })
         if not approved:
-            raise HTTPException(status_code=404, detail="This access request has expired or was already answered. Start a new request from your agent.")
+            raise HTTPException(status_code=404, detail=i18n.t("This access request has expired or was already answered. Start a new request from your agent."))
         return {"done": True}
     code = store.create_code(db, client_id=entry.client_id, redirect_uri=entry.redirect_uri,
                              code_challenge=entry.code_challenge, resource=entry.resource, details={
@@ -181,7 +186,7 @@ def list_agents(db: Session = Depends(get_db)):
         "skill_sentence": skill_sentence(live.issuer()) if problem is None else None,
         "mcp_sentence": mcp_sentence(live.issuer()) if problem is None else None,
         "max_days": settings.agent_access_max_days,
-        "areas": [{"id": a.id, "label": a.label, "view": a.view, "act": a.act} for a in AREAS],
+        "areas": _shown_areas(),
         "periods": periods(),
         "agents": [_grant_row(g) for g in store.list_grants(db)],
     }
@@ -199,23 +204,23 @@ def change_agent(grant_id: int, change: AgentChange, request: Request, db: Sessi
     """Change what a connected agent may do, and optionally when its access ends."""
     scopes = grant_scopes(change.views, change.acts)
     if not scopes:
-        raise HTTPException(status_code=400, detail="Select View for at least one area. To end its access, use Disconnect.")
+        raise HTTPException(status_code=400, detail=i18n.t("Select View for at least one area. To end its access, use Disconnect."))
     if change.days is not None and change.days not in {p["days"] for p in periods()}:
-        raise HTTPException(status_code=400, detail="Choose when access ends from the list.")
+        raise HTTPException(status_code=400, detail=i18n.t("Choose when access ends from the list."))
     try:
         changed = store.change_grant(db, grant_id, scopes=scopes, days=change.days, changed_by=_who(request),
                                      version=change.version)
     except store.GrantChanged:
-        raise HTTPException(status_code=409, detail="Someone changed this agent's access while you were editing. Open Edit again to see the change.")
+        raise HTTPException(status_code=409, detail=i18n.t("Someone changed this agent's access while you were editing. Open Edit again to see the change."))
     if not changed:
-        raise HTTPException(status_code=404, detail="This agent is not connected.")
+        raise HTTPException(status_code=404, detail=i18n.t("This agent is not connected."))
     return {"changed": 1}
 
 
 @router.delete("/{grant_id}", dependencies=[Depends(operator)], responses=documented(m.AgentsDisconnected, errors={404: None, 422: Invalid, 500: None}))
 def disconnect_agent(grant_id: int, db: Session = Depends(get_db)):
     if not store.revoke_grant(db, grant_id):
-        raise HTTPException(status_code=404, detail="This agent is not connected.")
+        raise HTTPException(status_code=404, detail=i18n.t("This agent is not connected."))
     return {"disconnected": 1}
 
 

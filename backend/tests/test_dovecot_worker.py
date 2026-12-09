@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from unittest.mock import Mock
 
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.services import job_status as job_status_store
 
 
@@ -57,7 +57,7 @@ def test_dovecot_reports_database_failure(monkeypatch):
     monkeypatch.setattr(scheduler, "job_status", job_status_store.job_status)
     asyncio.run(scheduler.correlate_dovecot_logs())
     assert scheduler.job_status["correlate_dovecot"]["status"] == "failed"
-    assert scheduler.job_status["correlate_dovecot"]["error"] == "fixture database failure"
+    assert stored_texts.english(scheduler.job_status["correlate_dovecot"]["error"]) == "fixture database failure"
 
 
 def test_overlapping_runs_serialize_and_release_after_error(monkeypatch):

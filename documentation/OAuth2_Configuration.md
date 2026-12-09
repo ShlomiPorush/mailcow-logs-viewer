@@ -163,7 +163,7 @@ Both sign-in methods give the browser a cookie named `session_id` (`HttpOnly`, `
 - After a session ends this way, the login page says why. Both limits apply to Basic Auth and OAuth2 sign-ins alike. AI agents and API calls with a username and password are not affected.
 - Sessions are kept in memory, so every restart of the app signs everyone out.
 - **Maximum active sessions** (`SESSION_MAX_ENTRIES`, default 50) caps open sessions. When it is reached, existing sessions keep working and new sign-ins fail with "Login capacity reached" until a session expires or someone signs out.
-- **Logout** ends the session in this app only. It does not sign you out of your identity provider.
+- **Sign out** ends the session in this app only. It does not sign you out of your identity provider.
 - Saving a change to the sign-in settings signs everyone out. The person who saved gets a new session and stays signed in.
 
 ## Apply changes and recover access

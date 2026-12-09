@@ -11,7 +11,7 @@ const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
 const PAGE = new JSDOM(read('index.html')).window.document;
 PAGE.querySelectorAll('script').forEach(el => el.remove());
 const BODY = PAGE.body.innerHTML;
-const SCRIPTS = [...read('index.html').matchAll(/src="\/static\/([a-z_-]+\.js)/g)].map(m => m[1]).filter(name => name !== 'session-guard.js');
+const SCRIPTS = [...read('index.html').matchAll(/src="\/static\/([a-z0-9_-]+\.js)/g)].map(m => m[1]).filter(name => name !== 'session-guard.js');
 
 const STUBS = `
     window.reply = () => ({});
@@ -84,7 +84,7 @@ test('a failed load offers Try again where it failed', async () => {
 test('the spinner waits before it shows, and says so when a load takes long', () => {
     assert.match(css, /\.ui-loading > p \{ animation: ui-appear [^;]* \.3s both; \}/);
     assert.match(css, /\.ui-loading > \.loading \{ animation: ui-appear [^;,]* \.3s both, spin 1s linear infinite; \}/);
-    assert.match(css, /\.ui-loading:has\(> \.loading\)::after \{ content: "This is taking longer than usual\."; animation: ui-appear [^;]* 8s both; \}/);
+    assert.match(css, /\.ui-loading:has\(> \.loading\)::after \{ content: var\(--ui-slow-text, "This is taking longer than usual\."\); animation: ui-appear [^;]* 8s both; \}/);
 });
 
 test('Try again that fails again shows the failure again, also in a quiet Status refresh', async () => {

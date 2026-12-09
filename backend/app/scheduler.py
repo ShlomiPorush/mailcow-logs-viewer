@@ -13,11 +13,13 @@ from typing import Set, Optional, List, Dict, Any, NamedTuple
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from apscheduler.triggers.cron import CronTrigger
+from packaging.version import Version
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, or_, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from . import i18n, stored_texts
 from .app_time import UTC, app_tz, format_clock
 from .config import settings, set_cached_active_domains, cached_domains_known, local_domains_complete, is_hosted_domain
 from .database import get_db_context, SessionLocal
@@ -133,23 +135,7 @@ app_version_cache = {
 }
 
 def is_version_newer(latest_version: str, current_version: str) -> bool:
-    try:
-        from packaging.version import Version
-        return Version(latest_version) > Version(current_version)
-    except ImportError:
-        logger.warning("packaging module not available, using fallback version comparison")
-        try:
-            def parse_version(version_str: str) -> tuple:
-                version_str = re.sub(r'[^0-9.].*$', '', version_str)
-                parts = version_str.split('.')
-                return tuple(int(part) for part in parts[:3] + ['0'] * (3 - len(parts[:3])))
-            
-            latest_parts = parse_version(latest_version)
-            current_parts = parse_version(current_version)
-            return latest_parts > current_parts
-        except (ValueError, AttributeError) as e:
-            logger.error(f"Failed to compare versions '{latest_version}' and '{current_version}': {e}")
-            return False
+    return Version(latest_version) > Version(current_version)
 
 async def check_app_version_update():
     update_job_status('check_app_version', 'running')
@@ -162,7 +148,7 @@ async def check_app_version_update():
         app_version_cache["current_version"] = current_version
     except Exception as e:
         logger.error(f"Failed to read current version: {e}")
-        update_job_status('check_app_version', 'failed', str(e))
+        update_job_status('check_app_version', 'failed', stored_texts.error_text(e))
         return
     
     logger.info("Checking app version and updates from GitHub...")
@@ -191,13 +177,13 @@ async def check_app_version_update():
                 logger.warning(f"GitHub API returned status {response.status_code}")
                 app_version_cache["latest_version"] = "unknown"
                 app_version_cache["update_available"] = False
-                update_job_status('check_app_version', 'failed', f"GitHub API returned {response.status_code}")
+                update_job_status('check_app_version', 'failed', stored_texts.text("jobs.github_status", response.status_code))
                 
     except Exception as e:
         logger.error(f"Failed to check GitHub for app updates: {e}")
         app_version_cache["latest_version"] = "unknown"
         app_version_cache["update_available"] = False
-        update_job_status('check_app_version', 'failed', str(e))
+        update_job_status('check_app_version', 'failed', stored_texts.error_text(e))
     
     app_version_cache["checked_at"] = datetime.now(timezone.utc)
 
@@ -1048,7 +1034,7 @@ async def fetch_all_logs():
         failed = [f"{name}: {result}" for name, result in zip(importers, results) if isinstance(result, Exception)]
         logger.debug("[FETCH] Completed fetch_all_logs")
         if failed:
-            update_job_status('fetch_logs', 'failed', "Could not import " + '; '.join(failed))
+            update_job_status('fetch_logs', 'failed', stored_texts.text("jobs.import_failed", '; '.join(failed)))
         else:
             update_job_status('fetch_logs', 'success')
 
@@ -1056,7 +1042,7 @@ async def fetch_all_logs():
         logger.info("[FETCH] Log fetch cancelled (application shutting down)")
         return
     except Exception as e:
-        update_job_status('fetch_logs', 'failed', str(e))
+        update_job_status('fetch_logs', 'failed', stored_texts.error_text(e))
         logger.error(f"[ERROR] Fetch all logs error: {e}", exc_info=True)
 
 
@@ -1127,46 +1113,57 @@ def _notify_protection(banned, failed, alerts):
     from .services import email_layout as e
 
     def addresses(n):
-        return f'{n} address{"es" if n != 1 else ""}'
+        return i18n.tn(n, '{0} address', '{0} addresses', n)
 
-    lines = []
-    if alerts:
-        lines.append('Possible stolen password:')
-        lines += [f'  {reason} ({ip})' for ip, rule, reason in alerts]
-    if banned:
-        lines.append(f'Banned {addresses(len(banned))}:')
-        lines += [f'  {ip}: {reason}' for ip, rule, reason, _ in banned]
-    if failed:
-        lines.append(f'Could not ban {addresses(len(failed))}; the next run tries again:')
-        lines += [f'  {ip}: {reason}' for ip, rule, reason, _ in failed]
-    if not lines:
-        return
-    subject = 'Possible stolen password' if alerts else 'Protection rules banned addresses' if banned else 'Protection rules could not ban'
-    review = 'Review them on the Security page, Overview tab.'
-    lines.append('')
-    lines.append(review)
+    with i18n.speaking(i18n.system_language()):
+        alerts = [(ip, rule, stored_texts.render_stored(reason)) for ip, rule, reason in alerts]
+        banned = [(ip, rule, stored_texts.render_stored(reason), notify) for ip, rule, reason, notify in banned]
+        failed = [(ip, rule, stored_texts.render_stored(reason), notify) for ip, rule, reason, notify in failed]
+        lines = []
+        if alerts:
+            lines.append(i18n.t('Possible stolen password:'))
+            lines += [f'  {reason} ({ip})' for ip, rule, reason in alerts]
+        if banned:
+            lines.append(i18n.t('Banned {0}:', addresses(len(banned))))
+            lines += [f'  {ip}: {reason}' for ip, rule, reason, _ in banned]
+        if failed:
+            lines.append(i18n.t('Could not ban {0}; the next run tries again:', addresses(len(failed))))
+            lines += [f'  {ip}: {reason}' for ip, rule, reason, _ in failed]
+        if not lines:
+            return
+        subject = (i18n.t('Possible stolen password') if alerts
+                   else i18n.t('Protection rules banned addresses') if banned
+                   else i18n.t('Protection rules could not ban'))
+        review = i18n.t('Review them on the Security page, Overview tab.')
+        lines.append('')
+        lines.append(review)
 
-    done = []
-    if banned:
-        done.append(f'banned {addresses(len(banned))}')
-    if failed:
-        done.append(f'could not ban {addresses(len(failed))}')
-    intro = ' '.join(filter(None, [
-        'A mailbox may be used by someone else.' if alerts else '',
-        f'The protection rules {" and ".join(done)}.' if done else '',
-    ]))
-    blocks = [e.banner('fail', reason, f'Address: {ip}') for ip, rule, reason in alerts]
-    if banned:
-        blocks.append(e.panel('Banned', e.table(
-            ['Address', 'Reason'], [[e.mono(ip), reason] for ip, rule, reason, _ in banned]), count=len(banned)))
-    if failed:
-        blocks.append(e.panel('Could not ban', e.table(
-            ['Address', 'Reason'], [[e.mono(ip), reason] for ip, rule, reason, _ in failed]),
-            count=len(failed), note='The next run tries again.'))
-    blocks.append(e.paragraph(review, muted=True))
-    html = e.render(title=subject, topic='Security', tone='fail' if alerts or failed else 'warn',
-                    intro=intro or None, blocks=blocks,
-                    footer='The protection rules are set on the Security page, Settings tab.')
+        if banned and failed:
+            done = i18n.t('The protection rules banned {0} and could not ban {1}.',
+                          addresses(len(banned)), addresses(len(failed)))
+        elif banned:
+            done = i18n.t('The protection rules banned {0}.', addresses(len(banned)))
+        elif failed:
+            done = i18n.t('The protection rules could not ban {0}.', addresses(len(failed)))
+        else:
+            done = ''
+        intro = ' '.join(filter(None, [
+            i18n.t('A mailbox may be used by someone else.') if alerts else '',
+            done,
+        ]))
+        blocks = [e.banner('fail', reason, i18n.t('Address: {0}', ip)) for ip, rule, reason in alerts]
+        if banned:
+            blocks.append(e.panel(i18n.t('Banned'), e.table(
+                [i18n.t('Address'), i18n.t('Reason')], [[e.mono(ip), reason] for ip, rule, reason, _ in banned]),
+                count=len(banned)))
+        if failed:
+            blocks.append(e.panel(i18n.t('Could not ban'), e.table(
+                [i18n.t('Address'), i18n.t('Reason')], [[e.mono(ip), reason] for ip, rule, reason, _ in failed]),
+                count=len(failed), note=i18n.t('The next run tries again.')))
+        blocks.append(e.paragraph(review, muted=True))
+        html = e.render(title=subject, topic=i18n.t('Security'), tone='fail' if alerts or failed else 'warn',
+                        intro=intro or None, blocks=blocks,
+                        footer=i18n.t('The protection rules are set on the Security page, Settings tab.'))
     notify(subject, '\n'.join(lines), html_content=html, alert_type='security')
 
 
@@ -1219,7 +1216,7 @@ async def _run_protection_rules_locked():
     except asyncio.CancelledError:
         raise
     except Exception as e:
-        update_job_status('protection_rules', 'failed', str(e))
+        update_job_status('protection_rules', 'failed', stored_texts.error_text(e))
         logger.error(f"[ERROR] Protection rules failed: {e}", exc_info=True)
 
 
@@ -1506,7 +1503,7 @@ def _correlate_dovecot_logs_sync():
 
     except Exception as e:
         logger.error(f"[ERROR] Dovecot correlation error: {e}")
-        update_job_status('correlate_dovecot', 'failed', str(e))
+        update_job_status('correlate_dovecot', 'failed', stored_texts.error_text(e))
 
 
 def _persist_geoip_license_status():
@@ -1522,7 +1519,23 @@ def _persist_geoip_license_status():
 
 CREDENTIAL_CHECK_HOURS = 6
 _credential_check_runs = 0
-_CREDENTIAL_LABELS = {'mailcow_rw_key': 'Read-Write API key', 'rspamd_password': 'Rspamd password'}
+_CREDENTIAL_LABELS = {'mailcow_rw_key': i18n.mark('Read-Write API key'), 'rspamd_password': i18n.mark('Rspamd password')}
+_CREDENTIAL_FAILURES = {
+    'unchecked': ("credentials.unchecked_first", "credentials.unchecked"),
+    'connection': ("credentials.unreachable_first", "credentials.unreachable"),
+    'rejected': ("credentials.rejected_first", "credentials.rejected"),
+    'read_only': ("credentials.read_only_first", "credentials.read_only"),
+    'other': ("credentials.not_accepted_first", "credentials.not_accepted"),
+}
+
+
+def _credential_failures_text(failed) -> dict:
+    parts = []
+    for reason, name in failed:
+        codes = _CREDENTIAL_FAILURES[reason]
+        parts += ["; "] if parts else []
+        parts.append(stored_texts.text(codes[1] if parts else codes[0], stored_texts.marked(_CREDENTIAL_LABELS[name])))
+    return stored_texts.text("credentials.see_settings", stored_texts.joined(*parts))
 
 
 async def check_credentials_job():
@@ -1541,16 +1554,14 @@ async def check_credentials_job():
             result = await _validate_credential(name)
         except Exception as e:
             logger.warning(f"[CREDENTIALS] Could not check the {_CREDENTIAL_LABELS[name]}: {e}")
-            failed.append(f"the {_CREDENTIAL_LABELS[name]} could not be checked")
+            failed.append(('unchecked', name))
             refused = True
             continue
         if result.get("stale"):
             continue
         if result.get("configured") and not result.get("valid"):
             error = result.get("error")
-            reason = {'connection': 'could not be reached', 'rejected': 'was rejected',
-                      'read_only': 'has no write access'}.get(error, 'was not accepted')
-            failed.append(f"the {_CREDENTIAL_LABELS[name]} {reason}")
+            failed.append((error if error in ('connection', 'rejected', 'read_only') else 'other', name))
             http_status = result.get("http_status")
             if error in ('rejected', 'read_only'):
                 refused = True
@@ -1559,20 +1570,19 @@ async def check_credentials_job():
     if run != _credential_check_runs:
         return JOB_STATUS_SET
     if failed:
-        message = '; '.join(failed)
-        update_job_status('check_credentials', 'failed', message[0].upper() + message[1:] + '. See Settings > Mailcow.',
+        update_job_status('check_credentials', 'failed', _credential_failures_text(failed),
                           retryable=unanswered and not refused)
     else:
         update_job_status('check_credentials', 'success')
     return JOB_STATUS_SET
 
 
-def geoip_download_error(names) -> str:
-    plain = {'City': 'location', 'ASN': 'network information'}
-    which = ' and '.join(plain.get(name, name) for name in names)
-    return (f"Could not download the {which} database{'s' if len(names) > 1 else ''} from MaxMind. "
-            "Check your account ID and license key in Settings > MaxMind, then try again. "
-            "If it still fails, check the application logs for details.")
+def geoip_download_error(names) -> dict:
+    if 'City' in names and 'ASN' in names:
+        return stored_texts.text("geoip.download_failed_both")
+    if 'City' in names:
+        return stored_texts.text("geoip.download_failed_location")
+    return stored_texts.text("geoip.download_failed_network")
 
 
 async def update_geoip_database():
@@ -1585,7 +1595,7 @@ async def update_geoip_database():
         update_job_status('update_geoip', 'running')
         
         if not is_license_configured():
-            update_job_status('update_geoip', 'idle', 'Add a MaxMind account ID and license key in Settings > MaxMind.')
+            update_job_status('update_geoip', 'idle', stored_texts.text("jobs.geoip_not_configured"))
             return JOB_STATUS_SET
         
         loop = asyncio.get_event_loop()
@@ -1616,22 +1626,22 @@ async def update_geoip_database():
         raise
     except Exception as e:
         logger.error(f"GeoIP update failed: {e}")
-        update_job_status('update_geoip', 'failed', str(e))
+        update_job_status('update_geoip', 'failed', stored_texts.error_text(e))
         return JOB_STATUS_SET
 
 
-_BLACKLIST_TODO = ("Find out why the host was listed and fix the cause, then ask each blacklist to remove it. "
-                   "You get another email when fewer hosts are listed.")
-_BLACKLIST_FOOTER = "Blacklist alerts go to the address set in Settings, Notifications."
+_BLACKLIST_TODO = i18n.mark("Find out why the host was listed and fix the cause, then ask each blacklist to remove it. "
+                             "You get another email when fewer hosts are listed.")
+_BLACKLIST_FOOTER = i18n.mark("Blacklist alerts go to the address set in Settings, Notifications.")
 
 
 def _blacklist_alert_host_html(display_name, extra_info, listed_count, listed_bls) -> str:
     from .services import email_layout as e
     return e.panel(
         display_name,
-        e.kv([('Listed on', f"{listed_count} blacklist{'s' if listed_count != 1 else ''}", 'fail')]),
-        e.table(['Blacklist', 'Zone', ''], [
-            [bl.get('name', ''), e.mono(bl.get('zone', '')), e.link('Look up', bl.get('info_url'))]
+        e.kv([(i18n.t('Listed on'), i18n.tn(listed_count, '{0} blacklist', '{0} blacklists', listed_count), 'fail')]),
+        e.table([i18n.t('Blacklist'), i18n.t('Zone'), ''], [
+            [bl.get('name', ''), e.mono(bl.get('zone', '')), e.link(i18n.t('Look up'), bl.get('info_url'))]
             for bl in listed_bls
         ]),
         note=str(extra_info).strip().strip('()') or None,
@@ -1698,7 +1708,7 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
 
         if not monitored_hosts:
             logger.warning("Cannot check blacklists: No monitored hosts available")
-            update_job_status('blacklist_check', 'failed', 'No monitored hosts available')
+            update_job_status('blacklist_check', 'failed', stored_texts.text("jobs.no_monitored_hosts"))
             return
 
         listed_hosts = []
@@ -1759,7 +1769,7 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
                 
                 if i < len(monitored_hosts) - 1:
                     logger.info("Waiting 10s before next check...")
-                    update_batch_status(f"Cooldown 10s before checking {monitored_hosts[i+1]['hostname']}...")
+                    update_batch_status(stored_texts.text("blocklist.cooldown", monitored_hosts[i+1]['hostname']))
                     await asyncio.sleep(10)
 
             logger.info(f"Blacklist check complete for {total_checks} hosts. {len(listed_hosts)} listed.")
@@ -1785,54 +1795,59 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
                 logger.info(f"Found listed hosts. Attempting to send alert to: {notification_email} (Source: {blacklist_alert_email})")
 
                 if notification_email or any_channel_configured():
-                    many = actionable_count != 1
-                    title = f"{actionable_count} host{'s are' if many else ' is'} on a blacklist"
-                    subject = f"Blacklist: {title}"
-                    intro = f"Servers that use these blacklists may reject or junk mail from {'these hosts' if many else 'this host'}."
-
-                    text_content = f"{title}. {intro}\n\n"
-                    
-                    html_rows = ""
-                    
-                    for host_data in actionable_listed_hosts:
-                        hostname = host_data['hostname']
-                        ip = host_data['ip']
-                        source = host_data.get('source', '')
-                        results = host_data['results']
-                        listed_count = results.get('listed_count', 0)
-                        total_bl = results.get('total_blacklists', 0)
-                        
-                        display_name = hostname
-                        extra_info = ""
-                        
-                        if hostname == ip:
-                            if ':' in source:
-                                _, fqdn = source.split(':', 1)
-                                if fqdn and fqdn != ip:
-                                    extra_info = f" ({fqdn})"
-                            elif source and source != 'system' and source != ip:
-                                extra_info = f" ({source})"
-                        else:
-                             if hostname != ip:
-                                extra_info = f" ({ip})"
-
-                        listed_bls = [r for r in results.get('results', []) if r.get('listed') and not r.get('ignored')]
-                        bl_text_list = "\n".join([f"  - {bl['name']} ({bl['zone']})" for bl in listed_bls])
-                        
-                        text_content += f"Host: {display_name}{extra_info}\n"
-                        text_content += f"Listed on: {listed_count}/{total_bl} blacklists\n"
-                        text_content += f"Blacklists:\n{bl_text_list}\n\n"
-                        
-                        html_rows += _blacklist_alert_host_html(display_name, extra_info, listed_count, listed_bls)
-
-                    text_content += f"What to do:\n{_BLACKLIST_TODO}\n\n{_BLACKLIST_FOOTER}"
-
                     from .services import email_layout as e
-                    html_content = e.render(
-                        title=title, topic='Blacklist', tone='fail', intro=intro,
-                        blocks=[e.Safe(html_rows), e.banner('warn', 'What to do', _BLACKLIST_TODO)],
-                        footer=_BLACKLIST_FOOTER)
-                    
+                    with i18n.speaking(i18n.system_language()):
+                        title = i18n.tn(actionable_count, "{0} host is on a blacklist", "{0} hosts are on a blacklist",
+                                        actionable_count)
+                        subject = i18n.t("Blacklist: {0}", title)
+                        intro = i18n.tn(actionable_count,
+                                        "Servers that use these blacklists may reject or junk mail from this host.",
+                                        "Servers that use these blacklists may reject or junk mail from these hosts.")
+                        todo = i18n.t(_BLACKLIST_TODO)
+                        footer = i18n.t(_BLACKLIST_FOOTER)
+
+                        text_content = f"{title}. {intro}\n\n"
+
+                        html_rows = ""
+
+                        for host_data in actionable_listed_hosts:
+                            hostname = host_data['hostname']
+                            ip = host_data['ip']
+                            source = host_data.get('source', '')
+                            results = host_data['results']
+                            listed_count = results.get('listed_count', 0)
+                            total_bl = results.get('total_blacklists', 0)
+
+                            display_name = hostname
+                            extra_info = ""
+
+                            if hostname == ip:
+                                if ':' in source:
+                                    _, fqdn = source.split(':', 1)
+                                    if fqdn and fqdn != ip:
+                                        extra_info = f" ({fqdn})"
+                                elif source and source != 'system' and source != ip:
+                                    extra_info = f" ({source})"
+                            else:
+                                if hostname != ip:
+                                    extra_info = f" ({ip})"
+
+                            listed_bls = [r for r in results.get('results', []) if r.get('listed') and not r.get('ignored')]
+                            bl_text_list = "\n".join([f"  - {bl['name']} ({bl['zone']})" for bl in listed_bls])
+
+                            text_content += i18n.t("Host: {0}{1}", display_name, extra_info) + "\n"
+                            text_content += i18n.t("Listed on: {0}/{1} blacklists", listed_count, total_bl) + "\n"
+                            text_content += i18n.t("Blacklists:") + f"\n{bl_text_list}\n\n"
+
+                            html_rows += _blacklist_alert_host_html(display_name, extra_info, listed_count, listed_bls)
+
+                        text_content += i18n.t("What to do:") + f"\n{todo}\n\n{footer}"
+
+                        html_content = e.render(
+                            title=title, topic=i18n.t('Blacklist'), tone='fail', intro=intro,
+                            blocks=[e.Safe(html_rows), e.banner('warn', i18n.t('What to do'), todo)],
+                            footer=footer)
+
                     logger.info("Sending blacklist alert (email + webhook)...")
                     from .services.notification_service import notify
                     results = await asyncio.get_running_loop().run_in_executor(
@@ -1859,32 +1874,40 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
                 from .services.notification_service import any_channel_configured
                 if notification_email or any_channel_configured():
                     from .services import email_layout as e
-                    if actionable_count == 0:
-                        subject = "Blacklist: all hosts are clear"
-                        host_list = ", ".join(h["hostname"] for h in monitored_hosts)
-                        intro = "No monitored host is on a blacklist any more."
-                        text_content = f"{intro}\n\nMonitored hosts: {host_list}\n\n{_BLACKLIST_FOOTER}"
-                        html_content = e.render(
-                            title="All hosts are off the blacklists", topic='Blacklist', tone='ok', intro=intro,
-                            blocks=[e.panel('Monitored hosts', e.table(
-                                ['Host', 'Status'], [[h["hostname"], e.tag('Clean', 'ok')] for h in monitored_hosts]),
-                                count=len(monitored_hosts))],
-                            footer=_BLACKLIST_FOOTER)
-                    else:
-                        many = actionable_count != 1
-                        subject = f"Blacklist: {actionable_count} host{'s' if many else ''} still listed (was {prev_listed})"
-                        still_listed = ", ".join(h["hostname"] for h in actionable_listed_hosts)
-                        intro = f"{actionable_count} host{'s are' if many else ' is'} still listed, down from {prev_listed}."
-                        text_content = f"{intro}\n\nStill listed: {still_listed}\n\n{_BLACKLIST_FOOTER}"
-                        html_content = e.render(
-                            title="Fewer hosts are on a blacklist", topic='Blacklist', tone='info', intro=intro,
-                            blocks=[
-                                e.stats([('Before', prev_listed), ('Now', actionable_count, 'fail')], per_row=2),
-                                e.panel('Still listed', e.table(
-                                    ['Host', 'Status'], [[h["hostname"], e.tag('Listed', 'fail')] for h in actionable_listed_hosts]),
-                                    count=actionable_count),
-                            ],
-                            footer=_BLACKLIST_FOOTER)
+                    with i18n.speaking(i18n.system_language()):
+                        footer = i18n.t(_BLACKLIST_FOOTER)
+                        if actionable_count == 0:
+                            subject = i18n.t("Blacklist: all hosts are clear")
+                            host_list = ", ".join(h["hostname"] for h in monitored_hosts)
+                            intro = i18n.t("No monitored host is on a blacklist any more.")
+                            text_content = f"{intro}\n\n" + i18n.t("Monitored hosts: {0}", host_list) + f"\n\n{footer}"
+                            html_content = e.render(
+                                title=i18n.t("All hosts are off the blacklists"), topic=i18n.t('Blacklist'), tone='ok',
+                                intro=intro,
+                                blocks=[e.panel(i18n.t('Monitored hosts'), e.table(
+                                    [i18n.t('Host'), i18n.t('Status')],
+                                    [[h["hostname"], e.tag(i18n.t('Clean'), 'ok')] for h in monitored_hosts]),
+                                    count=len(monitored_hosts))],
+                                footer=footer)
+                        else:
+                            subject = i18n.tn(actionable_count, "Blacklist: {0} host still listed (was {1})",
+                                              "Blacklist: {0} hosts still listed (was {1})", actionable_count, prev_listed)
+                            still_listed = ", ".join(h["hostname"] for h in actionable_listed_hosts)
+                            intro = i18n.tn(actionable_count, "{0} host is still listed, down from {1}.",
+                                            "{0} hosts are still listed, down from {1}.", actionable_count, prev_listed)
+                            text_content = f"{intro}\n\n" + i18n.t("Still listed: {0}", still_listed) + f"\n\n{footer}"
+                            html_content = e.render(
+                                title=i18n.t("Fewer hosts are on a blacklist"), topic=i18n.t('Blacklist'), tone='info',
+                                intro=intro,
+                                blocks=[
+                                    e.stats([(i18n.t('Before'), prev_listed), (i18n.t('Now'), actionable_count, 'fail')],
+                                            per_row=2),
+                                    e.panel(i18n.t('Still listed'), e.table(
+                                        [i18n.t('Host'), i18n.t('Status')],
+                                        [[h["hostname"], e.tag(i18n.t('Listed'), 'fail')] for h in actionable_listed_hosts]),
+                                        count=actionable_count),
+                                ],
+                                footer=footer)
                     from .services.notification_service import notify
                     results = await asyncio.get_running_loop().run_in_executor(
                         _thread_pool_executor,
@@ -1914,7 +1937,7 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
         return
     except Exception as e:
         logger.error(f"Blacklist check failed: {e}")
-        update_job_status('blacklist_check', 'failed', str(e))
+        update_job_status('blacklist_check', 'failed', stored_texts.error_text(e))
         try:
             end_batch_scan()
         except Exception:
@@ -1941,8 +1964,8 @@ async def dmarc_imap_sync_job():
         )
         
         if result.get('status') == 'error':
-            error_msg = result.get('error_message', 'Unknown error')
-            logger.error(f"DMARC IMAP sync failed: {error_msg}")
+            error_msg = stored_texts.stored(result.get('error_message')) or stored_texts.text("dmarc.unknown_error")
+            logger.error(f"DMARC IMAP sync failed: {stored_texts.english(error_msg)}")
             update_job_status('dmarc_imap_sync', 'failed', error_msg)
             
             failed_emails = result.get('failed_emails')
@@ -1966,7 +1989,7 @@ async def dmarc_imap_sync_job():
             
     except Exception as e:
         logger.error(f"DMARC IMAP sync job error: {e}", exc_info=True)
-        update_job_status('dmarc_imap_sync', 'failed', str(e))
+        update_job_status('dmarc_imap_sync', 'failed', stored_texts.error_text(e))
     finally:
         logger.debug("DMARC IMAP sync job cycle finished")
 
@@ -2020,7 +2043,7 @@ def _cleanup_old_logs_sync():
     
     except Exception as e:
         logger.error(f"[ERROR] Cleanup error: {e}")
-        update_job_status('cleanup_logs', 'failed', str(e))
+        update_job_status('cleanup_logs', 'failed', stored_texts.error_text(e))
 
 
 async def cleanup_old_dmarc_reports():
@@ -2087,7 +2110,7 @@ def _cleanup_old_dmarc_reports_sync():
             update_job_status('cleanup_dmarc_reports', 'success')
     except Exception as e:
         logger.error(f"[ERROR] DMARC cleanup error: {e}")
-        update_job_status('cleanup_dmarc_reports', 'failed', str(e))
+        update_job_status('cleanup_dmarc_reports', 'failed', stored_texts.error_text(e))
 
 
 async def check_all_domains_dns_background():
@@ -2137,7 +2160,9 @@ async def check_all_domains_dns_background():
         
         logger.info(f"DNS check completed: {checked_count} domains")
         if alias_error is not None and _transient(alias_error):
-            update_job_status('dns_check', 'failed', f"Alias domains could not be read: {alias_error}", retryable=True)
+            update_job_status('dns_check', 'failed',
+                              stored_texts.text("jobs.alias_domains_unread", stored_texts.error_text(alias_error)),
+                              retryable=True)
         else:
             update_job_status('dns_check', 'success')
         return JOB_STATUS_SET
@@ -2147,7 +2172,7 @@ async def check_all_domains_dns_background():
         return
     except Exception as e:
         logger.error(f"Background DNS check failed: {e}")
-        update_job_status('dns_check', 'failed', str(e), retryable=_transient(e))
+        update_job_status('dns_check', 'failed', stored_texts.error_text(e), retryable=_transient(e))
         return JOB_STATUS_SET
 
 
@@ -2189,11 +2214,11 @@ async def sync_local_domains():
             if hosted or not (local_domains_complete(source) and cached_domains_known()):
                 set_cached_active_domains([], complete_for=complete_for, hosted=hosted)
             logger.warning("⚠ No active domains retrieved")
-            update_job_status('sync_local_domains', 'failed', "No domains")
+            update_job_status('sync_local_domains', 'failed', stored_texts.text("jobs.no_domains"))
             return JOB_STATUS_SET
     except Exception as e:
         logger.error(f"✗ Failed to sync local domains: {e}")
-        update_job_status('sync_local_domains', 'failed', str(e), retryable=_transient(e))
+        update_job_status('sync_local_domains', 'failed', stored_texts.error_text(e), retryable=_transient(e))
         return JOB_STATUS_SET
 
 def safe_int(value, default=0):
@@ -2359,7 +2384,7 @@ async def update_mailbox_statistics():
     
     except Exception as e:
         logger.error(f"Failed to update mailbox statistics: {e}")
-        update_job_status('mailbox_stats', 'failed', str(e))
+        update_job_status('mailbox_stats', 'failed', stored_texts.error_text(e))
 
 
 EAS_DEVICES_BATCH_SIZE = 5000
@@ -2409,7 +2434,7 @@ async def update_eas_devices():
         update_job_status('eas_devices', 'success')
     except Exception as e:
         logger.error(f"[DEVICES] Failed to update ActiveSync devices: {e}")
-        update_job_status('eas_devices', 'failed', str(e))
+        update_job_status('eas_devices', 'failed', stored_texts.error_text(e))
 
 
 def _cleanup_eas_devices_worker():
@@ -2432,7 +2457,7 @@ async def cleanup_eas_devices():
         update_job_status('cleanup_eas_devices', 'success')
     except Exception as e:
         logger.error(f"[DEVICES] Cleanup failed: {e}")
-        update_job_status('cleanup_eas_devices', 'failed', str(e))
+        update_job_status('cleanup_eas_devices', 'failed', stored_texts.error_text(e))
 
 
 def _store_alias_statistics(aliases):
@@ -2529,7 +2554,7 @@ async def update_alias_statistics():
     
     except Exception as e:
         logger.error(f"Failed to update alias statistics: {e}")
-        update_job_status('alias_stats', 'failed', str(e))
+        update_job_status('alias_stats', 'failed', stored_texts.error_text(e))
 
 
 
@@ -2585,7 +2610,7 @@ async def sync_transports_job():
     try:
         if not settings.mailcow_api_key or not settings.mailcow_url:
             logger.warning("mailcow API not configured, skipping transport sync")
-            update_job_status('sync_transports', 'failed', 'API not configured')
+            update_job_status('sync_transports', 'failed', stored_texts.text("jobs.api_not_configured"))
             return JOB_STATUS_SET
 
         wan_ip = None
@@ -2672,7 +2697,7 @@ async def sync_transports_job():
 
     except Exception as e:
         logger.error(f"Sync transports failed: {e}")
-        update_job_status('sync_transports', 'failed', str(e), retryable=_transient(e))
+        update_job_status('sync_transports', 'failed', stored_texts.error_text(e), retryable=_transient(e))
     return JOB_STATUS_SET
 
 
@@ -2685,13 +2710,13 @@ async def smtp_abuse_job():
         result = await run_abuse_protection()
         failed = result.get('failed')
         if failed:
-            update_job_status('smtp_abuse', 'failed', f"Could not turn SMTP off for {', '.join(failed)}")
+            update_job_status('smtp_abuse', 'failed', stored_texts.text("jobs.smtp_not_turned_off", list(failed)))
         else:
             update_job_status('smtp_abuse', 'success')
         return JOB_STATUS_SET
     except Exception as e:
         logger.error(f"[SMTP ABUSE] Job failed: {e}", exc_info=True)
-        update_job_status('smtp_abuse', 'failed', str(e))
+        update_job_status('smtp_abuse', 'failed', stored_texts.error_text(e))
 
 
 async def anomaly_detection_job():
@@ -2707,7 +2732,7 @@ async def anomaly_detection_job():
         return result
     except Exception as e:
         logger.error(f"Anomaly detection job failed: {e}")
-        update_job_status('anomaly_detection', 'failed', str(e))
+        update_job_status('anomaly_detection', 'failed', stored_texts.error_text(e))
 
 
 async def send_weekly_summary_email_job():
@@ -2719,8 +2744,7 @@ async def send_weekly_summary_email_job():
             update_job_status('send_weekly_summary', 'skipped')
             return
         if not settings.admin_email or not settings.notification_smtp_configured:
-            update_job_status('send_weekly_summary', 'idle',
-                              'Set an admin email in Settings > Notifications and a mail server in Settings > SMTP.')
+            update_job_status('send_weekly_summary', 'idle', stored_texts.text("jobs.summary_not_set_up"))
             return
 
         await generate_and_send_email()
@@ -2728,7 +2752,7 @@ async def send_weekly_summary_email_job():
         
     except Exception as e:
         logger.error(f"Weekly summary job failed: {e}")
-        update_job_status('send_weekly_summary', 'failed', str(e))
+        update_job_status('send_weekly_summary', 'failed', stored_texts.error_text(e))
 
 
 
@@ -2966,7 +2990,7 @@ def _queue_delete_confirmed(reply) -> None:
     entries = reply if isinstance(reply, list) else [reply]
     if not entries or any(not isinstance(e, dict) or e.get('type') != 'success' for e in entries):
         refused = next((e.get('msg') for e in entries if isinstance(e, dict) and e.get('type') != 'success'), None)
-        raise RuntimeError(f"mailcow did not confirm the deletion: {refused or reply}")
+        raise stored_texts.TextError(stored_texts.text("jobs.queue_delete_not_confirmed", str(refused or reply)))
 
 
 def _left_alone(addresses) -> bool:
@@ -2976,7 +3000,7 @@ def _left_alone(addresses) -> bool:
 
 _LOCAL_DELIVERY_AGENTS = ('lmtp', 'local', 'virtual')
 _BOUNCE_AGENTS = tuple(a for a in POSTFIX_DELIVERY_AGENTS if a not in _LOCAL_DELIVERY_AGENTS)
-_DOMAINS_WAIT = "Waiting for the list of this server's domains, so mail to them is never blocked or deleted"
+_DOMAINS_WAIT = stored_texts.text("jobs.domains_wait")
 
 
 async def _local_domains_known(job: str) -> Optional[str]:
@@ -3032,15 +3056,14 @@ async def _spam_blocks_loaded(job: str) -> bool:
             return settings.is_feature_enabled('suppressions')
         result = await loop.run_in_executor(get_thread_pool_executor(), import_managed_worker)
         if result.get('reason') == 'no_password':
-            update_job_status(job, 'failed', "Waiting to load this app's Rspamd blocks into the list: "
-                                             "the Rspamd password is not set.")
+            update_job_status(job, 'failed', stored_texts.text("jobs.spam_blocks_no_password"))
             return False
         if result.get('sync_off'):
             return settings.is_feature_enabled('suppressions')
         return not result.get('pending') and not result.get('feature_off') and settings.is_feature_enabled('suppressions')
     except Exception as e:
         logger.warning(f"[SUPPRESSION] This app's Rspamd blocks could not be loaded into the list yet: {e}")
-        update_job_status(job, 'failed', f"Waiting to load this app's Rspamd blocks into the list: {e}")
+        update_job_status(job, 'failed', stored_texts.text("jobs.spam_blocks_wait", stored_texts.error_text(e)))
         return False
 
 
@@ -3161,7 +3184,8 @@ async def cleanup_deferred_queue_job():
                 logger.warning(f"[QUEUE CLEANUP] Rspamd sync failed (will retry on schedule): {e}")
 
         if delete_error is not None:
-            update_job_status('cleanup_deferred_queue', 'failed', f"Queue delete failed: {delete_error}")
+            update_job_status('cleanup_deferred_queue', 'failed',
+                              stored_texts.text("jobs.queue_delete_failed", stored_texts.error_text(delete_error)))
             return
         update_job_status('cleanup_deferred_queue', 'success')
 
@@ -3170,7 +3194,7 @@ async def cleanup_deferred_queue_job():
         raise
     except Exception as e:
         logger.error(f"[QUEUE CLEANUP] Error: {e}", exc_info=True)
-        update_job_status('cleanup_deferred_queue', 'failed', str(e))
+        update_job_status('cleanup_deferred_queue', 'failed', stored_texts.error_text(e))
 
 
 def _run_disabled_feature_cleanup(db: Session) -> None:
@@ -3251,7 +3275,7 @@ async def trend_samples_job():
         update_job_status('trend_samples', 'success')
     except Exception as e:
         logger.error(f"[TRENDS] Sampling failed: {e}")
-        update_job_status('trend_samples', 'failed', str(e))
+        update_job_status('trend_samples', 'failed', stored_texts.error_text(e))
 
 
 async def feature_data_sweep_job(load_spam_blocks: bool = True):
@@ -3264,19 +3288,20 @@ async def feature_data_sweep_job(load_spam_blocks: bool = True):
             try:
                 await protection_rules.release_temporary_bans(mailcow_api)
             except Exception as e:
-                errors.append(f"Security's temporary bans could not be taken out of Fail2ban: {e}")
+                errors.append(stored_texts.text("jobs.temporary_bans_kept", stored_texts.error_text(e)))
         failed = await loop.run_in_executor(get_thread_pool_executor(), cleanup_disabled_feature_data)
-        errors.extend(f"The data of {part} could not be deleted: {error}" for part, error in failed.items())
+        errors.extend(stored_texts.text("jobs.feature_data_kept", part, error) for part, error in failed.items())
         if load_spam_blocks and settings.is_feature_enabled('suppressions') \
                 and not await _spam_blocks_loaded('feature_data_sweep') and settings.is_feature_enabled('suppressions'):
             return JOB_STATUS_SET
         if errors:
-            update_job_status('feature_data_sweep', 'failed', '; '.join(errors))
+            update_job_status('feature_data_sweep', 'failed',
+                              stored_texts.joined(*[part for error in errors for part in ("; ", error)][1:]))
         else:
             update_job_status('feature_data_sweep', 'success')
     except Exception as e:
         logger.error(f"[FEATURES] Sweep failed: {e}", exc_info=True)
-        update_job_status('feature_data_sweep', 'failed', str(e))
+        update_job_status('feature_data_sweep', 'failed', stored_texts.error_text(e))
     return JOB_STATUS_SET
 
 
@@ -3692,13 +3717,14 @@ async def detect_suppressions_job():
                 logger.warning(f"[SUPPRESSION] Queue cleanup failed: {e}")
 
         if delete_error is not None:
-            update_job_status('detect_suppressions', 'failed', f"Queue delete failed: {delete_error}")
+            update_job_status('detect_suppressions', 'failed',
+                              stored_texts.text("jobs.queue_delete_failed", stored_texts.error_text(delete_error)))
             return
         update_job_status('detect_suppressions', 'success')
 
     except Exception as e:
         logger.error(f"[SUPPRESSION] Detection error: {e}", exc_info=True)
-        update_job_status('detect_suppressions', 'failed', str(e))
+        update_job_status('detect_suppressions', 'failed', stored_texts.error_text(e))
 
 
 async def sync_suppressions_to_rspamd_job():
@@ -3722,7 +3748,7 @@ async def sync_suppressions_to_rspamd_job():
         update_job_status('sync_suppressions', 'success')
     except Exception as e:
         logger.error(f"[SUPPRESSION] Sync error: {e}", exc_info=True)
-        update_job_status('sync_suppressions', 'failed', str(e))
+        update_job_status('sync_suppressions', 'failed', stored_texts.error_text(e))
 
 
 async def expire_suppressions_job():
@@ -3761,7 +3787,7 @@ def _expire_suppressions_sync():
             
     except Exception as e:
         logger.error(f"[SUPPRESSION] Expiry error: {e}", exc_info=True)
-        update_job_status('expire_suppressions', 'failed', str(e))
+        update_job_status('expire_suppressions', 'failed', stored_texts.error_text(e))
 
 
 async def process_quarantine_rules_job():
@@ -3771,7 +3797,7 @@ async def process_quarantine_rules_job():
         )
     except Exception as e:
         logger.error(f"[QUARANTINE RULES] Worker error: {e}", exc_info=True)
-        update_job_status('process_quarantine_rules', 'failed', str(e))
+        update_job_status('process_quarantine_rules', 'failed', stored_texts.error_text(e))
 
 
 def _process_quarantine_rules_worker():
@@ -3851,7 +3877,7 @@ async def _process_quarantine_rules_in_worker():
                                        f"{len(release_ids) - len(done['release'])} item(s): {reply}")
                 except Exception as e:
                     if isinstance(e, MailcowWriteUnknownError):
-                        unconfirmed = str(e)
+                        unconfirmed = stored_texts.error_text(e)
                     logger.error(f"[QUARANTINE RULES] Release failed: {e}")
 
             if delete_items and settings.is_feature_enabled('quarantine'):
@@ -3864,7 +3890,7 @@ async def _process_quarantine_rules_in_worker():
                                        f"{len(delete_ids) - len(done['delete'])} item(s): {reply}")
                 except Exception as e:
                     if isinstance(e, MailcowWriteUnknownError):
-                        unconfirmed = str(e)
+                        unconfirmed = stored_texts.error_text(e)
                     logger.error(f"[QUARANTINE RULES] Delete failed: {e}")
             released_count = len(done['release'])
             deleted_count = len(done['delete'])
@@ -3917,7 +3943,7 @@ async def _process_quarantine_rules_in_worker():
         
     except Exception as e:
         logger.error(f"[QUARANTINE RULES] Processing error: {e}", exc_info=True)
-        update_job_status('process_quarantine_rules', 'failed', str(e))
+        update_job_status('process_quarantine_rules', 'failed', stored_texts.error_text(e))
 
 
 def stop_scheduler():

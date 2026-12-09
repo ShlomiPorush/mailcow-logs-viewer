@@ -16,7 +16,7 @@ function stub() {
     return proxy;
 }
 
-function load(files = ['utils.js', 'app.js', 'alert-activity.js']) {
+function load(files = ['i18n.js', 'utils.js', 'app.js', 'alert-activity.js']) {
     const context = vm.createContext({
         document: stub(), window: { matchMedia: () => ({ matches: false }), addEventListener() {} }, localStorage: stub(),
         sessionStorage: stub(), navigator: stub(), location: stub(), console: { log() {}, error() {}, warn() {} },
@@ -83,7 +83,7 @@ test('the Status page list keeps its tone, text and actions', () => {
 });
 
 test('the DMARC To do card keeps its text and button', () => {
-    const c = load(['utils.js', 'app.js', 'dmarc.js']);
+    const c = load(['i18n.js', 'utils.js', 'app.js', 'dmarc.js']);
     const html = c.dmarcTodoCard([{ tone: 'warn', title: 'Publish a DMARC record', domain: 'example.org', text: 'No record was found.',
         label: 'Show record', action: 'dmarcShowRecord()' }], true);
     assert.match(html, /<div class="ui-alert ui-alert-warn">\s*<div class="ui-alert-text">/);
@@ -93,7 +93,7 @@ test('the DMARC To do card keeps its text and button', () => {
 });
 
 test('the update note keeps its version and release notes link', () => {
-    const c = load(['utils.js', 'app.js', 'settings.js']);
+    const c = load(['i18n.js', 'utils.js', 'app.js', 'settings.js']);
     const html = c.renderUpdateNote({ update_available: true, latest_version: '9.9.9' });
     assert.match(html, /<div class="ui-alert ui-alert-info ui-set-update">\s*<div class="ui-alert-text">/);
     assert.match(html, /A new version \(v9\.9\.9\) is available on GitHub\./);
@@ -102,7 +102,7 @@ test('the update note keeps its version and release notes link', () => {
 
 test('the quarantine rule note keeps its text', () => {
     const app = fs.readFileSync(path.join(frontend, 'app.js'), 'utf8');
-    assert.match(app, /<div class="ui-alert ui-alert-warn ui-qr-note">\s*<div class="ui-alert-text"><p><b>Priority:<\/b> Delete rules always take priority over Release rules\./);
+    assert.match(app, /<div class="ui-alert ui-alert-warn ui-qr-note">\s*<div class="ui-alert-text"><p>\$\{i18n\.th\('\{0\}Priority:\{1\} Delete rules always take priority over Release rules\..*', i18n\.markup\('<b>'\), i18n\.markup\('<\/b>'\)\)\}/);
 });
 
 test('the base alert pads both sides, and no alert grid keeps a column for the bar', () => {

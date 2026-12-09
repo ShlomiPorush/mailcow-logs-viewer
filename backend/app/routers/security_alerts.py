@@ -10,12 +10,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, false, func, true, update
 from sqlalchemy.orm import Session
 
+from .. import i18n, stored_texts
 from ..database import get_db
 from ..models import SecurityAlert, MessageCorrelation, NetfilterLog, SMTPAbuseAction
 from ..config import settings
 from ..correlation import authenticated_submissions, submitting_mailbox
 from ..services import excluded_addresses
-from ..services.stored_alerts import ACTIVITY_TYPES, ALERT_AREAS
+from ..services.stored_alerts import ACTIVITY_TYPES, ALERT_AREAS, TITLE_MAX, bounded_title
 from ..agent_access.scopes import READ, WRITE
 from ..user_access import NOT_PERMITTED, caller_is_admin, caller_may
 from ..utils import internal_error, format_datetime_for_api as format_datetime_utc
@@ -45,16 +46,64 @@ def _may(request: Request, alert_type: str, kind: str) -> bool:
     return caller_is_admin(request) if area is None else caller_may(request, area, kind)
 
 
+STATED_NUMBERS = {
+    "alerts.volume_spike": {"window_minutes": 2, "baseline_days": 6},
+    "alerts.auth_burst": {"window_minutes": 3},
+    "alerts.smtp_block": {"window_minutes": 2},
+    "alerts.smtp_block_revoked": {"app_passwords_revoked": 0},
+    "alerts.smtp_block_unchanged": {"app_passwords_revoked": 0},
+}
+DETAIL_WINDOW_RE = re.compile(r"in the last (\d+) minutes")
+DETAIL_BASELINE_RE = re.compile(r"over the past (\d+) days")
+BLOCK_WINDOW_RE = re.compile(r"\bin (\d+) minutes?\b")
+REVOKED_RE = re.compile(r"App passwords revoked: (\d+)")
+
+
+def _numbers_in_english(alert: SecurityAlert) -> dict:
+    patterns = {
+        "window_minutes": BLOCK_WINDOW_RE if alert.alert_type == 'smtp_abuse_block' else DETAIL_WINDOW_RE,
+        "baseline_days": DETAIL_BASELINE_RE,
+        "app_passwords_revoked": REVOKED_RE,
+    }
+    found = {name: pattern.search(alert.detail or "") for name, pattern in patterns.items()}
+    return {name: int(match.group(1)) for name, match in found.items() if match}
+
+
+def _stated_numbers(alert: SecurityAlert) -> dict:
+    detail = stored_texts.stored(alert.detail)
+    if not isinstance(detail, dict):
+        return _numbers_in_english(alert)
+    parts = detail.get("parts")
+    numbers = {}
+    for part in parts if isinstance(parts, list) else [detail]:
+        if not isinstance(part, dict):
+            continue
+        values = part.get("values")
+        for name, index in STATED_NUMBERS.get(part.get("code"), {}).items():
+            value = values[index] if isinstance(values, list) and index < len(values) else None
+            if isinstance(value, int) and not isinstance(value, bool):
+                numbers[name] = value
+    return numbers
+
+
+def _title(a: SecurityAlert) -> str:
+    title = str(stored_texts.render_stored(a.title) or "")
+    return title[:TITLE_MAX] if a.alert_type in ACTIVITY_TYPES else bounded_title(title)
+
+
 def _serialize(a: SecurityAlert) -> dict:
+    numbers = _stated_numbers(a)
     return {
         "id": a.id,
         "alert_type": a.alert_type,
         "severity": a.severity,
         "subject": a.subject,
-        "title": a.title,
-        "detail": a.detail,
+        "title": _title(a),
+        "detail": stored_texts.render_stored(a.detail),
         "metric_value": a.metric_value,
         "baseline_value": a.baseline_value,
+        "window_minutes": numbers.get("window_minutes"),
+        "app_passwords_revoked": numbers.get("app_passwords_revoked"),
         "acknowledged": a.acknowledged,
         "created_at": format_datetime_utc(a.created_at),
     }
@@ -128,7 +177,7 @@ def acknowledge_alert(alert_id: int, request: Request, db: Session = Depends(get
     try:
         row = db.query(SecurityAlert.alert_type).filter(SecurityAlert.id == alert_id).first()
         if not row or not _may(request, row[0], READ):
-            raise HTTPException(status_code=404, detail="Alert not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Alert not found"))
         if not _may(request, row[0], WRITE):
             raise HTTPException(status_code=403, detail=NOT_PERMITTED)
         return _acknowledge(db, and_(SecurityAlert.id == alert_id, _allowed(request, WRITE)))
@@ -182,8 +231,6 @@ AFTER_HOURS = 2
 SENT_MAIL_ALERTS = ('volume_spike', 'smtp_abuse_block')
 BLOCK_ACTION_MATCH = timedelta(minutes=5)
 UNKNOWN_WINDOW_MINUTES = 60
-DETAIL_WINDOW_RE = re.compile(r"in the last (\d+) minutes")
-DETAIL_BASELINE_RE = re.compile(r"over the past (\d+) days")
 
 
 def _events(db: Session, alert: SecurityAlert, start, end):
@@ -216,9 +263,8 @@ def _block_window(db: Session, alert: SecurityAlert) -> Optional[int]:
     return max(min(actions, key=lambda r: abs(r[0] - at))[1], 1)
 
 
-def _detail_number(alert: SecurityAlert, pattern) -> Optional[int]:
-    match = pattern.search(alert.detail or "")
-    return max(int(match.group(1)), 1) if match else None
+def _at_least_one(value: Optional[int]) -> Optional[int]:
+    return max(value, 1) if value is not None else None
 
 
 def _top(counter: Counter, limit: int = 6) -> list:
@@ -240,13 +286,15 @@ def alert_activity(alert_id: int, request: Request = None, db: Session = Depends
     try:
         alert = db.query(SecurityAlert).filter(SecurityAlert.id == alert_id).first()
         if not alert or alert.alert_type not in ACTIVITY_TYPES:
-            raise HTTPException(status_code=404, detail="Alert not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Alert not found"))
         at = alert.created_at
+        numbers = _stated_numbers(alert)
         if alert.alert_type == 'smtp_abuse_block':
             window = _block_window(db, alert)
         else:
-            window = _detail_number(alert, DETAIL_WINDOW_RE)
-        baseline_days = _detail_number(alert, DETAIL_BASELINE_RE) or max(int(settings.anomaly_baseline_days or 7), 1)
+            window = _at_least_one(numbers.get("window_minutes"))
+        baseline_days = (_at_least_one(numbers.get("baseline_days"))
+                         or max(int(settings.anomaly_baseline_days or 7), 1))
         start = (at - timedelta(days=baseline_days)).replace(minute=0, second=0, microsecond=0)
         end = at + timedelta(hours=AFTER_HOURS)
         rows = _events(db, alert, start, end)

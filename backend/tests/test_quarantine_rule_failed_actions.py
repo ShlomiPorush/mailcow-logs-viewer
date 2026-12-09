@@ -6,8 +6,11 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.config import settings
+
+def _shown_calls(mock):
+    return [(*call.args[:2], stored_texts.english(call.args[2])) for call in mock.call_args_list if len(call.args) > 2]
 
 
 @pytest.fixture
@@ -134,5 +137,5 @@ def test_a_release_mailcow_did_not_confirm_fails_the_run(state):
     scheduler.mailcow_api.release_quarantine.side_effect = MailcowWriteUnknownError("read timeout")
     asyncio.run(scheduler.process_quarantine_rules_job())
     assert _logged(state.db) == [("DEL1", "delete")]
-    scheduler.update_job_status.assert_called_with(
+    assert _shown_calls(scheduler.update_job_status)[-1] == (
         "process_quarantine_rules", "failed", str(MailcowWriteUnknownError("read timeout")))

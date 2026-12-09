@@ -34,7 +34,7 @@ function load() {
         setTimeout() {}, setInterval() {}, requestAnimationFrame() {},
         MutationObserver: function () { return { observe() {} }; }, appTimezone: 'UTC',
     });
-    for (const file of ['utils.js', 'router.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
+    for (const file of ['i18n.js', 'utils.js', 'router.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     return {
         pages: Object.keys(vm.runInContext('TAB_LABELS', context)),
         refreshed: Object.keys(vm.runInContext('pageRefreshers', context)),

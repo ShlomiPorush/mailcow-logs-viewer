@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 
+from app import stored_texts
 from app.database import Base
 from app.models import DMARCRecord, DMARCReport, DMARCSync, TLSReport, TLSReportPolicy
 from app.routers import dmarc as dmarc_router
@@ -33,6 +34,9 @@ from tests.test_dmarc_imap_bounces import FakeImap
 
 TABLES = [DMARCReport.__table__, DMARCRecord.__table__, TLSReport.__table__,
           TLSReportPolicy.__table__, DMARCSync.__table__]
+
+def _english(value):
+    return stored_texts.english(stored_texts.stored(value))
 
 
 def dmarc_xml(report_id="rid-1", org="reporter.example.com", domain="example.com",
@@ -270,7 +274,7 @@ def test_an_email_over_a_limit_stores_nothing_and_is_kept_as_failed(env, files):
     assert result["reports_created"] == 0 and result["reports_failed"] == 1, result
     assert b"1" not in imap.deleted and b"1" in imap.seen
     assert result["failed_emails"][0]["message_id"] == "<1@reporter.example.com>"
-    assert "nothing" in result["failed_emails"][0]["error"].lower()
+    assert "nothing" in _english(result["failed_emails"][0]["error"]).lower()
     env.notify.assert_called_once()
 
 
@@ -341,7 +345,7 @@ def test_a_failed_commit_counts_nothing_and_keeps_the_email(env, monkeypatch):
             "report_type": None, "skipped": None, "keep": False})
         assert db.query(DMARCReport).count() == 0 and db.query(DMARCRecord).count() == 0
     assert result["success"] is False and result["reports_created"] == 0
-    assert "could not be saved" in result["error"]
+    assert "could not be saved" in stored_texts.english(result["error"])
     assert count(env, DMARCReport) == 0 and count(env, DMARCRecord) == 0
 
 
@@ -381,7 +385,7 @@ def test_a_zip_with_several_reports_is_refused(env, members):
     archive = zipped(*members)
     result, imap = sync({1: mail(("reports.zip", archive))})
     assert result["reports_failed"] == 1 and b"1" not in imap.deleted
-    assert "more than one report" in result["failed_emails"][0]["error"]
+    assert "more than one report" in _english(result["failed_emails"][0]["error"])
     assert count(env, DMARCReport) == 0 and count(env, TLSReport) == 0
     with pytest.raises(HTTPException) as refused:
         upload("reports.zip", archive)

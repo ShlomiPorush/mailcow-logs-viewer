@@ -10,6 +10,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
+from .. import i18n
+
 logger = logging.getLogger(__name__)
 
 MAX_URL_LENGTH = 512
@@ -23,25 +25,25 @@ MAX_CONCURRENT_FETCHES = 4
 
 
 REASONS: Dict[str, str] = {
-    "address_too_long": "The client's address is too long.",
-    "address_invalid": "The client's address is not valid.",
-    "address_not_https": "The client's address must be a plain https address.",
-    "address_port": "The client's address must use the standard https port.",
-    "address_no_document": "The client's address must name a document.",
-    "address_ip": "The client's address must use a host name.",
-    "host_unknown": "The client's host could not be found.",
-    "host_private": "The client's host is not a public address.",
-    "not_json": "The client's document is not valid JSON.",
-    "not_object": "The client's document is not a JSON object.",
-    "other_client": "The client's document names another client.",
-    "no_name": "The client's document has no usable name.",
-    "no_redirects": "The client's document has no usable redirect addresses.",
-    "auth_method": "The client wants a sign-in method this app does not offer.",
-    "too_slow": "The client's document took too long to fetch.",
-    "http_error": "The client's document answered with an error.",
-    "compressed": "The client's document came compressed.",
-    "too_large": "The client's document is too large.",
-    "fetch_failed": "The client's document could not be fetched.",
+    "address_too_long": i18n.mark("The client's address is too long."),
+    "address_invalid": i18n.mark("The client's address is not valid."),
+    "address_not_https": i18n.mark("The client's address must be a plain https address."),
+    "address_port": i18n.mark("The client's address must use the standard https port."),
+    "address_no_document": i18n.mark("The client's address must name a document."),
+    "address_ip": i18n.mark("The client's address must use a host name."),
+    "host_unknown": i18n.mark("The client's host could not be found."),
+    "host_private": i18n.mark("The client's host is not a public address."),
+    "not_json": i18n.mark("The client's document is not valid JSON."),
+    "not_object": i18n.mark("The client's document is not a JSON object."),
+    "other_client": i18n.mark("The client's document names another client."),
+    "no_name": i18n.mark("The client's document has no usable name."),
+    "no_redirects": i18n.mark("The client's document has no usable redirect addresses."),
+    "auth_method": i18n.mark("The client wants a sign-in method this app does not offer."),
+    "too_slow": i18n.mark("The client's document took too long to fetch."),
+    "http_error": i18n.mark("The client's document answered with an error."),
+    "compressed": i18n.mark("The client's document came compressed."),
+    "too_large": i18n.mark("The client's document is too large."),
+    "fetch_failed": i18n.mark("The client's document could not be fetched."),
 }
 
 
@@ -54,7 +56,7 @@ class ClientDocumentError(Exception):
 def reason_text(error: ClientDocumentError) -> str:
     # Looking the text up by error.reason directly brings back CodeQL's alert on the error page (#508)
     return next((text for reason, text in REASONS.items() if reason == error.reason),
-                "The client's details cannot be used.")
+                i18n.mark("The client's details cannot be used."))
 
 
 @dataclass(frozen=True)

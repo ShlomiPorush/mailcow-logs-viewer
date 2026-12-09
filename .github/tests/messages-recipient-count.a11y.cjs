@@ -24,7 +24,7 @@ function page() {
         script.textContent = source;
         w.document.head.appendChild(script);
     };
-    [read('utils.js'), read('router.js'), read('app.js'), read('search.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('router.js'), read('app.js'), read('search.js')].forEach(run);
     run('checkAuthentication = async () => false;');
     return { w, run, $: s => w.document.querySelector(s) };
 }

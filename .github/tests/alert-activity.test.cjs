@@ -12,6 +12,7 @@ const AT = new Date('2026-10-13T12:00:00Z');
 const utils = fs.readFileSync(path.join(__dirname, '../../frontend/utils.js'), 'utf8');
 const zoneHelpers = utils.slice(utils.indexOf('function appTz()'), utils.indexOf('function formatSeconds('));
 const zoomSteps = utils.slice(utils.indexOf('function uiTimeZoomClamp('), utils.indexOf('function uiTimeZoom('));
+const severityLabel = utils.slice(utils.indexOf('function alertSeverityLabel('), utils.indexOf('function suppressionReasonLabel('));
 
 function activity(alert, { baselineDays = 7, window = 15, around = {}, at = AT } = {}) {
     const buckets = [];
@@ -50,8 +51,10 @@ function harness(appTimezone = 'UTC', { browserLocale } = {}) {
         vm.runInContext(`{ const Format = Intl.DateTimeFormat;
             Intl.DateTimeFormat = function (locale, options) { return new Format(locale ?? __locale, options); }; }`, context);
     }
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(zoneHelpers, context);
     vm.runInContext(zoomSteps, context);
+    vm.runInContext(severityLabel, context);
     vm.runInContext(source, context);
     const run = expression => vm.runInContext(expression, context);
     return {

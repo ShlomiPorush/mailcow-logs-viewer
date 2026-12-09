@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from app import stored_texts
 from test_protection_rules import (  # noqa: F401
     DOMAIN, MARKER, SPRAY_IP, TRAP_IP, TYPO_IP, _context, _fail, _hits, _rules, db,
 )
@@ -134,7 +135,7 @@ def test_a_breach_alert_for_a_new_country_names_that_country(db, located):
     hits = _hits(db)
     assert [(h.ip, h.rule, h.country_code, h.country_name) for h in hits] == [
         (SPRAY_IP, 'breach', 'US', 'United States')]
-    assert 'logged in from US' in hits[0].reason
+    assert 'logged in from US' in stored_texts.english(stored_texts.stored(hits[0].reason))
 
 
 def _new_country_rules(session, context):

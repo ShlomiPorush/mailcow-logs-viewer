@@ -11,6 +11,8 @@ from fastapi import APIRouter, Request, Response, HTTPException, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from typing import Optional
+from pydantic import BaseModel, Field
+from sqlalchemy import text
 
 from .. import auth as auth_module
 from ..auth import safe_return_path, session_ended_response
@@ -33,7 +35,7 @@ from ..session import (
 from ..services.oauth2_client import oauth2_client, OAuth2ClientError
 from ..services import oauth2_sign_in_test as sign_in_tests
 from ..services import users_store
-from .. import user_access
+from .. import i18n, user_access
 from ..agent_access.scopes import all_scopes
 from ..api_models import documented
 from ..api_models import auth as m
@@ -243,7 +245,7 @@ def verify_basic_auth():
     return {"verified": True}
 
 
-_SIGN_IN_CHANGED = "Sign-in settings changed while you were signing in. Sign in again."
+_SIGN_IN_CHANGED = i18n.mark("Sign-in settings changed while you were signing in. Sign in again.")
 
 
 @router.post("/auth/session", responses=documented(m.BasicSession, errors={400: None, 401: None, 409: None, 429: None, 503: None}))
@@ -263,11 +265,11 @@ def create_basic_auth_session(request: Request):
     if not settings.is_basic_auth_enabled:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Basic authentication is not enabled",
+            detail=i18n.t("Basic authentication is not enabled"),
         )
     client_ip = auth_module.sign_in_budget(request)
     credentials = auth_module.basic_credentials(request)
-    wrong = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect username or password")
+    wrong = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=i18n.t("Incorrect username or password"))
     if credentials is None:
         raise wrong
     username, password = credentials
@@ -279,7 +281,7 @@ def create_basic_auth_session(request: Request):
     try:
         user = users_store.verify_sign_in(username, password)
     except users_store.SignInBusy:
-        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=users_store.BUSY,
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=i18n.t(users_store.BUSY),
                             headers={"Retry-After": "1"})
     except Exception as e:
         logger.error(f"Could not check a local user's sign-in: {e}")
@@ -294,7 +296,7 @@ def create_basic_auth_session(request: Request):
         logger.error(f"Could not check a local user's sign-in: {e}")
         raise _sign_in_unavailable()
     if version != user["auth_version"]:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_SIGN_IN_CHANGED)
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=i18n.t(_SIGN_IN_CHANGED))
     response = _new_session(request, {"username": user["username"], "auth_method": "basic"},
                             {"kind": "local", "user_id": user["user_id"], "auth_version": version})
     try:
@@ -305,7 +307,7 @@ def create_basic_auth_session(request: Request):
 
 
 def _sign_in_unavailable() -> HTTPException:
-    return HTTPException(status_code=503, detail="Sign-in is not available right now. Try again in a moment.",
+    return HTTPException(status_code=503, detail=i18n.t("Sign-in is not available right now. Try again in a moment."),
                          headers={"Retry-After": "5"})
 
 
@@ -313,10 +315,10 @@ def _new_session(request: Request, user_info: dict, principal: dict) -> JSONResp
     try:
         session_id = create_session(user_info, generation=_admitted_generation(request), principal=principal)
     except SessionRevokedError:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_SIGN_IN_CHANGED)
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=i18n.t(_SIGN_IN_CHANGED))
     except SessionCapacityError:
         raise HTTPException(
-            status_code=503, detail="Login capacity reached. Try again later.",
+            status_code=503, detail=i18n.t("Login capacity reached. Try again later."),
             headers={"Retry-After": "60"},
         )
     response = JSONResponse(content={"authenticated": True, "auth_type": "basic"})
@@ -344,13 +346,13 @@ async def oauth2_login(request: Request, next: Optional[str] = None):
     if not settings.is_oauth2_enabled:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="OAuth2 authentication is not enabled"
+            detail=i18n.t("OAuth2 authentication is not enabled")
         )
     
     if not oauth2_client.is_configured():
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="OAuth2 client is not properly configured"
+            detail=i18n.t("OAuth2 client is not properly configured")
         )
     
     try:
@@ -377,13 +379,13 @@ async def oauth2_login(request: Request, next: Optional[str] = None):
         logger.error(f"OAuth2 login error: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="OAuth2 is not configured correctly - see the application logs"
+            detail=i18n.t("OAuth2 is not configured correctly - see the application logs")
         )
     except Exception as e:
         logger.error(f"Unexpected error during OAuth2 login: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="An error occurred during OAuth2 login"
+            detail=i18n.t("An error occurred during OAuth2 login")
         )
 
 
@@ -422,7 +424,7 @@ async def oauth2_callback(
     if not settings.is_oauth2_enabled:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="OAuth2 authentication is not enabled"
+            detail=i18n.t("OAuth2 authentication is not enabled")
         )
     
     browser_value = request.cookies.get(OAUTH_COOKIE_PREFIX + state, "") if state else ""
@@ -508,7 +510,7 @@ def oauth2_logout(request: Request):
 def oauth2_logout_get():
     raise HTTPException(
         status_code=status.HTTP_405_METHOD_NOT_ALLOWED,
-        detail="Log out with POST",
+        detail=i18n.t("Log out with POST"),
         headers={"Allow": "POST"},
     )
 
@@ -528,13 +530,50 @@ def session_activity(request: Request):
         if access == "ended":
             return session_ended_response(SESSION_ACCESS_CHANGED)
         if access == "unknown":
-            raise HTTPException(status_code=503, detail=user_access.NOT_AVAILABLE, headers={"Retry-After": "5"})
+            raise HTTPException(status_code=503, detail=i18n.t(user_access.NOT_AVAILABLE), headers={"Retry-After": "5"})
     limits, ended = record_activity(request)
     if limits is None:
         if ended:
             return session_ended_response(ended)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No session to keep active")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=i18n.t("No session to keep active"))
     return {"session": limits}
+
+
+class LanguageChoice(BaseModel):
+    language: Optional[str] = Field(..., max_length=35)
+
+
+LANGUAGE_COOKIE_SECONDS = 60 * 60 * 24 * 365
+
+
+@router.put("/auth/language", responses=documented(m.LanguageSaved, errors={400: None, 409: None}))
+def save_language(choice: LanguageChoice, request: Request):
+    """
+    Save the interface language of the person signed in: on their user entry when they have one,
+    otherwise in this browser. null returns to the automatic language.
+    """
+    code = i18n.offered_code(choice.language, i18n.catalogs())
+    if choice.language is not None and code is None:
+        raise HTTPException(status_code=400, detail=i18n.t("This language is not available. Reload the page and choose again."))
+    principal = request.state.principal
+    response = JSONResponse({"language": code})
+    if principal.user_id is None:
+        if code:
+            response.set_cookie("lang", code, max_age=LANGUAGE_COOKIE_SECONDS, path="/", samesite="lax")
+        else:
+            response.delete_cookie("lang", path="/", samesite="lax")
+        return response
+    from ..database import SessionLocal
+    db = SessionLocal()
+    try:
+        saved = db.execute(text("UPDATE users SET language = :language WHERE id = :id"),
+                           {"language": code, "id": principal.user_id}).rowcount
+        db.commit()
+    finally:
+        db.close()
+    if not saved:
+        raise HTTPException(status_code=409, detail=i18n.t("Your user entry no longer exists. Sign in again."))
+    return response
 
 
 @router.get("/auth/status", responses=documented(m.AuthStatus))

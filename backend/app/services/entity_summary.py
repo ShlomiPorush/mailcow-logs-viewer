@@ -9,6 +9,7 @@ from sqlalchemy import Integer, and_, case, cast, desc, distinct, exists, func, 
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
+from .. import i18n
 from ..app_time import utc_naive
 from ..config import cached_domains_known, is_hosted_domain, settings
 from ..mailcow_api import mailbox_shared
@@ -27,8 +28,9 @@ TIMELINE = 100
 DMARC_DOMAINS = 20
 
 _FEATURE_NAMES = {
-    "netfilter": "Security", "devices": "Devices", "dmarc": "DMARC & TLS", "blacklist": "IP blocklists",
-    "suppressions": "Suppressions", "mailbox-stats": "Mailboxes", "domains": "Domains",
+    "netfilter": i18n.mark("Security"), "devices": i18n.mark("Devices"), "dmarc": i18n.mark("DMARC & TLS"),
+    "blacklist": i18n.mark("IP blocklists"), "suppressions": i18n.mark("Suppressions"),
+    "mailbox-stats": i18n.mark("Mailboxes"), "domains": i18n.mark("Domains"),
 }
 _BAN_ACTIONS = ("ban", "banned")
 
@@ -58,9 +60,9 @@ def resolve_range(start: Optional[datetime], end: Optional[datetime],
     end = utc_naive(end) if end is not None else now
     start = utc_naive(start) if start is not None else end - timedelta(days=DEFAULT_DAYS)
     if start > end:
-        raise entity_values.InvalidValue("The start of the range must be before its end.")
+        raise entity_values.InvalidValue(i18n.t("The start of the range must be before its end."))
     if end - start > timedelta(days=MAX_DAYS):
-        raise entity_values.InvalidValue(f"The range can be {MAX_DAYS} days at most.")
+        raise entity_values.InvalidValue(i18n.t("The range can be {0} days at most.", MAX_DAYS))
     return start, end
 
 
@@ -76,7 +78,8 @@ def _from_epoch(value: Optional[int]) -> Optional[str]:
 
 def _run(db: Session, feature: Optional[str], what: str, read: Callable[[], dict], snapshot: bool = False) -> dict:
     if feature and not settings.is_feature_enabled(feature):
-        return {"state": "disabled", "disabled": True, "reason": f"The {_FEATURE_NAMES[feature]} feature is turned off."}
+        return {"state": "disabled", "disabled": True,
+                "reason": i18n.t("The {0} feature is turned off.", i18n.t(_FEATURE_NAMES[feature]))}
     try:
         if snapshot:
             _rollback(db)
@@ -96,7 +99,7 @@ def _run(db: Session, feature: Optional[str], what: str, read: Callable[[], dict
     except Exception:
         logger.exception("Could not read %s for the entity card", what)
         _rollback(db)
-        return {"state": "error", "reason": f"Could not read {what}. The details are in the container log."}
+        return {"state": "error", "reason": i18n.t("Could not read {0}. The details are in the container log.", i18n.t(what))}
 
 
 def _rollback(db: Session) -> None:
@@ -137,7 +140,7 @@ def _ip_value_match(texts_query, column, ip: str):
         chunk = [t for (t,) in page.distinct().order_by(column).limit(IP_TEXTS_CHUNK).all()]
         read += len(chunk)
         if read > IP_TEXTS_CEILING:
-            raise Unavailable("Too many different addresses are stored to compare them all. Try a shorter range.")
+            raise Unavailable(i18n.t("Too many different addresses are stored to compare them all. Try a shorter range."))
         found.update(t for t in chunk if entity_values.same_ip(t, ip))
         if len(chunk) < IP_TEXTS_CHUNK:
             break
@@ -261,7 +264,7 @@ def _netfilter_username(match):
 def _lists(ip: str, read_fail2ban: Callable[[], Optional[dict]]) -> dict:
     f2b = read_fail2ban()
     if not security_addresses.fail2ban_answered(f2b):
-        raise Unavailable("mailcow did not answer, so the allowlist, denylist and bans are not known.")
+        raise Unavailable(i18n.t("mailcow did not answer, so the allowlist, denylist and bans are not known."))
     whitelist = protection_rules.split_ip_list(f2b.get("whitelist"))
     blacklist = protection_rules.split_ip_list(f2b.get("blacklist"))
     address = ipaddress.ip_address(ip)
@@ -306,7 +309,8 @@ def _protection(db: Session, condition, start: datetime, end: datetime) -> dict:
     ).filter(relevant).one()
     rows = db.query(ProtectionHit).filter(relevant).order_by(
         desc(ProtectionHit.last_seen), desc(ProtectionHit.id)).limit(ITEMS).all()
-    return {"count": total, "open": open_count, "items": [{**protection_rules.hit_dict(h), "_at": h.first_seen} for h in rows]}
+    return {"count": total, "open": open_count, "items": [{**protection_rules.shown_hit(protection_rules.hit_dict(h)), "_at": h.first_seen}
+                                                         for h in rows]}
 
 
 def _device_window(start: datetime, end: datetime):
@@ -413,7 +417,7 @@ def _rbl(db: Session, ip: str) -> dict:
 
 def _geo(ip: str) -> dict:
     if not geoip_service.is_geoip_available():
-        raise Off("GeoIP is not set up, so the place of an address is not known.")
+        raise Off(i18n.t("GeoIP is not set up, so the place of an address is not known."))
     found = geoip_service.lookup_ip(ip)
     return {key: found.get(key) for key in ("country_code", "country_name", "city", "asn", "asn_org")}
 
@@ -472,9 +476,9 @@ def _suppressions(db: Session, read: Callable[[], dict]) -> dict:
     from ..routers.suppressions import import_pending
     from .bounce_policy import rspamd_sync_on
     if not rspamd_sync_on():
-        raise TurnedOff("Sync with Rspamd is off, so the suppression list is not shown here.")
+        raise TurnedOff(i18n.t("Sync with Rspamd is off, so the suppression list is not shown here."))
     if import_pending(db):
-        raise Off("The suppression list is being loaded back from Rspamd. Try again in a few minutes.")
+        raise Off(i18n.t("The suppression list is being loaded back from Rspamd. Try again in a few minutes."))
     return read()
 
 
@@ -526,9 +530,9 @@ def _hosted(domain: str) -> Optional[bool]:
 
 _KIND_ORDER = {"message": 0, "security": 1, "ban": 2, "unban": 3, "protection": 4,
                "device_first_seen": 5, "device_last_seen": 6}
-_LABELS = {"message": "Message", "security": "Security event", "ban": "Banned", "unban": "Unbanned",
-           "protection": "Protection catch", "device_first_seen": "Device first seen",
-           "device_last_seen": "Device last seen"}
+_LABELS = {"message": i18n.mark("Message"), "security": i18n.mark("Security event"), "ban": i18n.mark("Banned"),
+           "unban": i18n.mark("Unbanned"), "protection": i18n.mark("Protection catch"),
+           "device_first_seen": i18n.mark("Device first seen"), "device_last_seen": i18n.mark("Device last seen")}
 
 def _timeline(sources: Dict[str, dict], start: datetime, end: datetime, device_first_seen: bool) -> dict:
     items, truncated, left_out = [], False, []
@@ -552,7 +556,7 @@ def _timeline(sources: Dict[str, dict], start: datetime, end: datetime, device_f
                         else "unban" if row["action"] == "unban" else None)
                 if kind:
                     items.append({"_at": row["_at"], "time": row["time"], "kind": kind, "ip": row["ip"], "username": row["username"],
-                                  "service": row["service"]})
+                                  "service": i18n.t(row["service"]) if row["service"] else row["service"]})
             elif name == "protection":
                 items.append({"_at": row["_at"], "time": row["first_seen"], "kind": "protection", "hit_id": row["id"], "ip": row["ip"],
                               "rule": row["rule"], "status": row["status"]})
@@ -569,7 +573,7 @@ def _timeline(sources: Dict[str, dict], start: datetime, end: datetime, device_f
         items, truncated = items[:TIMELINE], True
     for item in items:
         del item["_at"]
-        item["label"] = _LABELS[item["kind"]]
+        item["label"] = i18n.t(_LABELS[item["kind"]])
     return {"items": items, "truncated": truncated, "left_out": left_out}
 
 
@@ -588,16 +592,16 @@ def _range_dict(start: datetime, end: datetime) -> dict:
 def ip_summary(db: Session, ip: str, start: datetime, end: datetime,
                read_fail2ban: Callable[[], Optional[dict]]) -> dict:
     sources = {
-        "messages": _run(db, None, "the messages", lambda: _messages_of_ip(db, ip, start, end)),
-        "security": _run(db, "netfilter", "the security events",
+        "messages": _run(db, None, i18n.mark("the messages"), lambda: _messages_of_ip(db, ip, start, end)),
+        "security": _run(db, "netfilter", i18n.mark("the security events"),
                          lambda: _security(db, _ip_spellings_match(NetfilterLog.ip, ip), start, end, with_ips=False), snapshot=True),
-        "lists": _run(db, "netfilter", "the Fail2ban lists", lambda: _lists(ip, read_fail2ban)),
-        "protection": _run(db, "netfilter", "the protection catches", lambda: _protection_of_ip(db, ip, start, end),
+        "lists": _run(db, "netfilter", i18n.mark("the Fail2ban lists"), lambda: _lists(ip, read_fail2ban)),
+        "protection": _run(db, "netfilter", i18n.mark("the protection catches"), lambda: _protection_of_ip(db, ip, start, end),
                            snapshot=True),
-        "devices": _run(db, "devices", "the devices", lambda: _devices_of_ip(db, ip, start, end), snapshot=True),
-        "dmarc": _run(db, "dmarc", "the DMARC reports", lambda: _dmarc_of_ip(db, ip, start, end), snapshot=True),
-        "rbl": _run(db, "blacklist", "the blocklist check", lambda: _rbl(db, ip), snapshot=True),
-        "geo": _run(db, None, "the place of the address", lambda: _geo(ip)),
+        "devices": _run(db, "devices", i18n.mark("the devices"), lambda: _devices_of_ip(db, ip, start, end), snapshot=True),
+        "dmarc": _run(db, "dmarc", i18n.mark("the DMARC reports"), lambda: _dmarc_of_ip(db, ip, start, end), snapshot=True),
+        "rbl": _run(db, "blacklist", i18n.mark("the blocklist check"), lambda: _rbl(db, ip), snapshot=True),
+        "geo": _run(db, None, i18n.mark("the place of the address"), lambda: _geo(ip)),
     }
     timeline = _timeline(sources, start, end, device_first_seen=False)
     return {"kind": "ip", "value": ip, "display": ip, "range": _range_dict(start, end),
@@ -610,20 +614,20 @@ def address_summary(db: Session, address: str, display: str, start: datetime, en
     excluded = any(excluded_addresses.is_listed(form) for form in forms)
     if excluded:
         messages = {"state": "disabled",
-                    "reason": "This address is excluded, so Messages does not keep or show its mail."}
+                    "reason": i18n.t("This address is excluded, so Messages does not keep or show its mail.")}
     else:
-        messages = _run(db, None, "the messages", lambda: _messages_of(db, *_address_columns(address), start, end))
+        messages = _run(db, None, i18n.mark("the messages"), lambda: _messages_of(db, *_address_columns(address), start, end))
     lowered = lambda column: func.lower(column).in_(forms)  # noqa: E731
     sources = {
         "messages": messages,
-        "security": _run(db, "netfilter", "the security events",
+        "security": _run(db, "netfilter", i18n.mark("the security events"),
                          lambda: _security(db, _netfilter_username(lowered(NetfilterLog.username)), start, end, with_ips=True), snapshot=True),
-        "protection": _run(db, "netfilter", "the protection catches",
+        "protection": _run(db, "netfilter", i18n.mark("the protection catches"),
                            lambda: _protection(db, _usernames_match(lambda v: func.lower(v).in_(forms)), start, end)),
-        "devices": _run(db, "devices", "the devices", lambda: _devices(db, lowered(EasDevice.username), start, end)),
-        "suppression": _run(db, "suppressions", "the suppression list", lambda: _suppressions(db, lambda: {
+        "devices": _run(db, "devices", i18n.mark("the devices"), lambda: _devices(db, lowered(EasDevice.username), start, end)),
+        "suppression": _run(db, "suppressions", i18n.mark("the suppression list"), lambda: _suppressions(db, lambda: {
             "entry": _address_entry(db, address), "domain_entry": _domain_entry(db, domain)})),
-        "mailbox": _run(db, "mailbox-stats", "the mailboxes", lambda: _mailbox(db, address)),
+        "mailbox": _run(db, "mailbox-stats", i18n.mark("the mailboxes"), lambda: _mailbox(db, address)),
     }
     timeline = _timeline(sources, start, end, device_first_seen=True)
     return {"kind": "address", "value": address, "display": display, "domain": domain,
@@ -634,20 +638,20 @@ def address_summary(db: Session, address: str, display: str, start: datetime, en
 def domain_summary(db: Session, domain: str, start: datetime, end: datetime) -> dict:
     forms = entity_values.domain_forms(domain)
     sources = {
-        "messages": _run(db, None, "the messages", lambda: _messages_of(
+        "messages": _run(db, None, i18n.mark("the messages"), lambda: _messages_of(
             db, _domain_match(MessageCorrelation.sender, domain), _domain_match(MessageCorrelation.recipient, domain),
             start, end)),
-        "security": _run(db, "netfilter", "the security events", lambda: _security(
+        "security": _run(db, "netfilter", i18n.mark("the security events"), lambda: _security(
             db, _netfilter_username(_domain_match(NetfilterLog.username, domain)), start, end, with_ips=True), snapshot=True),
-        "protection": _run(db, "netfilter", "the protection catches", lambda: _protection(
+        "protection": _run(db, "netfilter", i18n.mark("the protection catches"), lambda: _protection(
             db, _usernames_match(lambda v: or_(*[_like_suffix(v, f) for f in forms])), start, end)),
-        "devices": _run(db, "devices", "the devices",
+        "devices": _run(db, "devices", i18n.mark("the devices"),
                         lambda: _devices(db, _domain_match(EasDevice.username, domain), start, end)),
-        "dmarc": _run(db, "dmarc", "the DMARC reports", lambda: _dmarc_of_domain(db, domain, start, end)),
-        "suppression": _run(db, "suppressions", "the suppression list",
+        "dmarc": _run(db, "dmarc", i18n.mark("the DMARC reports"), lambda: _dmarc_of_domain(db, domain, start, end)),
+        "suppression": _run(db, "suppressions", i18n.mark("the suppression list"),
                             lambda: _suppressions(db, lambda: {"entry": _domain_entry(db, domain)})),
-        "mailboxes": _run(db, "mailbox-stats", "the mailboxes", lambda: _mailboxes_of_domain(db, domain)),
-        "dns": _run(db, "domains", "the DNS checks", lambda: _dns(db, domain)),
+        "mailboxes": _run(db, "mailbox-stats", i18n.mark("the mailboxes"), lambda: _mailboxes_of_domain(db, domain)),
+        "dns": _run(db, "domains", i18n.mark("the DNS checks"), lambda: _dns(db, domain)),
     }
     return {"kind": "domain", "value": domain, "display": forms[-1], "hosted": _hosted(domain),
             "range": _range_dict(start, end), "sources": _without_private_keys(sources)}

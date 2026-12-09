@@ -65,7 +65,7 @@ function load(files, { pathname = '/', disabled = [] } = {}) {
 const plain = value => JSON.parse(JSON.stringify(value));
 
 function loadRouter(pathname) {
-    const r = load(['router.js'], { pathname });
+    const r = load(['i18n.js', 'router.js'], { pathname });
     vm.runInContext(`var outboundTab = 'queue', quarantineTab = 'messages', settingsTab = 'features', settingsFirstTab = 'features';`, r.context);
     r.context.switchTab = (route, params) => r.calls.switchTab.push({ route, params });
     return r;
@@ -121,7 +121,7 @@ test('a link to an old page name opens the new place', () => {
 });
 
 function loadApp(disabled) {
-    const a = load(['utils.js', 'router.js', 'app.js'], { disabled });
+    const a = load(['i18n.js', 'utils.js', 'router.js', 'app.js'], { disabled });
     a.synced = [];
     a.context.routerSyncSubpage = (route, sub, replace = false) => a.synced.push({ route, sub, replace });
     return a;
@@ -239,7 +239,7 @@ test('opening the Queue tab loads the queue again, as opening the page did', () 
 });
 
 test('Suppressions open the map they are written to on the Rspamd page', async () => {
-    const a = load(['utils.js', 'router.js', 'app.js', 'spam_filter.js'], { disabled: [] });
+    const a = load(['i18n.js', 'utils.js', 'router.js', 'app.js', 'spam_filter.js'], { disabled: [] });
     const opened = [], went = [];
     a.context.navigateTo = route => went.push(route);
     a.context.openMapEditor = name => opened.push(name);

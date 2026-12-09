@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
+from app import stored_texts
 from app.routers import domains
 from app.services import dane, dns_resolver
 from app.services.dns_resolver import DnssecAnswer
@@ -99,12 +100,12 @@ def _signed_zone(tlsa_records, tlsa_ad=True, mx_ad=True, address_ad=True):
 
 def dnssec(monkeypatch, records):
     _install(monkeypatch, records)
-    return asyncio.run(domains.check_dnssec_record('example.test'))
+    return stored_texts.render_check(asyncio.run(domains.check_dnssec_record('example.test')))
 
 
 def dane_check(monkeypatch, records, certificate=CERT):
     probes = _install(monkeypatch, records, certificate)
-    return asyncio.run(domains.check_tlsa_record('example.test')), probes
+    return stored_texts.render_check(asyncio.run(domains.check_tlsa_record('example.test'))), probes
 
 
 def test_validated_domain_passes(monkeypatch):

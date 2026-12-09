@@ -8,6 +8,7 @@ sf.StaticFiles.__init__ = lambda s, *a, **k: _orig_init(s, *a, **{**k, 'check_di
 
 import dns.resolver
 
+from app import stored_texts
 from app.routers import domains
 
 from test_mta_sts import FakeTXT, _dns
@@ -17,7 +18,7 @@ NAME = '_smtp._tls.example.test'
 
 def _check(monkeypatch, records):
     monkeypatch.setattr(domains, 'resolve_dns_with_fallback', _dns(records))
-    return asyncio.run(domains.check_tls_rpt_record('example.test'))
+    return stored_texts.render_check(asyncio.run(domains.check_tls_rpt_record('example.test')))
 
 
 def test_valid_record_is_success_and_lists_report_addresses(monkeypatch):

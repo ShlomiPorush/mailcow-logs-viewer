@@ -82,12 +82,13 @@ The documentation is published at [shlomiporush.github.io/mailcow-logs-viewer](h
 - [Sign-in: Basic authentication and OAuth2/OIDC](documentation/OAuth2_Configuration.md)
 - [Reverse proxy](documentation/Reverse_Proxy.md)
 - [Notifications](documentation/Notifications.md)
+- [Translating](documentation/Translating.md)
 - [API](documentation/API.md)
 - [Changelog](CHANGELOG.md)
 
 ## Help and issues
 
-- The app's own log: `docker compose logs app`, or **View Container Logs** at the bottom of the sidebar.
+- The app's own log: `docker compose logs app`, or **Container log** in the account menu at the bottom of the sidebar.
 - Health check: `http://<your-server>:8080/api/health`.
 - Bugs and feature requests: [open an issue](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues).
 

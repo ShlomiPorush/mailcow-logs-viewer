@@ -12,14 +12,14 @@ async function exportCSV(type) {
         const response = await authenticatedFetch(`/api/export/${type}/csv?${params}`, { method: 'HEAD' });
         if (!response.ok) {
             const message = response.status === 404
-                ? 'No data to export. Try different filters.'
+                ? i18n.t('No data to export. Try different filters.')
                 : response.status === 422
-                    ? 'Could not export CSV. Check the filters and try again.'
-                    : 'Could not export CSV. Please try again.';
+                    ? i18n.t('Could not export CSV. Check the filters and try again.')
+                    : i18n.t('Could not export CSV. Please try again.');
             throw new Error(message);
         }
         if (response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'text/csv') {
-            throw new Error('Could not export CSV. Refresh the page and try again.');
+            throw new Error(i18n.t('Could not export CSV. Refresh the page and try again.'));
         }
         const link = document.createElement('a');
         link.href = `/api/export/${type}/csv?${params}`;
@@ -27,7 +27,7 @@ async function exportCSV(type) {
         document.body.appendChild(link);
         link.click();
         link.remove();
-        showToast('Download started.', 'success');
+        showToast(i18n.t('Download started.'), 'success');
     } catch (error) {
         console.error('Failed to export CSV:', error);
         showToast(uiErrorText(error), 'error');

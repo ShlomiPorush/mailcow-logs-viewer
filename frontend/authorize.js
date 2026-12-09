@@ -27,7 +27,7 @@ function consentCheckbox(areaId, kind, label) {
     input.className = 'ui-check';
     input.dataset.area = areaId;
     input.dataset.kind = kind;
-    input.setAttribute('aria-label', `${kind === 'act' ? 'Take action' : 'View'}: ${label}`);
+    input.setAttribute('aria-label', kind === 'act' ? i18n.t('Take action: {0}', label) : i18n.t('View: {0}', label));
     return input;
 }
 
@@ -37,7 +37,7 @@ function consentRenderAreas(areas, preselected) {
     const head = document.createElement('div');
     head.className = 'ui-consent-row ui-consent-row-head';
     head.setAttribute('aria-hidden', 'true');
-    ['Area', 'View', 'Take action'].forEach(text => {
+    [i18n.t('Area'), i18n.t('View'), i18n.t('Take action')].forEach(text => {
         const cell = document.createElement('span');
         cell.textContent = text;
         head.appendChild(cell);
@@ -56,7 +56,7 @@ function consentRenderAreas(areas, preselected) {
         if (area.act) {
             const act = document.createElement('small');
             act.className = 'ui-consent-act-text';
-            act.textContent = 'Actions: ' + area.act;
+            act.textContent = i18n.t('Actions: {0}', area.act);
             text.appendChild(act);
         }
         const view = consentCheckbox(area.id, 'view', area.label);
@@ -71,7 +71,7 @@ function consentRenderAreas(areas, preselected) {
         } else {
             const none = document.createElement('small');
             none.className = 'ui-muted';
-            none.textContent = 'No actions';
+            none.textContent = i18n.t('No actions');
             actCell.appendChild(none);
         }
         row.append(text, viewCell, actCell);
@@ -141,8 +141,8 @@ function consentPeriodKeys(event) {
 function consentRender(data) {
     const client = data.client || {};
     consentEl('consent-app').textContent = data.app_title || 'mailcow Logs Viewer';
-    document.title = `Connect an agent - ${data.app_title || 'mailcow Logs Viewer'}`;
-    consentEl('consent-declared').textContent = client.declared_name || 'Unnamed agent';
+    document.title = i18n.t('Connect an agent - {0}', data.app_title || 'mailcow Logs Viewer');
+    consentEl('consent-declared').textContent = client.declared_name || i18n.t('Unnamed agent');
     const identity = consentEl('consent-identity');
     identity.textContent = '';
     const byCode = client.kind === 'device' && !!client.user_code;
@@ -151,23 +151,23 @@ function consentRender(data) {
     if (byCode) {
         const tag = document.createElement('span');
         tag.className = 'ui-tag ui-tag-warn';
-        tag.textContent = 'Name supplied by agent';
+        tag.textContent = i18n.t('Name supplied by agent');
         const note = document.createElement('span');
-        note.textContent = ' Allow only if you just started this in your agent and it shows the same code.';
+        note.textContent = ' ' + i18n.t('Allow only if you just started this in your agent and it shows the same code.');
         identity.append(tag, note);
     } else if (client.publisher) {
         const tag = document.createElement('span');
         tag.className = 'ui-tag ui-tag-info';
-        tag.textContent = `Name from ${client.publisher}`;
+        tag.textContent = i18n.t('Name from {0}', client.publisher);
         const note = document.createElement('span');
-        note.textContent = ' The app cannot check which program is asking. Allow only if you just started this connection.';
+        note.textContent = ' ' + i18n.t('The app cannot check which program is asking. Allow only if you just started this connection.');
         identity.append(tag, note);
     } else {
         const tag = document.createElement('span');
         tag.className = 'ui-tag ui-tag-warn';
-        tag.textContent = 'Name supplied by agent';
+        tag.textContent = i18n.t('Name supplied by agent');
         const note = document.createElement('span');
-        note.textContent = ' Any program can use this name. Allow only if you just started this connection.';
+        note.textContent = ' ' + i18n.t('Any program can use this name. Allow only if you just started this connection.');
         identity.append(tag, note);
     }
     consentEl('consent-redirect').textContent = client.redirect_uri || '';
@@ -175,8 +175,8 @@ function consentRender(data) {
     consentEl('consent-name').value = client.declared_name || '';
     consentRenderAreas(data.areas || [], data.preselected_views || []);
     consentRenderPeriods(data.periods || [], data.default_days);
-    consentEl('consent-footnote').textContent = (data.signed_in_as ? `Signed in as ${data.signed_in_as}. ` : '')
-        + 'Disconnect this agent at any time in Settings → Agents.';
+    consentEl('consent-footnote').textContent = (data.signed_in_as ? `${i18n.t('Signed in as {0}.', data.signed_in_as)} ` : '')
+        + i18n.t('Disconnect this agent at any time in Settings → Agents.');
     consentEl('consent-loading').classList.add('hidden');
     consentEl('consent-form').classList.remove('hidden');
     consentShowActWarning();
@@ -200,7 +200,7 @@ async function consentAnswer(allow) {
         payload.name = consentEl('consent-name').value;
         payload.days = consentDays;
         if (!payload.views.length) {
-            consentEl('consent-form-error-text').textContent = 'Select View for at least one area, or choose Deny.';
+            consentEl('consent-form-error-text').textContent = i18n.t('Select View for at least one area, or choose Deny.');
             error.classList.remove('hidden');
             return;
         }
@@ -210,7 +210,7 @@ async function consentAnswer(allow) {
         const response = await fetch(`/api/agents/consent/${encodeURIComponent(consentRequestId)}`, {
             method: 'POST',
             credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-UI-Language': i18n.lang },
             body: JSON.stringify(payload),
         });
         if (response.status === 401) {
@@ -218,23 +218,23 @@ async function consentAnswer(allow) {
             return;
         }
         if (!response.ok) {
-            const text = await consentErrorText(response, 'Could not save your choice. Try again.');
+            const text = await consentErrorText(response, i18n.t('Could not save your choice. Try again.'));
             if (response.status === 400) {
                 consentEl('consent-form-error-text').textContent = text;
                 error.classList.remove('hidden');
                 buttons.forEach(b => { b.disabled = false; });
                 return;
             }
-            consentShowError('Access request unavailable', text);
+            consentShowError(i18n.t('Access request unavailable'), text);
             return;
         }
         const body = await response.json();
         consentEl('consent-form').classList.add('hidden');
-        consentEl('consent-done-title').textContent = allow ? 'Access allowed' : 'Access denied';
+        consentEl('consent-done-title').textContent = allow ? i18n.t('Access allowed') : i18n.t('Access denied');
         consentEl('consent-done').classList.remove('hidden');
         if (body.redirect) window.location.replace(body.redirect);
     } catch (e) {
-        consentEl('consent-form-error-text').textContent = 'Could not save your choice. Check your connection and try again.';
+        consentEl('consent-form-error-text').textContent = i18n.t('Could not save your choice. Check your connection and try again.');
         error.classList.remove('hidden');
         buttons.forEach(b => { b.disabled = false; });
     }
@@ -253,23 +253,23 @@ async function consentLoad() {
     consentEl('consent-view-all').addEventListener('click', () => consentSetAll(true));
     consentEl('consent-clear').addEventListener('click', () => consentSetAll(false));
     if (!consentRequestId) {
-        consentShowError('No access request', 'Start a connection from your agent to request access.');
+        consentShowError(i18n.t('No access request'), i18n.t('Start a connection from your agent to request access.'));
         return;
     }
     try {
-        const response = await fetch(`/api/agents/consent/${encodeURIComponent(consentRequestId)}`, { credentials: 'same-origin' });
+        const response = await fetch(`/api/agents/consent/${encodeURIComponent(consentRequestId)}`, { credentials: 'same-origin', headers: { 'X-UI-Language': i18n.lang } });
         if (response.status === 401) {
             await consentToLogin(response);
             return;
         }
         if (!response.ok) {
-            consentShowError('Access request unavailable',
-                await consentErrorText(response, 'Start a new access request from your agent.'));
+            consentShowError(i18n.t('Access request unavailable'),
+                await consentErrorText(response, i18n.t('Start a new access request from your agent.')));
             return;
         }
         consentRender(await response.json());
     } catch (e) {
-        consentShowError('Could not load the access request', 'Check your connection and reload this page.');
+        consentShowError(i18n.t('Could not load the access request'), i18n.t('Check your connection and reload this page.'));
     }
 }
 

@@ -17,8 +17,8 @@ async function openAlertActivity(alertId) {
     alertActivity = null;
     alertActivityZoom = null;
     alertActivityPick = null;
-    content.innerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>';
-    document.getElementById('alert-activity-title').textContent = 'Activity';
+    content.innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`;
+    document.getElementById('alert-activity-title').textContent = i18n.t('Activity');
     document.getElementById('alert-activity-dismiss')?.classList.add('hidden');
     const openSlot = document.getElementById('alert-activity-open');
     if (openSlot) openSlot.innerHTML = '';
@@ -34,7 +34,7 @@ async function openAlertActivity(alertId) {
         renderAlertActivity();
     } catch (error) {
         if (gen !== alertActivityGen || (error && error.name === 'AbortError')) return;
-        content.innerHTML = `<p class="ui-empty">Could not load the activity: ${escapeHtml(uiSentence(uiErrorText(error)))}</p>`;
+        content.innerHTML = `<p class="ui-empty">${i18n.th('Could not load the activity: {0}', i18n.markup(escapeHtml(uiSentence(uiErrorText(error)))))}</p>`;
     }
 }
 
@@ -112,7 +112,7 @@ function alertActivityChart(data, span) {
     const spike = a.alert_type === 'volume_spike';
     const sent = alertActivityIsSentMail(a);
     const { cols, minutes } = alertActivityColumns(data, span);
-    if (!cols.length) return '<p class="ui-empty">No counts kept for this time.</p>';
+    if (!cols.length) return `<p class="ui-empty">${i18n.th('No counts kept for this time.')}</p>`;
     const at = new Date(a.created_at);
     const from = data.window_minutes ? new Date(at.getTime() - data.window_minutes * 60000) : null;
     const max = Math.max(4, ...cols.map(c => c.count));
@@ -120,38 +120,49 @@ function alertActivityChart(data, span) {
     const usualIn = c => (a.baseline_value || 0) * (c.end - c.start) / 3600000;
     const usual = spike ? (a.baseline_value || 0) * minutes / 60 : null;
     const fmt = d => formatTime(d, { seconds: false });
-    const what = sent ? 'sent' : 'failed logins';
+    const tipOf = (c, len) => {
+        const when = fmt(c.start);
+        if (len === minutes) return sent ? i18n.t('{0}: {1} sent', when, c.count) : i18n.t('{0}: {1} failed logins', when, c.count);
+        const span = alertActivitySpan(len);
+        return sent ? i18n.t('{0}: {1} sent in {2}', when, c.count, span) : i18n.t('{0}: {1} failed logins in {2}', when, c.count, span);
+    };
     const markAt = cols.findIndex(c => at >= c.start && at < c.end);
-    const ranges = [['24h', '24 hours'], ['48h', '2 days'], ['7d', `${escapeHtml(String(data.baseline_days))} days`]];
-    const per = minutes === 60 ? 'hour' : minutes > 60 ? `${minutes / 60} hours` : `${minutes} minutes`;
+    const ranges = [['24h', i18n.th('24 hours')], ['48h', i18n.th('2 days')], ['7d', i18n.th('{0} days', String(data.baseline_days))]];
+    const per = (hour, hours, mins) => (minutes === 60 ? hour : minutes > 60 ? hours : mins);
+    const perLabel = sent
+        ? per(i18n.t('Sent per hour'), i18n.t('Sent per {0} hours', minutes / 60), i18n.t('Sent per {0} minutes', minutes))
+        : per(i18n.t('Failed logins per hour'), i18n.t('Failed logins per {0} hours', minutes / 60), i18n.t('Failed logins per {0} minutes', minutes));
+    const perLegend = sent
+        ? per(i18n.t('Sent, per hour'), i18n.t('Sent, per {0} hours', minutes / 60), i18n.t('Sent, per {0} minutes', minutes))
+        : per(i18n.t('Failed logins, per hour'), i18n.t('Failed logins, per {0} hours', minutes / 60), i18n.t('Failed logins, per {0} minutes', minutes));
     const zoomed = !!alertActivityZoom;
     const limits = alertActivityLimits(data);
-    return `<div class="ui-aa-head"><b>${sent ? 'Sent messages' : 'Failed logins'}</b><span class="ui-muted">${sent ? 'This mailbox' : 'This username'}</span>
-            <span class="ui-seg ui-head-actions" role="group" aria-label="Period">${ranges.map(([k, l]) => `<button type="button" aria-pressed="${!zoomed && alertActivityRange === k}" onclick="setAlertActivityRange('${k}')">${l}</button>`).join('')}</span></div>
+    return `<div class="ui-aa-head"><b>${sent ? i18n.th('Sent messages') : i18n.th('Failed logins')}</b><span class="ui-muted">${sent ? i18n.th('This mailbox') : i18n.th('This username')}</span>
+            <span class="ui-seg ui-head-actions" role="group" aria-label="${i18n.th('Period')}">${ranges.map(([k, l]) => `<button type="button" aria-pressed="${!zoomed && alertActivityRange === k}" onclick="setAlertActivityRange('${k}')">${l}</button>`).join('')}</span></div>
         <div class="ui-aa-chart">
             <div class="ui-aa-grid">${[top, top * .75, top * .5, top * .25, 0].map(v => `<i><span>${Math.round(v)}</span></i>`).join('')}</div>
-            <div class="ui-aa-cols${alertActivityPick !== null ? ' has-pick' : ''}" role="group" aria-label="${sent ? 'Sent' : 'Failed logins'} per ${escapeHtml(per)}" data-zoom>${cols.map(c => {
+            <div class="ui-aa-cols${alertActivityPick !== null ? ' has-pick' : ''}" role="group" aria-label="${escapeHtml(perLabel)}" data-zoom>${cols.map(c => {
                 const inAlert = from && c.end > from && c.start <= at;
                 const len = (c.end - c.start) / 60000;
-                const tip = `${fmt(c.start)}: ${c.count} ${what}${len !== minutes ? ` in ${alertActivitySpan(len)}` : ''}`;
+                const tip = tipOf(c, len);
                 const norm = usual !== null ? `<b class="ui-aa-norm" style="bottom:${Math.max(usualIn(c) / top * 100, .6)}%"></b>` : '';
                 const s = c.start.getTime();
                 return `<button type="button" class="ui-aa-col${inAlert ? ' is-alert' : ''}" data-start="${s}" data-end="${c.end.getTime()}" aria-pressed="${alertActivityPick === s}" aria-label="${escapeHtml(tip)}" title="${escapeHtml(tip)}" onclick="pickAlertActivityColumn(${s})"><i style="height:${c.count / top * 100}%"></i>${norm}</button>`;
             }).join('')}</div>
-            ${usual !== null ? `<div class="ui-aa-usual" style="bottom:${Math.max(usual / top * 100, .6)}%"><span>usual: ${(a.baseline_value || 0).toFixed(2)} an hour</span></div>` : ''}
-            ${markAt >= 0 ? `<div class="ui-aa-mark" style="left:${(markAt + .5) / cols.length * 100}%"><span>Alert ${formatClock(at)}</span></div>` : ''}
+            ${usual !== null ? `<div class="ui-aa-usual" style="bottom:${Math.max(usual / top * 100, .6)}%"><span>${i18n.th('usual: {0} an hour', (a.baseline_value || 0).toFixed(2))}</span></div>` : ''}
+            ${markAt >= 0 ? `<div class="ui-aa-mark" style="left:${(markAt + .5) / cols.length * 100}%"><span>${i18n.th('Alert {0}', formatClock(at))}</span></div>` : ''}
             <div class="ui-flow-band hidden" aria-hidden="true"></div>
         </div>
         <div class="ui-aa-x"><span>${escapeHtml(fmt(cols[0].start))}</span><span>${escapeHtml(fmt(cols[cols.length - 1].start))}</span></div>
-        <div class="ui-ov" data-zoom role="group" aria-label="Full timeline and selected period"></div>
+        <div class="ui-ov" data-zoom role="group" aria-label="${i18n.th('Full timeline and selected period')}"></div>
         <div class="ui-flow-foot">
-            <p class="ui-aa-legend"><span><i></i>${sent ? 'Sent' : 'Failed logins'}, per ${escapeHtml(per)}</span>${from ? `<span><i class="is-alert"></i>The alert's ${escapeHtml(String(data.window_minutes))} minutes</span>` : ''}${usual !== null ? `<span><i class="is-usual"></i>Usual sending over ${escapeHtml(String(data.baseline_days))} days</span>` : ''}</p>
-            <div class="ui-flow-zoom" role="group" aria-label="Zoom the chart">
-                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="alertActivityStep('earlier')" aria-label="Earlier" title="Earlier"${span.from > limits.from ? '' : ' disabled'}>&lsaquo;</button>
-                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="alertActivityStep('out')" aria-label="Zoom out" title="Zoom out"${span.to - span.from < limits.to - limits.from ? '' : ' disabled'}>&minus;</button>
-                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="alertActivityStep('in')" aria-label="Zoom in" title="Zoom in (or pinch, drag across columns, Ctrl+wheel)"${span.to - span.from > limits.min ? '' : ' disabled'}>+</button>
-                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="alertActivityStep('later')" aria-label="Later" title="Later"${span.to < limits.to ? '' : ' disabled'}>&rsaquo;</button>
-                <button type="button" class="ui-icon-btn ui-icon-btn-sm${zoomed ? '' : ' is-off'}" onclick="alertActivityStep('reset')" aria-label="Reset zoom" title="Reset zoom"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+            <p class="ui-aa-legend"><span><i></i>${escapeHtml(perLegend)}</span>${from ? `<span><i class="is-alert"></i>${i18n.th('The alert\'s {0} minutes', String(data.window_minutes))}</span>` : ''}${usual !== null ? `<span><i class="is-usual"></i>${i18n.th('Usual sending over {0} days', String(data.baseline_days))}</span>` : ''}</p>
+            <div class="ui-flow-zoom" role="group" aria-label="${i18n.th('Zoom the chart')}">
+                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="alertActivityStep('earlier')" aria-label="${i18n.th('Earlier')}" title="${i18n.th('Earlier')}"${span.from > limits.from ? '' : ' disabled'}>&lsaquo;</button>
+                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="alertActivityStep('out')" aria-label="${i18n.th('Zoom out')}" title="${i18n.th('Zoom out')}"${span.to - span.from < limits.to - limits.from ? '' : ' disabled'}>&minus;</button>
+                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="alertActivityStep('in')" aria-label="${i18n.th('Zoom in')}" title="${i18n.th('Zoom in (or pinch, drag across columns, Ctrl+wheel)')}"${span.to - span.from > limits.min ? '' : ' disabled'}>+</button>
+                <button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="alertActivityStep('later')" aria-label="${i18n.th('Later')}" title="${i18n.th('Later')}"${span.to < limits.to ? '' : ' disabled'}>&rsaquo;</button>
+                <button type="button" class="ui-icon-btn ui-icon-btn-sm${zoomed ? '' : ' is-off'}" onclick="alertActivityStep('reset')" aria-label="${i18n.th('Reset zoom')}" title="${i18n.th('Reset zoom')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
             </div>
         </div>`;
 }
@@ -222,13 +233,14 @@ function alertActivityList(title, rows, total, tone) {
 }
 
 function attentionAlertAdvice(a) {
-    if (a.alert_type === 'volume_spike') return 'Review recent sent messages. If you do not recognize them, reset the mailbox password.';
-    if (a.alert_type === 'auth_failure_burst') return 'Check mail apps for an old password. If the attempts are unfamiliar, reset the account password and consider blocking the source addresses.';
+    if (a.alert_type === 'volume_spike') return i18n.t('Review recent sent messages. If you do not recognize them, reset the mailbox password.');
+    if (a.alert_type === 'auth_failure_burst') return i18n.t('Check mail apps for an old password. If the attempts are unfamiliar, reset the account password and consider blocking the source addresses.');
     if (a.alert_type === 'smtp_abuse_block') {
-        const revoked = String(a.detail || '').match(/App passwords revoked: (\d+)/);
+        const revoked = 'app_passwords_revoked' in a ? [null, a.app_passwords_revoked]
+            : String(a.detail || '').match(/App passwords revoked: (\d+)/);
         return revoked && Number(revoked[1]) > 0
-            ? 'Review recent messages and reset the mailbox password. Then re-enable sending in Security > Settings > Outgoing spam and reconnect mail apps with new app passwords.'
-            : 'Review recent messages and reset the mailbox password. Then re-enable sending in Security > Settings > Outgoing spam.';
+            ? i18n.t('Review recent messages and reset the mailbox password. Then re-enable sending in Security > Settings > Outgoing spam and reconnect mail apps with new app passwords.')
+            : i18n.t('Review recent messages and reset the mailbox password. Then re-enable sending in Security > Settings > Outgoing spam.');
     }
     return '';
 }
@@ -246,7 +258,7 @@ function renderAlertActivity() {
     const from = new Date(at.getTime() - lead * 60000);
     const before = data.buckets.filter(b => new Date(b.start) < from).reduce((s, b) => s + b.count, 0);
     const critical = a.severity === 'critical';
-    document.getElementById('alert-activity-title').innerHTML = `<span class="ui-tag ${critical ? 'ui-tag-fail' : 'ui-tag-warn'}">${escapeHtml((a.severity || 'warning').toUpperCase())}</span> ${escapeHtml(a.subject || '')}`;
+    document.getElementById('alert-activity-title').innerHTML = `<span class="ui-tag ${critical ? 'ui-tag-fail' : 'ui-tag-warn'}">${escapeHtml(alertSeverityLabel(a))}</span> ${escapeHtml(a.subject || '')}`;
     const dismiss = document.getElementById('alert-activity-dismiss');
     if (dismiss) {
         dismiss.classList.toggle('hidden', !!a.acknowledged);
@@ -255,55 +267,57 @@ function renderAlertActivity() {
     const results = { delivered: 'ok', sent: 'ok', deferred: 'warn', bounced: 'fail', rejected: 'fail', expired: 'fail', discarded: 'fail' };
     const unknown = data.window_minutes == null;
     const figures = sent && unknown ? [
-        [spike ? 'Counted for the alert' : 'Counted for the block', (a.metric_value || 0).toLocaleString(), true],
-        ['Counting period', 'Unknown'],
-        spike ? [`Usual messages per hour (${data.baseline_days} days)`, (a.baseline_value || 0).toFixed(2)]
-            : ['Message limit', (a.baseline_value || 0).toLocaleString()],
-        [`Sent in the ${data.baseline_days} days before`, before.toLocaleString()]
+        [spike ? i18n.t('Counted for the alert') : i18n.t('Counted for the block'), (a.metric_value || 0).toLocaleString(), true],
+        [i18n.t('Counting period'), i18n.t('Unknown')],
+        spike ? [i18n.t('Usual messages per hour ({0} days)', data.baseline_days), (a.baseline_value || 0).toFixed(2)]
+            : [i18n.t('Message limit'), (a.baseline_value || 0).toLocaleString()],
+        [i18n.t('Sent in the {0} days before', data.baseline_days), before.toLocaleString()]
     ] : unknown ? [
-        ['Counted for the alert', (a.metric_value || 0).toLocaleString(), true],
-        ['Counting period', 'Unknown'],
-        ['Failed login threshold', (a.baseline_value || 0).toLocaleString()],
-        [`Failed in the ${data.baseline_days} days before`, before.toLocaleString()]
+        [i18n.t('Counted for the alert'), (a.metric_value || 0).toLocaleString(), true],
+        [i18n.t('Counting period'), i18n.t('Unknown')],
+        [i18n.t('Failed login threshold'), (a.baseline_value || 0).toLocaleString()],
+        [i18n.t('Failed in the {0} days before', data.baseline_days), before.toLocaleString()]
     ] : sent ? [
-        [`Sent in the alert's ${data.window_minutes} minutes`, (a.metric_value || 0).toLocaleString(), true],
-        ['Equivalent messages per hour', Math.round((a.metric_value || 0) * 60 / data.window_minutes).toLocaleString(), true],
-        spike ? [`Usual messages per hour (${data.baseline_days} days)`, (a.baseline_value || 0).toFixed(2)]
-            : [`Message limit per ${data.window_minutes} minutes`, (a.baseline_value || 0).toLocaleString()],
-        [`Sent in the ${data.baseline_days} days before`, before.toLocaleString()]
+        [i18n.t('Sent in the alert\'s {0} minutes', data.window_minutes), (a.metric_value || 0).toLocaleString(), true],
+        [i18n.t('Equivalent messages per hour'), Math.round((a.metric_value || 0) * 60 / data.window_minutes).toLocaleString(), true],
+        spike ? [i18n.t('Usual messages per hour ({0} days)', data.baseline_days), (a.baseline_value || 0).toFixed(2)]
+            : [i18n.t('Message limit per {0} minutes', data.window_minutes), (a.baseline_value || 0).toLocaleString()],
+        [i18n.t('Sent in the {0} days before', data.baseline_days), before.toLocaleString()]
     ] : [
-        [`Failed logins in ${data.window_minutes} minutes`, (a.metric_value || 0).toLocaleString(), true],
-        ['Failed login threshold', (a.baseline_value || 0).toLocaleString()],
-        ['Source IPs', (around.address_count ?? (around.addresses || []).length).toLocaleString()],
-        [`Failed in the ${data.baseline_days} days before`, before.toLocaleString()]
+        [i18n.t('Failed logins in {0} minutes', data.window_minutes), (a.metric_value || 0).toLocaleString(), true],
+        [i18n.t('Failed login threshold'), (a.baseline_value || 0).toLocaleString()],
+        [i18n.t('Source IPs'), (around.address_count ?? (around.addresses || []).length).toLocaleString()],
+        [i18n.t('Failed in the {0} days before', data.baseline_days), before.toLocaleString()]
     ];
     const span = alertActivityZoom || alertActivityRangeSpan(data) || { from: 0, to: 1 };
     const cols = alertActivityColumns(data, span).cols;
     const picked = alertActivityPick === null ? null : cols.find(c => c.start.getTime() === alertActivityPick);
     if (!picked) alertActivityPick = null;
-    const pickedLine = picked ? `<p class="ui-aa-picked">${escapeHtml(mailFlowSpan(picked.start.getTime(), picked.end.getTime()))}: <b>${picked.count.toLocaleString()}</b> ${sent ? 'sent' : 'failed logins'} <button type="button" class="ui-more" onclick="pickAlertActivityColumn(null)">Clear</button></p>` : '';
+    const pickedSpan = picked ? i18n.markup(escapeHtml(mailFlowSpan(picked.start.getTime(), picked.end.getTime()))) : null;
+    const pickedCount = picked ? i18n.markup(`<b>${picked.count.toLocaleString()}</b>`) : null;
+    const pickedLine = picked ? `<p class="ui-aa-picked">${sent ? i18n.th('{0}: {1} sent', pickedSpan, pickedCount) : i18n.th('{0}: {1} failed logins', pickedSpan, pickedCount)} <button type="button" class="ui-more" onclick="pickAlertActivityColumn(null)">${i18n.th('Clear')}</button></p>` : '';
     if (alertActivityZoomer) { alertActivityZoomer.destroy(); alertActivityZoomer = null; }
     uiRedrawKeepingFocus(content, () => { content.innerHTML = `
         <p class="ui-muted ui-aa-sub">${escapeHtml(a.title)} · ${escapeHtml(formatTime(a.created_at))}</p>
         ${attentionAlertAdvice(a) ? `<p class="ui-aa-advice">${escapeHtml(attentionAlertAdvice(a))}</p>` : ''}
         <div class="ui-aa-strip">${figures.map(([label, value, bad]) => `<div><small>${escapeHtml(label)}</small><b${bad ? ' class="ui-text-fail"' : ''}>${escapeHtml(value)}</b></div>`).join('')}</div>
         <section>${alertActivityChart(data, span)}${pickedLine}</section>
-        <section><div class="ui-aa-head"><b>Around the alert</b><span class="ui-muted">${uiCountLabel(around.total, sent ? 'message' : 'failed login', sent ? 'messages' : 'failed logins')}, from ${escapeHtml(String(lead))} minutes before it to an hour after</span></div>
+        <section><div class="ui-aa-head"><b>${i18n.th('Around the alert')}</b><span class="ui-muted">${i18n.th('{0}, from {1} minutes before it to an hour after', i18n.markup(sent ? escapeHtml(uiCountLabel(around.total, 'message', 'messages')) : escapeHtml(uiCountLabel(around.total, 'failed login', 'failed logins'))), i18n.markup(escapeHtml(String(lead))))}</span></div>
             ${around.total ? `<div class="ui-aa-two">${sent
-                ? alertActivityList('Recipient domains', around.recipient_domains, around.total) + alertActivityList('Delivery results', around.results, around.total, n => results[n] || 'muted')
-                    + `<div class="ui-aa-box ui-aa-wide"><h4>Subjects</h4>${around.subjects.map(s => `<div class="ui-aa-subj"><span title="${escapeHtml(s.name)}" dir="auto">${escapeHtml(s.name)}</span><small>${uiCountLabel(s.count, 'message', 'messages')}</small></div>`).join('')}</div>`
-                : alertActivityList('Source IPs', around.addresses, around.total) + alertActivityList('Countries', around.countries, around.total) + alertActivityList('Networks', around.networks, around.total)}</div>`
-            : '<p class="ui-empty">No log entries around this alert; older logs may have been deleted.</p>'}</section>
+                ? alertActivityList(i18n.t('Recipient domains'), around.recipient_domains, around.total) + alertActivityList(i18n.t('Delivery results'), around.results, around.total, n => results[n] || 'muted')
+                    + `<div class="ui-aa-box ui-aa-wide"><h4>${i18n.th('Subjects')}</h4>${around.subjects.map(s => `<div class="ui-aa-subj"><span title="${escapeHtml(s.name)}" dir="auto">${escapeHtml(s.name)}</span><small>${escapeHtml(uiCountLabel(s.count, 'message', 'messages'))}</small></div>`).join('')}</div>`
+                : alertActivityList(i18n.t('Source IPs'), around.addresses, around.total) + alertActivityList(i18n.t('Countries'), around.countries, around.total) + alertActivityList(i18n.t('Networks'), around.networks, around.total)}</div>`
+            : `<p class="ui-empty">${i18n.th('No log entries around this alert; older logs may have been deleted.')}</p>`}</section>
         <p class="ui-muted ui-aa-note">${sent
-            ? 'Spam from a compromised mailbox usually goes to many unrelated domains with the same few subjects.'
-            : 'Many IPs trying one username point to a spread-out attack. One IP may be a single device with an old password.'}</p>
+            ? i18n.th('Spam from a compromised mailbox usually goes to many unrelated domains with the same few subjects.')
+            : i18n.th('Many IPs trying one username point to a spread-out attack. One IP may be a single device with an old password.')}</p>
 `;
         alertActivityOverview(data, span); });
     document.getElementById('alert-activity-foot')?.classList.remove('hidden');
     const open = document.getElementById('alert-activity-open');
     if (open) uiRedrawKeepingFocus(open, () => {
-        open.innerHTML = sent ? `<button type="button" class="ui-btn ui-btn-primary" onclick="openAlertActivityMessages()">${picked ? 'Open selected period in Messages' : 'Open in Messages'}</button>`
-            : `<button type="button" class="ui-btn ui-btn-primary" onclick="closeAlertActivity(); openAlertSecurityEvents('${escapeJsArg(a.subject)}')">Open in Security</button>`;
+        open.innerHTML = sent ? `<button type="button" class="ui-btn ui-btn-primary" onclick="openAlertActivityMessages()">${picked ? i18n.th('Open selected period in Messages') : i18n.th('Open in Messages')}</button>`
+            : `<button type="button" class="ui-btn ui-btn-primary" onclick="closeAlertActivity(); openAlertSecurityEvents('${escapeJsArg(a.subject)}')">${i18n.th('Open in Security')}</button>`;
     });
     const box = content.querySelector('.ui-aa-cols');
     const chart = content.querySelector('.ui-aa-chart');

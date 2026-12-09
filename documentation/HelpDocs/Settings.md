@@ -40,7 +40,7 @@ All features are on by default. A feature that is off disappears from the menu, 
 
 ## Application
 
-**Time zone** is the time zone the whole app works in; see [Using the app](../Using_the_App.md#time-zone). Saving a new one reloads the page and moves the scheduled jobs at once. **Date format** and **Time format** set how dates and times are written on every page and in emails. The port is set in `docker-compose.yml`, not here.
+**Time zone** is the time zone the whole app works in; see [Using the app](../Using_the_App.md#time-zone). Saving a new one reloads the page and moves the scheduled jobs at once. **Date format** and **Time format** set how dates and times are written on every page and in emails. **Language** is the system language; see [Using the app](../Using_the_App.md#language). The port is set in `docker-compose.yml`, not here.
 
 ## Mailcow
 

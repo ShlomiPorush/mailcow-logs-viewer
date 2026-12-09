@@ -2,10 +2,16 @@ import secrets
 
 import pytest
 
+from app import stored_texts
 from app.services import notification_channels as nc
 
 TOKEN = secrets.token_hex(16)
 SECRET_PATH = secrets.token_hex(5)
+
+
+def _english(result):
+    ok, error = result
+    return ok, stored_texts.english(error)
 
 
 def test_all_types_have_fields_and_help():
@@ -48,7 +54,7 @@ def test_telegram_empty_topic_is_left_out(topic):
 
 @pytest.mark.parametrize("topic", ["abc", "-5", "4.2", "1e3", "١٢"])
 def test_telegram_topic_must_be_a_whole_number(topic):
-    ok, err = nc.validate_config("telegram", {"bot_token": TOKEN, "chat_id": "1", "message_thread_id": topic})
+    ok, err = _english(nc.validate_config("telegram", {"bot_token": TOKEN, "chat_id": "1", "message_thread_id": topic}))
     assert not ok
     assert err.startswith("Topic ID ")
 
@@ -61,8 +67,8 @@ def test_telegram_topic_field_says_where_to_find_it():
 
 
 def test_telegram_topic_is_optional():
-    assert nc.validate_config("telegram", {"bot_token": TOKEN, "chat_id": "1"}) == (True, "")
-    assert nc.validate_config("telegram", {"bot_token": TOKEN, "chat_id": "1", "message_thread_id": "42"}) == (True, "")
+    assert _english(nc.validate_config("telegram", {"bot_token": TOKEN, "chat_id": "1"})) == (True, "")
+    assert _english(nc.validate_config("telegram", {"bot_token": TOKEN, "chat_id": "1", "message_thread_id": "42"})) == (True, "")
 
 
 def test_ntfy_url_is_server_plus_topic():
@@ -97,19 +103,19 @@ def test_custom_webhook_payload_and_optional_auth():
 
 
 def test_validate_requires_mandatory_fields():
-    ok, err = nc.validate_config("telegram", {"bot_token": TOKEN})
+    ok, err = _english(nc.validate_config("telegram", {"bot_token": TOKEN}))
     assert not ok and "Chat ID" in err
-    ok, _ = nc.validate_config("telegram", {"bot_token": TOKEN, "chat_id": "1"})
+    ok, _ = _english(nc.validate_config("telegram", {"bot_token": TOKEN, "chat_id": "1"}))
     assert ok
 
 
 def test_validate_rejects_unknown_type():
-    ok, err = nc.validate_config("carrier-pigeon", {})
+    ok, err = _english(nc.validate_config("carrier-pigeon", {}))
     assert not ok and "Unknown destination service" in err
 
 
 def test_optional_fields_are_not_required():
-    ok, _ = nc.validate_config("ntfy", {"topic": "t"})
+    ok, _ = _english(nc.validate_config("ntfy", {"topic": "t"}))
     assert ok
 
 
@@ -149,7 +155,7 @@ SECRET_HOOK = "http://[hooks.example/T000/B000/SECRETPATH"
     ("webhook", {"url": "https:///SECRETPATH"}),
 ])
 def test_validate_refuses_an_address_without_quoting_it(channel_type, config):
-    ok, err = nc.validate_config(channel_type, config)
+    ok, err = _english(nc.validate_config(channel_type, config))
     assert not ok and "is not a valid URL" in err
     assert "SECRET" not in err and "99999" not in err
 
@@ -163,11 +169,11 @@ def test_validate_refuses_an_address_without_quoting_it(channel_type, config):
     ("webhook", {"url": "http://10.0.0.5/hook?x=1"}),
 ])
 def test_validate_keeps_the_addresses_that_work(channel_type, config):
-    assert nc.validate_config(channel_type, config) == (True, "")
+    assert _english(nc.validate_config(channel_type, config)) == (True, "")
 
 
 def test_an_unreadable_secret_url_gives_a_fixed_error():
-    error = nc._sanitize_error("slack", {"webhook_url": SECRET_HOOK}, "cannot reach /T000/B000/SECRETPATH")
+    error = nc._sanitized_text("slack", {"webhook_url": SECRET_HOOK}, "cannot reach /T000/B000/SECRETPATH")
     assert error == nc._UNREADABLE_URL
 
 
@@ -192,7 +198,7 @@ def test_the_error_is_masked_before_it_is_cut(monkeypatch):
         return 404, "x" * 180 + " no hook " + path
 
     monkeypatch.setattr(nc, "_post", post)
-    ok, error = nc.send_to_config("slack", {"webhook_url": "https://hooks.example" + path}, "S", "M")
+    ok, error = _english(nc.send_to_config("slack", {"webhook_url": "https://hooks.example" + path}, "S", "M"))
     assert ok is False and SECRET_PATH[:4] not in error and "/services" not in error
 
 
@@ -201,7 +207,7 @@ def test_a_send_to_an_unusable_address_is_not_tried(monkeypatch):
         raise AssertionError("no request to an address the check refused")
 
     monkeypatch.setattr(nc, "_post", post)
-    ok, error = nc.send_to_config("slack", {"webhook_url": SECRET_HOOK}, "S", "M")
+    ok, error = _english(nc.send_to_config("slack", {"webhook_url": SECRET_HOOK}, "S", "M"))
     assert ok is False and "is not a valid URL" in error and "SECRET" not in error
 
 
