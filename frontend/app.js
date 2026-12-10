@@ -2272,7 +2272,7 @@ const ALERT_TYPE_AREAS = {
 };
 const ALERT_ACTIVITY_TYPES = ['volume_spike', 'auth_failure_burst', 'smtp_abuse_block'];
 const ALERT_OPEN_LABELS = {
-    dns_change: i18n.t('Open domain'), dmarc_import_failed: i18n.t('Open fetch history'),
+    dmarc_import_failed: i18n.t('Open fetch history'),
     protection_breach: i18n.t('Open Security'), protection_ban_failed: i18n.t('Open Security'),
 };
 
@@ -2377,9 +2377,12 @@ function attentionAlertRows(where) {
         const label = ALERT_OPEN_LABELS[a.alert_type];
         const place = where === 'bell' ? 'bell' : 'page';
         const activity = !label && ALERT_ACTIVITY_TYPES.includes(a.alert_type);
-        const action = label ? `openStoredAlert(${id}, '${place}')` : activity ? `${first} openAlertActivity(${id})` : '';
+        const dns = a.alert_type === 'dns_change';
+        const action = label ? `openStoredAlert(${id}, '${place}')` : activity ? `${first} openAlertActivity(${id})`
+            : dns ? `${first} openDnsChanges(${id})` : '';
         const button = label ? `<button type="button" onclick="openStoredAlert(${id}, '${place}')" class="ui-btn ui-btn-sm">${escapeHtml(label)}</button>`
-            : activity ? `<button type="button" onclick="${first} openAlertActivity(${id})" class="ui-btn ui-btn-sm" title="${i18n.th('What happened before and around this alert')}">${i18n.th('Show activity')}</button>` : '';
+            : activity ? `<button type="button" onclick="${first} openAlertActivity(${id})" class="ui-btn ui-btn-sm" title="${i18n.th('What happened before and around this alert')}">${i18n.th('Show activity')}</button>`
+            : dns ? `<button type="button" onclick="openDnsChanges(${id})" class="ui-btn ui-btn-sm">${i18n.th('Show changes')}</button>` : '';
         return `
             <div class="ui-alert${action ? ' ui-alert-go' : ''} ${critical ? 'ui-alert-fail' : 'ui-alert-warn'}" data-key="alert-${id}" data-swipe${action ? ` onclick="if (uiAlertRowClick(event)) { ${action} }"` : ''}>
                 <div class="ui-alert-text">
@@ -2397,7 +2400,6 @@ function attentionAlertRows(where) {
 }
 
 const ALERT_OPEN = {
-    dns_change: { go: () => navigateTo('domains'), then: a => showAlertDomain(a.subject) },
     dmarc_import_failed: { go: () => navigateTo('dmarc'), then: () => {
         if (!(window.disabledFeatures || []).includes('dmarc')) showDmarcSyncHistory();
     } },
@@ -2413,6 +2415,40 @@ async function openStoredAlert(alertId, where) {
     if (!moved) return;
     if (where === 'bell' && attnWindow) attnWindowClose({ toPage: true });
     if (place.then) await place.then(alert);
+}
+
+function dnsChangesBody(alert) {
+    if (!alert.changes) {
+        return `<div class="ui-dns-section"><p>${escapeHtml(alert.detail || '')}</p>
+            <p class="ui-muted">${i18n.th('This alert is from an older version, which did not keep the record values.')}</p></div>`;
+    }
+    const records = alert.changes.map(change => `
+        <div class="ui-dns-card ui-dns-warn">
+            <div class="ui-dns-card-head"><b>${escapeHtml(change.type)}</b></div>
+            ${[[i18n.t('Before'), change.before], [i18n.t('Now'), change.now]].map(([label, value]) => `
+                <div class="ui-dns-code ui-dns-exact"><p class="ui-muted">${escapeHtml(label)}</p><code>${copyableText(value, 'ui-copy-wrap')}</code></div>`).join('')}
+        </div>`).join('');
+    return `<div class="ui-dns-section">${records}
+        <p class="ui-muted">${i18n.th('If you did not expect this, check the domain at your DNS provider. If mailcow generated new values (for example a new DKIM key), update the records at your registrar so mail keeps authenticating.')}</p></div>`;
+}
+
+function openDnsChanges(alertId) {
+    const alert = dashboardAlerts.get(Number(alertId));
+    if (!alert) return;
+    const close = () => document.getElementById('dns-changes-modal')?.remove();
+    close();
+    const { foot } = uiDialog({
+        id: 'dns-changes-modal', title: alert.title, size: 'md', close, backdropClose: close,
+        body: dnsChangesBody(alert),
+        foot: `<button type="button" class="ui-btn" data-dismiss data-acts="alerts ${alertArea(alert)}">${i18n.th('Dismiss')}</button>
+            ${isFeatureDisabled('domains') ? '' : `<button type="button" class="ui-btn ui-btn-primary" data-open-domain>${i18n.th('Open domain')}</button>`}`,
+    });
+    foot.querySelector('[data-dismiss]').addEventListener('click', () => { close(); acknowledgeSecurityAlert(Number(alert.id)); });
+    foot.querySelector('[data-open-domain]')?.addEventListener('click', async () => {
+        if (!(await navigateTo('domains'))) return;
+        close();
+        await showAlertDomain(alert.subject);
+    });
 }
 
 async function showAlertDomain(name) {

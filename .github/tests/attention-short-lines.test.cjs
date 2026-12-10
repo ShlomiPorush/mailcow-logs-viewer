@@ -63,7 +63,6 @@ test('the window and the revoked count come from the alert fields when the serve
 });
 
 const STORED = [
-    ['dns_change', 'domains', 'DNS changes detected for example.com', 'SPF and DKIM changed.', 'Open domain'],
     ['dmarc_import_failed', 'dmarc', 'DMARC & TLS report import errors', 'Could not fully import 3 report emails.', 'Open fetch history'],
     ['protection_breach', 'security', 'Possible stolen password: user@example.com', 'An unusual sign-in may mean someone else has access.', 'Open Security'],
     ['protection_ban_failed', 'security', 'Protection rules could not ban addresses', 'Could not ban 2 addresses or networks.', 'Open Security'],
@@ -149,4 +148,39 @@ test('a DMARC line names its domain only while it fits, and blocklist counts mus
     for (const bad of [{ listed_count: null }, { listed_count: -1 }, { listed_count: 1.5 }, { listed_count: 4 }, { listed_count: '' }]) {
         assert.equal(one('blocklist', host(bad)), 'Mail to some providers may bounce.', JSON.stringify(bad));
     }
+});
+
+test('a DNS change alert opens its window from the row and from Show changes', () => {
+    const c = load();
+    vm.runInContext(`attention.alerts.list = ${JSON.stringify([{ id: 7, alert_type: 'dns_change', severity: 'warning', title: 'DNS changes detected for example.com', detail: 'SPF changed.', created_at: '2026-11-10T10:00:00Z' }])}`, c);
+    const bell = c.attentionAlertRows('bell');
+    assert.match(bell, /onclick="if \(uiAlertRowClick\(event\)\) \{ attnBellOpen\(\); openDnsChanges\(7\) \}"/);
+    const dashboard = c.attentionAlertRows('dashboard');
+    assert.match(dashboard, /onclick="if \(uiAlertRowClick\(event\)\) \{  openDnsChanges\(7\) \}"/);
+    assert.match(dashboard, /onclick="openDnsChanges\(7\)" class="ui-btn ui-btn-sm">Show changes<\/button>/);
+    assert.match(dashboard, /<p>SPF changed\.<\/p>/);
+    assert.match(dashboard, /data-acts="alerts domains"/);
+});
+
+test('the DNS change window shows each record before and now, escaped', () => {
+    const c = load();
+    const body = c.dnsChangesBody({ changes: [
+        { type: 'SPF', before: 'v=spf1 -all', now: 'v=spf1 include:<b>evil</b> -all' },
+        { type: 'DKIM', before: 'k=rsa; p=OLD', now: '(removed)' },
+    ] });
+    assert.deepEqual([...body.matchAll(/<div class="ui-dns-card-head"><b>([^<]*)<\/b>/g)].map(m => m[1]), ['SPF', 'DKIM']);
+    assert.deepEqual([...body.matchAll(/<p class="ui-muted">(Before|Now)<\/p>/g)].map(m => m[1]), ['Before', 'Now', 'Before', 'Now']);
+    assert.match(body, /<bdi>v=spf1 -all<\/bdi>/);
+    assert.match(body, /<bdi>v=spf1 include:&lt;b&gt;evil&lt;\/b&gt; -all<\/bdi>/);
+    assert.doesNotMatch(body, /<b>evil<\/b>/);
+    assert.match(body, /<bdi>\(removed\)<\/bdi>/);
+    assert.match(body, /update the records at your registrar/);
+});
+
+test('an older DNS change alert without values says so and keeps its line', () => {
+    const c = load();
+    const body = c.dnsChangesBody({ changes: null, detail: 'SPF, DKIM and 1 more changed.' });
+    assert.match(body, /<p>SPF, DKIM and 1 more changed\.<\/p>/);
+    assert.match(body, /did not keep the record values/);
+    assert.doesNotMatch(body, /ui-dns-card/);
 });
