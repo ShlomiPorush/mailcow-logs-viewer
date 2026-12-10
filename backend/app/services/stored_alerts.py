@@ -64,7 +64,7 @@ def record_dns_change(domain_name: str, changes: List[Dict[str, str]]) -> bool:
     if not any(c.get('type') for c in changes or []):
         return False
     return record('dns_change', 'warning', stored_texts.text('alerts.dns_change_title', domain_name),
-                  dns_types_line(changes),
+                  {**dns_types_line(changes), 'changes': changes},
                   subject=domain_name, metric_value=len(changes))
 
 

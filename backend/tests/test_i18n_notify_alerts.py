@@ -238,7 +238,7 @@ def _notify_dns(monkeypatch, changes):
         assert i18n.current_language() == 'ru'
     [(subject, text, kw, language)] = sent
     assert language == 'ru' and kw['alert_type'] == 'dns_changes'
-    assert recorded == [(DOMAIN, changes)]
+    assert recorded == [(DOMAIN, [domains._stored_change(change) for change in changes])]
     return subject, text, kw['html_content']
 
 

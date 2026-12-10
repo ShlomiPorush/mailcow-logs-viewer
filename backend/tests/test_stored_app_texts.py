@@ -23,7 +23,7 @@ from app.services import settings_store  # noqa: E402
 
 text = stored_texts.text
 GERMAN_HEADER = {i18n.UI_LANGUAGE_HEADER: 'de'}
-EXTRA_GERMAN = {}
+EXTRA_GERMAN = {word: 'DE:' + word for word in ('(removed)', 'TLSA record matched the certificate')}
 
 
 def _german_catalog():
@@ -754,7 +754,8 @@ def test_alerts_are_the_same_for_old_and_new_rows(alert_rows):
     alert_rows.add('volume_spike', *map(stored_texts.encode, _spike_texts(sender)), sender)
     alert_rows.add('auth_failure_burst', *map(stored_texts.encode, _burst_texts(name)), name)
     smtp_abuse_service.record_security_alert(sender, 500, 2, True)
-    stored_alerts.record_dns_change(domain, [{'type': 'SPF'}, {'type': 'DKIM'}])
+    stored_alerts.record_dns_change(domain, [{'type': 'SPF', 'before': 'a', 'now': 'b'},
+                                             {'type': 'DKIM', 'before': 'c', 'now': 'd'}])
     stored_alerts.record_dmarc_import_failed([{}, {}, {}])
     stored_alerts.record_protection_breach('192.0.2.1', [name])
     stored_alerts.record_protection_ban_failed(['192.0.2.1'])
@@ -769,6 +770,37 @@ def test_alerts_are_the_same_for_old_and_new_rows(alert_rows):
     assert german[new[2]]['detail'].startswith('DE:SMTP sending was disabled for spike@alerts.test after 500 ')
     assert '\n\nDE:Its app passwords were revoked' in german[new[2]]['detail']
     assert german[new[3]]['detail'] == 'DE:SPF and DKIM changed.'
+
+
+def test_a_dns_change_lists_each_record_before_and_now_in_the_reader_language(alert_rows, monkeypatch):
+    from app.routers import domains
+    from app.services import notification_service
+
+    monkeypatch.setattr(notification_service, 'notify', lambda subject, text, **kw: None)
+    domain = 'alerts.test'
+    old = alert_rows.add('dns_change', f'DNS changes detected for {domain}', 'SPF changed.', domain)
+    domains.notify_dns_changes(domain, [
+        {'type': 'SPF', 'old': 'v=spf1 -all', 'new': 'v=spf1 include:<b>x</b> ~all'},
+        {'type': 'DKIM', 'old': 'k=rsa; p=OLD', 'new': domains._REMOVED},
+        {'type': 'DANE', 'old': domains._DANE_MATCHED, 'new': 'ignored', 'hosts': 'mx.alerts.test'},
+    ])
+    [new] = alert_rows.newest(old)
+
+    english, german = alert_rows.listed(), alert_rows.listed(GERMAN_HEADER)
+    assert english[new]['detail'] == 'SPF, DKIM and 1 more changed.'
+    assert english[new]['changes'] == [
+        {'type': 'SPF', 'before': 'v=spf1 -all', 'now': 'v=spf1 include:<b>x</b> ~all'},
+        {'type': 'DKIM', 'before': 'k=rsa; p=OLD', 'now': '(removed)'},
+        {'type': 'DANE', 'before': 'TLSA record matched the certificate',
+         'now': 'TLSA record does not match the certificate of mx.alerts.test'},
+    ]
+    assert german[new]['changes'] == [
+        {'type': 'SPF', 'before': 'v=spf1 -all', 'now': 'v=spf1 include:<b>x</b> ~all'},
+        {'type': 'DKIM', 'before': 'k=rsa; p=OLD', 'now': 'DE:(removed)'},
+        {'type': 'DANE', 'before': 'DE:TLSA record matched the certificate',
+         'now': 'DE:TLSA record does not match the certificate of mx.alerts.test'},
+    ]
+    assert english[old]['changes'] is None and english[old]['detail'] == 'SPF changed.'
 
 
 def test_the_activity_window_is_the_same_for_old_and_new_rows(alert_rows):

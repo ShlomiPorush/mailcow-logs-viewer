@@ -68,12 +68,12 @@ test('the bell has no buttons under its rows; the Dashboard keeps them', () => {
     assert.doesNotMatch(bell, /class="ui-btn/);
     assert.doesNotMatch(bell, /ui-alert-acts/);
     assert.match(bell, /onclick="if \(uiAlertRowClick\(event\)\) \{ attnBellOpen\(\); openAlertActivity\(1\) \}"/);
-    assert.match(bell, /onclick="if \(uiAlertRowClick\(event\)\) \{ openStoredAlert\(2, 'bell'\) \}"/);
+    assert.match(bell, /onclick="if \(uiAlertRowClick\(event\)\) \{ attnBellOpen\(\); openDnsChanges\(2\) \}"/);
     assert.match(bell, /onclick="if \(uiAlertRowClick\(event\)\) \{ attnBellOpen\(\); showAppUpdateModal\(\) \}"/);
 
     const dashboard = c.attentionAlertRows('dashboard') + c.attentionCheckRows('dashboard');
     assert.match(dashboard, /<div class="ui-alert-acts"><button[^>]*openAlertActivity\(1\)[^>]*>Show activity<\/button><\/div>/);
-    assert.match(dashboard, /<div class="ui-alert-acts"><button[^>]*openStoredAlert\(2, 'page'\)[^>]*>Open domain<\/button><\/div>/);
+    assert.match(dashboard, /<div class="ui-alert-acts"><button[^>]*openDnsChanges\(2\)[^>]*>Show changes<\/button><\/div>/);
     assert.match(dashboard, />Read changes<\/button>/);
     assert.match(dashboard, />Check listing<\/button>/);
     assert.equal(rows(c.attentionAlertRows('dashboard'))[2].includes('ui-alert-acts'), false);

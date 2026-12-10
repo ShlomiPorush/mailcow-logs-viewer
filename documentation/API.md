@@ -2493,7 +2493,7 @@ Alerts, newest first.
 }
 ```
 
-`enabled` reflects `ANOMALY_DETECTION_ENABLED` only; alerts are still listed and can be acknowledged while it is off. `unacknowledged_count` counts every unacknowledged alert the caller may view, whatever the filter; `unacknowledged_critical` counts those with severity `critical`, also past `limit`. `unacknowledged_ids` lists them, newest first, up to 10,000. `writable_ids` lists those the caller may also dismiss, newest first, up to 10,000: the ids to send to acknowledge-all. `severity` is `warning` or `critical`.
+`enabled` reflects `ANOMALY_DETECTION_ENABLED` only; alerts are still listed and can be acknowledged while it is off. `unacknowledged_count` counts every unacknowledged alert the caller may view, whatever the filter; `unacknowledged_critical` counts those with severity `critical`, also past `limit`. `unacknowledged_ids` lists them, newest first, up to 10,000. `writable_ids` lists those the caller may also dismiss, newest first, up to 10,000: the ids to send to acknowledge-all. `severity` is `warning` or `critical`. For a `dns_change` alert, `changes` lists each record that changed with its `type`, `before` and `now` values; it is `null` for other alerts and for DNS alerts an older version saved.
 
 ### GET /api/security-alerts/{alert_id}/activity
 

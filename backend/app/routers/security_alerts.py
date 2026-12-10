@@ -91,6 +91,15 @@ def _title(a: SecurityAlert) -> str:
     return title[:TITLE_MAX] if a.alert_type in ACTIVITY_TYPES else bounded_title(title)
 
 
+def _dns_changes(a: SecurityAlert) -> Optional[List[dict]]:
+    detail = stored_texts.stored(a.detail)
+    changes = detail.get("changes") if isinstance(detail, dict) else None
+    if a.alert_type != 'dns_change' or not isinstance(changes, list):
+        return None
+    return [{"type": change["type"], "before": stored_texts.render(change["before"]),
+             "now": stored_texts.render(change["now"])} for change in changes]
+
+
 def _serialize(a: SecurityAlert) -> dict:
     numbers = _stated_numbers(a)
     return {
@@ -104,6 +113,7 @@ def _serialize(a: SecurityAlert) -> dict:
         "baseline_value": a.baseline_value,
         "window_minutes": numbers.get("window_minutes"),
         "app_passwords_revoked": numbers.get("app_passwords_revoked"),
+        "changes": _dns_changes(a),
         "acknowledged": a.acknowledged,
         "created_at": format_datetime_utc(a.created_at),
     }
