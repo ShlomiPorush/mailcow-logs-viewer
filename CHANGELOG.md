@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **DNS change alert details** - A DNS change alert in Needs attention and the bell opens a window with each changed record's value before and now, instead of only a link to Domains.
+- **DNS records reported missing by mistake** - A domain's DKIM, SPF or DMARC record is no longer reported as missing, with a DNS change alert, when one public DNS resolver fails to find it. The check now asks the next resolver first. [#649](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/649). Thanks to [@mjisoton](https://github.com/mjisoton).
 
 ## [3.0.0] - 2026-11-30
 
