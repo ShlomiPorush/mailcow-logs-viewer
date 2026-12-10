@@ -7,7 +7,7 @@ from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_, desc, func
 from datetime import datetime, timedelta, timezone
-from typing import List, Optional
+from typing import List, Optional, Union
 
 from .. import i18n
 from ..database import get_db
@@ -23,6 +23,9 @@ from ..app_time import as_utc
 from ..utils import internal_error, format_datetime_for_api as format_datetime_utc, RangeStart, RangeEnd
 from ..api_models import Invalid, documented
 from ..api_models import logs as m
+from ..api_models.limited import LimitedQuarantine, LimitedQuarantineDetails
+from ..user_access import limited_viewer
+from . import limited
 
 logger = logging.getLogger(__name__)
 
@@ -1228,11 +1231,12 @@ async def delete_queue(request: Request):
         raise internal_error(e)
 
 
-@router.get("/quarantine", responses=documented(m.QuarantineResponse, errors={502: None}))
-async def get_quarantine():
+@router.get("/quarantine", responses=documented(Union[m.QuarantineResponse, LimitedQuarantine], errors={502: None}))
+async def get_quarantine(request: Request = None):
     """
     Get quarantined messages from mailcow (real-time)
-    Returns messages sorted by newest first
+    Returns messages sorted by newest first. A user limited to their own mail gets only the messages to
+    their addresses, with fewer fields.
     """
     try:
         quarantine = await mailcow_api.get_quarantine()
@@ -1263,7 +1267,10 @@ async def get_quarantine():
         
         for item in quarantine_sorted:
             item.pop('_created_timestamp', None)
-        
+        viewer = limited_viewer(request)
+        if viewer is not None:
+            return await limited.quarantine(viewer, quarantine_sorted)
+
         return {
             "total": len(quarantine_sorted),
             "data": quarantine_sorted
@@ -1288,7 +1295,10 @@ async def release_quarantine(request: Request):
             raise HTTPException(status_code=400, detail=i18n.t("Missing 'items' array"))
         
         items = [str(item) for item in items]
-        
+        viewer = limited_viewer(request)
+        if viewer is not None:
+            await limited.check_quarantine_items(viewer, items)
+
         result = await mailcow_api.release_quarantine(items)
         
         if isinstance(result, list) and len(result) > 0:
@@ -1320,7 +1330,10 @@ async def delete_quarantine(request: Request):
             raise HTTPException(status_code=400, detail=i18n.t("Missing 'items' array"))
         
         items = [str(item) for item in items]
-        
+        viewer = limited_viewer(request)
+        if viewer is not None:
+            await limited.check_quarantine_items(viewer, items)
+
         result = await mailcow_api.delete_quarantine(items)
         
         if isinstance(result, list) and len(result) > 0:
@@ -1403,16 +1416,23 @@ async def learnspam_quarantine(request: Request):
         raise internal_error(e)
 
 
-@router.get("/quarantine/{item_id}/details", responses=documented(m.QuarantineDetailsResponse, errors={502: None}))
-async def get_quarantine_details(item_id: str):
+@router.get("/quarantine/{item_id}/details",
+            responses=documented(Union[m.QuarantineDetailsResponse, LimitedQuarantineDetails], errors={404: None, 502: None}))
+async def get_quarantine_details(item_id: str, request: Request = None):
     """
     Get detailed information for a quarantine item.
     Proxies to mailcow's qitem_details.php for full email details
-    including Rspamd symbols, email content, and recipients.
+    including Rspamd symbols, email content, and recipients. A user limited to their own mail gets 404 for a
+    message to another address, and the same details without Bcc recipients and without symbol options.
     """
     try:
+        viewer = limited_viewer(request)
+        if viewer is not None:
+            return await limited.quarantine_details(viewer, item_id, (await get_quarantine())["data"])
         result = await mailcow_api.get_quarantine_details(item_id)
         return result
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error fetching quarantine details for item {item_id}: {e}")
         raise internal_error(e)

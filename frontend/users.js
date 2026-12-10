@@ -2,7 +2,11 @@ let usersData = null;
 let usersSeq = 0;
 let usersFailed = false;
 
-const USERS_ACCESS_LABELS = { admin: i18n.t('Admin'), operator: i18n.t('Operator'), viewer: i18n.t('Viewer'), custom: i18n.t('Custom'), none: i18n.t('No access') };
+const USERS_ACCESS_LABELS = { admin: i18n.t('Admin'), operator: i18n.t('Operator'), viewer: i18n.t('Viewer'), limited: i18n.t('Limited'), custom: i18n.t('Custom'), own: i18n.t('Own mail only'), none: i18n.t('No access') };
+const USERS_LIMIT_MAX = 100;
+const USERS_LIMIT_ENTRY_MAX = 320;
+const USERS_LIMIT_EMPTY = i18n.t('Enter at least one address or domain whose mail this user may see.');
+const USERS_OWN_NOTE = i18n.t('Each person sees only mail to or from the address they signed in with.');
 const USERS_ACCESS_TONES = { admin: 'warn', operator: 'info', viewer: '' };
 
 const USERS_ICON_PERSON = '<svg class="ui-channel-icon" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke-width="2"></circle><path stroke-linecap="round" stroke-width="2" d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"></path></svg>';
@@ -47,6 +51,8 @@ function usersPresetLines(level) {
     if (level === 'admin') return [i18n.t('Views every page and takes every action'), i18n.t('Manages Settings, users and AI agents')];
     if (level === 'viewer') return [i18n.t('Views all monitoring pages'), i18n.t('Takes no action'), settingsLine];
     if (level === 'custom') return [i18n.t('Choose below what this user may view and do in each area'), settingsLine];
+    if (level === 'limited') return [i18n.t('Views Messages, Quarantine, Mailbox Stats and Devices, only for mail to or from the addresses and domains below'),
+        i18n.t('Releases and deletes their own quarantined messages'), settingsLine];
     const operator = usersPresetAreas('operator');
     const labels = usersAreaLabels();
     const acts = (usersData.areas || []).filter(a => operator[a.id] === 'act').map(a => a.label);
@@ -226,7 +232,20 @@ function usersFormProblem(modal) {
     }
     if (modal.querySelector('#user-edit-level-value').value === 'custom'
         && !modal.querySelector('#user-edit-grid input[data-kind="view"]:checked')) return i18n.t('Select View for at least one area.');
-    return '';
+    return usersLimitProblem(modal);
+}
+
+function usersLimitEntries(modal) {
+    return [...new Set(String(modal.querySelector('#user-edit-limit')?.value || '').split(/[\s,;]+/).filter(Boolean))];
+}
+
+function usersLimitProblem(modal) {
+    if (modal.querySelector('#user-edit-level-value').value !== 'limited') return '';
+    const entries = usersLimitEntries(modal);
+    if (!entries.length) return USERS_LIMIT_EMPTY;
+    if (entries.length > USERS_LIMIT_MAX) return i18n.t('Enter at most {0} addresses and domains.', USERS_LIMIT_MAX);
+    const long = entries.find(entry => entry.length > USERS_LIMIT_ENTRY_MAX);
+    return long ? i18n.t('{0} is not an email address or a domain. Enter one such as alice@example.com or example.com.', long.slice(0, 80)) : '';
 }
 
 function usersValidate(modal) {
@@ -278,6 +297,9 @@ function usersWireForm(modal) {
             field.addEventListener('change', () => usersShowProblem(modal, id, field.value.trim() ? problemOf(field.value, field) : ''));
             field.addEventListener('input', () => { if (!problemOf(field.value, field)) usersShowProblem(modal, id, ''); });
         });
+    const limit = modal.querySelector('#user-edit-limit');
+    limit.addEventListener('change', () => usersShowProblem(modal, 'user-edit-limit-problem', limit.value.trim() ? usersLimitProblem(modal) : ''));
+    limit.addEventListener('input', () => { if (!usersLimitProblem(modal)) usersShowProblem(modal, 'user-edit-limit-problem', ''); });
     modal.addEventListener('input', () => usersValidate(modal));
     modal.addEventListener('change', () => usersValidate(modal));
     modal.addEventListener('click', () => usersValidate(modal));
@@ -305,6 +327,12 @@ function usersAreaChips(areas) {
 
 function usersAccessChips(user) {
     if (user.access === 'custom') return usersAreaChips(user.areas);
+    if (user.access === 'limited') {
+        const entries = user.limit_to || [];
+        const shown = entries.slice(0, 3).join(', ');
+        const rest = entries.length - 3;
+        return `${uiTag(USERS_ACCESS_LABELS.limited, '')} <span class="ui-muted">${escapeHtml(rest > 0 ? i18n.t('{0} and {1} more', shown, rest) : shown)}</span>`;
+    }
     return uiTag(USERS_ACCESS_LABELS[user.access] || user.access, USERS_ACCESS_TONES[user.access] || '');
 }
 
@@ -332,7 +360,7 @@ function usersIsYou(user) {
 
 function usersAccessOf(level, areas) {
     if (level === 'none') return { admin: false, areas: {} };
-    return { admin: level === 'admin', areas: level === 'custom' ? (areas || {}) : usersPresetAreas(level) };
+    return { admin: level === 'admin', areas: level === 'custom' ? (areas || {}) : usersPresetAreas(level === 'own' ? 'limited' : level) };
 }
 
 function usersAccessNow() {
@@ -444,14 +472,14 @@ function usersDefaultPanel() {
     const oauth2 = usersData.oauth2;
     if (!oauth2.enabled) return '';
     const value = oauth2.default_access;
-    const note = value === 'none' ? i18n.th('Only users on the list can sign in.') : i18n.th('Applies at once, also to people who are signed in now.');
+    const note = value === 'none' ? i18n.th('Only users on the list can sign in.') : value === 'own' ? escapeHtml(USERS_OWN_NOTE) : i18n.th('Applies at once, also to people who are signed in now.');
     return `
         <section class="ui-panel ui-set-channels ui-users-default" aria-labelledby="users-default-h" data-key="oauth2-default">
             <div class="ui-list-head"><h4 class="ui-md-h" id="users-default-h">${i18n.th('Everyone else who signs in with {0}', i18n.markup(escapeHtml(usersProvider())))}</h4></div>
             <p class="ui-set-desc">${i18n.th('Sets access for {0} users who are not listed above. Add a user by email to give them different access.', i18n.markup(escapeHtml(usersProvider())))}</p>
             <div class="ui-sec-mode">
                 <div class="ui-seg" role="group" aria-labelledby="users-default-h">
-                    ${['admin', 'operator', 'viewer', 'none'].map(level => `<button data-acts="admin" type="button" aria-pressed="${value === level}" onclick="setUsersDefaultOnce('${level}', this)">${escapeHtml(USERS_ACCESS_LABELS[level])}</button>`).join('')}
+                    ${['admin', 'operator', 'viewer', 'own', 'none'].map(level => `<button data-acts="admin" type="button" aria-pressed="${value === level}" onclick="setUsersDefaultOnce('${level}', this)">${escapeHtml(USERS_ACCESS_LABELS[level])}</button>`).join('')}
                 </div>
                 <span class="ui-muted">${note}</span>
             </div>
@@ -601,9 +629,15 @@ function editUser(userId) {
             ${oauthFields}
             <div><span class="ui-label" id="user-edit-level-h">${i18n.th('Access')}</span>
                 <div class="ui-seg" role="group" aria-labelledby="user-edit-level-h" id="user-edit-level">
-                    ${['admin', 'operator', 'viewer', 'custom'].map(l => `<button type="button" aria-pressed="${l === level}" data-level="${l}">${escapeHtml(USERS_ACCESS_LABELS[l])}</button>`).join('')}
+                    ${['admin', 'operator', 'viewer', 'limited', 'custom'].map(l => `<button type="button" aria-pressed="${l === level}" data-level="${l}">${escapeHtml(USERS_ACCESS_LABELS[l])}</button>`).join('')}
                 </div>
                 <div id="user-edit-level-text">${usersPresetText(level)}</div>
+            </div>
+            <div id="user-edit-limit-box"${level === 'limited' ? '' : ' class="hidden"'}>
+                <label for="user-edit-limit"><span class="ui-label">${i18n.th('Addresses and domains')}</span>
+                    <textarea id="user-edit-limit" class="ui-textarea" rows="3" autocomplete="off" spellcheck="false" dir="ltr" aria-describedby="user-edit-limit-help user-edit-limit-problem">${escapeHtml(user && user.access === 'limited' ? (user.limit_to || []).join('\n') : '')}</textarea></label>
+                <p class="ui-field-problem hidden" id="user-edit-limit-problem" aria-live="polite"></p>
+                <p class="ui-set-desc" id="user-edit-limit-help">${i18n.th('Only mail to or from these, such as example.com or alice@example.com.')}</p>
             </div>
             <div class="ui-consent-areas${level === 'custom' ? '' : ' hidden'}" role="group" aria-label="${i18n.th('What this user may do')}" id="user-edit-grid">
                 <div class="ui-consent-row ui-consent-row-head" aria-hidden="true"><span>${i18n.th('Area')}</span><span>${i18n.th('View')}</span><span>${i18n.th('Action')}</span></div>
@@ -625,6 +659,8 @@ function editUser(userId) {
         press(button.parentElement, button);
         modal.querySelector('#user-edit-level-text').innerHTML = usersPresetText(chosen);
         grid.classList.toggle('hidden', chosen !== 'custom');
+        modal.querySelector('#user-edit-limit-box').classList.toggle('hidden', chosen !== 'limited');
+        if (chosen !== 'limited') usersShowProblem(modal, 'user-edit-limit-problem', '');
         if (chosen === 'custom' && was !== 'custom') {
             const from = usersPresetAreas(was);
             grid.querySelectorAll('input[data-area]').forEach(input => {
@@ -677,6 +713,9 @@ async function saveUser(event, userId) {
         if (!modal.isConnected) return;
         problem = usersFormProblem(modal);
     }
+    const limitField = modal.querySelector('#user-edit-limit');
+    const sayLimit = text => { usersShowProblem(modal, 'user-edit-limit-problem', text); limitField.focus(); };
+    if (problem && problem === usersLimitProblem(modal)) return sayLimit(problem);
     if (problem) return say(problem);
     const kind = modal.querySelector('#user-edit-kind-value').value;
     const level = modal.querySelector('#user-edit-level-value').value;
@@ -697,7 +736,8 @@ async function saveUser(event, userId) {
         body = { row_version: Number(modal.dataset.version) };
         if (password) body.password = password;
     }
-    Object.assign(body, { access: level, views: custom ? chosen('view') : [], acts: custom ? chosen('act') : [], disabled });
+    Object.assign(body, { access: level, views: custom ? chosen('view') : [], acts: custom ? chosen('act') : [],
+        limit_to: level === 'limited' ? usersLimitEntries(modal) : [], disabled });
     const areas = {};
     body.views.forEach(id => { areas[id] = 'view'; });
     body.acts.forEach(id => { areas[id] = 'act'; });

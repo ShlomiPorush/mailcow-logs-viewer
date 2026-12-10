@@ -1,9 +1,9 @@
 import logging
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import func, case, and_, or_
 from datetime import datetime, timezone, timedelta
-from typing import Optional, List
+from typing import Optional, List, Union
 
 from ..app_time import app_tz, as_utc, day_bounds, local_today, to_local, utc_naive
 from ..database import get_db
@@ -12,6 +12,9 @@ from ..models import MailboxStatistics, AliasStatistics, MessageCorrelation
 from ..utils import format_datetime_for_api as format_datetime_utc
 from ..api_models import Invalid, documented
 from ..api_models import mailboxes as m
+from ..api_models.limited import LimitedMailboxPage, LimitedMailboxSummary
+from ..user_access import limited_viewer
+from . import limited
 
 logger = logging.getLogger(__name__)
 
@@ -253,16 +256,22 @@ def get_bulk_activity(legs_by_side: dict, addresses_by_mailbox: dict, start_date
     return {'unit': unit, 'buckets': keys, 'series': series}
 
 
-@router.get("/mailbox-stats/summary", responses=documented(m.MailboxSummaryResponse))
+@router.get("/mailbox-stats/summary", responses=documented(Union[m.MailboxSummaryResponse, LimitedMailboxSummary]))
 def get_mailbox_stats_summary(
     date_range: str = Query("30days", description="Date range: today, 7days, 30days, 90days, custom"),
     start_date: Optional[str] = Query(None, description="Custom start date (YYYY-MM-DD) - required when date_range is 'custom'"),
     end_date: Optional[str] = Query(None, description="Custom end date (YYYY-MM-DD) - required when date_range is 'custom'"),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """
     Get summary statistics for all mailboxes
+
+    A user limited to their own mail gets the totals of their own mailboxes and aliases.
     """
+    viewer = limited_viewer(request)
+    if viewer is not None:
+        return limited.mailbox_summary(db, viewer, date_range, *parse_date_range(date_range, start_date, end_date))
     try:
         parsed_start, parsed_end = parse_date_range(date_range, start_date, end_date)
         
@@ -322,7 +331,8 @@ def get_mailbox_stats_summary(
         return {"error": "Unable to load mailbox statistics. Check the application logs.", "total_mailboxes": 0}
 
 
-@router.get("/mailbox-stats/all", responses=documented(m.MailboxStatsResponse, errors={422: Invalid}))
+@router.get("/mailbox-stats/all",
+            responses=documented(Union[m.MailboxStatsResponse, LimitedMailboxPage], errors={422: Invalid}))
 def get_all_mailbox_stats(
     domain: Optional[str] = None,
     active_only: bool = True,
@@ -336,11 +346,20 @@ def get_all_mailbox_stats(
     sort_order: str = "desc",
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(50, ge=10, le=100, description="Items per page"),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """
     Get all mailbox statistics with message counts and aliases (paginated)
+
+    A user limited to their own mail gets only the mailboxes and aliases on their list, each with the scans
+    its login sent and the user's message rows to it.
     """
+    viewer = limited_viewer(request)
+    if viewer is not None:
+        parsed_start, parsed_end = parse_date_range(date_range, start_date, end_date)
+        return limited.mailbox_stats(db, viewer, domain, active_only, hide_zero, search, username, date_range,
+                                     parsed_start, parsed_end, sort_by, sort_order, page, page_size)
     try:
         parsed_start, parsed_end = parse_date_range(date_range, start_date, end_date)
         
@@ -534,10 +553,15 @@ def get_all_mailbox_stats(
 
 
 @router.get("/mailbox-stats/domains", responses=documented(m.MailboxDomainsResponse))
-def get_mailbox_domains(db: Session = Depends(get_db)):
+def get_mailbox_domains(db: Session = Depends(get_db), request: Request = None):
     """
     Get list of all domains for filtering
+
+    A user limited to their own mail gets only the domains of their mailboxes and aliases.
     """
+    viewer = limited_viewer(request)
+    if viewer is not None:
+        return limited.mailbox_domains(db, viewer)
     try:
         domains = db.query(
             MailboxStatistics.domain,

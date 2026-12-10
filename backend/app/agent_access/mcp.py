@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from ..auth import _client_ip
+from ..api_models.limited import LIMITED_USER
 from ..app_time import tz_status
 from ..version import __version__
 from . import dispatch, live, store
@@ -180,6 +181,16 @@ def _schema_type(schema: Dict[str, Any], components: Dict[str, Any]) -> str:
     return schema.get("type") or "value"
 
 
+def _without_limited(schema: Dict[str, Any], components: Dict[str, Any]) -> Dict[str, Any]:
+    choices = schema.get("anyOf") or []
+    kept = [c for c in choices if not components.get(c.get("$ref", "").rsplit("/", 1)[-1], {}).get(LIMITED_USER)]
+    if len(kept) == len(choices):
+        return schema
+    if len(kept) == 1 and kept[0].get("$ref", "").startswith("#/components/schemas/"):
+        return components.get(kept[0]["$ref"].rsplit("/", 1)[-1], kept[0])
+    return {**schema, "anyOf": kept}
+
+
 def _openapi_returns(operation: Dict[str, Any], components: Dict[str, Any]) -> Optional[Any]:
     responses = operation.get("responses") or {}
     for status in sorted(code for code in responses if code.startswith("2")):
@@ -190,6 +201,7 @@ def _openapi_returns(operation: Dict[str, Any], components: Dict[str, Any]) -> O
         ref = schema.get("$ref", "")
         if ref.startswith("#/components/schemas/"):
             schema = components.get(ref.rsplit("/", 1)[-1], schema)
+        schema = _without_limited(schema, components)
         props = schema.get("properties")
         if not props:
             return _schema_type(schema, components) if schema else None

@@ -15,7 +15,7 @@ from .. import user_access as access
 from ..config import basic_admin_can_sign_in, build_settings, settings
 from ..models import SystemSetting, User
 from ..utils import format_datetime_for_api
-from . import passwords
+from . import mail_scope, passwords
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +29,7 @@ NO_ADMIN_LEFT = i18n.mark("The built-in admin cannot sign in now, so this change
 STALE_USER = i18n.mark("Someone else changed this user. Reload and try again.")
 STALE_DEFAULT = i18n.mark("Someone else changed the OAuth2 default access. Reload and try again.")
 NO_VIEW = i18n.mark("Select View for at least one area.")
+NO_LIMIT = i18n.mark("Enter at least one address or domain whose mail this user may see.")
 NOT_FOUND = i18n.mark("This user no longer exists. Reload the user list.")
 BUSY = i18n.mark("Too many sign-in attempts at once. Try again in a moment.")
 SIGN_IN_TEST_NEEDED = i18n.mark("Sign in with your provider to test it before you turn on OAuth2.")
@@ -144,6 +145,18 @@ def _scopes_from(access_level: str, views, acts) -> str:
     return scopes
 
 
+def _limit_from(access_level: str, limit_to) -> Optional[str]:
+    if access_level != access.LIMITED:
+        return None
+    try:
+        entries = mail_scope.parse_entries(limit_to)
+    except mail_scope.EntryError as e:
+        raise UserError(422, str(e))
+    if not entries:
+        raise UserError(422, i18n.t(NO_LIMIT))
+    return " ".join(entries)
+
+
 def row(user: User, env_name: Optional[str] = None) -> Dict[str, Any]:
     env_name = env_admin_name() if env_name is None else env_name
     return {
@@ -153,6 +166,7 @@ def row(user: User, env_name: Optional[str] = None) -> Dict[str, Any]:
         "email": user.email if user.kind == "oauth2" else None,
         "access": user.access,
         "areas": access.area_choices(access.scopes_for(user.access, user.scopes)),
+        "limit_to": (user.limit_to or "").split() if user.access == access.LIMITED else [],
         "disabled": bool(user.disabled),
         "name_conflict": user.kind == "local" and user.username_norm == env_name,
         "last_login_at": format_datetime_for_api(user.last_login_at),
@@ -200,8 +214,9 @@ def _end_local_sessions(user_id: int, below: Optional[int] = None) -> None:
 
 def create_user(db: Session, *, kind: str, username: Optional[str], email: Optional[str],
                 password: Optional[str], access_level: str, views, acts, disabled: bool,
-                principal=None) -> Dict[str, Any]:
+                principal=None, limit_to=()) -> Dict[str, Any]:
     scopes = _scopes_from(access_level, views, acts)
+    limit = _limit_from(access_level, limit_to)
     now = datetime.utcnow()
     if kind == "local":
         if email:
@@ -212,7 +227,8 @@ def create_user(db: Session, *, kind: str, username: Optional[str], email: Optio
         if problem:
             raise UserError(422, i18n.t(problem))
         user = User(kind="local", username=name, username_norm=norm, password_hash=passwords.hash_password(password),
-                    access=access_level, scopes=scopes, disabled=disabled, created_at=now, updated_at=now)
+                    access=access_level, scopes=scopes, limit_to=limit, disabled=disabled, created_at=now,
+                    updated_at=now)
     else:
         if username or password:
             raise UserError(422, i18n.t("An OAuth2 entry has an email address only; the provider checks the password."))
@@ -221,7 +237,7 @@ def create_user(db: Session, *, kind: str, username: Optional[str], email: Optio
         if problem:
             raise UserError(422, i18n.t(problem))
         user = User(kind="oauth2", email=(email or "").strip(), email_norm=norm, access=access_level, scopes=scopes,
-                    disabled=disabled, created_at=now, updated_at=now)
+                    limit_to=limit, disabled=disabled, created_at=now, updated_at=now)
     lock(db)
     readings = sign_in_readings(db)
     if kind == "local" and norm in {r.env_name for r in readings}:
@@ -241,8 +257,9 @@ def create_user(db: Session, *, kind: str, username: Optional[str], email: Optio
 
 
 def update_user(db: Session, user_id: int, *, access_level: str, views, acts, disabled: bool,
-                password: Optional[str], row_version: int, principal=None) -> Dict[str, Any]:
+                password: Optional[str], row_version: int, principal=None, limit_to=()) -> Dict[str, Any]:
     scopes = _scopes_from(access_level, views, acts)
+    limit = _limit_from(access_level, limit_to)
     new_hash = None
     if password is not None:
         problem = passwords.password_problem(password)
@@ -267,7 +284,7 @@ def update_user(db: Session, user_id: int, *, access_level: str, views, acts, di
     db.execute(
         table.update()
         .where(table.c.id == user_id)
-        .values(access=access_level, scopes=scopes, disabled=disabled,
+        .values(access=access_level, scopes=scopes, limit_to=limit, disabled=disabled,
                 password_hash=new_hash if new_hash is not None else table.c.password_hash,
                 auth_version=table.c.auth_version + (1 if ends_sessions else 0),
                 row_version=table.c.row_version + 1, updated_at=datetime.utcnow()))
@@ -321,7 +338,7 @@ def check_tested_sign_in(db: Session, result: Optional[Dict[str, Any]], after) -
         raise UserError(400, i18n.t(SIGN_IN_TEST_NEEDED))
     try:
         level = access.oauth2_access(
-            db, result["email"], result["unverified"] and not after.oauth2_trust_unverified_email)[0]
+            db, result["email"], result["unverified"] and not after.oauth2_trust_unverified_email, result.get("own"))[0]
     except access.AccessEnded:
         db.rollback()
         raise UserError(409, i18n.t(SIGN_IN_TEST_REFUSED))

@@ -454,7 +454,7 @@
             </div>
         
             <footer id="app-footer" class="ui-side-foot">
-                <div class="ui-side-line"><span id="app-version-footer" translate="no">v1.4.2</span><span id="mailcow-version-footer" translate="no"></span></div>
+                <div class="ui-side-line"><span id="app-version-footer" translate="no" data-limited-hide>v1.4.2</span><span id="mailcow-version-footer" translate="no"></span></div>
                 <div class="ui-side-line"><button id="update-badge" class="hidden ui-side-link">Update Available</button><button id="mailcow-update-badge" class="hidden ui-side-link">Update Available</button></div>
                 <div class="ui-account-row">
                     <button type="button" id="ui-account-btn" class="ui-account" popovertarget="ui-account-menu" title="Account menu">
@@ -1136,8 +1136,8 @@
                     <div id="mailbox-stats-summary" class="ui-kpis">
                         <div class="ui-kpi"><b id="mailbox-stats-sent">-</b>Messages Sent<small id="mailbox-stats-date-label-sent" class="ui-kpi-note">Last 30 days</small></div>
                         <div class="ui-kpi"><b id="mailbox-stats-received">-</b>Messages Received<small id="mailbox-stats-date-label-recv" class="ui-kpi-note">Last 30 days</small></div>
-                        <div class="ui-kpi"><b id="mailbox-stats-failed">-</b>Failed<small id="mailbox-stats-date-label-failed" class="ui-kpi-note">Last 30 days</small></div>
-                        <div class="ui-kpi"><b id="mailbox-stats-failure-rate">-</b>Failure Rate<small id="mailbox-stats-date-label-rate" class="ui-kpi-note">Last 30 days</small></div>
+                        <div class="ui-kpi" data-limited-hide><b id="mailbox-stats-failed">-</b>Failed<small id="mailbox-stats-date-label-failed" class="ui-kpi-note">Last 30 days</small></div>
+                        <div class="ui-kpi" data-limited-hide><b id="mailbox-stats-failure-rate">-</b>Failure Rate<small id="mailbox-stats-date-label-rate" class="ui-kpi-note">Last 30 days</small></div>
                     </div>
 
                     <div class="ui-panel ui-table-card">

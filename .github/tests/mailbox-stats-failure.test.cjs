@@ -30,7 +30,7 @@ function load(answers) {
         localStorage: { getItem: () => null, setItem() {} }, PAGE_REFRESH_TIMEOUT: 1, encodeURIComponent,
         uiLoadingShow() {}, uiFilterBarSync() {}, uiTextHeld: () => false, uiAgo() {}, uiErrorText: e => e.message,
         escapeHtml: text => text, uiCountLabel: count => `${count} mailboxes`, responseError: async () => new Error('http'),
-        uiKeepRowInView: (list, row, key, draw) => draw(), uiKeepFocus: (list, key, draw) => draw(),
+        uiKeepRowInView: (list, row, key, draw) => draw(), uiKeepFocus: (list, key, draw) => draw(), userIsLimited: () => false,
     });
     for (const file of ['i18n.js', 'mailbox-stats.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     context.renderMailboxStatsAccordion = mailboxes => drawn.push(mailboxes);

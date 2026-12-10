@@ -2179,6 +2179,8 @@ html body .ui-main .ui-set-choice-opt > input[type="radio"] { accent-color: var(
 }
 .ui-users-preset { display: grid; gap: 2px; margin: 6px 0 0; padding-inline-start: 18px; list-style: disc; color: var(--ui-muted); font-size: var(--ui-fs-sm); }
 .ui-users-default .ui-set-desc { margin: 4px 0 10px; }
+.ui-users-default .ui-seg { flex-wrap: wrap; }
+.ui-users-default .ui-seg button { white-space: nowrap; }
 .ui-pw-meter { display: grid; gap: 6px; margin-top: 8px; }
 .ui-pw-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .ui-pw-bar i { height: 6px; border-radius: 3px; background: var(--ui-line); }
@@ -2205,6 +2207,7 @@ html body .ui-main .ui-set-choice-opt > input[type="radio"] { accent-color: var(
 .ui-no-act-domains [data-acts~="domains"], .ui-no-act-mailboxes [data-acts~="mailboxes"],
 .ui-no-act-alerts [data-acts~="alerts"], .ui-no-admin [data-acts~="admin"] { display: none !important; }
 .ui-no-view { display: none !important; }
+.ui-limited [data-limited-hide], .ui-limited .ui-help-btn { display: none !important; }
 .ui-form-split { padding-top: 14px; border-top: 1px solid var(--ui-line); gap: 10px; }
 .ui-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ui-dialog.ui-dialog-md { width: min(680px, 100%); }

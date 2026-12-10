@@ -121,7 +121,7 @@ async function viewMessageDetails(correlationKey) {
 
         const netfilterTab = document.getElementById('modal-tab-netfilter');
         if (netfilterTab) {
-            netfilterTab.style.display = window.disabledFeatures.includes('netfilter') ? 'none' : '';
+            netfilterTab.style.display = window.disabledFeatures.includes('netfilter') || userIsLimited() ? 'none' : '';
         }
         const spamTab = document.getElementById('modal-tab-spam');
         if (spamTab) spamTab.style.display = mdNoMessageId(data) ? 'none' : '';
@@ -490,7 +490,7 @@ function mdFailureReason(log) {
 const mdAddressKey = address => String(address || '').trim().toLowerCase();
 
 const MD_PF_ADDR = '(?:"(?:[^"\\\\]|\\\\.)*"|[^>"])*';
-const MD_ORIG_TO_RE = new RegExp(`^[0-9A-F]+: to=<${MD_PF_ADDR}>, orig_to=<(${MD_PF_ADDR})>, `);
+const MD_ORIG_TO_RE = new RegExp(`^(?:[0-9A-F]+: )?to=<${MD_PF_ADDR}>, orig_to=<(${MD_PF_ADDR})>, `);
 function mdLineAddress(log) {
     const orig = String(log.message || '').match(MD_ORIG_TO_RE);
     return (orig && orig[1]) || log.recipient || '';

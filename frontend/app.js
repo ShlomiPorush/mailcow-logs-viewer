@@ -238,7 +238,7 @@ function pageAllOff(page) {
 
 function pageIsOff(page) {
     if (TAB_FEATURES[page]) return pageAllOff(page);
-    if (page === 'mailbox-stats' && !isFeatureDisabled('rate-limits')) return false;
+    if (page === 'mailbox-stats' && !rateLimitsUnavailable()) return false;
     return isFeatureDisabled(page);
 }
 
@@ -253,6 +253,24 @@ const MENU_ORDER = ['dashboard', 'messages', 'outbound', 'quarantine', 'netfilte
 function userCanView(page) {
     const area = PAGE_AREAS[page];
     return !area || userCan(area);
+}
+
+const LIMITED_CLOSED_SUBPAGES = { quarantine: { sub: 'rules', bar: 'quarantine-tabs', tab: 'quarantine-tab-btn-rules' },
+    'mailbox-stats': { sub: 'rate-limits', bar: 'mailbox-stats-views', tab: 'mailbox-stats-view-rate-limits' } };
+
+function subpageClosed(page, sub) {
+    return userIsLimited() && LIMITED_CLOSED_SUBPAGES[page]?.sub === sub;
+}
+
+function rateLimitsUnavailable() {
+    return isFeatureDisabled('rate-limits') || subpageClosed('mailbox-stats', 'rate-limits');
+}
+
+function applyClosedSubpages() {
+    for (const [page, closed] of Object.entries(LIMITED_CLOSED_SUBPAGES)) {
+        for (const id of [closed.bar, closed.tab]) document.getElementById(id)?.classList.toggle('hidden', userIsLimited());
+        document.getElementById(`tab-${page}`)?.classList.toggle('has-sub', navSubpageTabs(page).length > 1);
+    }
 }
 
 function landingPage() {
@@ -272,6 +290,7 @@ function applyPageAccess() {
     }
     document.querySelectorAll('.ui-server').forEach(el => el.classList.toggle('ui-no-view', !userCan('status')));
     document.getElementById('suppression-open-map')?.classList.toggle('ui-no-view', !userCan('rspamd'));
+    applyClosedSubpages();
     document.querySelectorAll('[data-nav-group]').forEach(group => {
         group.classList.toggle('ui-no-view', ![...group.querySelectorAll('button')].some(navEntryShown));
     });
@@ -363,7 +382,7 @@ function applyFeatureToggles() {
     });
 
     const mailboxStatsOff = window.disabledFeatures.includes('mailbox-stats');
-    const rateLimitsOff = window.disabledFeatures.includes('rate-limits');
+    const rateLimitsOff = rateLimitsUnavailable();
 
     const rateLimitsViewBtn = document.getElementById('mailbox-stats-view-rate-limits');
     if (rateLimitsOff) {
@@ -1491,6 +1510,7 @@ function renderMessagesNoId() {
 
 let messagesNoIdAsked = '';
 async function refreshMessagesNoId() {
+    if (userIsLimited()) return;
     if (messagesNoId) return renderMessagesNoId();
     const filters = messagesRangeFilters(currentFilters.messages || {});
     const params = new URLSearchParams({ limit: 1 });
@@ -2158,7 +2178,7 @@ function switchTab(tab, params = {}) {
             break;
         case 'quarantine':
             loadQuarantine();
-            initQuarantineRules();
+            if (!userIsLimited()) initQuarantineRules();
             break;
         case 'rspamd':
             loadRspamdMaps();
@@ -2682,7 +2702,7 @@ function attnWindowOpen(bell) {
     const head = `<h2 id="attn-win-title" class="ui-attn-win-title">${i18n.th('Needs attention')} <span id="attn-win-count" class="ui-count"></span></h2>
         <button type="button" id="attn-win-dismiss-all" class="ui-btn ui-btn-sm is-off" onclick="acknowledgeAllSecurityAlertsOnce(this)" data-acts="alerts"></button>`;
     const list = `<div id="attn-win-checks"></div><div id="attn-win-alerts" class="hidden"></div><p id="attn-win-state" class="ui-dash-clear hidden"></p>`;
-    const foot = `<div class="ui-attn-win-foot"><button type="button" class="ui-link-row ui-attn-win-go" onclick="attnBellGo(['dashboard'])">${i18n.th('Open the Dashboard')}</button></div>`;
+    const foot = !userCanView('dashboard') ? '' : `<div class="ui-attn-win-foot"><button type="button" class="ui-link-row ui-attn-win-go" onclick="attnBellGo(['dashboard'])">${i18n.th('Open the Dashboard')}</button></div>`;
     uiLayerOpener(bell);
     let el;
     if (phone) {
@@ -3988,11 +4008,14 @@ function drawQuarantineRows(data) {
 
     const mayAct = userCan('quarantine', 'write');
     const canAct = mailcowRwConfigured && mayAct;
+    const mayLearn = !userIsLimited();
     const items = data.data;
 
-    const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked(i18n.t('Quarantine actions are locked'), i18n.th('Release, delete, spam learning and the auto-rules requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName()))}</div>`;
+    const lockedWhy = mayLearn ? i18n.th('Release, delete, spam learning and the auto-rules requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName())
+        : i18n.th('Release and delete need a {0}, which an administrator adds in Settings.', uiRwKeyName());
+    const lockedNote = canAct || !mayAct ? '' : `<div class="ui-list-note">${uiLocked(i18n.t('Quarantine actions are locked'), lockedWhy)}</div>`;
     const cols = canAct
-        ? '--ui-cols: 20px minmax(200px, 2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) 56px 64px 336px; --ui-table-min: 1080px'
+        ? `--ui-cols: 20px minmax(200px, 2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) 56px 64px ${mayLearn ? '336px; --ui-table-min: 1080px' : '160px; --ui-table-min: 900px'}`
         : '--ui-cols: minmax(200px, 2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) 56px 64px 76px; --ui-table-min: 760px';
 
     container.innerHTML = `
@@ -4003,8 +4026,8 @@ function drawQuarantineRows(data) {
                 <button onclick="quarantineSelectAll()" id="quarantine-select-all-btn" class="ui-btn ui-btn-sm">${i18n.th('Select All')}</button>
                 <button onclick="quarantineBulkRelease()" id="quarantine-bulk-release-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Release Selected')}</button>
                 <button onclick="quarantineBulkDelete()" id="quarantine-bulk-delete-btn" class="hidden ui-btn ui-btn-sm ui-btn-danger-solid">${i18n.th('Delete Selected')}</button>
-                <button onclick="quarantineBulkLearnHam()" id="quarantine-bulk-learnham-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Not Spam')}</button>
-                <button onclick="quarantineBulkLearnSpam()" id="quarantine-bulk-learnspam-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Learn Spam')}</button>
+                ${mayLearn ? `<button onclick="quarantineBulkLearnHam()" id="quarantine-bulk-learnham-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Not Spam')}</button>
+                <button onclick="quarantineBulkLearnSpam()" id="quarantine-bulk-learnspam-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Learn Spam')}</button>` : ''}
                 <span id="quarantine-selection-count" class="hidden ui-muted"></span>
                 <span class="ui-toolbar-gap"></span>
                 <button onclick="quarantineReleaseAll()" id="quarantine-release-all-btn" class="ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Release All')}</button>
@@ -4030,9 +4053,9 @@ function drawQuarantineRows(data) {
                     <span class="ui-td ui-td-end ui-row-actions">
                         ${canAct ? `
                             <button onclick="quarantineRelease('${idArg}')" title="${i18n.th('Release message')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Release')}</button>
-                            <button onclick="quarantineLearnHam('${idArg}')" title="${i18n.th('Release and train as not spam')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Not spam')}</button>
+                            ${mayLearn ? `<button onclick="quarantineLearnHam('${idArg}')" title="${i18n.th('Release and train as not spam')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Not spam')}</button>
                             <button onclick="quarantineLearnSpam('${idArg}')" title="${i18n.th('Delete and train as spam')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Spam')}</button>
-                            <button onclick="showAddRuleFromQuarantine('${escapeJsArg(item.sender || '')}', '${escapeJsArg(item.rcpt || '')}', '${escapeJsArg(item.subject || '')}')" title="${i18n.th('Create an auto-rule from this message')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Rule')}</button>
+                            <button onclick="showAddRuleFromQuarantine('${escapeJsArg(item.sender || '')}', '${escapeJsArg(item.rcpt || '')}', '${escapeJsArg(item.subject || '')}')" title="${i18n.th('Create an auto-rule from this message')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Rule')}</button>` : ''}
                             <button onclick="quarantineDelete('${idArg}')" title="${i18n.th('Delete message')}" class="quarantine-action-btn ui-btn ui-btn-sm ui-btn-danger">${i18n.th('Delete')}</button>
                         ` : `<button onclick="showQuarantineDetails('${idArg}')" title="${i18n.th('View details')}" class="quarantine-action-btn ui-btn ui-btn-sm">${i18n.th('Details')}</button>`}
                     </span>
@@ -4247,6 +4270,12 @@ function renderQuarantineDetailContent(data, itemId) {
     const textContent = (plainText && plainText !== '-') ? data.text_plain : (data.text_html || '');
     const mayAct = userCan('quarantine', 'write');
     const canAct = mailcowRwConfigured && mayAct;
+    const limited = userIsLimited();
+    const textSection = textContent ? `
+            <div>
+                <h4 class="ui-md-h">${i18n.th('Email Content')}</h4>
+                <pre class="ui-qd-text" dir="auto">${escapeHtml(textContent)}</pre>
+            </div>` : '';
 
     content.innerHTML = `
         <div class="ui-qd">
@@ -4257,6 +4286,7 @@ function renderQuarantineDetailContent(data, itemId) {
                 <div class="ui-md-fact ui-qd-wide"><span>${i18n.th('Recipients')}</span><div class="ui-chip-row">${recipientsHtml || '<span class="ui-muted">-</span>'}</div></div>
                 <div class="ui-md-fact"><span>${i18n.th('Score')}</span><div class="ui-text-${scoreTone}"><b>${score.toFixed(2)}</b></div></div>
                 <div class="ui-md-fact"><span>${i18n.th('Action')}</span><div>${uiTag(data.action || '-', quarantineActionTone(data.action))}</div></div>
+                ${data.created ? `<div class="ui-md-fact"><span>${i18n.th('Held')}</span><div>${escapeHtml(formatTime(data.created))}</div></div>` : ''}
             </div>
 
             <div>
@@ -4269,11 +4299,7 @@ function renderQuarantineDetailContent(data, itemId) {
                 </details>` : ''}
             </div>
 
-            ${textContent ? `
-            <div>
-                <h4 class="ui-md-h">${i18n.th('Email Content')}</h4>
-                <pre class="ui-qd-text" dir="auto">${escapeHtml(textContent)}</pre>
-            </div>` : ''}
+            ${textSection}
 
             ${data.fuzzy_hashes && data.fuzzy_hashes.length > 0 ? `
             <div>
@@ -4286,8 +4312,8 @@ function renderQuarantineDetailContent(data, itemId) {
     if (footer && canAct) {
         footer.className = 'ui-dialog-foot';
         footer.innerHTML = `
-            <button onclick="closeQuarantineDetails(); quarantineLearnSpam('${escapeJsArg(itemId)}')" class="ui-btn" title="${i18n.th('Delete & train as Spam')}">${i18n.th('Spam')}</button>
-            <button onclick="closeQuarantineDetails(); quarantineLearnHam('${escapeJsArg(itemId)}')" class="ui-btn" title="${i18n.th('Release & train as Not Spam')}">${i18n.th('Not Spam')}</button>
+            ${limited ? '' : `<button onclick="closeQuarantineDetails(); quarantineLearnSpam('${escapeJsArg(itemId)}')" class="ui-btn" title="${i18n.th('Delete & train as Spam')}">${i18n.th('Spam')}</button>
+            <button onclick="closeQuarantineDetails(); quarantineLearnHam('${escapeJsArg(itemId)}')" class="ui-btn" title="${i18n.th('Release & train as Not Spam')}">${i18n.th('Not Spam')}</button>`}
             <span class="ui-toolbar-gap"></span>
             <button onclick="closeQuarantineDetails(); quarantineDelete('${escapeJsArg(itemId)}')" class="ui-btn ui-btn-danger">${i18n.th('Delete')}</button>
             <button onclick="closeQuarantineDetails(); quarantineRelease('${escapeJsArg(itemId)}')" class="ui-btn ui-btn-primary">${i18n.th('Release')}</button>
@@ -4327,8 +4353,10 @@ function showPageTab(page, tab) {
 
 let quarantineTab = 'messages';
 function quarantineShowTab(tab) {
+    const asked = tab;
+    if (subpageClosed('quarantine', tab)) tab = 'messages';
     quarantineTab = tab;
-    routerSyncSubpage('quarantine', tab);
+    routerSyncSubpage('quarantine', tab, tab !== asked);
     ['messages', 'rules'].forEach(name => {
         const btn = document.getElementById(`quarantine-tab-btn-${name}`);
         if (btn) { btn.classList.toggle('active', name === tab); btn.setAttribute('aria-selected', name === tab); }

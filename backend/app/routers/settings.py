@@ -1249,7 +1249,7 @@ def oauth2_test_result(test_id: str):
         raise HTTPException(status_code=404, detail="This sign-in test has ended. Start it again.")
     if test.result is None:
         return {"done": False}
-    return {"done": True, **{k: v for k, v in test.result.items() if k != "email"}}
+    return {"done": True, **{k: v for k, v in test.result.items() if k not in ("email", "own")}}
 
 
 @router.post("/settings/test/imap", responses=documented(m.ConnectionTest, description="The test's outcome and its steps; a failed test is still 200"))
