@@ -424,9 +424,15 @@ def test_the_recipient_step_looks_up_the_indexed_recipients(app_schema, entry, i
     statement = select(PostfixLog.id).where(PostfixLog.recipient.isnot(None), mail_scope._indexed_recipient_key(
         mail_scope.scope_of([entry]), PostfixLog.recipient))
     compiled = statement.compile(dialect=engine.dialect, compile_kwargs={"render_postcompile": True})
-    with engine.begin() as conn:
-        conn.exec_driver_sql("SET LOCAL enable_seqscan = off")
-        plan = [row[0] for row in conn.exec_driver_sql("EXPLAIN " + str(compiled), compiled.params)]
+    with engine.connect() as conn:
+        with conn.begin() as lines_kept_out:
+            conn.exec_driver_sql(
+                "INSERT INTO postfix_logs (time, program, queue_id, message, recipient) "
+                "SELECT now(), 'postfix/lmtp', 'Q' || n, 'line ' || n, 'user' || n || '@d' || mod(n, 50) || '.example' "
+                "FROM generate_series(1, 2000) AS n")
+            conn.exec_driver_sql("ANALYZE postfix_logs")
+            plan = [row[0] for row in conn.exec_driver_sql("EXPLAIN " + str(compiled), compiled.params)]
+            lines_kept_out.rollback()
     lookup = next((plan[i + 1] for i, line in enumerate(plan) if f" {index} " in line), "")
     assert "Index Cond" in lookup and expression in lookup, "\n".join(plan)
 
