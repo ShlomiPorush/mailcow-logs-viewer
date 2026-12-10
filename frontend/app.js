@@ -2426,7 +2426,7 @@ function dnsChangesBody(alert) {
         <div class="ui-dns-card ui-dns-warn">
             <div class="ui-dns-card-head"><b>${escapeHtml(change.type)}</b></div>
             ${[[i18n.t('Before'), change.before], [i18n.t('Now'), change.now]].map(([label, value]) => `
-                <div class="ui-dns-code"><p class="ui-muted">${escapeHtml(label)}</p><code>${copyableText(value, 'ui-copy-wrap')}</code></div>`).join('')}
+                <div class="ui-dns-code ui-dns-exact"><p class="ui-muted">${escapeHtml(label)}</p><code>${copyableText(value, 'ui-copy-wrap')}</code></div>`).join('')}
         </div>`).join('');
     return `<div class="ui-dns-section">${records}
         <p class="ui-muted">${i18n.th('If you did not expect this, check the domain at your DNS provider. If mailcow generated new values (for example a new DKIM key), update the records at your registrar so mail keeps authenticating.')}</p></div>`;
@@ -2440,11 +2440,11 @@ function openDnsChanges(alertId) {
     const { foot } = uiDialog({
         id: 'dns-changes-modal', title: alert.title, size: 'md', close, backdropClose: close,
         body: dnsChangesBody(alert),
-        foot: `${alert.acknowledged ? '' : `<button type="button" class="ui-btn" data-dismiss data-acts="alerts ${alertArea(alert)}">${i18n.th('Dismiss')}</button>`}
-            <button type="button" class="ui-btn ui-btn-primary" data-open-domain>${i18n.th('Open domain')}</button>`,
+        foot: `<button type="button" class="ui-btn" data-dismiss data-acts="alerts ${alertArea(alert)}">${i18n.th('Dismiss')}</button>
+            ${isFeatureDisabled('domains') ? '' : `<button type="button" class="ui-btn ui-btn-primary" data-open-domain>${i18n.th('Open domain')}</button>`}`,
     });
-    foot.querySelector('[data-dismiss]')?.addEventListener('click', () => { close(); acknowledgeSecurityAlert(Number(alert.id)); });
-    foot.querySelector('[data-open-domain]').addEventListener('click', async () => {
+    foot.querySelector('[data-dismiss]').addEventListener('click', () => { close(); acknowledgeSecurityAlert(Number(alert.id)); });
+    foot.querySelector('[data-open-domain]')?.addEventListener('click', async () => {
         if (!(await navigateTo('domains'))) return;
         close();
         await showAlertDomain(alert.subject);

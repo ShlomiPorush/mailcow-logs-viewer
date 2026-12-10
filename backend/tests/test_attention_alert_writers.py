@@ -44,13 +44,13 @@ def _commit_fails():
     (['DNSSEC'], 'DNSSEC changed.'),
 ])
 def test_a_dns_change_says_which_kinds_changed_in_a_short_line(types, line):
-    changes = [{'type': t, 'old': 'v=spf1 -all', 'new': 'v=spf1 include:example.org -all'} for t in types]
+    changes = [{'type': t, 'before': 'v=spf1 -all', 'now': 'v=spf1 include:example.org -all'} for t in types]
     assert _english(stored_alerts.dns_types_line(changes)) == line
 
 
-def test_a_dns_change_alert_names_the_domain_and_never_a_record_value(recorded):
-    changes = [{'type': 'SPF', 'old': 'v=spf1 -all', 'new': 'v=spf1 include:example.org -all'},
-               {'type': 'DKIM', 'old': 'k=rsa; p=OLD', 'new': 'k=rsa; p=NEW'}]
+def test_a_dns_change_alert_names_the_domain_and_its_line_shows_no_record_value(recorded):
+    changes = [{'type': 'SPF', 'before': 'v=spf1 -all', 'now': 'v=spf1 include:example.org -all'},
+               {'type': 'DKIM', 'before': 'k=rsa; p=OLD', 'now': 'k=rsa; p=NEW'}]
     assert stored_alerts.record_dns_change(DOMAIN, changes)
     [alert] = recorded
     assert (alert.alert_type, alert.severity, alert.subject, alert.metric_value) == ('dns_change', 'warning', DOMAIN, 2)

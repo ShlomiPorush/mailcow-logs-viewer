@@ -478,6 +478,11 @@ test('Open on an alert moves to its page and then shows its place; from the wind
     openDomain().click();
     await settle(w);
     assert.match(w.toasts.at(-1), /example\.com is not in the domain list any more\./);
+    w.eval(`window.disabledFeatures = ['domains']`);
+    w.openDnsChanges(5);
+    assert.equal(openDomain(), null);
+    assert.ok(w.document.querySelector('#dns-changes-modal [data-dismiss]'));
+    w.eval(`window.disabledFeatures = []`);
     w.eval(`attention.alerts.list.push({ id: 7, alert_type: 'protection_breach', severity: 'critical', title: 'Possible stolen password: user@example.com', subject: 'user@example.com', detail: 'An unusual sign-in may mean someone else has access.', created_at: '2026-10-22T10:00:00Z' }); dashboardAlerts.set(7, attention.alerts.list.at(-1));`);
     w.uiUnsavedCount = () => 1;
     await w.openStoredAlert(7, 'page');

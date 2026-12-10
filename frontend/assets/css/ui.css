@@ -1709,6 +1709,7 @@ button.ui-st-card { cursor: pointer; }
 .ui-dns-more summary { width: fit-content; color: var(--ui-muted); font-size: 12.5px; cursor: pointer; }
 .ui-dns-code { margin-top: 6px; padding: 8px; border-radius: 6px; background: var(--ui-panel); font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 .ui-dns-code p { margin: 0 0 4px; }
+.ui-dns-exact code { white-space: pre-wrap; }
 .ui-dns-code code, .ui-dns-ip code { font-family: var(--ui-mono); }
 .ui-dns-ips { display: grid; gap: 4px; margin-top: 6px; }
 .ui-dns-ip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; background: var(--ui-panel); font-size: 12px; }
