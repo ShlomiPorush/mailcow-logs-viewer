@@ -1814,10 +1814,14 @@ _DANE_MISMATCH = i18n.mark('TLSA record does not match the certificate of {0}')
 _CHANGE_WORDS = frozenset({_REMOVED, _NONE, _VALIDATED, _NOT_VALIDATED, _DANE_MATCHED})
 
 
-def _shown_change_value(value) -> str:
-    if isinstance(value, dict):
-        return stored_texts.render(value)
-    return i18n.t(value) if value in _CHANGE_WORDS else value
+def _stored_change_value(value):
+    return {"mark": value} if isinstance(value, str) and value in _CHANGE_WORDS else value
+
+
+def _stored_change(change: Dict[str, str]) -> Dict[str, Any]:
+    now = (stored_texts.text('dane.mismatch', change['hosts']) if 'hosts' in change
+           else _stored_change_value(change['new']))
+    return {'type': change['type'], 'before': _stored_change_value(change['old']), 'now': now}
 
 
 def detect_dns_changes(previous: Optional[DomainDNSCheck],
@@ -1870,7 +1874,8 @@ def notify_dns_changes(domain_name: str, changes: List[Dict[str, str]]) -> None:
     if not changes:
         return
     from ..services import stored_alerts
-    stored_alerts.record_dns_change(domain_name, changes)
+    stored = [_stored_change(change) for change in changes]
+    stored_alerts.record_dns_change(domain_name, stored)
     try:
         from ..services.notification_service import notify
         from ..services import email_layout as layout
@@ -1884,9 +1889,8 @@ def notify_dns_changes(domain_name: str, changes: List[Dict[str, str]]) -> None:
                 "the records at your registrar so mail keeps authenticating."
             )
             footer = i18n.t("DNS change alerts are on in Settings, Notifications.")
-            shown = [(change['type'], _shown_change_value(change['old']),
-                      i18n.t(_DANE_MISMATCH, change['hosts']) if 'hosts' in change
-                      else _shown_change_value(change['new'])) for change in changes]
+            shown = [(change['type'], stored_texts.render(change['before']), stored_texts.render(change['now']))
+                     for change in stored]
             before_label, now_label = i18n.t("before:"), i18n.t("now:")
             width = max(len(before_label), len(now_label))
             lines = [

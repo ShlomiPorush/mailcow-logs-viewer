@@ -8,6 +8,12 @@ from .logs import ProtectionCatch
 TIME = "UTC, ISO 8601 with Z"
 
 
+class DnsRecordChange(Fixed):
+    type: str = Field(description="SPF, DKIM, DMARC, TLSA (DANE), MTA-STS, TLS-RPT, DNSSEC or DANE")
+    before: str = Field(description="The value before the change")
+    now: str = Field(description="The value now")
+
+
 class SecurityAlert(Fixed):
     id: int
     alert_type: str = Field(description="volume_spike, auth_failure_burst, smtp_abuse_block, protection_breach or "
@@ -24,6 +30,9 @@ class SecurityAlert(Fixed):
                                                       "states none")
     app_passwords_revoked: Optional[int] = Field(description="How many app passwords an SMTP block revoked; null "
                                                              "for other alerts")
+    changes: Optional[List[DnsRecordChange]] = Field(description="For dns_change: each record that changed, with "
+                                                                 "its value before and now; null for other alerts "
+                                                                 "and for DNS alerts an older version saved")
     acknowledged: Optional[bool]
     created_at: Optional[str] = Field(description=TIME)
 

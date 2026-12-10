@@ -333,6 +333,7 @@ TEXTS: dict[str, Any] = {
     "alerts.dns_one": i18n.mark("{0} changed."),
     "alerts.dns_two": i18n.mark("{0} and {1} changed."),
     "alerts.dns_more": i18n.mark("{0}, {1} and {2} more changed."),
+    "dane.mismatch": i18n.mark("TLSA record does not match the certificate of {0}"),
     "alerts.dmarc_import_title": i18n.mark("DMARC & TLS report import errors"),
     "alerts.dmarc_import": i18n.mark_n("Could not fully import {0} report email.",
                                        "Could not fully import {0} report emails."),
