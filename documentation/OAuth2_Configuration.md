@@ -83,6 +83,8 @@ OAUTH2_SCOPES=openid profile email
 
 Replace `mailcow-logs-viewer` with your application's slug. See [Authentik's OAuth2 endpoints](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/).
 
+Since version 2025.10, Authentik sends `email_verified: false` for every address, so people you add in [Users](#users) get the access for everyone else until you turn on **Trust unverified email addresses**.
+
 ### mailcow
 
 <!-- VERIFY: Test this manual-endpoint recipe against the supported mailcow release, including which mailbox or administrator accounts can authorize the client. Provider implementation is outside this checkout. -->
@@ -142,10 +144,13 @@ Use your own tenant ID. Do not use the shared multi-tenant address unless you li
 
 **Settings** > **Users** lists everyone who may sign in, starting with the built-in admin. Only admins see it.
 
+> [!WARNING]
+> When your provider sends `email_verified: false`, the app ignores the person's entry in **Users** and gives them the access for everyone else. Authentik does this for every address since version 2025.10. To use the entries, turn on **Trust unverified email addresses** in **Settings** > **Authentication**, or make your provider send `email_verified: true`.
+
 - **Add user** with a password adds someone who signs in on the login page. The password needs at least 8 characters and must not be on the list of the 100,000 most common passwords ([NCSC](https://www.ncsc.gov.uk/blog-post/passwords-passwords-everywhere)). **Generate** creates one.
-- **Add user** with your provider adds someone who signs in with OAuth2, by the email address the provider reports for them. The app trusts that address, so your provider must not let people choose an address they do not own. An address the provider marks as not verified (`email_verified: false`) matches only after you turn on **Trust unverified email addresses** under **Settings** > **Authentication**. Turn it on only if people cannot set their own address at your provider. Until then, and as soon as you turn it off again, such a person gets the access for everyone else.
-- Access is **Admin** (everything), **Operator** (every page and action except editing Rspamd maps), **Viewer** (every page, no actions) or **Custom** (view or act per area). Only admins see Settings, Users and AI agents, and only admins can connect an agent.
-- **Everyone else who signs in with** your provider sets the access of people your provider lets in who are not on the list. It is **Admin** until you change it, which is how the app behaved before users existed. **No access** lets in only the people on the list.
+- **Add user** with your provider adds someone who signs in with OAuth2. The app finds them by the email address the provider sends and does not verify that address itself, so your provider must not let people use an address they do not own.
+- Access is **Admin** (everything), **Operator** (every page and action except editing Rspamd maps), **Viewer** (every page, no actions), **Custom** (view or act per area) or **Limited** (only mail to or from the addresses and domains you enter, in Messages, Quarantine, Mailbox Stats and Devices, with release and delete for their own quarantined messages). Only admins see Settings, Users and AI agents, and only admins can connect an agent.
+- **Everyone else who signs in with** your provider sets the access of people your provider lets in who are not on the list. It is **Admin** until you change it, which is how the app behaved before users existed. **No access** lets in only the people on the list. **Own mail only** gives each person **Limited** access to the address they signed in with, and lets no one in whose address your provider marks `email_verified: false`.
 - A change applies at once, also to people who are signed in. A new password, other access or **Disable sign-in** signs a password user out. Before a change that lowers your own access, the app asks.
 - While Basic authentication is on, the built-in admin can always sign in. While it is off, a change on this page, or to **Trust unverified email addresses**, must come from an admin signed in with your provider who stays an admin, so you cannot remove your own admin access then.
 
@@ -158,7 +163,7 @@ Both sign-in methods give the browser a cookie named `session_id` (`HttpOnly`, `
 - After a session ends this way, the login page says why. Both limits apply to Basic Auth and OAuth2 sign-ins alike. AI agents and API calls with a username and password are not affected.
 - Sessions are kept in memory, so every restart of the app signs everyone out.
 - **Maximum active sessions** (`SESSION_MAX_ENTRIES`, default 50) caps open sessions. When it is reached, existing sessions keep working and new sign-ins fail with "Login capacity reached" until a session expires or someone signs out.
-- **Logout** ends the session in this app only. It does not sign you out of your identity provider.
+- **Sign out** ends the session in this app only. It does not sign you out of your identity provider.
 - Saving a change to the sign-in settings signs everyone out. The person who saved gets a new session and stays signed in.
 
 ## Apply changes and recover access
@@ -182,5 +187,6 @@ With `AUTH_PASSWORD` set in `.env`, the command asks for no password: it fixes t
 | The provider rejects the callback | The callback URL must be identical at the provider and in `OAUTH2_REDIRECT_URI`: scheme, host, port and path. |
 | "Invalid authentication state" | Start the login again in the same browser and finish it within 10 minutes. |
 | "Your account has no access to this app" | Your email has an entry with sign-in disabled in **Settings** > **Users**, or the access for everyone else is **No access**. An admin can change it. |
+| Someone in **Users** gets the access for everyone else | The provider sends another email address than the entry has, or sends `email_verified: false`. See [Users](#users). |
 | "Login capacity reached" | Sign out unused sessions or wait for them to expire, or raise **Maximum active sessions**. |
 | Everyone gets "Too many login attempts" at once | The app sees the proxy's address instead of the visitor's. Check `FORWARDED_ALLOW_IPS` in [Reverse proxy](Reverse_Proxy.md). |

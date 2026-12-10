@@ -17,6 +17,7 @@ function load() {
         dmarcTag: (tone, text) => `<span class="tag">${text}</span>`,
         dmarcCopyBlock: text => `<code>${text}</code>`,
     });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(source.slice(start, end), context);
     return context;
 }
@@ -109,6 +110,7 @@ test('the record window spells out the alignment', () => {
         dmarcTag: (tone, text) => `<span class="tag">${text}</span>`,
         dmarcCopyBlock: text => `<code>${text}</code>`,
     });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(recordWindow, context);
     const html = context.dmarcDmarcRecord({ ...tagged, spfPct: 100, dkimSeen: true,
         record: { ...tagged.record, settings: { spf_alignment: 'r', dkim_alignment: 's' } } });

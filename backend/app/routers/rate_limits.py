@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, func
 from sqlalchemy.orm import Session
 
+from .. import i18n, stored_texts
 from ..config import get_cached_active_domains, settings
 from ..database import SessionLocal, get_db
 from ..mailcow_api import (MailcowAPIError, MailcowShownError, MailcowWriteUnknownError, mailcow_api,
@@ -26,13 +27,13 @@ logger = logging.getLogger(__name__)
 
 
 def _write_failed(e: MailcowAPIError, detail: str) -> HTTPException:
-    return HTTPException(status_code=502, detail=str(e) if isinstance(e, MailcowShownError) else detail)
+    return HTTPException(status_code=502, detail=stored_texts.render(e.text) if isinstance(e, MailcowShownError) else detail)
 
 
 def _not_applied(response) -> HTTPException:
     refusal = next((entry.get('msg') for entry in mailcow_reply(response) if entry.get('type') != 'success' and entry.get('msg')), None)
     logger.error(f"mailcow did not confirm a rate limit change: {response}")
-    return HTTPException(status_code=502, detail=f"mailcow did not apply the change: {refusal}" if refusal else MailcowWriteUnknownError.MESSAGE)
+    return HTTPException(status_code=502, detail=i18n.t("mailcow did not apply the change: {0}", refusal) if refusal else i18n.t(MailcowWriteUnknownError.MESSAGE))
 
 
 router = APIRouter(prefix="/rate-limits")
@@ -65,7 +66,7 @@ def _require_rw_key() -> None:
     if not mailcow_api.has_rw_key:
         raise HTTPException(
             status_code=503,
-            detail="MAILCOW_API_KEY_RW is required to change rate limits"
+            detail=i18n.t("MAILCOW_API_KEY_RW is required to change rate limits")
         )
 
 
@@ -73,9 +74,9 @@ def _validate_value(value: Any) -> int:
     try:
         parsed = int(value)
     except (TypeError, ValueError):
-        raise HTTPException(status_code=400, detail="Rate limit value must be a whole number")
+        raise HTTPException(status_code=400, detail=i18n.t("Rate limit value must be a whole number"))
     if parsed < 0:
-        raise HTTPException(status_code=400, detail="Rate limit value cannot be negative")
+        raise HTTPException(status_code=400, detail=i18n.t("Rate limit value cannot be negative"))
     return parsed
 
 
@@ -84,7 +85,7 @@ def _validate_frame(frame: str) -> str:
     if value not in VALID_FRAMES:
         raise HTTPException(
             status_code=400,
-            detail="Time frame must be s (second), m (minute), h (hour) or d (day)"
+            detail=i18n.t("Time frame must be s (second), m (minute), h (hour) or d (day)")
         )
     return value
 
@@ -169,7 +170,7 @@ async def _fetch_domain_limits() -> Tuple[List[Dict[str, Any]], Optional[str]]:
             data = await mailcow_api.get_rl_domain(domain)
         except MailcowAPIError as e:
             logger.warning(f"Could not read the rate limit of {domain}: {e}")
-            error = "Could not read domain rate limits. Check the application logs."
+            error = i18n.mark("Could not read domain rate limits. Check the application logs.")
             continue
         limits.append({
             'domain': domain,
@@ -396,7 +397,7 @@ def get_sender_events(
     with_messages = caller_may(request, "messages", READ)
     address = (user or '').strip().lower()
     if not address:
-        raise HTTPException(status_code=400, detail="A sender address is required")
+        raise HTTPException(status_code=400, detail=i18n.t("A sender address is required"))
 
     matches_sender = _sender_column() == address
 
@@ -456,7 +457,7 @@ async def get_configured_limits():
         'rw_key_configured': mailcow_api.has_rw_key,
         'mailboxes': mailboxes,
         'domains': domains,
-        'domains_error': domains_error,
+        'domains_error': i18n.t(domains_error) if domains_error else domains_error,
     }
 
 
@@ -506,13 +507,13 @@ async def set_mailbox_limit(request: MailboxLimitRequest):
 
     username = await asyncio.to_thread(_load_mailbox_name_worker, mailbox)
     if username is None:
-        raise HTTPException(status_code=400, detail=f"Unknown mailbox: {request.mailbox}")
+        raise HTTPException(status_code=400, detail=i18n.t("Unknown mailbox: {0}", request.mailbox))
 
     try:
         response = await mailcow_api.edit_rl_mbox(username, value, frame)
     except MailcowAPIError as e:
         logger.error(f"Failed to set the rate limit of {mailbox}: {e}")
-        raise _write_failed(e, "mailcow did not apply the change. Check the application logs.")
+        raise _write_failed(e, i18n.t("mailcow did not apply the change. Check the application logs."))
     if not mailcow_handled_items(response, [username]):
         raise _not_applied(response)
 
@@ -541,13 +542,13 @@ async def set_domain_limit(request: DomainLimitRequest):
     frame = _validate_frame(request.frame)
 
     if domain not in await asyncio.to_thread(_load_known_domains_worker):
-        raise HTTPException(status_code=400, detail=f"Unknown domain: {request.domain}")
+        raise HTTPException(status_code=400, detail=i18n.t("Unknown domain: {0}", request.domain))
 
     try:
         response = await mailcow_api.edit_rl_domain(domain, value, frame)
     except MailcowAPIError as e:
         logger.error(f"Failed to set the rate limit of {domain}: {e}")
-        raise _write_failed(e, "mailcow did not apply the change. Check the application logs.")
+        raise _write_failed(e, i18n.t("mailcow did not apply the change. Check the application logs."))
     if not mailcow_handled_items(response, [domain]):
         raise _not_applied(response)
 
@@ -580,13 +581,13 @@ async def set_limits_in_bulk(request: BulkLimitRequest):
     if len(request.mailboxes or []) + len(request.domains or []) > _BULK_MAX_ITEMS:
         raise HTTPException(
             status_code=400,
-            detail=f"Too many items in one request - at most {_BULK_MAX_ITEMS}"
+            detail=i18n.t("Too many items in one request - at most {0}", _BULK_MAX_ITEMS)
         )
 
     wanted_mailboxes = _normalised_names(request.mailboxes)
     wanted_domains = _normalised_names(request.domains)
     if not wanted_mailboxes and not wanted_domains:
-        raise HTTPException(status_code=400, detail="Select at least one mailbox or domain")
+        raise HTTPException(status_code=400, detail=i18n.t("Select at least one mailbox or domain"))
 
     skipped: List[str] = []
 
@@ -615,7 +616,7 @@ async def set_limits_in_bulk(request: BulkLimitRequest):
             response = await mailcow_api.edit_rl_mboxes(targets, value, frame)
         except MailcowAPIError as e:
             logger.error(f"Failed to set the rate limit of {len(targets)} mailboxes: {e}")
-            raise _write_failed(e, "mailcow did not apply the change. Check the application logs.")
+            raise _write_failed(e, i18n.t("mailcow did not apply the change. Check the application logs."))
         handled = mailcow_handled_items(response, targets)
         if not handled:
             unconfirmed.append(response)
@@ -634,7 +635,7 @@ async def set_limits_in_bulk(request: BulkLimitRequest):
             response = await mailcow_api.edit_rl_domains(domains, value, frame)
         except MailcowAPIError as e:
             logger.error(f"Failed to set the rate limit of {len(domains)} domains: {e}")
-            raise _write_failed(e, "mailcow did not apply the change. Check the application logs.")
+            raise _write_failed(e, i18n.t("mailcow did not apply the change. Check the application logs."))
         handled = mailcow_handled_items(response, domains)
         if not handled:
             unconfirmed.append(response)
@@ -662,14 +663,14 @@ async def reset_rate_limit_counter(request: ReleaseRequest):
     if not _RL_HASH_RE.match(rl_hash):
         raise HTTPException(
             status_code=400,
-            detail="That is not a rate limit hash - it must look like RLabc123"
+            detail=i18n.t("That is not a rate limit hash - it must look like RLabc123")
         )
 
     try:
         response = await mailcow_api.delete_rl_hash(rl_hash)
     except MailcowAPIError as e:
         logger.error(f"Failed to reset the rate limit counter {rl_hash}: {e}")
-        raise _write_failed(e, "mailcow did not reset the counter. Check the application logs.")
+        raise _write_failed(e, i18n.t("mailcow did not reset the counter. Check the application logs."))
 
     if request.user:
         try:

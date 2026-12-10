@@ -3,7 +3,7 @@ import math
 from datetime import datetime, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
@@ -11,11 +11,12 @@ from ..config import settings
 from ..database import get_db
 from ..models import EasDevice
 from ..scheduler import get_job_status
-from ..services import geoip_service
+from ..services import geoip_service, mail_scope
 from ..services.eas_devices import describe_device
 from ..utils import format_datetime_for_api as format_datetime_utc
 from ..api_models import Invalid, documented
 from ..api_models import mailboxes as m
+from ..user_access import limited_viewer
 
 logger = logging.getLogger(__name__)
 
@@ -71,9 +72,13 @@ def list_devices(
     seen: str = Query("all", pattern="^(all|recent|new|stale)$"),
     sort_by: str = Query("last_seen", pattern="^(username|device_type|last_ip|last_command|first_seen|last_seen)$"),
     sort_dir: str = Query("desc", pattern="^(asc|desc)$"),
+    request: Request = None,
 ):
     """The recorded ActiveSync devices, filtered, sorted and paged, with the
-    page's summary figures and the state of the job that records them."""
+    page's summary figures and the state of the job that records them.
+    A user limited to their own mail gets only the devices of the mailboxes on their list."""
+    viewer = limited_viewer(request)
+    visible = [mail_scope.owns(mail_scope.scope_of(viewer.limit_to), EasDevice.username)] if viewer else []
     now = datetime.utcnow()
     recent_after = now - timedelta(hours=RECENT_HOURS)
     new_after = now - timedelta(days=NEW_DAYS)
@@ -85,11 +90,11 @@ def list_devices(
         func.count(EasDevice.id).filter(EasDevice.last_seen >= recent_after),
         func.count(EasDevice.id).filter(EasDevice.first_seen >= new_after),
         func.count(EasDevice.id).filter(EasDevice.last_seen < stale_before),
-    ).one()
+    ).filter(*visible).one()
     types = [t for (t,) in db.query(EasDevice.device_type).filter(
-        EasDevice.device_type.isnot(None)).distinct().order_by(EasDevice.device_type).all()]
+        EasDevice.device_type.isnot(None), *visible).distinct().order_by(EasDevice.device_type).all()]
 
-    query = db.query(EasDevice)
+    query = db.query(EasDevice).filter(*visible)
     if search and search.strip():
         term = _like(search.strip())
         query = query.filter(or_(

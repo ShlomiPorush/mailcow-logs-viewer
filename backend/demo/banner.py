@@ -44,7 +44,7 @@ def banner_html(notice: str = "") -> bytes:
         )
     return (
         f"<style>{STYLE}</style>"
-        '<aside class="demo-banner" aria-label="Demo notice">'
+        '<aside class="demo-banner" aria-label="Demo notice" translate="no">'
         '<span class="demo-banner-tag">Demo</span>'
         f"{message}"
         f'<a href="{INSTALL_URL}" target="_blank" rel="noopener">'

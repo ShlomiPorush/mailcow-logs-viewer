@@ -13,7 +13,7 @@ const table = name => {
     assert.notEqual(start, -1, name);
     const end = settings.indexOf('\n};\n', start) + 3;
     const box = {};
-    vm.runInNewContext(settings.slice(start, end), box);
+    vm.runInNewContext(`${fs.readFileSync(path.join(frontend, 'i18n.js'), 'utf8')}\n${settings.slice(start, end)}`, box);
     return box[name];
 };
 const LINES = table('SETTINGS_FIELD_DESCRIPTIONS');
@@ -25,7 +25,7 @@ function uiHelp(...args) {
     const start = utils.indexOf('let uiHelpSeq = 0;');
     const end = utils.indexOf('function uiHelpPlace(');
     const box = { escapeHtml: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
-    vm.runInNewContext(`${utils.slice(start, end)}\nthis.uiHelp = uiHelp;`, box);
+    vm.runInNewContext(`${fs.readFileSync(path.join(frontend, 'i18n.js'), 'utf8')}\n${utils.slice(start, end)}\nthis.uiHelp = uiHelp;`, box);
     return box.uiHelp(...args);
 }
 

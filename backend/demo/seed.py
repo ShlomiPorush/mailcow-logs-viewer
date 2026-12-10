@@ -259,6 +259,7 @@ DEMO_USERS = (
     {"kind": "oauth2", "email": "it-lead@example.org", "access": "admin"},
     {"kind": "oauth2", "email": "dana@example.com", "access": "custom",
      "views": ("messages", "outbound", "security"), "acts": ("security",)},
+    {"kind": "oauth2", "email": "grace@example.org", "access": "limited", "limit_to": ("grace@example.org",)},
 )
 
 
@@ -276,7 +277,8 @@ def seed_users(users=DEMO_USERS):
             created = users_store.create_user(
                 db, kind=spec["kind"], username=spec.get("username"), email=spec.get("email"),
                 password=secrets.token_urlsafe(24) if local else None, access_level=spec["access"],
-                views=spec.get("views", ()), acts=spec.get("acts", ()), disabled=spec.get("disabled", False))
+                views=spec.get("views", ()), acts=spec.get("acts", ()), limit_to=spec.get("limit_to", ()),
+                disabled=spec.get("disabled", False))
             if spec.get("login"):
                 db.query(User).filter(User.id == created["id"]).update(
                     {User.last_login_at: start - timedelta(minutes=spec["login"])}, synchronize_session=False)

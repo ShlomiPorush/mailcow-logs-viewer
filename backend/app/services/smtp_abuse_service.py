@@ -5,6 +5,7 @@ from typing import Dict, List, Optional
 
 from sqlalchemy import func
 
+from .. import i18n, stored_texts
 from ..config import settings
 from ..correlation import authenticated_submissions, submitting_mailbox
 from ..database import get_db_context
@@ -16,6 +17,7 @@ from ..models import (
     SMTPAbuseAction,
     SMTPAbuseWhitelist,
 )
+from .stored_alerts import TITLE_MAX
 
 logger = logging.getLogger(__name__)
 
@@ -97,23 +99,21 @@ def record_action(email: str, count: int, action: str, automatic: bool,
 
 
 def record_security_alert(email: str, count: int, revoked: int, automatic: bool) -> None:
-    detail = (
-        f"SMTP sending was disabled for {email} after {count} outbound messages "
-        f"in {settings.smtp_abuse_window_minutes} minutes "
-        f"(limit: {settings.smtp_abuse_threshold}).\n\n"
-        + ("Its app passwords were revoked, so mail apps that signed in with one stop working. "
-           if revoked else "IMAP access is unchanged. ")
-        + f"App passwords revoked: {revoked}.\n"
-        "Review the mailbox, reset its password, then re-enable SMTP from "
-        "Security → Settings → Outgoing spam."
+    detail = stored_texts.joined(
+        stored_texts.text("alerts.smtp_block", email, count, settings.smtp_abuse_window_minutes,
+                          settings.smtp_abuse_threshold),
+        "\n\n",
+        stored_texts.text("alerts.smtp_block_revoked" if revoked else "alerts.smtp_block_unchanged", revoked),
+        "\n",
+        stored_texts.text("alerts.smtp_block_advice"),
     )
     with get_db_context() as db:
         db.add(SecurityAlert(
             alert_type="smtp_abuse_block",
             severity="critical",
             subject=normalize(email),
-            title=f"SMTP disabled (abuse protection): {email}",
-            detail=detail,
+            title=stored_texts.encode(stored_texts.text("alerts.smtp_block_title", email), size=TITLE_MAX),
+            detail=stored_texts.encode(detail),
             metric_value=float(count),
             baseline_value=float(settings.smtp_abuse_threshold),
             created_at=datetime.utcnow(),
@@ -204,38 +204,42 @@ async def _notify_user_blocked(email: str, count: int, revoked: int = 0) -> None
         logger.info("SMTP not configured - skipping user notification for %s", email)
         return
     from .smtp_service import send_notification_email
-
-    subject = "Security alert: outgoing mail has been paused for your account"
-    contact = settings.smtp_abuse_help_address or settings.admin_email or "your administrator"
-    text = (
-        f"Sending has been temporarily disabled for {email}.\n\n"
-        f"We detected {count} outgoing messages in the last "
-        f"{settings.smtp_abuse_window_minutes} minutes, above the limit of "
-        f"{settings.smtp_abuse_threshold}. This usually means the account is "
-        "compromised.\n\n"
-        + ("You can still receive mail. Your app passwords were removed, so a mail app "
-           "that used one needs a new one.\n\n"
-           if revoked else "You can still receive and read mail.\n\n")
-        + "Please change your password and revoke any app passwords you no "
-        f"longer use, then contact {contact} to restore sending."
-    )
     from . import email_layout as e
-    html = e.render(
-        title="Sending is paused for your account", topic='Security', tone='fail',
-        intro=f"Your account {email} sent {count} messages in {settings.smtp_abuse_window_minutes} minutes, "
-              f"above the limit of {settings.smtp_abuse_threshold}. This usually means someone else "
-              "is using the account.",
-        blocks=[
-            e.banner('ok', 'You can still receive and read mail',
-                     'Only sending is paused. Your app passwords were removed, so a mail app that '
-                     'used one needs a new one.' if revoked else 'Only sending is paused.'),
-            e.panel('What to do', e.panel_text(
-                "1. Change your password.\n"
-                "2. Remove any app passwords you no longer use.\n"
-                f"3. Contact {contact} to turn sending back on.")),
-        ],
-        footer="This message was sent to you automatically by your mail server.")
+
+    window = settings.smtp_abuse_window_minutes
+    limit = settings.smtp_abuse_threshold
+    with i18n.speaking(i18n.system_language()):
+        subject = i18n.t("Security alert: outgoing mail has been paused for your account")
+        contact = settings.smtp_abuse_help_address or settings.admin_email or i18n.t("your administrator")
+        text = "\n\n".join([
+            i18n.t("Sending has been temporarily disabled for {0}.", email),
+            i18n.t("We detected {0} outgoing messages in the last {1} minutes, above the limit of {2}. "
+                   "This usually means the account is compromised.", count, window, limit),
+            i18n.t("You can still receive mail. Your app passwords were removed, so a mail app "
+                   "that used one needs a new one.")
+            if revoked else i18n.t("You can still receive and read mail."),
+            i18n.t("Please change your password and revoke any app passwords you no "
+                   "longer use, then contact {0} to restore sending.", contact),
+        ])
+        html = e.render(
+            title=i18n.t("Sending is paused for your account"), topic=i18n.t('Security'), tone='fail',
+            intro=i18n.t("Your account {0} sent {1} messages in {2} minutes, above the limit of {3}. "
+                         "This usually means someone else is using the account.", email, count, window, limit),
+            blocks=[
+                e.banner('ok', i18n.t('You can still receive and read mail'),
+                         i18n.t('Only sending is paused. Your app passwords were removed, so a mail app that '
+                                'used one needs a new one.') if revoked else i18n.t('Only sending is paused.')),
+                e.panel(i18n.t('What to do'), e.panel_text("\n".join([
+                    i18n.t("1. Change your password."),
+                    i18n.t("2. Remove any app passwords you no longer use."),
+                    i18n.t("3. Contact {0} to turn sending back on.", contact),
+                ]))),
+            ],
+            footer=i18n.t("This message was sent to you automatically by your mail server."))
     await asyncio.to_thread(send_notification_email, email, subject, text, html)
+
+
+_REFUSED = {"disable SMTP": "mailcow.smtp_off_refused", "re-enable SMTP": "mailcow.smtp_on_refused"}
 
 
 def _ensure_mailcow_success(email: str, response, action: str) -> None:
@@ -244,40 +248,47 @@ def _ensure_mailcow_success(email: str, response, action: str) -> None:
     refusal = next((item.get("msg") for item in mailcow_reply(response)
                     if item.get("type") != "success" and item.get("msg")), None)
     if refusal:
-        raise MailcowShownError(f"mailcow did not {action} for {email}: {refusal}")
+        raise MailcowShownError(stored_texts.text(_REFUSED[action], email, str(refusal)))
     raise MailcowWriteUnknownError(f"{action} for {email}: {response}")
 
 
 async def _notify_operator_blocked(email: str, count: int, revoked: int) -> None:
     from .notification_service import notify
-
-    subject = f"[Security] SMTP disabled (abuse protection): {email}"
-    text = (
-        f"{email} sent {count} outbound messages in "
-        f"{settings.smtp_abuse_window_minutes} minutes "
-        f"(limit: {settings.smtp_abuse_threshold}).\n\n"
-        f"SMTP has been disabled for this mailbox. App passwords revoked: {revoked}.\n"
-        + ("The mailbox still receives mail; mail apps that signed in with a revoked app password stop working. "
-           if revoked else "The mailbox still receives mail, and IMAP access is unchanged. ")
-        + "Re-enable from Security → Settings → Outgoing spam after securing the account."
-    )
     from . import email_layout as e
-    html = e.render(
-        title=f"Sending is off for {email}", topic='Security', tone='fail',
-        intro=f"The mailbox sent {count} messages in {settings.smtp_abuse_window_minutes} minutes, "
-              f"above the limit of {settings.smtp_abuse_threshold}. Abuse protection turned SMTP off.",
-        blocks=[
-            e.stats([
-                ('Sent', count, 'fail', f"in {settings.smtp_abuse_window_minutes} minutes"),
-                ('Limit', settings.smtp_abuse_threshold),
-                ('App passwords revoked', revoked),
-            ]),
-            e.banner('warn', 'What to do',
-                     "Secure the account, then turn sending back on from Security, Settings, Outgoing spam. "
-                     + ("Its app passwords were revoked, so mail apps that used one need a new one."
-                        if revoked else "Receiving mail (IMAP) still works.")),
-        ],
-        footer="Outgoing spam protection is on in Settings, Outgoing spam.")
+
+    window = settings.smtp_abuse_window_minutes
+    limit = settings.smtp_abuse_threshold
+    with i18n.speaking(i18n.system_language()):
+        subject = i18n.t("[Security] {0}", i18n.t("SMTP disabled (abuse protection): {0}", email))
+        text = (
+            i18n.t("{0} sent {1} outbound messages in {2} minutes (limit: {3}).", email, count, window, limit)
+            + "\n\n"
+            + i18n.t("SMTP has been disabled for this mailbox. App passwords revoked: {0}.", revoked)
+            + "\n"
+            + (i18n.t("The mailbox still receives mail; mail apps that signed in with a revoked app password "
+                      "stop working.")
+               if revoked else i18n.t("The mailbox still receives mail, and IMAP access is unchanged."))
+            + " "
+            + i18n.t("Re-enable from Security → Settings → Outgoing spam after securing the account.")
+        )
+        html = e.render(
+            title=i18n.t("Sending is off for {0}", email), topic=i18n.t('Security'), tone='fail',
+            intro=i18n.t("The mailbox sent {0} messages in {1} minutes, above the limit of {2}. "
+                         "Abuse protection turned SMTP off.", count, window, limit),
+            blocks=[
+                e.stats([
+                    (i18n.t('Sent'), count, 'fail', i18n.t("in {0} minutes", window)),
+                    (i18n.t('Limit'), limit),
+                    (i18n.t('App passwords revoked'), revoked),
+                ]),
+                e.banner('warn', i18n.t('What to do'),
+                         i18n.t("Secure the account, then turn sending back on from Security, Settings, "
+                                "Outgoing spam.")
+                         + " "
+                         + (i18n.t("Its app passwords were revoked, so mail apps that used one need a new one.")
+                            if revoked else i18n.t("Receiving mail (IMAP) still works."))),
+            ],
+            footer=i18n.t("Outgoing spam protection is on in Settings, Outgoing spam."))
     await asyncio.to_thread(notify, subject, text, html, None, "security")
 
 

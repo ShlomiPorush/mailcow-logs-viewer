@@ -11,6 +11,7 @@ test('the edit row of a limit hides and shows with the row it edits', () => {
         document: { addEventListener() {}, getElementById: () => null }, window: {}, setTimeout() {}, setInterval() {},
         escapeHtml: text => text, escapeJsArg: text => text, uiTag: text => text, uiEntity: (kind, name) => name, uiBadge: text => text, uiUnsavedRegister() {},
     });
+    vm.runInContext(read('i18n.js'), context);
     vm.runInContext(read('rate-limits.js'), context);
     context.renderRateLimitBadge = () => '';
     for (const [value, limited] of [[null, '0'], [5, '1']]) {

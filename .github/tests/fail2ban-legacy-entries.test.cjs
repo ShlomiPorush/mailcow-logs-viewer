@@ -22,7 +22,7 @@ function load(elementId) {
         localStorage: stub(), navigator: stub(), location: stub(), console: { log() {}, error() {}, warn() {} },
         setTimeout() {}, setInterval() {}, appTimezone: 'UTC',
     });
-    for (const file of ['utils.js', 'app.js', 'smtp-abuse.js', 'protection.js', 'security.js']) {
+    for (const file of ['i18n.js', 'utils.js', 'app.js', 'smtp-abuse.js', 'protection.js', 'security.js']) {
         vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     }
     const element = { innerHTML: '', textContent: '', dataset: {}, closest: () => null, classList: { add() {}, remove() {}, toggle() {} } };

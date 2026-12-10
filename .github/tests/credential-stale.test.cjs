@@ -27,7 +27,7 @@ test('a stale answer asks to validate again and shows no result', async () => {
         document, window, localStorage: stub(), sessionStorage: stub(), navigator: stub(), location: stub(),
         console: { log() {}, error() {}, warn() {} }, setTimeout() {}, setInterval() {}, appTimezone: 'UTC',
     });
-    for (const file of ['utils.js', 'settings.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
+    for (const file of ['i18n.js', 'utils.js', 'settings.js']) vm.runInContext(fs.readFileSync(path.join(frontend, file), 'utf8'), context);
     const toasts = [];
     context.showToast = (text, kind) => toasts.push([text, kind]);
     context.authenticatedFetch = async () => ({ ok: true, json: async () => ({ configured: true, valid: true, error: null, stale: true }) });

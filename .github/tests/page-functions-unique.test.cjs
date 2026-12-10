@@ -24,9 +24,10 @@ test('no two page scripts declare the same top-level function', () => {
 
 test('the All domains table shows each domain\'s DMARC policy', () => {
     const source = fs.readFileSync(path.join(frontend, 'dmarc.js'), 'utf8');
-    const helper = source.match(/data-label="DMARC policy">\$\{(\w+)\(d\)\}/)[1];
+    const helper = source.match(/data-label="\$\{i18n\.th\('DMARC policy'\)\}">\$\{(\w+)\(d\)\}/)[1];
     const declarations = [...source.matchAll(/^function dmarc\w*PolicyTag\([\s\S]*?^}\n/gm)].map(m => m[0]);
     const context = vm.createContext({ dmarcTag: (tone, text) => `${tone}:${text}` });
+    vm.runInContext(fs.readFileSync(path.join(frontend, 'i18n.js'), 'utf8'), context);
     vm.runInContext(`const DMARC_POLICY_LEVEL = { none: ['fail', 'Monitoring'], quarantine: ['warn', 'Partial'], reject: ['ok', 'Enforced'] };\n${declarations.join('')}`, context);
     const tag = record => context[helper]({ dmarc_record: record });
     assert.equal(tag({ checked: true, found: true, policy: 'reject' }), 'ok:Reject');

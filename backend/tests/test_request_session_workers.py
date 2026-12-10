@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import database
+from app import database, stored_texts
 from app.routers import reporting, settings as settings_router
 
 
@@ -80,7 +80,8 @@ def test_maxmind_persistence_keeps_loop_responsive(monkeypatch, has_key, status)
 
     assert responsive == [True], "license persistence blocked the event loop"
     assert len(sessions) == 1
-    assert saved == [(sessions[0], result)]
+    assert [db for db, _ in saved] == [sessions[0]]
+    assert {**saved[0][1], "error": stored_texts.render(saved[0][1]["error"])} == result
     assert sessions[0].owner != loop_thread
     assert all(thread == sessions[0].owner for _, thread in sessions[0].operations)
     assert sessions[0].operations[-1][0] == "close"
@@ -128,7 +129,7 @@ def test_summary_session_lifecycle_stays_in_worker(monkeypatch):
     monkeypatch.setattr(reporting, "get_all_mailbox_stats", failures)
     monkeypatch.setattr(reporting, "get_mailcow_info", system)
     monkeypatch.setattr(reporting, "get_storage_status", storage)
-    monkeypatch.setattr(reporting, "get_all_domains_with_dns", domains)
+    monkeypatch.setattr(reporting, "load_domains_with_dns", domains)
     monkeypatch.setattr(reporting, "get_monitored_hosts", lambda: {"hosts": []})
     from app.mailcow_api import mailcow_api
     monkeypatch.setattr(mailcow_api, "get_queue", empty)

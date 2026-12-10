@@ -6,6 +6,7 @@ import pytest
 from fastapi import HTTPException
 from tenacity import wait_none
 
+from app import stored_texts
 from app.mailcow_api import MailcowAPI, MailcowRwKeyError
 from app.routers import logs, rate_limits
 
@@ -63,12 +64,12 @@ def test_quarantine_actions_say_the_key_was_rejected(mailcow, action):
     with pytest.raises(HTTPException) as raised:
         asyncio.run(route(_Request({"items": ["1"]})))
     assert raised.value.status_code == 502
-    assert raised.value.detail == MailcowRwKeyError.MESSAGES["rejected"]
+    assert raised.value.detail == stored_texts.TEXTS["mailcow.rw_key_rejected"]
 
 
 def test_rate_limit_writes_say_the_key_is_read_only():
     error = rate_limits._write_failed(MailcowRwKeyError("read_only"), "generic")
-    assert (error.status_code, error.detail) == (502, MailcowRwKeyError.MESSAGES["read_only"])
+    assert (error.status_code, error.detail) == (502, stored_texts.TEXTS["mailcow.rw_key_read_only"])
     from app.mailcow_api import MailcowAPIError
     assert rate_limits._write_failed(MailcowAPIError("boom"), "generic").detail == "generic"
 
@@ -85,4 +86,4 @@ def test_unban_says_the_key_was_rejected(mailcow, monkeypatch):
     with pytest.raises(HTTPException) as raised:
         asyncio.run(logs.unban_fail2ban(_Request({"ip": "192.0.2.1"})))
     assert raised.value.status_code == 502
-    assert raised.value.detail == MailcowRwKeyError.MESSAGES["rejected"]
+    assert raised.value.detail == stored_texts.TEXTS["mailcow.rw_key_rejected"]

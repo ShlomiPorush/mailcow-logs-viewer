@@ -27,7 +27,7 @@ function dmarcRate(pct, count) {
 
 function dmarcNotOnServer(d) {
     if (!d || d.on_mailcow !== false) return '';
-    return '<sup class="ui-dm-sup" title="This domain is not on this server.">Not on server</sup>';
+    return `<sup class="ui-dm-sup" title="${i18n.th('This domain is not on this server.')}">${i18n.th('Not on server')}</sup>`;
 }
 
 function dmarcNum(value) {
@@ -61,7 +61,7 @@ function dmarcLoading(text) {
 function dmarcFailed(error) {
     const view = dmarcView();
     dmarcShownHtml = null;
-    if (view) view.innerHTML = `<div class="ui-dm-card"><p class="ui-dm-empty">Could not load this: ${escapeHtml(uiSentence(uiErrorText(error)))} <button type="button" class="ui-dm-link" onclick="dmarcReload()">Try again</button></p></div>`;
+    if (view) view.innerHTML = `<div class="ui-dm-card"><p class="ui-dm-empty">${i18n.th('Could not load this: {0}', uiSentence(uiErrorText(error)))} <button type="button" class="ui-dm-link" onclick="dmarcReload()">${i18n.th('Try again')}</button></p></div>`;
     if (typeof pageRefreshRetry === 'function') pageRefreshRetry('dmarc');
 }
 
@@ -148,7 +148,7 @@ function updateDmarcBreadcrumb() {
     }
     container.classList.remove('hidden');
     const separator = '<span class="ui-crumb-sep" aria-hidden="true">/</span>';
-    container.innerHTML = `<button type="button" class="ui-crumb" onclick="dmarcOpenTab()">DMARC &amp; TLS</button>${dmarcState.breadcrumb.map((item, idx) =>
+    container.innerHTML = `<button type="button" class="ui-crumb" onclick="dmarcOpenTab()">${i18n.th('DMARC & TLS')}</button>${dmarcState.breadcrumb.map((item, idx) =>
         idx === dmarcState.breadcrumb.length - 1 || !item.action
             ? `${separator}<span class="ui-crumb-current">${escapeHtml(item.label)}</span>`
             : `${separator}<button type="button" class="ui-crumb" onclick="${item.action}">${escapeHtml(item.label)}</button>`).join('')}`;
@@ -167,7 +167,7 @@ function setDmarcBreadcrumb(type, data = {}) {
             dmarcState.breadcrumb = [domain, { label: data.name || data.ip, action: null }];
             break;
         case 'tlsDetails':
-            dmarcState.breadcrumb = [domain, { label: `TLS, ${dmarcDay(data.date)}`, action: null }];
+            dmarcState.breadcrumb = [domain, { label: i18n.t('TLS, {0}', dmarcDay(data.date)), action: null }];
             break;
         default:
             dmarcState.breadcrumb = [];
@@ -204,7 +204,7 @@ async function loadDmarc() {
     dmarcState.currentDomain = null;
     dmarcState.currentId = null;
     setDmarcBreadcrumb('domains');
-    if (!dmarcState.domains) dmarcLoading('Loading DMARC reports...');
+    if (!dmarcState.domains) dmarcLoading(i18n.t('Loading DMARC reports...'));
     else renderDmarcHome();
     dmarcLoadControls();
     await loadDmarcDomains();
@@ -255,26 +255,26 @@ function dmarcHomeTasks(domains) {
         const rec = d.dmarc_record || {}, tls = d.tls_rpt_record || {};
         const volume = (d.stats_30d || {}).total_messages || 0;
         const name = escapeJsArg(d.domain);
-        if (rec.checked && !rec.found) tasks.push({ w: 1000 + volume, tone: 'fail', domain: d.domain, title: 'Publish a DMARC record',
-            text: `${uiCountLabel(volume, 'message', 'messages')} in 30 days, and receivers have no policy to refuse fakes.`, label: 'Show the record', action: `openDmarcRecord('dmarc', '${name}')` });
-        if (d.failing_sources) tasks.push({ w: 600 + d.failing_sources, tone: 'fail', domain: d.domain, title: `${uiCountLabel(d.failing_sources, 'sender fails', 'senders fail')} DMARC`,
-            text: 'Mail in your name that failed SPF and DKIM. Open the domain to see who sent it.', label: 'Look at it', action: `loadDomainOverview('${name}')` });
+        if (rec.checked && !rec.found) tasks.push({ w: 1000 + volume, tone: 'fail', domain: d.domain, title: i18n.t('Publish a DMARC record'),
+            text: i18n.tn(volume, '{0} message in 30 days, and receivers have no policy to refuse fakes.', '{0} messages in 30 days, and receivers have no policy to refuse fakes.', dmarcNum(volume)), label: i18n.t('Show the record'), action: `openDmarcRecord('dmarc', '${name}')` });
+        if (d.failing_sources) tasks.push({ w: 600 + d.failing_sources, tone: 'fail', domain: d.domain, title: i18n.tn(d.failing_sources, '{0} sender fails DMARC', '{0} senders fail DMARC', dmarcNum(d.failing_sources)),
+            text: i18n.t('Mail in your name that failed SPF and DKIM. Open the domain to see who sent it.'), label: i18n.t('Look at it'), action: `loadDomainOverview('${name}')` });
         if (rec.found && rec.policy === 'none') {
             const advice = ((dmarcInsightFor(d.domain) || {}).recommendations || [])[0];
-            tasks.push({ w: volume >= 100 ? 500 : 50, tone: 'warn', domain: d.domain, title: 'The policy only monitors (p=none)',
-                text: advice ? advice.message : 'Mail that fails is still delivered.', label: 'See the policy', action: `openDmarcRecord('dmarc', '${name}')` });
+            tasks.push({ w: volume >= 100 ? 500 : 50, tone: 'warn', domain: d.domain, title: i18n.t('The policy only monitors (p=none)'),
+                text: advice ? advice.message : i18n.t('Mail that fails is still delivered.'), label: i18n.t('See the policy'), action: `openDmarcRecord('dmarc', '${name}')` });
         }
-        if (tls.checked && !tls.found) tasks.push({ w: 100, tone: 'warn', domain: d.domain, title: 'Publish a TLS-RPT record',
-            text: 'Receivers then tell you when mail to you could not be encrypted.', label: 'Show the record', action: `openDmarcRecord('tls', '${name}')` });
+        if (tls.checked && !tls.found) tasks.push({ w: 100, tone: 'warn', domain: d.domain, title: i18n.t('Publish a TLS-RPT record'),
+            text: i18n.t('Receivers then tell you when mail to you could not be encrypted.'), label: i18n.t('Show the record'), action: `openDmarcRecord('tls', '${name}')` });
     });
     return tasks.sort((a, b) => b.w - a.w);
 }
 
 function dmarcDomainPolicyTag(d) {
     const rec = d.dmarc_record || {};
-    if (!rec.checked) return dmarcTag('mut', 'Not checked');
-    if (!rec.found) return dmarcTag('fail', 'No record', true);
-    return rec.policy === 'reject' ? dmarcTag('ok', 'Reject') : rec.policy === 'quarantine' ? dmarcTag('warn', 'Quarantine') : dmarcTag('warn', rec.policy ? rec.policy[0].toUpperCase() + rec.policy.slice(1) : 'Unknown');
+    if (!rec.checked) return dmarcTag('mut', i18n.t('Not checked'));
+    if (!rec.found) return dmarcTag('fail', i18n.t('No record'), true);
+    return rec.policy === 'reject' ? dmarcTag('ok', i18n.t('Reject')) : rec.policy === 'quarantine' ? dmarcTag('warn', i18n.t('Quarantine')) : dmarcTag('warn', rec.policy ? rec.policy[0].toUpperCase() + rec.policy.slice(1) : i18n.t('Unknown'));
 }
 
 function renderDmarcHome(quiet = false) {
@@ -282,31 +282,31 @@ function renderDmarcHome(quiet = false) {
     if (!view) return;
     const domains = dmarcState.domains || [];
     if (!domains.length) {
-        const upload = userCan('dmarc', 'write') ? ', or upload one with Upload Report' : '';
-        dmarcShow(`<div class="ui-dm-card"><p class="ui-dm-empty">No reports yet. They arrive from the report mailbox${upload}.</p></div>`, quiet);
+        const empty = userCan('dmarc', 'write') ? i18n.th('No reports yet. They arrive from the report mailbox, or upload one with Upload Report.') : i18n.th('No reports yet. They arrive from the report mailbox.');
+        dmarcShow(`<div class="ui-dm-card"><p class="ui-dm-empty">${empty}</p></div>`, quiet);
         return;
     }
     const total = domains.reduce((s, d) => s + ((d.stats_30d || {}).total_messages || 0), 0);
     const pass = total ? domains.reduce((s, d) => s + ((d.stats_30d || {}).total_messages || 0) * ((d.stats_30d || {}).dmarc_pass_pct || 0), 0) / total : 0;
     const enforced = domains.filter(d => ['reject', 'quarantine'].includes((d.dmarc_record || {}).policy)).length;
     dmarcShow(`
-        <div class="ui-dm-card"><header>Last 30 days</header><div class="ui-dm-strip">
-            <div><small>Domains with reports</small><b class="is-big">${domains.length}</b></div>
-            <div><small>Messages reported</small><b class="is-big">${dmarcNum(total)}</b></div>
-            <div><small>Passed DMARC</small><b class="is-big">${dmarcRate(pass.toFixed(1), total)}</b></div>
-            <div><small>Enforced (quarantine or reject)</small><b class="is-big">${enforced} of ${domains.length}</b></div></div></div>
+        <div class="ui-dm-card"><header>${i18n.th('Last 30 days')}</header><div class="ui-dm-strip">
+            <div><small>${i18n.th('Domains with reports')}</small><b class="is-big">${domains.length}</b></div>
+            <div><small>${i18n.th('Messages reported')}</small><b class="is-big">${dmarcNum(total)}</b></div>
+            <div><small>${i18n.th('Passed DMARC')}</small><b class="is-big">${dmarcRate(pass.toFixed(1), total)}</b></div>
+            <div><small>${i18n.th('Enforced (quarantine or reject)')}</small><b class="is-big">${i18n.th('{0} of {1}', enforced, domains.length)}</b></div></div></div>
         <div class="ui-dm-lay"><div>
-            <div class="ui-dm-card"><header>Messages per day<small>every domain</small></header><div class="ui-dm-body">${dmarcChart(dmarcState.daily, { h: 150, open: null })}</div></div>
-            <div class="ui-dm-card"><header id="dmarc-domains-head">Domains <span class="ui-count">${domains.length}</span></header>
-            <table class="ui-dm-tbl ui-dm-cards" data-sort-at="dmarc-domains-head" data-sort-name="domains"><thead><tr><th data-sort-kind="text">Domain</th><th data-sort-kind="text">DMARC policy</th><th class="r" data-sort-kind="number">Messages</th><th class="r" data-sort-kind="number">Passed DMARC</th><th class="ui-dm-hm" data-sort-kind="text">TLS-RPT</th><th class="r ui-dm-hm" data-sort-kind="number">Encrypted</th><th class="r ui-dm-hm" data-sort-kind="number">Failing senders</th></tr></thead><tbody>
+            <div class="ui-dm-card"><header>${i18n.th('Messages per day')}<small>${i18n.th('every domain')}</small></header><div class="ui-dm-body">${dmarcChart(dmarcState.daily, { h: 150, open: null })}</div></div>
+            <div class="ui-dm-card"><header id="dmarc-domains-head">${i18n.th('Domains')} <span class="ui-count">${domains.length}</span></header>
+            <table class="ui-dm-tbl ui-dm-cards" data-sort-at="dmarc-domains-head" data-sort-name="${i18n.th('domains')}"><thead><tr><th data-sort-kind="text">${i18n.th('Domain')}</th><th data-sort-kind="text">${i18n.th('DMARC policy')}</th><th class="r" data-sort-kind="number">${i18n.th('Messages')}</th><th class="r" data-sort-kind="number">${i18n.th('Passed DMARC')}</th><th class="ui-dm-hm" data-sort-kind="text">TLS-RPT</th><th class="r ui-dm-hm" data-sort-kind="number">${i18n.th('Encrypted')}</th><th class="r ui-dm-hm" data-sort-kind="number">${i18n.th('Failing senders')}</th></tr></thead><tbody>
             ${domains.map(d => {
                 const s = d.stats_30d || {}, tls = d.tls_rpt_record || {};
                 return `<tr class="is-go" onclick="if (!uiRowHeld(event)) loadDomainOverview('${escapeJsArg(d.domain)}')"><td data-sort="${escapeHtml(d.domain)}"><button type="button" class="ui-dm-link">${escapeHtml(d.domain)}</button>${dmarcNotOnServer(d)}</td>
-                    <td data-label="DMARC policy">${dmarcDomainPolicyTag(d)}</td><td class="r ui-num" data-label="Messages">${d.has_dmarc ? dmarcNum(s.total_messages) : '<span class="ui-muted">-</span>'}</td>
-                    <td class="r" data-label="Passed DMARC">${dmarcRate(s.dmarc_pass_pct, d.has_dmarc && s.total_messages)}</td>
-                    <td class="ui-dm-hm" data-label="TLS-RPT">${!tls.checked ? dmarcTag('mut', 'Not checked') : tls.found ? dmarcTag('ok', 'Published') : dmarcTag('warn', 'Missing')}</td>
-                    <td class="r ui-dm-hm" data-label="Encrypted">${dmarcRate(s.tls_success_pct, d.has_tls && s.tls_sessions)}</td>
-                    <td class="r ui-dm-hm" data-label="Failing senders">${d.failing_sources ? `<span class="ui-text-fail">${escapeHtml(String(d.failing_sources))}</span>` : '<span class="ui-muted">0</span>'}</td></tr>`;
+                    <td data-label="${i18n.th('DMARC policy')}">${dmarcDomainPolicyTag(d)}</td><td class="r ui-num" data-label="${i18n.th('Messages')}">${d.has_dmarc ? dmarcNum(s.total_messages) : '<span class="ui-muted">-</span>'}</td>
+                    <td class="r" data-label="${i18n.th('Passed DMARC')}">${dmarcRate(s.dmarc_pass_pct, d.has_dmarc && s.total_messages)}</td>
+                    <td class="ui-dm-hm" data-label="TLS-RPT">${!tls.checked ? dmarcTag('mut', i18n.t('Not checked')) : tls.found ? dmarcTag('ok', i18n.t('Published')) : dmarcTag('warn', i18n.t('Missing'))}</td>
+                    <td class="r ui-dm-hm" data-label="${i18n.th('Encrypted')}">${dmarcRate(s.tls_success_pct, d.has_tls && s.tls_sessions)}</td>
+                    <td class="r ui-dm-hm" data-label="${i18n.th('Failing senders')}">${d.failing_sources ? `<span class="ui-text-fail">${escapeHtml(String(d.failing_sources))}</span>` : '<span class="ui-muted">0</span>'}</td></tr>`;
             }).join('')}</tbody></table></div>
         </div><aside>${dmarcTodoCard(dmarcHomeTasks(domains), true)}</aside></div>`, quiet);
 }
@@ -331,18 +331,20 @@ function dmarcCalendarCard(x) {
         const pct = d && d.total ? d.pass / d.total * 100 : null;
         const tone = pct === null ? 'is-empty' : pct >= 98 ? 'is-ok' : pct >= 90 ? 'is-warn' : 'is-fail';
         const strength = d && d.total ? (0.35 + 0.65 * Math.log(d.total + 1) / Math.log(max + 1)).toFixed(2) : '';
-        const words = d && d.total ? `${dayWords(date)}: ${dmarcNum(d.total)} messages, ${dmarcPct(pct)} passed DMARC` : `${dayWords(date)}: no reports`;
-        const maybe = n < old ? ', reports of this day may have been cleaned up' : '';
+        const words = d && d.total
+            ? (n < old ? i18n.t('{0}: {1} messages, {2} passed DMARC, reports of this day may have been cleaned up', dayWords(date), dmarcNum(d.total), dmarcPct(pct))
+                : i18n.t('{0}: {1} messages, {2} passed DMARC', dayWords(date), dmarcNum(d.total), dmarcPct(pct)))
+            : (n < old ? i18n.t('{0}: no reports, reports of this day may have been cleaned up', dayWords(date)) : i18n.t('{0}: no reports', dayWords(date)));
         cells.push(`<button type="button" class="ui-dm-cal-day ${tone}${n < old ? ' is-old' : ''}" data-date="${date}" tabindex="${n === last ? 0 : -1}"${strength ? ` style="--strength:${strength}"` : ''}
-            aria-label="${escapeHtml(words + maybe)}" title="${escapeHtml(words + maybe)}"${d && d.total ? ` onclick="loadReportDetails('${domain}', '${date}')"` : ' aria-disabled="true"'}></button>`);
+            aria-label="${escapeHtml(words)}" title="${escapeHtml(words)}"${d && d.total ? ` onclick="loadReportDetails('${domain}', '${date}')"` : ' aria-disabled="true"'}></button>`);
     }
     const span = last - first + 1;
     const weeks = Math.ceil((lead + span) / 7);
     const size = weeks <= 16 ? 28 : 24;
-    return `<div class="ui-dm-card"><header>Pass rate per day <span class="ui-muted">last ${span} days</span></header>
-        <div class="ui-dm-body"><div class="ui-dm-cal-scroll"><div class="ui-dm-cal-wrap"><div class="ui-dm-cal" style="--cell:${size}px" role="group" aria-label="DMARC pass rate per day, last ${span} days. Arrow keys move by day and week, Enter opens a day" onkeydown="dmarcCalendarKey(event)" onfocusin="dmarcCalendarStop(event)">${cells.join('')}</div>
+    return `<div class="ui-dm-card"><header>${i18n.th('Pass rate per day')} <span class="ui-muted">${i18n.th('last {0} days', span)}</span></header>
+        <div class="ui-dm-body"><div class="ui-dm-cal-scroll"><div class="ui-dm-cal-wrap"><div class="ui-dm-cal" style="--cell:${size}px" role="group" aria-label="${i18n.th('DMARC pass rate per day, last {0} days. Arrow keys move by day and week, Enter opens a day', span)}" onkeydown="dmarcCalendarKey(event)" onfocusin="dmarcCalendarStop(event)">${cells.join('')}</div>
             <div class="ui-dm-x ui-dm-cal-x" aria-hidden="true"><span>${escapeHtml(dayWords(cal.from))}</span><span>${escapeHtml(dayWords(cal.to))}</span></div></div></div>
-        <div class="ui-dm-legend ui-dm-cal-legend"><span><i class="is-ok"></i>98% or more</span><span><i class="is-warn"></i>90% to 98%</span><span><i class="is-fail"></i>Under 90%</span><span><i class="is-empty"></i>No reports</span>${old > first ? '<span><i class="is-old"></i>Before the retention</span>' : ''}</div></div></div>`;
+        <div class="ui-dm-legend ui-dm-cal-legend"><span><i class="is-ok"></i>${i18n.th('98% or more')}</span><span><i class="is-warn"></i>${i18n.th('90% to 98%')}</span><span><i class="is-fail"></i>${i18n.th('Under 90%')}</span><span><i class="is-empty"></i>${i18n.th('No reports')}</span>${old > first ? `<span><i class="is-old"></i>${i18n.th('Before the retention')}</span>` : ''}</div></div></div>`;
 }
 
 function dmarcCalendarStop(event) {
@@ -372,7 +374,7 @@ function dmarcCalendarToEnd() {
 }
 
 function dmarcChart(daily, opts = {}) {
-    if (!daily.length) return '<p class="ui-dm-empty">No reports in the last 30 days.</p>';
+    if (!daily.length) return `<p class="ui-dm-empty">${i18n.th('No reports in the last 30 days.')}</p>`;
     const h = opts.h || 190;
     const ok = x => opts.tls ? x.total_success : x.dmarc_pass;
     const bad = x => opts.tls ? x.total_fail : x.dmarc_fail;
@@ -381,11 +383,11 @@ function dmarcChart(daily, opts = {}) {
     const top = Math.ceil(max / step) * step;
     const short = v => v >= 10000 ? `${(v / 1000).toFixed(1).replace(/\.0$/, '')}k` : dmarcNum(v);
     const domain = dmarcState.currentDomain ? escapeJsArg(dmarcState.currentDomain) : '';
-    const words = opts.tls ? ['encrypted', 'failed'] : ['passed', 'failed'];
-    return `<div class="ui-dm-legend"><span><i class="is-ok"></i>${opts.tls ? 'Encrypted' : 'Passed DMARC'}</span><span><i class="is-fail"></i>Failed</span></div>
+    return `<div class="ui-dm-legend"><span><i class="is-ok"></i>${opts.tls ? i18n.th('Encrypted') : i18n.th('Passed DMARC')}</span><span><i class="is-fail"></i>${i18n.th('Failed')}</span></div>
         <div class="ui-dm-chart"><div class="ui-dm-grid" style="height:${h}px">${[top, top * .75, top * .5, top * .25, 0].map(t => `<i><span>${short(Math.round(t))}</span></i>`).join('')}</div>
         <div class="ui-dm-cols" style="height:${h}px">${daily.map(x => {
-            const tip = `${dmarcDay(x.date)}: ${dmarcNum(ok(x))} ${words[0]}, ${dmarcNum(bad(x))} ${words[1]}`;
+            const tip = opts.tls ? i18n.t('{0}: {1} encrypted, {2} failed', dmarcDay(x.date), dmarcNum(ok(x)), dmarcNum(bad(x)))
+                : i18n.t('{0}: {1} passed, {2} failed', dmarcDay(x.date), dmarcNum(ok(x)), dmarcNum(bad(x)));
             const day = escapeJsArg(x.date);
             const open = opts.open === null || !domain ? 'disabled'
                 : opts.tls ? `onclick="loadTLSReportDetails('${domain}', '${day}')"` : `onclick="loadReportDetails('${domain}', '${day}')"`;
@@ -395,13 +397,13 @@ function dmarcChart(daily, opts = {}) {
 }
 
 function dmarcTodoCard(tasks, withDomain = false) {
-    if (!tasks.length) return '<div class="ui-dm-card"><header>To do</header><p class="ui-dm-empty">Nothing to do. The records are in place and every sender passes.</p></div>';
-    return `<div class="ui-dm-card ui-alerts-stack"><header>To do <span class="ui-count">${tasks.length}</span></header>${tasks.slice(0, 8).map(t => `
+    if (!tasks.length) return `<div class="ui-dm-card"><header>${i18n.th('To do')}</header><p class="ui-dm-empty">${i18n.th('Nothing to do. The records are in place and every sender passes.')}</p></div>`;
+    return `<div class="ui-dm-card ui-alerts-stack"><header>${i18n.th('To do')} <span class="ui-count">${tasks.length}</span></header>${tasks.slice(0, 8).map(t => `
         <div class="ui-alert ui-alert-${t.tone === 'mut' ? 'info' : t.tone}">
             <div class="ui-alert-text"><div class="ui-alert-title"><b>${escapeHtml(t.title)}</b></div>${withDomain ? `<small class="ui-dm-task-domain">${escapeHtml(t.domain)}</small>` : ''}<p>${escapeHtml(t.text)}</p></div>
             <button type="button" class="ui-btn ui-btn-sm" onclick="${t.action}">${escapeHtml(t.label)}</button>
         </div>`).join('')}
-        ${tasks.length > 8 ? `<p class="ui-dm-more">and ${tasks.length - 8} more</p>` : ''}</div>`;
+        ${tasks.length > 8 ? `<p class="ui-dm-more">${i18n.th('and {0} more', tasks.length - 8)}</p>` : ''}</div>`;
 }
 
 function dmarcFlow(x) {
@@ -414,7 +416,7 @@ function dmarcFlow(x) {
     }));
     const recv = Object.values(receivers).sort((a, b) => b.count - a.count).slice(0, 8);
     dmarcState.flow = { groups, recv };
-    if (!groups.length) return '<p class="ui-dm-empty">No senders in the last 30 days.</p>';
+    if (!groups.length) return `<p class="ui-dm-empty">${i18n.th('No senders in the last 30 days.')}</p>`;
     const total = groups.reduce((s, g) => s + g.total, 0) || 1, rtotal = recv.reduce((s, r) => s + r.count, 0) || 1;
     const links = [];
     recv.forEach((r, ri) => Object.entries(r.from).forEach(([key, count]) => {
@@ -424,11 +426,11 @@ function dmarcFlow(x) {
     const node = (col, i, title, sub, pct, action) => `<${action ? 'button type="button"' : 'div'} class="ui-dm-node ui-dm-${dmarcTone(pct)}" data-col="${col}" data-i="${i}" ${action ? `onclick="${action}"` : ''}><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small></${action ? 'button' : 'div'}>`;
     const domain = escapeJsArg(x.name);
     return `<div class="ui-dm-flow" id="dmarc-flow" data-g='${escapeHtml(JSON.stringify(groups.map(g => [Math.max(3, g.total / total * 24), dmarcTone(g.passPct)])))}' data-l='${escapeHtml(JSON.stringify(links))}'>
-        <svg role="group" aria-label="Lines of the mail flow" onpointermove="dmarcFlowTip(event)" onpointerdown="dmarcFlowTip(event)" onpointerleave="dmarcFlowTipHide(event)"></svg><div class="ui-dm-flow-tip" role="tooltip" hidden></div><span class="ui-dm-colh" data-col="0">Your domain</span><span class="ui-dm-colh" data-col="1">Sent by</span><span class="ui-dm-colh" data-col="2">Reported by</span>
-        ${node(0, 0, x.name, `${dmarcNum(x.totals.total_messages)} messages · ${dmarcPct(x.totals.dmarc_pass_pct)} pass`, x.totals.dmarc_pass_pct)}
-        ${groups.map((g, i) => node(1, i, g.name, `${dmarcNum(g.total)} · ${dmarcPct(g.passPct)} pass`, g.passPct, `loadSourceDetails('${domain}', '${escapeJsArg(g.ips[0].source_ip)}')`)).join('')}
-        ${recv.map((r, i) => node(2, i, r.name, `${dmarcNum(r.count)} · ${dmarcPct(r.count ? r.pass / r.count * 100 : 0)} pass`, r.count ? r.pass / r.count * 100 : 0)).join('')}
-    </div><div class="ui-dm-legend ui-dm-flow-legend"><span><i class="is-ok"></i>95% or more pass</span><span><i class="is-warn"></i>80% or more</span><span><i class="is-fail"></i>Less</span><span>Line width is the volume</span></div>`;
+        <svg role="group" aria-label="${i18n.th('Lines of the mail flow')}" onpointermove="dmarcFlowTip(event)" onpointerdown="dmarcFlowTip(event)" onpointerleave="dmarcFlowTipHide(event)"></svg><div class="ui-dm-flow-tip" role="tooltip" hidden></div><span class="ui-dm-colh" data-col="0">${i18n.th('Your domain')}</span><span class="ui-dm-colh" data-col="1">${i18n.th('Sent by')}</span><span class="ui-dm-colh" data-col="2">${i18n.th('Reported by')}</span>
+        ${node(0, 0, x.name, i18n.t('{0} messages · {1} pass', dmarcNum(x.totals.total_messages), dmarcPct(x.totals.dmarc_pass_pct)), x.totals.dmarc_pass_pct)}
+        ${groups.map((g, i) => node(1, i, g.name, i18n.t('{0} · {1} pass', dmarcNum(g.total), dmarcPct(g.passPct)), g.passPct, `loadSourceDetails('${domain}', '${escapeJsArg(g.ips[0].source_ip)}')`)).join('')}
+        ${recv.map((r, i) => node(2, i, r.name, i18n.t('{0} · {1} pass', dmarcNum(r.count), dmarcPct(r.count ? r.pass / r.count * 100 : 0)), r.count ? r.pass / r.count * 100 : 0)).join('')}
+    </div><div class="ui-dm-legend ui-dm-flow-legend"><span><i class="is-ok"></i>${i18n.th('95% or more pass')}</span><span><i class="is-warn"></i>${i18n.th('80% or more')}</span><span><i class="is-fail"></i>${i18n.th('Less')}</span><span>${i18n.th('Line width is the volume')}</span></div>`;
 }
 
 function drawDmarcFlow() {
@@ -491,11 +493,11 @@ function drawDmarcFlow() {
 function dmarcFlowLabel(gi, ri) {
     const flow = dmarcState.flow, g = flow && flow.groups[gi];
     if (!g) return '';
-    if (ri === undefined) return `${g.name}: ${dmarcNum(g.total)} messages, ${dmarcPct(g.passPct)} passed DMARC`;
+    if (ri === undefined) return i18n.t('{0}: {1} messages, {2} passed DMARC', g.name, dmarcNum(g.total), dmarcPct(g.passPct));
     const r = flow.recv[ri];
     if (!r) return '';
     const count = r.from[g.key] || 0;
-    return `${g.name}, reported by ${r.name}: ${dmarcNum(count)} messages, ${dmarcPct(count ? (r.passFrom[g.key] || 0) / count * 100 : 0)} passed DMARC`;
+    return i18n.t('{0}, reported by {1}: {2} messages, {3} passed DMARC', g.name, r.name, dmarcNum(count), dmarcPct(count ? (r.passFrom[g.key] || 0) / count * 100 : 0));
 }
 
 let dmarcFlowTipTimer = null;
@@ -588,20 +590,22 @@ function dmarcDomainTasks(x) {
     const name = escapeJsArg(x.name);
     const policy = x.record.record ? String(x.record.policy || (x.record.settings || {}).policy || '').toLowerCase() : '';
     const volume = x.totals.total_messages || 0;
-    if (!x.record.record) tasks.push({ w: 1000, tone: 'fail', title: 'Publish a DMARC record', label: 'Show the record', action: `openDmarcRecord('dmarc', '${name}')`,
-        text: `${uiCountLabel(volume, 'message', 'messages')} in 30 days, and receivers have no policy to refuse fakes.` });
-    x.groups.filter(g => g.passPct < 50).forEach(g => tasks.push({ w: 600 + g.total, tone: 'fail', title: `${g.name} fails DMARC`, label: 'Look at it',
+    if (!x.record.record) tasks.push({ w: 1000, tone: 'fail', title: i18n.t('Publish a DMARC record'), label: i18n.t('Show the record'), action: `openDmarcRecord('dmarc', '${name}')`,
+        text: i18n.tn(volume, '{0} message in 30 days, and receivers have no policy to refuse fakes.', '{0} messages in 30 days, and receivers have no policy to refuse fakes.', dmarcNum(volume)) });
+    x.groups.filter(g => g.passPct < 50).forEach(g => tasks.push({ w: 600 + g.total, tone: 'fail', title: i18n.t('{0} fails DMARC', g.name), label: i18n.t('Look at it'),
         action: `loadSourceDetails('${name}', '${escapeJsArg(g.ips[0].source_ip)}')`,
-        text: `${uiCountLabel(g.total, 'message', 'messages')}: SPF ${dmarcPct(g.spfPct)}, DKIM ${dmarcPct(g.dkimPct)}. If it is yours, set up SPF or DKIM for it; if not, ${policy === 'reject' ? 'your policy refuses it' : 'a stricter policy stops it'}.` }));
+        text: policy === 'reject'
+            ? i18n.tn(g.total, '{0} message: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, your policy refuses it.', '{0} messages: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, your policy refuses it.', dmarcNum(g.total), dmarcPct(g.spfPct), dmarcPct(g.dkimPct))
+            : i18n.tn(g.total, '{0} message: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, a stricter policy stops it.', '{0} messages: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, a stricter policy stops it.', dmarcNum(g.total), dmarcPct(g.spfPct), dmarcPct(g.dkimPct)) }));
     if (policy === 'none') {
         const advice = ((x.insight || {}).recommendations || [])[0];
-        tasks.push({ w: volume >= 100 ? 500 : 50, tone: 'warn', title: 'The policy only monitors (p=none)', label: 'See the policy', action: `openDmarcRecord('dmarc', '${name}')`,
-            text: advice ? advice.message : 'Mail that fails is still delivered.' });
+        tasks.push({ w: volume >= 100 ? 500 : 50, tone: 'warn', title: i18n.t('The policy only monitors (p=none)'), label: i18n.t('See the policy'), action: `openDmarcRecord('dmarc', '${name}')`,
+            text: advice ? advice.message : i18n.t('Mail that fails is still delivered.') });
     }
-    x.groups.filter(g => g.passPct >= 95 && g.spfPct < 50).forEach(g => tasks.push({ w: 200, tone: 'warn', title: `${g.name} passes on DKIM only`, label: 'Look at it',
-        action: `loadSourceDetails('${name}', '${escapeJsArg(g.ips[0].source_ip)}')`, text: 'Its mail does not pass SPF for your domain. Fine for a newsletter service that uses its own bounce address; otherwise add it to your SPF record.' }));
-    if (!x.tlsRecord.record) tasks.push({ w: 100, tone: 'warn', title: 'Publish a TLS-RPT record', label: 'Show the record', action: `openDmarcRecord('tls', '${name}')`,
-        text: 'Receivers then tell you when mail to you could not be encrypted.' });
+    x.groups.filter(g => g.passPct >= 95 && g.spfPct < 50).forEach(g => tasks.push({ w: 200, tone: 'warn', title: i18n.t('{0} passes on DKIM only', g.name), label: i18n.t('Look at it'),
+        action: `loadSourceDetails('${name}', '${escapeJsArg(g.ips[0].source_ip)}')`, text: i18n.t('Its mail does not pass SPF for your domain. Fine for a newsletter service that uses its own bounce address; otherwise add it to your SPF record.') }));
+    if (!x.tlsRecord.record) tasks.push({ w: 100, tone: 'warn', title: i18n.t('Publish a TLS-RPT record'), label: i18n.t('Show the record'), action: `openDmarcRecord('tls', '${name}')`,
+        text: i18n.t('Receivers then tell you when mail to you could not be encrypted.') });
     return tasks.sort((a, b) => b.w - a.w);
 }
 
@@ -609,21 +613,21 @@ function dmarcRecordsCard(x) {
     const name = escapeJsArg(x.name);
     const policy = x.record.record ? String(x.record.policy || (x.record.settings || {}).policy || '').toLowerCase() : '';
     const sent = x.groups.reduce((s, g) => s + g.total, 0);
-    const noMail = ['No mail in the last 30 days', dmarcTag('mut', 'No data')];
+    const noMail = [i18n.t('No mail in the last 30 days'), dmarcTag('mut', i18n.t('No data'))];
     const rows = [
-        ['DMARC', x.record.record ? `p=${policy || '?'}` : 'No record at _dmarc', dmarcPolicyTag(policy), 'dmarc'],
-        sent ? ['SPF', `${dmarcPct(x.spfPct)} of mail aligned`, x.spfPct >= 95 ? dmarcTag('ok', 'OK') : dmarcTag('warn', 'Gaps'), 'spf'] : ['SPF', ...noMail, 'spf'],
-        sent ? ['DKIM', x.dkimSeen ? 'Your mail is signed' : 'No signed mail in the reports', x.dkimSeen ? dmarcTag('ok', 'OK') : dmarcTag('fail', 'Missing', true), 'dkim'] : ['DKIM', ...noMail, 'dkim'],
-        ['TLS-RPT', x.tlsRecord.record ? 'Receivers report encryption' : 'No record at _smtp._tls', x.tlsRecord.record ? dmarcTag('ok', 'OK') : dmarcTag('warn', 'Missing'), 'tls']];
-    return `<div class="ui-dm-card"><header>Records</header>${rows.map(([label, sub, tag, kind]) =>
+        ['DMARC', x.record.record ? `p=${policy || '?'}` : i18n.t('No record at _dmarc'), dmarcPolicyTag(policy), 'dmarc'],
+        sent ? ['SPF', i18n.t('{0} of mail aligned', dmarcPct(x.spfPct)), x.spfPct >= 95 ? dmarcTag('ok', i18n.t('OK')) : dmarcTag('warn', i18n.t('Gaps')), 'spf'] : ['SPF', ...noMail, 'spf'],
+        sent ? ['DKIM', x.dkimSeen ? i18n.t('Your mail is signed') : i18n.t('No signed mail in the reports'), x.dkimSeen ? dmarcTag('ok', i18n.t('OK')) : dmarcTag('fail', i18n.t('Missing'), true), 'dkim'] : ['DKIM', ...noMail, 'dkim'],
+        ['TLS-RPT', x.tlsRecord.record ? i18n.t('Receivers report encryption') : i18n.t('No record at _smtp._tls'), x.tlsRecord.record ? dmarcTag('ok', i18n.t('OK')) : dmarcTag('warn', i18n.t('Missing')), 'tls']];
+    return `<div class="ui-dm-card"><header>${i18n.th('Records')}</header>${rows.map(([label, sub, tag, kind]) =>
         `<button type="button" class="ui-dm-rec" onclick="openDmarcRecord('${kind}', '${name}')"><span><b>${label}</b><small>${escapeHtml(sub)}</small></span>${tag}<span class="ui-muted" aria-hidden="true">›</span></button>`).join('')}</div>`;
 }
 
 function dmarcSendersCard(x) {
     if (!x.groups.length) return '';
     const name = escapeJsArg(x.name);
-    return `<div class="ui-dm-card"><header>Senders <span class="ui-count">${x.groups.length}</span></header>
-        <table class="ui-dm-tbl"><thead><tr><th>Sender</th><th class="r">Messages</th><th class="r">Passed DMARC</th><th class="r ui-dm-hm">SPF aligned</th><th class="r ui-dm-hm">DKIM aligned</th><th class="r ui-dm-hm">Addresses</th></tr></thead><tbody>
+    return `<div class="ui-dm-card"><header>${i18n.th('Senders')} <span class="ui-count">${x.groups.length}</span></header>
+        <table class="ui-dm-tbl"><thead><tr><th>${i18n.th('Sender')}</th><th class="r">${i18n.th('Messages')}</th><th class="r">${i18n.th('Passed DMARC')}</th><th class="r ui-dm-hm">${i18n.th('SPF aligned')}</th><th class="r ui-dm-hm">${i18n.th('DKIM aligned')}</th><th class="r ui-dm-hm">${i18n.th('Addresses')}</th></tr></thead><tbody>
         ${x.groups.map(g => `<tr class="is-go" onclick="if (!uiRowHeld(event)) loadSourceDetails('${name}', '${escapeJsArg(g.ips[0].source_ip)}')"><td><button type="button" class="ui-dm-link">${escapeHtml(g.name)}</button>${g.place ? `<small class="ui-dm-sub">${escapeHtml(g.place)}</small>` : ''}</td>
             <td class="r ui-num">${dmarcNum(g.total)}</td><td class="r">${dmarcRate(g.passPct, g.total)}</td>
             <td class="r ui-dm-hm">${dmarcRate(g.spfPct, g.total)}</td><td class="r ui-dm-hm">${dmarcRate(g.dkimPct, g.total)}</td><td class="r ui-dm-hm">${g.ips.length}</td></tr>`).join('')}</tbody></table></div>`;
@@ -633,8 +637,8 @@ function dmarcDaysCard(x) {
     if (!x.days.length) return '';
     const name = escapeJsArg(x.name);
     const open = dmarcState.daysOpen ?? !window.matchMedia('(max-width: 760px)').matches;
-    return `<details class="ui-dm-card ui-dm-fold"${open ? ' open' : ''} ontoggle="dmarcState.daysOpen = this.open"><summary>Daily reports <span class="ui-count">${x.days.length}</span></summary>
-        <table class="ui-dm-tbl"><thead><tr><th>Day</th><th class="r">Messages</th><th class="r ui-dm-hm">Senders</th><th class="ui-dm-hm">Reported by</th><th class="r">Passed DMARC</th></tr></thead><tbody>
+    return `<details class="ui-dm-card ui-dm-fold"${open ? ' open' : ''} ontoggle="dmarcState.daysOpen = this.open"><summary>${i18n.th('Daily reports')} <span class="ui-count">${x.days.length}</span></summary>
+        <table class="ui-dm-tbl"><thead><tr><th>${i18n.th('Day')}</th><th class="r">${i18n.th('Messages')}</th><th class="r ui-dm-hm">${i18n.th('Senders')}</th><th class="ui-dm-hm">${i18n.th('Reported by')}</th><th class="r">${i18n.th('Passed DMARC')}</th></tr></thead><tbody>
         ${x.days.map(r => `<tr class="is-go" onclick="if (!uiRowHeld(event)) loadReportDetails('${name}', '${escapeJsArg(r.date)}')"><td data-sort="${Date.parse(r.date) || ''}"><button type="button" class="ui-dm-link">${dmarcDay(r.date)}</button></td>
             <td class="r ui-num">${dmarcNum(r.total_messages)}</td><td class="r ui-dm-hm">${dmarcNum(r.unique_ips)}</td><td class="ui-dm-hm ui-muted">${escapeHtml((r.reporters || []).join(', '))}</td>
             <td class="r">${dmarcRate(r.dmarc_pass_pct, r.total_messages)}</td></tr>`).join('')}</tbody></table></details>`;
@@ -643,21 +647,21 @@ function dmarcDaysCard(x) {
 function dmarcTlsCard(x) {
     const days = (x.tls.data || []).slice().reverse();
     const name = escapeJsArg(x.name);
-    if (!days.length) return `<div class="ui-dm-card"><header>Encryption of mail to you (TLS)</header><p class="ui-dm-empty">No TLS reports for ${escapeHtml(x.name)} in the last 30 days.
-        <button type="button" class="ui-dm-link" onclick="openDmarcRecord('tls', '${name}')">See the TLS-RPT record</button></p></div>`;
+    if (!days.length) return `<div class="ui-dm-card"><header>${i18n.th('Encryption of mail to you (TLS)')}</header><p class="ui-dm-empty">${i18n.th('No TLS reports for {0} in the last 30 days.', x.name)}
+        <button type="button" class="ui-dm-link" onclick="openDmarcRecord('tls', '${name}')">${i18n.th('See the TLS-RPT record')}</button></p></div>`;
     const totals = x.tls.totals || {};
     const reporters = Object.create(null);
     days.forEach(d => (d.reports || []).forEach(r => {
         const e = reporters[r.organization_name] || (reporters[r.organization_name] = { name: r.organization_name, ok: 0, fail: 0 });
         e.ok += r.successful_sessions || 0; e.fail += r.failed_sessions || 0;
     }));
-    return `<div class="ui-dm-card"><header>Encryption of mail to you (TLS)</header>
-        <div class="ui-dm-strip ui-dm-strip-line"><div><small>Sessions</small><b>${dmarcNum((totals.total_successful_sessions || 0) + (totals.total_failed_sessions || 0))}</b></div>
-            <div><small>Encrypted</small><b>${dmarcRate(totals.overall_success_rate, (totals.total_successful_sessions || 0) + (totals.total_failed_sessions || 0))}</b></div>
-            <div><small>Failed</small><b class="${totals.total_failed_sessions ? 'ui-text-fail' : ''}">${dmarcNum(totals.total_failed_sessions)}</b></div>
-            <div><small>Reports</small><b>${dmarcNum(totals.total_reports)}</b></div></div>
+    return `<div class="ui-dm-card"><header>${i18n.th('Encryption of mail to you (TLS)')}</header>
+        <div class="ui-dm-strip ui-dm-strip-line"><div><small>${i18n.th('Sessions')}</small><b>${dmarcNum((totals.total_successful_sessions || 0) + (totals.total_failed_sessions || 0))}</b></div>
+            <div><small>${i18n.th('Encrypted')}</small><b>${dmarcRate(totals.overall_success_rate, (totals.total_successful_sessions || 0) + (totals.total_failed_sessions || 0))}</b></div>
+            <div><small>${i18n.th('Failed')}</small><b class="${totals.total_failed_sessions ? 'ui-text-fail' : ''}">${dmarcNum(totals.total_failed_sessions)}</b></div>
+            <div><small>${i18n.th('Reports')}</small><b>${dmarcNum(totals.total_reports)}</b></div></div>
         <div class="ui-dm-body">${dmarcChart(days, { tls: true, h: 120 })}</div>
-        <table class="ui-dm-tbl"><thead><tr><th>Reported by</th><th class="r">Sessions</th><th class="r">Failed</th><th class="r">Encrypted</th></tr></thead><tbody>
+        <table class="ui-dm-tbl"><thead><tr><th>${i18n.th('Reported by')}</th><th class="r">${i18n.th('Sessions')}</th><th class="r">${i18n.th('Failed')}</th><th class="r">${i18n.th('Encrypted')}</th></tr></thead><tbody>
         ${Object.values(reporters).sort((a, b) => (b.ok + b.fail) - (a.ok + a.fail)).map(r => `<tr><td>${escapeHtml(r.name)}</td><td class="r ui-num">${dmarcNum(r.ok + r.fail)}</td>
             <td class="r ${r.fail ? 'ui-text-fail' : ''}">${dmarcNum(r.fail)}</td><td class="r">${dmarcRate(r.ok + r.fail ? r.ok / (r.ok + r.fail) * 100 : 0, r.ok + r.fail)}</td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -669,7 +673,7 @@ async function loadDomainOverview(domain, updateUrl = true, quiet = false) {
     dmarcState.currentId = null;
     if (updateUrl) dmarcPush({ domain });
     if (!quiet) setDmarcBreadcrumb('domain', { domain });
-    if (!quiet && (!dmarcState.domain || dmarcState.domain.name !== domain)) dmarcLoading('Loading the domain...');
+    if (!quiet && (!dmarcState.domain || dmarcState.domain.name !== domain)) dmarcLoading(i18n.t('Loading the domain...'));
     dmarcLoadControls();
     try {
         const x = await dmarcLoadDomain(domain, dmarcQuietRead(quiet));
@@ -677,9 +681,9 @@ async function loadDomainOverview(domain, updateUrl = true, quiet = false) {
         if (quiet && dmarcBusy()) return;
         const shown = dmarcShow(`
             <div class="ui-dm-lay"><div>
-                <div class="ui-dm-ttl"><div><small>Last 30 days</small><h2>${escapeHtml(domain)}${dmarcNotOnServer(x.overview)}</h2></div></div>
-                <div class="ui-dm-card"><header>Messages per day</header><div class="ui-dm-body">${dmarcChart(x.overview.daily_stats || [])}</div></div>
-                ${x.groups.length ? `<div class="ui-dm-card ui-dm-flow-card"><header>Mail flow</header><div class="ui-dm-body">${dmarcFlow(x)}</div></div>` : ''}
+                <div class="ui-dm-ttl"><div><small>${i18n.th('Last 30 days')}</small><h2>${escapeHtml(domain)}${dmarcNotOnServer(x.overview)}</h2></div></div>
+                <div class="ui-dm-card"><header>${i18n.th('Messages per day')}</header><div class="ui-dm-body">${dmarcChart(x.overview.daily_stats || [])}</div></div>
+                ${x.groups.length ? `<div class="ui-dm-card ui-dm-flow-card"><header>${i18n.th('Mail flow')}</header><div class="ui-dm-body">${dmarcFlow(x)}</div></div>` : ''}
                 ${dmarcSendersCard(x)}
                 ${dmarcDaysCard(x)}
                 ${dmarcTlsCard(x)}
@@ -697,16 +701,16 @@ async function loadDomainOverview(domain, updateUrl = true, quiet = false) {
 async function openDmarcRecord(kind, domain) {
     const modal = document.getElementById('dmarc-record-modal');
     const content = document.getElementById('dmarc-record-content');
-    const titles = { dmarc: 'DMARC record', tls: 'TLS-RPT record', spf: 'SPF', dkim: 'DKIM' };
+    const titles = { dmarc: i18n.t('DMARC record'), tls: i18n.t('TLS-RPT record'), spf: 'SPF', dkim: 'DKIM' };
     document.getElementById('dmarc-record-title').textContent = `${titles[kind]} · ${domain}`;
-    content.innerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>';
+    content.innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`;
     modal.classList.remove('hidden');
     try {
         const x = await dmarcLoadDomain(domain);
         dmarcRecordDomain = x;
         content.innerHTML = kind === 'tls' ? dmarcTlsRecord(x) : kind === 'spf' || kind === 'dkim' ? dmarcAuthRecord(x, kind) : dmarcDmarcRecord(x);
     } catch (error) {
-        content.innerHTML = `<p class="ui-dm-empty">Could not read the record: ${escapeHtml(uiSentence(uiErrorText(error)))}</p>`;
+        content.innerHTML = `<p class="ui-dm-empty">${i18n.th('Could not read the record: {0}', uiSentence(uiErrorText(error)))}</p>`;
     }
 }
 
@@ -715,21 +719,21 @@ function closeDmarcRecordModal() {
 }
 
 function dmarcCopyBlock(text) {
-    return `<div class="ui-dm-code"><span>${escapeHtml(text)}</span><button type="button" class="ui-btn ui-btn-sm" onclick="copyToClipboard('${escapeJsArg(text)}', event)">Copy</button></div>`;
+    return `<div class="ui-dm-code"><span>${escapeHtml(text)}</span><button type="button" class="ui-btn ui-btn-sm" onclick="copyToClipboard('${escapeJsArg(text)}', event)">${i18n.th('Copy')}</button></div>`;
 }
 
 let dmarcRecordDomain = null;
-const DMARC_POLICY_LEVEL = { none: ['fail', 'Monitoring'], quarantine: ['warn', 'Partial'], reject: ['ok', 'Enforced'] };
+const DMARC_POLICY_LEVEL = { none: ['fail', i18n.t('Monitoring')], quarantine: ['warn', i18n.t('Partial')], reject: ['ok', i18n.t('Enforced')] };
 
 function dmarcPolicyTag(policy) {
     const level = DMARC_POLICY_LEVEL[policy];
-    return level ? dmarcTag(level[0], level[1]) : dmarcTag('fail', 'Missing', true);
+    return level ? dmarcTag(level[0], level[1]) : dmarcTag('fail', i18n.t('Missing'), true);
 }
 
 const DMARC_POLICIES = [
-    ['none', 'None', 'Mail that fails is still delivered. Reports only.'],
-    ['quarantine', 'Quarantine', 'Mail that fails goes to spam.'],
-    ['reject', 'Reject', 'Mail that fails is refused.'],
+    ['none', i18n.t('None'), i18n.t('Mail that fails is still delivered. Reports only.')],
+    ['quarantine', i18n.t('Quarantine'), i18n.t('Mail that fails goes to spam.')],
+    ['reject', i18n.t('Reject'), i18n.t('Mail that fails is refused.')],
 ];
 
 function dmarcCurrentPolicy(x) {
@@ -746,24 +750,25 @@ function dmarcRecordWithPolicy(x, pick) {
 
 function dmarcPolicyPlan(x, pick) {
     const current = dmarcCurrentPolicy(x);
-    if (pick === current) return `<p class="ui-dm-note">${pick === 'reject' ? 'The strictest policy is in place.' : 'This is the policy in place.'}</p>`;
+    if (pick === current) return `<p class="ui-dm-note">${pick === 'reject' ? i18n.th('The strictest policy is in place.') : i18n.th('This is the policy in place.')}</p>`;
     const record = dmarcCopyBlock(`_dmarc.${x.name}  TXT  "${dmarcRecordWithPolicy(x, pick)}"`);
-    if (pick === 'none') return `<p class="ui-dm-note">With p=none, mail that fails is delivered and only reported.</p>${record}`;
-    if (!x.groups.length) return `<p class="ui-dm-note"><b class="ui-text-warn">No data.</b> No mail in the last 30 days, so the reports cannot tell yet.</p>${record}`;
+    if (pick === 'none') return `<p class="ui-dm-note">${i18n.th('With p=none, mail that fails is delivered and only reported.')}</p>${record}`;
+    if (!x.groups.length) return `<p class="ui-dm-note"><b class="ui-text-warn">${i18n.th('No data.')}</b> ${i18n.th('No mail in the last 30 days, so the reports cannot tell yet.')}</p>${record}`;
     const failing = x.groups.reduce((s, g) => s + g.total - g.pass, 0);
     const yours = x.groups.filter(g => g.passPct >= 50);
-    const verdict = !yours.length ? '<b class="ui-text-warn">Not yet.</b> No sender passes on most of its mail: set up SPF or DKIM first.'
-        : yours.every(g => g.passPct >= 95) ? '<b class="ui-text-ok">Ready.</b> Every sender that passes, passes on 95% or more.'
-        : '<b class="ui-text-warn">Not yet.</b> A sender passes on under 95%: fix it first.';
+    const verdict = !yours.length ? `<b class="ui-text-warn">${i18n.th('Not yet.')}</b> ${i18n.th('No sender passes on most of its mail: set up SPF or DKIM first.')}`
+        : yours.every(g => g.passPct >= 95) ? `<b class="ui-text-ok">${i18n.th('Ready.')}</b> ${i18n.th('Every sender that passes, passes on 95% or more.')}`
+        : `<b class="ui-text-warn">${i18n.th('Not yet.')}</b> ${i18n.th('A sender passes on under 95%: fix it first.')}`;
+    const failed = i18n.markup(`<b>${dmarcNum(failing)}</b>`);
     return `<p class="ui-dm-note">${verdict}
-        With p=${pick}, receivers would have ${pick === 'reject' ? 'refused' : 'sent to spam'} <b>${dmarcNum(failing)}</b> messages in the last 30 days: the ones that failed DMARC.</p>${record}`;
+        ${pick === 'reject' ? i18n.th('With p={0}, receivers would have refused {1} messages in the last 30 days: the ones that failed DMARC.', pick, failed) : i18n.th('With p={0}, receivers would have sent to spam {1} messages in the last 30 days: the ones that failed DMARC.', pick, failed)}</p>${record}`;
 }
 
 function dmarcPolicyChoice(x, pick) {
     const current = dmarcCurrentPolicy(x);
-    return `<div class="ui-dm-pol" role="radiogroup" aria-label="Policy" onkeydown="dmarcPolicyKey(event)">${DMARC_POLICIES.map(([id, title, text]) => `
+    return `<div class="ui-dm-pol" role="radiogroup" aria-label="${i18n.th('Policy')}" onkeydown="dmarcPolicyKey(event)">${DMARC_POLICIES.map(([id, title, text]) => `
         <button type="button" role="radio" class="ui-dm-${DMARC_POLICY_LEVEL[id][0]}${pick === id ? ' is-on' : ''}" aria-checked="${pick === id}" tabindex="${pick === id ? 0 : -1}" data-policy="${id}" onclick="dmarcPickPolicy('${id}')">
-            <span class="ui-dm-pol-t"><span>${title} ${dmarcPolicyTag(id)}</span>${current === id ? dmarcTag('mut', 'Now') : ''}</span><span class="ui-dm-pol-d">${text}</span></button>`).join('')}</div>
+            <span class="ui-dm-pol-t"><span>${escapeHtml(title)} ${dmarcPolicyTag(id)}</span>${current === id ? dmarcTag('mut', i18n.t('Now')) : ''}</span><span class="ui-dm-pol-d">${escapeHtml(text)}</span></button>`).join('')}</div>
         <div id="dmarc-policy-plan" aria-live="polite">${dmarcPolicyPlan(x, pick)}</div>`;
 }
 
@@ -794,41 +799,41 @@ function dmarcDmarcRecord(x) {
     const settings = x.record.settings || {};
     const current = dmarcCurrentPolicy(x);
     const next = current === 'reject' ? 'reject' : current === 'quarantine' ? 'reject' : 'quarantine';
-    const alignment = value => ({ r: 'relaxed', s: 'strict' })[value] || value || 'relaxed';
+    const alignment = value => ({ r: i18n.t('relaxed'), s: i18n.t('strict') })[value] || value || i18n.t('relaxed');
     const formatUriAsEmail = (uri) => {
         const text = String(uri).trim();
         if (!/^mailto:/i.test(text)) return escapeHtml(text);
         return `<a href="${escapeHtml(text)}" class="ui-link">${escapeHtml(text.replace(/^mailto:/i, ''))}</a>`;
     };
-    return `${x.record.record ? `<h4 class="ui-dm-h4 ui-dm-h4-first">Current record</h4>${dmarcCopyBlock(x.record.record)}
-            <dl class="ui-dm-kv"><dt>Policy</dt><dd>${DMARC_POLICY_LEVEL[current] ? `${escapeHtml(current)} ${dmarcPolicyTag(current)}` : escapeHtml(settings.policy || current || '-')}</dd>
-            <dt>Subdomains</dt><dd>${escapeHtml(settings.subdomain_policy || 'same as the domain')}</dd>
-            <dt>Applied to</dt><dd>${escapeHtml(settings.percentage ?? 100)}% of mail</dd>
-            <dt>Reports go to</dt><dd>${(settings.aggregate_report_uris || []).map(formatUriAsEmail).join(', ') || '-'}</dd>
-            ${settings.forensic_report_uris && settings.forensic_report_uris.length ? `<dt>Failure reports go to</dt><dd>${settings.forensic_report_uris.map(formatUriAsEmail).join(', ')}</dd>` : ''}
-            <dt>Alignment</dt><dd>SPF ${escapeHtml(alignment(settings.spf_alignment))}, DKIM ${escapeHtml(alignment(settings.dkim_alignment))}</dd></dl>
+    return `${x.record.record ? `<h4 class="ui-dm-h4 ui-dm-h4-first">${i18n.th('Current record')}</h4>${dmarcCopyBlock(x.record.record)}
+            <dl class="ui-dm-kv"><dt>${i18n.th('Policy')}</dt><dd>${DMARC_POLICY_LEVEL[current] ? `${escapeHtml(current)} ${dmarcPolicyTag(current)}` : escapeHtml(settings.policy || current || '-')}</dd>
+            <dt>${i18n.th('Subdomains')}</dt><dd>${escapeHtml(settings.subdomain_policy || i18n.t('same as the domain'))}</dd>
+            <dt>${i18n.th('Applied to')}</dt><dd>${i18n.th('{0}% of mail', settings.percentage ?? 100)}</dd>
+            <dt>${i18n.th('Reports go to')}</dt><dd>${(settings.aggregate_report_uris || []).map(formatUriAsEmail).join(', ') || '-'}</dd>
+            ${settings.forensic_report_uris && settings.forensic_report_uris.length ? `<dt>${i18n.th('Failure reports go to')}</dt><dd>${settings.forensic_report_uris.map(formatUriAsEmail).join(', ')}</dd>` : ''}
+            <dt>${i18n.th('Alignment')}</dt><dd>${i18n.th('SPF {0}, DKIM {1}', alignment(settings.spf_alignment), alignment(settings.dkim_alignment))}</dd></dl>
             ${(x.record.warnings || []).map(w => `<p class="ui-dm-callout ui-dm-warn">${escapeHtml(w)}</p>`).join('')}`
-        : `<p class="ui-dm-lead"><b class="ui-text-fail">No DMARC record at _dmarc.${escapeHtml(x.name)}.</b> Receivers have no policy to refuse mail that pretends to be you.</p>`}
-        <dl class="ui-dm-kv"><dt>SPF</dt><dd>${dmarcPct(x.spfPct)} of your mail is aligned with SPF</dd><dt>DKIM</dt><dd>${x.dkimSeen ? 'Your mail is signed' : 'No signed mail in the reports'}</dd></dl>
-        <h4 class="ui-dm-h4">Policy <small class="ui-muted">choose one to see what it would change and the record to publish</small></h4>
+        : `<p class="ui-dm-lead"><b class="ui-text-fail">${i18n.th('No DMARC record at _dmarc.{0}.', x.name)}</b> ${i18n.th('Receivers have no policy to refuse mail that pretends to be you.')}</p>`}
+        <dl class="ui-dm-kv"><dt>SPF</dt><dd>${i18n.th('{0} of your mail is aligned with SPF', dmarcPct(x.spfPct))}</dd><dt>DKIM</dt><dd>${x.dkimSeen ? i18n.th('Your mail is signed') : i18n.th('No signed mail in the reports')}</dd></dl>
+        <h4 class="ui-dm-h4">${i18n.th('Policy')} <small class="ui-muted">${i18n.th('choose one to see what it would change and the record to publish')}</small></h4>
         ${dmarcPolicyChoice(x, next)}`;
 }
 
 function dmarcAuthRecord(x, kind) {
     const label = kind === 'spf' ? 'SPF' : 'DKIM';
     const sent = x.groups.reduce((s, g) => s + g.total, 0);
-    if (!sent) return `<p class="ui-dm-empty">No mail in the last 30 days, so the reports say nothing about ${label} yet.</p>`;
+    if (!sent) return `<p class="ui-dm-empty">${i18n.th('No mail in the last 30 days, so the reports say nothing about {0} yet.', label)}</p>`;
     const field = kind === 'spf' ? 'spfPct' : 'dkimPct';
     const pct = x.groups.reduce((s, g) => s + g[kind], 0) / sent * 100;
     const name = escapeJsArg(x.name);
-    const lead = kind === 'spf' ? `${dmarcPct(pct)} of your mail passed SPF` : `${dmarcPct(pct)} of your mail was signed with DKIM`;
+    const lead = kind === 'spf' ? i18n.th('{0} of your mail passed SPF', dmarcPct(pct)) : i18n.th('{0} of your mail was signed with DKIM', dmarcPct(pct));
     const note = kind === 'spf'
-        ? `SPF lists the servers allowed to send as ${escapeHtml(x.name)}. A sender of yours under 95% is missing from the SPF record or sends with its own bounce address; a sender that is not yours should fail.`
-        : `DKIM signs mail with a key published in DNS. A sender of yours under 95% does not sign as ${escapeHtml(x.name)}: turn DKIM on in that service; a sender that is not yours should fail.`;
+        ? i18n.th('SPF lists the servers allowed to send as {0}. A sender of yours under 95% is missing from the SPF record or sends with its own bounce address; a sender that is not yours should fail.', x.name)
+        : i18n.th('DKIM signs mail with a key published in DNS. A sender of yours under 95% does not sign as {0}: turn DKIM on in that service; a sender that is not yours should fail.', x.name);
     const groups = [...x.groups].sort((a, b) => a[field] - b[field] || b.total - a.total);
-    return `<p class="ui-dm-lead"><b class="ui-text-${dmarcTone(pct)}">${lead}</b> in the last 30 days.</p>
+    return `<p class="ui-dm-lead">${i18n.th('{0} in the last 30 days.', i18n.markup(`<b class="ui-text-${dmarcTone(pct)}">${lead}</b>`))}</p>
         <p class="ui-dm-note">${note}</p>
-        <table class="ui-dm-tbl"><thead><tr><th>Sender</th><th class="r">Messages</th><th class="r">${label} aligned</th></tr></thead><tbody>
+        <table class="ui-dm-tbl"><thead><tr><th>${i18n.th('Sender')}</th><th class="r">${i18n.th('Messages')}</th><th class="r">${kind === 'spf' ? i18n.th('SPF aligned') : i18n.th('DKIM aligned')}</th></tr></thead><tbody>
         ${groups.map(g => `<tr class="is-go" onclick="if (!uiRowHeld(event)) { closeDmarcRecordModal(); loadSourceDetails('${name}', '${escapeJsArg(g.ips[0].source_ip)}'); }"><td><button type="button" class="ui-dm-link">${escapeHtml(g.name)}</button>${g.place ? `<small class="ui-dm-sub">${escapeHtml(g.place)}</small>` : ''}</td>
             <td class="r ui-num">${dmarcNum(g.total)}</td><td class="r">${dmarcRate(g[field], g.total)}</td></tr>`).join('')}</tbody></table>`;
 }
@@ -836,11 +841,11 @@ function dmarcAuthRecord(x, kind) {
 function dmarcTlsRecord(x) {
     const tls = x.tlsRecord || {};
     const user = (dmarcImapStatus && (dmarcImapStatus.configuration || {}).user) || '';
-    if (tls.record) return `${dmarcCopyBlock(tls.record)}<dl class="ui-dm-kv"><dt>Reports go to</dt><dd>${escapeHtml((tls.report_uris || []).join(', ') || '-')}</dd></dl>
+    if (tls.record) return `${dmarcCopyBlock(tls.record)}<dl class="ui-dm-kv"><dt>${i18n.th('Reports go to')}</dt><dd>${escapeHtml((tls.report_uris || []).join(', ') || '-')}</dd></dl>
         ${(tls.warnings || []).map(w => `<p class="ui-text-warn ui-dm-note">${escapeHtml(w)}</p>`).join('')}`;
-    return `<p class="ui-dm-lead"><b class="ui-text-warn">No TLS-RPT record.</b> Sending servers report failed encrypted deliveries only to domains that publish one. Publish:</p>
+    return `<p class="ui-dm-lead"><b class="ui-text-warn">${i18n.th('No TLS-RPT record.')}</b> ${i18n.th('Sending servers report failed encrypted deliveries only to domains that publish one. Publish:')}</p>
         ${dmarcCopyBlock(`_smtp._tls.${x.name}  TXT  "v=TLSRPTv1; rua=mailto:${user || `tls-reports@${x.name}`}"`)}
-        ${user ? `<p class="ui-dm-note">The address is the mailbox this page reads, so the reports show up here.</p>` : '<p class="ui-dm-note">Send the reports to the mailbox this page reads, so they show up here.</p>'}`;
+        ${user ? `<p class="ui-dm-note">${i18n.th('The address is the mailbox this page reads, so the reports show up here.')}</p>` : `<p class="ui-dm-note">${i18n.th('Send the reports to the mailbox this page reads, so they show up here.')}</p>`}`;
 }
 
 function dmarcMRow({ title, count, sub = '', tags = '', note = '', action = '' }) {
@@ -849,6 +854,13 @@ function dmarcMRow({ title, count, sub = '', tags = '', note = '', action = '' }
         ${sub ? `<div class="ui-dm-mrow-sub">${sub}</div>` : ''}
         ${tags ? `<div class="ui-dm-mrow-tags">${tags}</div>` : ''}${note ? `<small class="ui-dm-mrow-note">${note}</small>` : ''}
     </div>`;
+}
+
+function dmarcTlsFailureText(f) {
+    const kind = f.result_type || i18n.t('Failure');
+    return f.receiving_mx_hostname
+        ? i18n.th('{0}: {1} sessions to {2}', kind, dmarcNum(f.failed_session_count), f.receiving_mx_hostname)
+        : i18n.th('{0}: {1} sessions', kind, dmarcNum(f.failed_session_count));
 }
 
 function dmarcRateTag(label, pct, count) {
@@ -863,7 +875,7 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
     dmarcState.currentId = sourceIp;
     if (updateUrl) dmarcPush({ domain, type: 'source', id: sourceIp });
     if (!quiet) setDmarcBreadcrumb('sourceDetails', { domain, ip: sourceIp });
-    if (!quiet) dmarcLoading('Loading the sender...');
+    if (!quiet) dmarcLoading(i18n.t('Loading the sender...'));
     dmarcLoadControls();
     try {
         const x = await dmarcLoadDomain(domain, read);
@@ -882,29 +894,38 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
         const policy = x.record.record ? String(x.record.policy || (x.record.settings || {}).policy || '').toLowerCase() : '';
         const rows = details.flatMap((d, i) => ((d || {}).envelope_from_groups || []).map(e => ({ ...e, ip: ips[i].source_ip })));
         const place = [first.city, first.country_name].filter(Boolean).join(', ');
+        const these = policy === 'reject' ? i18n.tn(sum.total, 'Receivers refused these {0} message.', 'Receivers refused these {0} messages.', dmarcNum(sum.total))
+            : policy === 'quarantine' ? i18n.tn(sum.total, 'Receivers sent to spam these {0} message.', 'Receivers sent to spam these {0} messages.', dmarcNum(sum.total))
+                : x.record.record ? i18n.tn(sum.total, 'Receivers still delivered these {0} message.', 'Receivers still delivered these {0} messages.', dmarcNum(sum.total))
+                    : i18n.tn(sum.total, 'Receivers still delivered these {0} message, because there is no DMARC record.', 'Receivers still delivered these {0} messages, because there is no DMARC record.', dmarcNum(sum.total));
+        const spoofed = policy === 'reject' ? i18n.th('If you do not, someone is sending as you: your policy already stops it.')
+            : x.record.record ? i18n.th('If you do not, someone is sending as you: a stricter policy stops it.')
+                : i18n.th('If you do not, someone is sending as you: a DMARC record lets receivers refuse it.');
         dmarcShow(`
-            <div class="ui-dm-ttl"><div><small>Sender</small><h2>${escapeHtml(name)}</h2><p class="ui-muted">${escapeHtml([place, first.asn].filter(Boolean).join(' · ') || 'No location or network known')}</p></div>
-                <div>${sum.passPct < 50 ? dmarcTag('fail', 'Fails DMARC', true) : sum.spfPct < 50 ? dmarcTag('warn', 'Passes on DKIM only') : dmarcTag('ok', 'Passes')}</div></div>
-            ${sum.passPct < 50 ? `<div class="ui-dm-card ui-dm-alert"><div class="ui-dm-body"><b class="ui-text-fail">Not set up to send as ${escapeHtml(domain)}.</b>
-                <p>Receivers ${policy === 'reject' ? 'refused' : policy === 'quarantine' ? 'sent to spam' : 'still delivered'} these ${uiCountLabel(sum.total, 'message', 'messages')}${x.record.record ? '' : ', because there is no DMARC record'}.
-                If you know this sender (a CRM, a newsletter tool, a scanner), set up SPF or DKIM for it. If you do not, someone is sending as you: ${policy === 'reject' ? 'your policy already stops it.' : x.record.record ? 'a stricter policy stops it.' : 'a DMARC record lets receivers refuse it.'}</p></div></div>` : ''}
-            <div class="ui-dm-card"><header>Last 30 days</header><div class="ui-dm-strip ui-dm-strip-facts">
-                <div><small>Messages</small><b class="is-big">${dmarcNum(sum.total)}</b></div>
-                <div><small>Passed DMARC</small><b class="is-big">${dmarcRate(sum.passPct, sum.total)}</b></div>
-                <div><small>SPF aligned</small><b class="is-big">${dmarcRate(sum.spfPct, sum.total)}</b></div>
-                <div><small>DKIM aligned</small><b class="is-big">${dmarcRate(sum.dkimPct, sum.total)}</b></div>
-                <div><small>Addresses</small><b class="is-big">${ips.length}</b></div></div></div>
-            <div class="ui-dm-card"><header>What receivers saw <span class="ui-count">${rows.length}</span></header>
+            <div class="ui-dm-ttl"><div><small>${i18n.th('Sender')}</small><h2>${escapeHtml(name)}</h2><p class="ui-muted">${escapeHtml([place, first.asn].filter(Boolean).join(' · ') || i18n.t('No location or network known'))}</p></div>
+                <div>${sum.passPct < 50 ? dmarcTag('fail', i18n.t('Fails DMARC'), true) : sum.spfPct < 50 ? dmarcTag('warn', i18n.t('Passes on DKIM only')) : dmarcTag('ok', i18n.t('Passes'))}</div></div>
+            ${sum.passPct < 50 ? `<div class="ui-dm-card ui-dm-alert"><div class="ui-dm-body"><b class="ui-text-fail">${i18n.th('Not set up to send as {0}.', domain)}</b>
+                <p>${escapeHtml(these)}
+                ${i18n.th('If you know this sender (a CRM, a newsletter tool, a scanner), set up SPF or DKIM for it.')} ${spoofed}</p></div></div>` : ''}
+            <div class="ui-dm-card"><header>${i18n.th('Last 30 days')}</header><div class="ui-dm-strip ui-dm-strip-facts">
+                <div><small>${i18n.th('Messages')}</small><b class="is-big">${dmarcNum(sum.total)}</b></div>
+                <div><small>${i18n.th('Passed DMARC')}</small><b class="is-big">${dmarcRate(sum.passPct, sum.total)}</b></div>
+                <div><small>${i18n.th('SPF aligned')}</small><b class="is-big">${dmarcRate(sum.spfPct, sum.total)}</b></div>
+                <div><small>${i18n.th('DKIM aligned')}</small><b class="is-big">${dmarcRate(sum.dkimPct, sum.total)}</b></div>
+                <div><small>${i18n.th('Addresses')}</small><b class="is-big">${ips.length}</b></div></div></div>
+            <div class="ui-dm-card"><header>${i18n.th('What receivers saw')} <span class="ui-count">${rows.length}</span></header>
             ${rows.length ? `<div class="ui-dm-mlist">${rows.map(e => dmarcMRow({
                 title: `<b class="ui-mono">${uiEntity('ip', e.ip, { mono: true, plain: true })}</b>`,
-                count: uiCountLabel(e.volume || 0, 'message', 'messages'),
-                sub: `From <b>${uiEntity('domain', e.header_from || '-', { plain: true })}</b>${e.envelope_from ? ` · envelope ${uiEntity('domain', e.envelope_from, { plain: true })}` : ''}`,
-                tags: `${e.spf_aligned ? dmarcTag('ok', 'SPF aligned') : dmarcTag('fail', `SPF ${e.spf_result || 'fail'}`)}${e.dkim_aligned ? dmarcTag('ok', 'DKIM aligned') : dmarcTag('fail', `DKIM ${e.dkim_result || 'fail'}`)}`,
-                note: e.reporter ? `Reported by ${escapeHtml(e.reporter)}` : '' })).join('')}</div>
-            <table class="ui-dm-tbl ui-dm-tbl-wide"><thead><tr><th>Address</th><th>From</th><th class="ui-dm-hm">Envelope from</th><th class="r">Messages</th><th>SPF</th><th>DKIM</th><th class="ui-dm-hm">Reported by</th></tr></thead><tbody>
+                count: escapeHtml(uiCountLabel(e.volume || 0, 'message', 'messages')),
+                sub: e.envelope_from
+                    ? i18n.th('From {0} · envelope {1}', i18n.markup(`<b>${uiEntity('domain', e.header_from || '-', { plain: true })}</b>`), i18n.markup(uiEntity('domain', e.envelope_from, { plain: true })))
+                    : i18n.th('From {0}', i18n.markup(`<b>${uiEntity('domain', e.header_from || '-', { plain: true })}</b>`)),
+                tags: `${e.spf_aligned ? dmarcTag('ok', i18n.t('SPF aligned')) : dmarcTag('fail', `SPF ${e.spf_result || 'fail'}`)}${e.dkim_aligned ? dmarcTag('ok', i18n.t('DKIM aligned')) : dmarcTag('fail', `DKIM ${e.dkim_result || 'fail'}`)}`,
+                note: e.reporter ? i18n.th('Reported by {0}', e.reporter) : '' })).join('')}</div>
+            <table class="ui-dm-tbl ui-dm-tbl-wide"><thead><tr><th>${i18n.th('Address')}</th><th>${i18n.th('From')}</th><th class="ui-dm-hm">${i18n.th('Envelope from')}</th><th class="r">${i18n.th('Messages')}</th><th>SPF</th><th>DKIM</th><th class="ui-dm-hm">${i18n.th('Reported by')}</th></tr></thead><tbody>
             ${rows.map(e => `<tr><td class="ui-mono">${uiEntity('ip', e.ip, { mono: true, plain: true })}</td><td>${uiEntity('domain', e.header_from || '-', { plain: true })}</td><td class="ui-dm-hm">${uiEntity('domain', e.envelope_from || '-', { plain: true })}</td><td class="r ui-num">${dmarcNum(e.volume)}</td>
-                <td>${e.spf_aligned ? dmarcTag('ok', 'Aligned') : dmarcTag('fail', e.spf_result || 'Fail')}</td><td>${e.dkim_aligned ? dmarcTag('ok', 'Aligned') : dmarcTag('fail', e.dkim_result || 'Fail')}</td>
-                <td class="ui-dm-hm ui-muted">${escapeHtml(e.reporter || '-')}</td></tr>`).join('')}</tbody></table>` : '<p class="ui-dm-empty">No details for this sender.</p>'}</div>`, quiet);
+                <td>${e.spf_aligned ? dmarcTag('ok', i18n.t('Aligned')) : dmarcTag('fail', e.spf_result || i18n.t('Fail'))}</td><td>${e.dkim_aligned ? dmarcTag('ok', i18n.t('Aligned')) : dmarcTag('fail', e.dkim_result || i18n.t('Fail'))}</td>
+                <td class="ui-dm-hm ui-muted">${escapeHtml(e.reporter || '-')}</td></tr>`).join('')}</tbody></table>` : `<p class="ui-dm-empty">${i18n.th('No details for this sender.')}</p>`}</div>`, quiet);
     } catch (error) {
         if (quiet || seq !== dmarcLoadSeq) return;
         console.error('Error loading the DMARC sender:', error);
@@ -920,7 +941,7 @@ async function loadReportDetails(domain, reportDate, updateUrl = true, quiet = f
     dmarcState.currentId = reportDate;
     if (updateUrl) dmarcPush({ domain, type: 'report', id: reportDate });
     if (!quiet) setDmarcBreadcrumb('reportDetails', { domain, date: reportDate });
-    if (!quiet) dmarcLoading('Loading the reports...');
+    if (!quiet) dmarcLoading(i18n.t('Loading the reports...'));
     dmarcLoadControls();
     try {
         const [r, x] = await Promise.all([dmarcGet(`/api/dmarc/domains/${encodeURIComponent(domain)}/reports/${encodeURIComponent(reportDate)}/details`, read.timeout), dmarcLoadDomain(domain, read)]);
@@ -930,27 +951,29 @@ async function loadReportDetails(domain, reportDate, updateUrl = true, quiet = f
         const name = escapeJsArg(domain);
         const sender = s => s.asn_org || s.source_ip;
         dmarcShow(`
-            <div class="ui-dm-ttl"><div><small>DMARC reports</small><h2>${dmarcDay(reportDate, true)}</h2><p class="ui-muted">${escapeHtml(domain)}</p></div></div>
-            <div class="ui-dm-card"><header>That day</header><div class="ui-dm-strip ui-dm-strip-facts">
-                <div><small>Messages</small><b class="is-big">${dmarcNum(t.total_messages)}</b></div>
-                <div><small>Passed DMARC</small><b class="is-big">${dmarcRate(t.dmarc_pass_pct, t.total_messages)}</b></div>
-                <div><small>SPF aligned</small><b class="is-big">${dmarcRate(t.spf_pass_pct, t.total_messages)}</b></div>
-                <div><small>DKIM aligned</small><b class="is-big">${dmarcRate(t.dkim_pass_pct, t.total_messages)}</b></div>
-                <div><small>Reported by</small><b>${escapeHtml((t.reporters || []).join(', ') || '-')}</b></div></div></div>
-            <div class="ui-dm-card"><header>Who sent that day <span class="ui-count">${(r.sources || []).length}</span></header>
+            <div class="ui-dm-ttl"><div><small>${i18n.th('DMARC reports')}</small><h2>${dmarcDay(reportDate, true)}</h2><p class="ui-muted">${escapeHtml(domain)}</p></div></div>
+            <div class="ui-dm-card"><header>${i18n.th('That day')}</header><div class="ui-dm-strip ui-dm-strip-facts">
+                <div><small>${i18n.th('Messages')}</small><b class="is-big">${dmarcNum(t.total_messages)}</b></div>
+                <div><small>${i18n.th('Passed DMARC')}</small><b class="is-big">${dmarcRate(t.dmarc_pass_pct, t.total_messages)}</b></div>
+                <div><small>${i18n.th('SPF aligned')}</small><b class="is-big">${dmarcRate(t.spf_pass_pct, t.total_messages)}</b></div>
+                <div><small>${i18n.th('DKIM aligned')}</small><b class="is-big">${dmarcRate(t.dkim_pass_pct, t.total_messages)}</b></div>
+                <div><small>${i18n.th('Reported by')}</small><b>${escapeHtml((t.reporters || []).join(', ') || '-')}</b></div></div></div>
+            <div class="ui-dm-card"><header>${i18n.th('Who sent that day')} <span class="ui-count">${(r.sources || []).length}</span></header>
             <div class="ui-dm-mlist">${(r.sources || []).map(s => dmarcMRow({
                 title: `<button type="button" class="ui-dm-link">${escapeHtml(sender(s))}</button>`,
-                count: uiCountLabel(s.volume || 0, 'message', 'messages'),
-                sub: `<span class="ui-mono">${uiEntity('ip', s.source_ip, { mono: true, plain: true })}</span>${s.envelope_from ? ` · envelope ${uiEntity('domain', s.envelope_from, { plain: true })}` : ''}`,
+                count: escapeHtml(uiCountLabel(s.volume || 0, 'message', 'messages')),
+                sub: s.envelope_from
+                    ? i18n.th('{0} · envelope {1}', i18n.markup(`<span class="ui-mono">${uiEntity('ip', s.source_ip, { mono: true, plain: true })}</span>`), i18n.markup(uiEntity('domain', s.envelope_from, { plain: true })))
+                    : `<span class="ui-mono">${uiEntity('ip', s.source_ip, { mono: true, plain: true })}</span>`,
                 tags: `${dmarcRateTag('DMARC', s.dmarc_pass_pct, s.volume)}${dmarcRateTag('SPF', s.spf_pass_pct, s.volume)}${dmarcRateTag('DKIM', s.dkim_pass_pct, s.volume)}`,
-                note: s.reporter ? `Reported by ${escapeHtml(s.reporter)}` : '',
+                note: s.reporter ? i18n.th('Reported by {0}', s.reporter) : '',
                 action: `loadSourceDetails('${name}', '${escapeJsArg(s.source_ip)}')` })).join('')}</div>
-            <table class="ui-dm-tbl ui-dm-tbl-wide"><thead><tr><th>Sender</th><th class="ui-dm-hm">Address</th><th class="ui-dm-hm">Envelope from</th><th class="r">Messages</th><th class="r">Passed DMARC</th><th class="r ui-dm-hm">SPF</th><th class="r ui-dm-hm">DKIM</th><th class="ui-dm-hm">Reported by</th></tr></thead><tbody>
+            <table class="ui-dm-tbl ui-dm-tbl-wide"><thead><tr><th>${i18n.th('Sender')}</th><th class="ui-dm-hm">${i18n.th('Address')}</th><th class="ui-dm-hm">${i18n.th('Envelope from')}</th><th class="r">${i18n.th('Messages')}</th><th class="r">${i18n.th('Passed DMARC')}</th><th class="r ui-dm-hm">SPF</th><th class="r ui-dm-hm">DKIM</th><th class="ui-dm-hm">${i18n.th('Reported by')}</th></tr></thead><tbody>
             ${(r.sources || []).map(s => `<tr class="is-go" onclick="if (!uiRowHeld(event)) loadSourceDetails('${name}', '${escapeJsArg(s.source_ip)}')"><td><button type="button" class="ui-dm-link">${escapeHtml(sender(s))}</button></td>
                 <td class="ui-dm-hm ui-mono">${uiEntity('ip', s.source_ip, { mono: true, plain: true })}</td><td class="ui-dm-hm">${uiEntity('domain', s.envelope_from || '-', { plain: true })}</td><td class="r ui-num">${dmarcNum(s.volume)}</td>
                 <td class="r">${dmarcRate(s.dmarc_pass_pct, s.volume)}</td><td class="r ui-dm-hm">${dmarcRate(s.spf_pass_pct, s.volume)}</td>
                 <td class="r ui-dm-hm">${dmarcRate(s.dkim_pass_pct, s.volume)}</td><td class="ui-dm-hm ui-muted">${escapeHtml(s.reporter || '-')}</td></tr>`).join('')}</tbody></table></div>
-            <div class="ui-dm-card"><header>Other days</header><div class="ui-dm-body">${dmarcChart(x.overview.daily_stats || [], { h: 90 })}</div></div>`, quiet);
+            <div class="ui-dm-card"><header>${i18n.th('Other days')}</header><div class="ui-dm-body">${dmarcChart(x.overview.daily_stats || [], { h: 90 })}</div></div>`, quiet);
     } catch (error) {
         if (quiet || seq !== dmarcLoadSeq) return;
         console.error('Error loading the DMARC day:', error);
@@ -965,7 +988,7 @@ async function loadTLSReportDetails(domain, reportDate, updateUrl = true, quiet 
     dmarcState.currentId = reportDate;
     if (updateUrl) dmarcPush({ tab: 'tls', domain, id: reportDate });
     if (!quiet) setDmarcBreadcrumb('tlsDetails', { domain, date: reportDate });
-    if (!quiet) dmarcLoading('Loading the TLS reports...');
+    if (!quiet) dmarcLoading(i18n.t('Loading the TLS reports...'));
     dmarcLoadControls();
     try {
         const r = await dmarcGet(`/api/dmarc/domains/${encodeURIComponent(domain)}/tls-reports/${encodeURIComponent(reportDate)}/details`, dmarcQuietRead(quiet).timeout);
@@ -973,25 +996,25 @@ async function loadTLSReportDetails(domain, reportDate, updateUrl = true, quiet 
         if (quiet && dmarcBusy()) return;
         const s = r.stats || {};
         dmarcShow(`
-            <div class="ui-dm-ttl"><div><small>TLS reports</small><h2>${dmarcDay(reportDate, true)}</h2><p class="ui-muted">${escapeHtml(domain)}</p></div></div>
-            <div class="ui-dm-card"><header>That day</header><div class="ui-dm-strip ui-dm-strip-facts">
-                <div><small>Sessions</small><b class="is-big">${dmarcNum(s.total_sessions)}</b></div>
-                <div><small>Encrypted</small><b class="is-big">${dmarcRate(s.success_rate, s.total_sessions)}</b></div>
-                <div><small>Failed</small><b class="is-big ${s.total_fail ? 'ui-text-fail' : ''}">${dmarcNum(s.total_fail)}</b></div>
-                <div><small>Receivers reporting</small><b class="is-big">${dmarcNum(s.total_providers)}</b></div></div></div>
-            <div class="ui-dm-card"><header>Who reported <span class="ui-count">${(r.providers || []).length}</span></header>
+            <div class="ui-dm-ttl"><div><small>${i18n.th('TLS reports')}</small><h2>${dmarcDay(reportDate, true)}</h2><p class="ui-muted">${escapeHtml(domain)}</p></div></div>
+            <div class="ui-dm-card"><header>${i18n.th('That day')}</header><div class="ui-dm-strip ui-dm-strip-facts">
+                <div><small>${i18n.th('Sessions')}</small><b class="is-big">${dmarcNum(s.total_sessions)}</b></div>
+                <div><small>${i18n.th('Encrypted')}</small><b class="is-big">${dmarcRate(s.success_rate, s.total_sessions)}</b></div>
+                <div><small>${i18n.th('Failed')}</small><b class="is-big ${s.total_fail ? 'ui-text-fail' : ''}">${dmarcNum(s.total_fail)}</b></div>
+                <div><small>${i18n.th('Receivers reporting')}</small><b class="is-big">${dmarcNum(s.total_providers)}</b></div></div></div>
+            <div class="ui-dm-card"><header>${i18n.th('Who reported')} <span class="ui-count">${(r.providers || []).length}</span></header>
             <div class="ui-dm-mlist">${(r.providers || []).map(p => dmarcMRow({
                 title: `<b>${escapeHtml(p.organization_name)}</b>`,
-                count: uiCountLabel(p.total_sessions || 0, 'session', 'sessions'),
+                count: escapeHtml(uiCountLabel(p.total_sessions || 0, 'session', 'sessions')),
                 sub: [p.contact_info ? escapeHtml(p.contact_info) : '', escapeHtml((p.policies || []).flatMap(q => q.mx_host || []).join(', '))].filter(Boolean).join(' · '),
-                tags: `${(p.policies || []).map(q => dmarcTag('mut', String(q.policy_type || '').toUpperCase())).join('')}${dmarcRateTag('Encrypted', p.success_rate, p.total_sessions)}${p.failed_sessions ? dmarcTag('fail', `${dmarcNum(p.failed_sessions)} failed`) : ''}`,
-                note: (p.policies || []).flatMap(q => q.failure_details || []).map(f => `${escapeHtml(f.result_type || 'Failure')}: ${dmarcNum(f.failed_session_count)} sessions${f.receiving_mx_hostname ? ` to ${escapeHtml(f.receiving_mx_hostname)}` : ''}`).join('; ') })).join('')}</div>
-            <table class="ui-dm-tbl ui-dm-tbl-wide"><thead><tr><th>Reported by</th><th class="ui-dm-hm">Policy</th><th class="ui-dm-hm">MX</th><th class="r">Sessions</th><th class="r">Failed</th><th class="r">Encrypted</th></tr></thead><tbody>
+                tags: `${(p.policies || []).map(q => dmarcTag('mut', String(q.policy_type || '').toUpperCase())).join('')}${dmarcRateTag(i18n.t('Encrypted'), p.success_rate, p.total_sessions)}${p.failed_sessions ? dmarcTag('fail', i18n.t('{0} failed', dmarcNum(p.failed_sessions))) : ''}`,
+                note: (p.policies || []).flatMap(q => q.failure_details || []).map(dmarcTlsFailureText).join('; ') })).join('')}</div>
+            <table class="ui-dm-tbl ui-dm-tbl-wide"><thead><tr><th>${i18n.th('Reported by')}</th><th class="ui-dm-hm">${i18n.th('Policy')}</th><th class="ui-dm-hm">MX</th><th class="r">${i18n.th('Sessions')}</th><th class="r">${i18n.th('Failed')}</th><th class="r">${i18n.th('Encrypted')}</th></tr></thead><tbody>
             ${(r.providers || []).map(p => `<tr><td><b>${escapeHtml(p.organization_name)}</b>${p.contact_info ? `<small class="ui-dm-sub">${escapeHtml(p.contact_info)}</small>` : ''}</td>
                 <td class="ui-dm-hm">${(p.policies || []).map(q => dmarcTag('mut', String(q.policy_type || '').toUpperCase())).join(' ')}</td>
                 <td class="ui-dm-hm ui-mono">${escapeHtml((p.policies || []).flatMap(q => q.mx_host || []).join(', '))}</td><td class="r ui-num">${dmarcNum(p.total_sessions)}</td>
                 <td class="r ${p.failed_sessions ? 'ui-text-fail' : ''}">${dmarcNum(p.failed_sessions)}</td><td class="r">${dmarcRate(p.success_rate, p.total_sessions)}</td></tr>
-                ${(p.policies || []).flatMap(q => q.failure_details || []).map(f => `<tr><td colspan="6" class="ui-text-fail ui-dm-note">${escapeHtml(f.result_type || 'Failure')}: ${dmarcNum(f.failed_session_count)} sessions${f.receiving_mx_hostname ? ` to ${escapeHtml(f.receiving_mx_hostname)}` : ''}</td></tr>`).join('')}`).join('')}</tbody></table></div>`, quiet);
+                ${(p.policies || []).flatMap(q => q.failure_details || []).map(f => `<tr><td colspan="6" class="ui-text-fail ui-dm-note">${dmarcTlsFailureText(f)}</td></tr>`).join('')}`).join('')}</tbody></table></div>`, quiet);
     } catch (error) {
         if (quiet || seq !== dmarcLoadSeq) return;
         console.error('Error loading the TLS day:', error);
@@ -1003,7 +1026,7 @@ function dmarcUpdateManageButton(domains) {
     const manageBtn = document.getElementById('dmarc-manage-btn');
     if (!manageBtn) return;
     const totalReports = domains.reduce((sum, d) => sum + (d.report_count || 0) + (d.tls_report_count || 0), 0);
-    manageBtn.textContent = `Manage Reports (${totalReports})`;
+    manageBtn.textContent = i18n.t('Manage Reports ({0})', totalReports);
     manageBtn.classList.toggle('hidden', totalReports === 0);
 }
 
@@ -1022,7 +1045,7 @@ async function uploadDmarcReport(event) {
         });
 
         if (response.status === 403) {
-            showToast('Manual upload is disabled', 'error');
+            showToast(i18n.t('Manual upload is disabled'), 'error');
             event.target.value = '';
             return;
         }
@@ -1034,17 +1057,16 @@ async function uploadDmarcReport(event) {
 
         if (result.status === 'success') {
             const count = result.records_count || result.policies_count || 0;
-            const countLabel = result.report_type === 'tls-rpt' ? 'policies' : 'records';
-            showToast(`${reportType} report uploaded: ${count} ${countLabel}`, 'success');
+            showToast(result.report_type === 'tls-rpt' ? i18n.t('{0} report uploaded: {1} policies', reportType, count) : i18n.t('{0} report uploaded: {1} records', reportType, count), 'success');
 
             handleDmarcRoute(parseRoute().params);
         } else if (result.status === 'duplicate') {
-            showToast(`${reportType} report already exists`, 'warning');
+            showToast(i18n.t('{0} report already exists', reportType), 'warning');
         }
 
     } catch (error) {
         console.error('Upload error:', error);
-        showToast(`Failed to upload report: ${uiErrorText(error)}`, 'error');
+        showToast(i18n.t('Failed to upload report: {0}', uiErrorText(error)), 'error');
     }
 
     event.target.value = '';
@@ -1084,27 +1106,31 @@ function updateDmarcControls() {
         syncContainer.classList.remove('hidden');
         if (syncBtn) {
             syncBtn.disabled = true;
-            syncBtn.title = 'Fetching reports needs IMAP set up in Settings';
+            syncBtn.dataset.needsImap = '';
+            syncBtn.title = i18n.t('Fetching reports needs IMAP set up in Settings');
         }
-        lastSyncInfo.innerHTML = `<span class="ui-muted">Not set up</span>
-            <button data-acts="admin" type="button" onclick="navigateTo('settings', { sub: 'dmarc_imap' })" class="ui-link-row ui-link">Set up IMAP</button>`;
+        lastSyncInfo.innerHTML = `<span class="ui-muted">${i18n.th('Not set up')}</span>
+            <button data-acts="admin" type="button" onclick="navigateTo('settings', { sub: 'dmarc_imap' })" class="ui-link-row ui-link">${i18n.th('Set up IMAP')}</button>`;
     } else if (dmarcImapStatus && dmarcImapStatus.enabled) {
         syncContainer.classList.remove('hidden');
-        if (syncBtn && syncBtn.title === 'Fetching reports needs IMAP set up in Settings') {
+        if (syncBtn && 'needsImap' in syncBtn.dataset) {
+            delete syncBtn.dataset.needsImap;
             syncBtn.disabled = false;
             syncBtn.title = '';
         }
 
         if (dmarcImapStatus.latest_sync) {
             const sync = dmarcImapStatus.latest_sync;
-            const tone = sync.status === 'error' ? 'ui-text-fail' : sync.status === 'running' ? 'ui-text-info' : 'ui-text-ok';
-            const state = sync.status === 'error' ? 'failed' : sync.status === 'running' ? 'running' : 'done';
+            const failed = sync.status === 'error' || sync.status === 'failed';
+            const tone = failed ? 'ui-text-fail' : sync.status === 'running' ? 'ui-text-info' : 'ui-text-ok';
+            const ago = formatAgo(sync.started_at);
+            const state = failed ? i18n.th('Last fetch failed: {0}', ago) : sync.status === 'running' ? i18n.th('Last fetch running: {0}', ago) : i18n.th('Last fetch done: {0}', ago);
             lastSyncInfo.innerHTML = `
-                <span class="${tone}" title="${escapeHtml(formatTime(sync.started_at))}">Last fetch ${state}: ${formatAgo(sync.started_at)}</span>
-                <button type="button" onclick="showDmarcSyncHistory()" class="ui-link-row ui-link">View History</button>
+                <span class="${tone}" title="${escapeHtml(formatTime(sync.started_at))}">${state}</span>
+                <button type="button" onclick="showDmarcSyncHistory()" class="ui-link-row ui-link">${i18n.th('View History')}</button>
             `;
         } else {
-            lastSyncInfo.innerHTML = '<span class="ui-muted">Never fetched</span>';
+            lastSyncInfo.innerHTML = `<span class="ui-muted">${i18n.th('Never fetched')}</span>`;
         }
     } else {
         syncContainer.classList.add('hidden');
@@ -1120,12 +1146,12 @@ async function triggerDmarcSync() {
     const btnText = document.getElementById('dmarc-sync-btn-text');
 
     if (!dmarcImapStatus || !dmarcImapStatus.enabled) {
-        showToast('Fetching reports needs IMAP set up in Settings', 'error');
+        showToast(i18n.t('Fetching reports needs IMAP set up in Settings'), 'error');
         return;
     }
 
     btn.disabled = true;
-    btnText.textContent = 'Fetching...';
+    btnText.textContent = i18n.t('Fetching...');
 
     try {
         const response = await authenticatedFetch('/api/dmarc/imap/sync', {
@@ -1136,9 +1162,9 @@ async function triggerDmarcSync() {
         const result = await response.json();
 
         if (result.status === 'already_running') {
-            showToast('Reports are already being fetched', 'info');
+            showToast(i18n.t('Reports are already being fetched'), 'info');
         } else if (result.status === 'started') {
-            showToast('Fetching reports from the mailbox', 'success');
+            showToast(i18n.t('Fetching reports from the mailbox'), 'success');
 
             await loadDmarcImapStatus();
 
@@ -1147,15 +1173,15 @@ async function triggerDmarcSync() {
                 await loadDmarcDomains();
             }, 5000);
         } else {
-            throw new Error(uiApiErrorText(result, (result && result.message) || 'The server did not start it'));
+            throw new Error(uiApiErrorText(result, (result && result.message) || i18n.t('The server did not start it')));
         }
 
     } catch (error) {
         console.error('Error triggering sync:', error);
-        showToast(`Could not start fetching reports: ${uiErrorText(error)}`, 'error');
+        showToast(i18n.t('Could not start fetching reports: {0}', uiErrorText(error)), 'error');
     } finally {
         btn.disabled = false;
-        btnText.textContent = 'Fetch reports';
+        btnText.textContent = i18n.t('Fetch reports');
     }
 }
 
@@ -1180,32 +1206,34 @@ async function showDmarcSyncHistory() {
         const data = await response.json();
 
         if (data.data.length === 0) {
-            content.innerHTML = '<p class="ui-empty">No fetches yet</p>';
+            content.innerHTML = `<p class="ui-empty">${i18n.th('No fetches yet')}</p>`;
             return;
         }
 
-        const STATUS_TONE = { success: 'ok', error: 'fail', running: 'info' };
+        const STATUS_TONE = { success: 'ok', error: 'fail', failed: 'fail', running: 'info' };
+        const STATUS_LABELS = { success: i18n.t('success'), error: i18n.t('error'), failed: i18n.t('failed'), running: i18n.t('running') };
+        const TYPE_LABELS = { auto: i18n.t('Automatic'), manual: i18n.t('Manual') };
         content.innerHTML = `
-            <div class="ui-table ui-stack" data-sort-at="dmarc-sync-history-sort" data-sort-name="fetches" style="--ui-cols: minmax(150px, 1.4fr) 80px 90px 70px 70px 80px 70px 80px; --ui-table-min: 760px">
-                <div class="ui-tr ui-tr-head"><span data-sort-kind="date">Date</span><span data-sort-kind="text">Type</span><span data-sort-kind="text">Status</span><span class="ui-td-end" data-sort-kind="number">Emails</span><span class="ui-td-end" data-sort-kind="number">Created</span><span class="ui-td-end" data-sort-kind="number">Duplicate</span><span class="ui-td-end" data-sort-kind="number">Failed</span><span data-sort-kind="number">Duration</span></div>
+            <div class="ui-table ui-stack" data-sort-at="dmarc-sync-history-sort" data-sort-name="${i18n.th('fetches')}" style="--ui-cols: minmax(150px, 1.4fr) 110px 130px 70px 70px 80px 70px 80px; --ui-table-min: 820px">
+                <div class="ui-tr ui-tr-head"><span data-sort-kind="date">${i18n.th('Date')}</span><span data-sort-kind="text">${i18n.th('Type')}</span><span data-sort-kind="text">${i18n.th('Status')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Emails')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Created')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Duplicate')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Failed')}</span><span data-sort-kind="number">${i18n.th('Duration')}</span></div>
                 ${data.data.map(sync => `
                 <div class="ui-tr">
                     <span class="ui-td">${uiTime(sync.started_at, formatTime(sync.started_at))}</span>
-                    <span class="ui-td">${uiTag(sync.sync_type, sync.sync_type === 'manual' ? 'info' : '')}</span>
-                    <span class="ui-td">${uiTag(sync.status, STATUS_TONE[sync.status] || '')}</span>
+                    <span class="ui-td">${uiTag(TYPE_LABELS[sync.sync_type] || sync.sync_type, sync.sync_type === 'manual' ? 'info' : '')}</span>
+                    <span class="ui-td">${uiTag(STATUS_LABELS[sync.status] || sync.status, STATUS_TONE[sync.status] || '')}</span>
                     <span class="ui-tr-break" aria-hidden="true"></span>
-                    <span class="ui-td ui-td-end ui-td-count"><small class="ui-sec-unit">Emails </small>${escapeHtml(String(sync.emails_found || 0))}</span>
-                    <span class="ui-td ui-td-end ui-td-count ui-text-ok"><small class="ui-sec-unit">Created </small>${escapeHtml(String(sync.reports_created || 0))}</span>
-                    <span class="ui-td ui-td-end ui-td-count ui-muted"><small class="ui-sec-unit">Duplicate </small>${escapeHtml(String(sync.reports_duplicate || 0))}</span>
-                    <span class="ui-td ui-td-end ui-td-count${sync.reports_failed > 0 ? ' ui-text-fail' : ''}"><small class="ui-sec-unit">Failed </small>${escapeHtml(String(sync.reports_failed || 0))}</span>
-                    <span class="ui-td${sync.duration_seconds ? '' : ' ui-td-blank'}">${sync.duration_seconds ? `<small class="ui-sec-unit">Took </small>${Math.round(sync.duration_seconds)}s` : '-'}</span>
+                    <span class="ui-td ui-td-end ui-td-count"><small class="ui-sec-unit">${i18n.th('Emails')} </small>${escapeHtml(String(sync.emails_found || 0))}</span>
+                    <span class="ui-td ui-td-end ui-td-count ui-text-ok"><small class="ui-sec-unit">${i18n.th('Created')} </small>${escapeHtml(String(sync.reports_created || 0))}</span>
+                    <span class="ui-td ui-td-end ui-td-count ui-muted"><small class="ui-sec-unit">${i18n.th('Duplicate')} </small>${escapeHtml(String(sync.reports_duplicate || 0))}</span>
+                    <span class="ui-td ui-td-end ui-td-count${sync.reports_failed > 0 ? ' ui-text-fail' : ''}"><small class="ui-sec-unit">${i18n.th('Failed')} </small>${escapeHtml(String(sync.reports_failed || 0))}</span>
+                    <span class="ui-td${sync.duration_seconds ? '' : ' ui-td-blank'}">${sync.duration_seconds ? `<small class="ui-sec-unit">${i18n.th('Took')} </small>${Math.round(sync.duration_seconds)}s` : '-'}</span>
                 </div>`).join('')}
             </div>
         `;
 
     } catch (error) {
         console.error('Error loading the fetch history:', error);
-        content.innerHTML = `<p class="ui-empty ui-text-fail">Could not load the fetch history: ${escapeHtml(uiErrorText(error))}</p>`;
+        content.innerHTML = `<p class="ui-empty ui-text-fail">${i18n.th('Could not load the fetch history: {0}', uiErrorText(error))}</p>`;
     }
 }
 
@@ -1233,7 +1261,7 @@ async function showReportsManagementModal() {
     reportsManagementState.search = '';
     reportsManagementState.sort = { ...REPORTS_DEFAULT_SORT };
     document.getElementById('dmarc-reports-search').value = '';
-    document.getElementById('dmarc-reports-management-content').innerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading reports...</p></div>';
+    document.getElementById('dmarc-reports-management-content').innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading reports...')}</p></div>`;
     document.getElementById('dmarc-reports-total').innerHTML = '';
     loadReportsDomains();
     await loadReportsManagementPage(1);
@@ -1253,7 +1281,7 @@ async function loadReportsDomains() {
     const request = ++reportsManagementState.domainsRequest;
     const content = document.getElementById('dmarc-reports-domains');
     if (!reportsManagementState.domains.length) {
-        content.innerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading domains...</p></div>';
+        content.innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading domains...')}</p></div>`;
     }
     try {
         const response = await authenticatedFetch('/api/dmarc/reports/domains');
@@ -1266,8 +1294,8 @@ async function loadReportsDomains() {
     } catch (error) {
         if (request !== reportsManagementState.domainsRequest) return;
         console.error('Error loading reports by domain:', error);
-        content.innerHTML = `<div class="ui-empty"><p class="ui-text-fail">Failed to load the domains: ${escapeHtml(uiErrorText(error))}</p>
-            <button type="button" onclick="loadReportsDomains()" class="ui-btn ui-btn-sm">Try again</button></div>`;
+        content.innerHTML = `<div class="ui-empty"><p class="ui-text-fail">${i18n.th('Failed to load the domains: {0}', uiErrorText(error))}</p>
+            <button type="button" onclick="loadReportsDomains()" class="ui-btn ui-btn-sm">${i18n.th('Try again')}</button></div>`;
     }
 }
 
@@ -1280,33 +1308,35 @@ function renderReportsDomains() {
     }
     const day = ts => ts ? formatDay(ts * 1000) : '-';
     content.innerHTML = `
-        <h4 class="ui-md-h">Reports by domain</h4>
-        ${allowDelete || !userCan('dmarc', 'write') ? '' : `<div class="ui-list-note ui-flush">${uiLocked('Deleting reports is off', 'Turn on report deletion in Settings, DMARC.',
-            `<button data-acts="admin" type="button" class="ui-btn ui-btn-sm" onclick="closeReportsManagementModal(); navigateTo('settings', { sub: 'dmarc' })">Open Settings</button>`)}</div>`}
+        <h4 class="ui-md-h">${i18n.th('Reports by domain')}</h4>
+        ${allowDelete || !userCan('dmarc', 'write') ? '' : `<div class="ui-list-note ui-flush">${uiLocked(i18n.t('Deleting reports is off'), i18n.th('Turn on report deletion in Settings, DMARC.'),
+            `<button data-acts="admin" type="button" class="ui-btn ui-btn-sm" onclick="closeReportsManagementModal(); navigateTo('settings', { sub: 'dmarc' })">${i18n.th('Open Settings')}</button>`)}</div>`}
         <div id="dmarc-reports-domains-table" class="ui-table ui-stack" data-sort-icon="off" style="--ui-cols: minmax(180px, 2fr) 110px 110px minmax(110px, 1fr)${allowDelete ? ' 100px' : ''}; --ui-table-min: ${allowDelete ? 640 : 540}px">
-            <div class="ui-tr ui-tr-head"><span data-sort-kind="text">Domain</span><span class="ui-td-end" data-sort-kind="number">DMARC reports</span><span class="ui-td-end" data-sort-kind="number">TLS reports</span><span data-sort-kind="date">Last report</span>${allowDelete ? '<span class="ui-td-end">Actions</span>' : ''}</div>
+            <div class="ui-tr ui-tr-head"><span data-sort-kind="text">${i18n.th('Domain')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('DMARC reports')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('TLS reports')}</span><span data-sort-kind="date">${i18n.th('Last report')}</span>${allowDelete ? `<span class="ui-td-end">${i18n.th('Actions')}</span>` : ''}</div>
             ${domains.map(d => `
             <div class="ui-tr">
                 <b class="ui-td">${escapeHtml(d.domain)}</b>
                 <span class="ui-td ui-td-end" data-sort="${Number(d.dmarc_reports)}"><small class="ui-sec-unit">DMARC </small>${escapeHtml(String(d.dmarc_reports))}</span>
                 <span class="ui-td ui-td-end" data-sort="${Number(d.tls_reports)}"><small class="ui-sec-unit">TLS </small>${escapeHtml(String(d.tls_reports))}</span>
-                <span class="ui-td" data-sort="${Number(d.last_report) || ''}"><small class="ui-sec-unit">Last report </small>${day(d.last_report)}</span>
-                ${allowDelete ? `<span class="ui-td ui-td-end ui-row-actions"><button data-acts="dmarc" onclick="deleteDomainReports('${escapeJsArg(d.domain)}')" class="ui-btn ui-btn-sm ui-btn-danger" title="Delete all reports of this domain">Delete all</button></span>` : ''}
+                <span class="ui-td" data-sort="${Number(d.last_report) || ''}"><small class="ui-sec-unit">${i18n.th('Last report')} </small>${day(d.last_report)}</span>
+                ${allowDelete ? `<span class="ui-td ui-td-end ui-row-actions"><button data-acts="dmarc" onclick="deleteDomainReports('${escapeJsArg(d.domain)}')" class="ui-btn ui-btn-sm ui-btn-danger" title="${i18n.th('Delete all reports of this domain')}">${i18n.th('Delete all')}</button></span>` : ''}
             </div>`).join('')}
         </div>
     `;
 }
 
-const reportsCount = (n, type) => `${Number(n)} ${type} report${Number(n) === 1 ? '' : 's'}`;
+const reportsCount = (n, type) => (type === 'TLS'
+    ? i18n.tn(Number(n), '{0} TLS report', '{0} TLS reports', Number(n))
+    : i18n.tn(Number(n), '{0} DMARC report', '{0} DMARC reports', Number(n)));
 
 async function deleteDomainReports(domain) {
     if (!uiMayAct('dmarc')) return;
     const row = reportsManagementState.domains.find(d => d.domain === domain);
     if (!row) return;
     if (!await showConfirmModal({
-        title: 'Delete all reports',
-        message: `Delete all reports for ${domain}?\n\nThis deletes ${reportsCount(row.dmarc_reports, 'DMARC')} and ${reportsCount(row.tls_reports, 'TLS')}. This cannot be undone.`,
-        confirmText: 'Delete all', isDangerous: true
+        title: i18n.t('Delete all reports'),
+        message: `${i18n.t('Delete all reports for {0}?', domain)}\n\n${i18n.t('This deletes {0} and {1}. This cannot be undone.', reportsCount(row.dmarc_reports, 'DMARC'), reportsCount(row.tls_reports, 'TLS'))}`,
+        confirmText: i18n.t('Delete all'), isDangerous: true
     })) {
         return;
     }
@@ -1314,20 +1344,20 @@ async function deleteDomainReports(domain) {
     try {
         const response = await authenticatedFetch(`/api/dmarc/reports/domains/${encodeURIComponent(domain)}`, { method: 'DELETE' });
         if (response.status === 403) {
-            showToast('Report deletion is disabled', 'error');
+            showToast(i18n.t('Report deletion is disabled'), 'error');
             return;
         }
         if (!response.ok && response.status !== 404) throw await responseError(response);
         if (response.ok) {
             const result = await response.json();
-            showToast(`Deleted ${reportsCount(result.dmarc_reports, 'DMARC')} and ${reportsCount(result.tls_reports, 'TLS')} for ${domain}`, 'success');
+            showToast(i18n.t('Deleted {0} and {1} for {2}', reportsCount(result.dmarc_reports, 'DMARC'), reportsCount(result.tls_reports, 'TLS'), domain), 'success');
         } else {
-            showToast(`${domain} has no reports left`, 'info');
+            showToast(i18n.t('{0} has no reports left', domain), 'info');
         }
         await refreshAfterReportDelete();
     } catch (error) {
         console.error('Error deleting the reports of a domain:', error);
-        showToast(`Failed to delete the reports: ${uiErrorText(error)}`, 'error');
+        showToast(i18n.t('Failed to delete the reports: {0}', uiErrorText(error)), 'error');
     }
 }
 
@@ -1371,8 +1401,8 @@ async function loadReportsManagementPage(page) {
         if (request !== reportsManagementState.request) return;
         settled();
         console.error('Error loading reports:', error);
-        content.innerHTML = `<div class="ui-empty"><p class="ui-text-fail">Failed to load reports: ${escapeHtml(uiErrorText(error))}</p>
-            <button type="button" onclick="loadReportsManagementPage(${page})" class="ui-btn ui-btn-sm">Try again</button></div>`;
+        content.innerHTML = `<div class="ui-empty"><p class="ui-text-fail">${i18n.th('Failed to load reports: {0}', uiErrorText(error))}</p>
+            <button type="button" onclick="loadReportsManagementPage(${page})" class="ui-btn ui-btn-sm">${i18n.th('Try again')}</button></div>`;
     }
 }
 
@@ -1390,24 +1420,25 @@ function closeReportsManagementModal() {
 function renderReportsManagementTable(reports, allowDelete, { total, page, total_pages: totalPages }) {
     const content = document.getElementById('dmarc-reports-management-content');
     const { search } = reportsManagementState;
+    const shownTotal = i18n.markup(`<span class="ui-strong">${escapeHtml(String(total))}</span>`);
     document.getElementById('dmarc-reports-total').innerHTML = search
-        ? `<span class="ui-strong">${escapeHtml(String(total))}</span> matching report${Number(total) === 1 ? '' : 's'}`
-        : `Total: <span class="ui-strong">${escapeHtml(String(total))}</span> reports`;
+        ? i18n.th(i18n.tn(Number(total), '{0} matching report', '{0} matching reports'), shownTotal)
+        : i18n.th('Total: {0} reports', shownTotal);
 
     if (reports.length === 0) {
         content.innerHTML = search
-            ? `<p class="ui-empty">No reports match "${escapeHtml(search)}"</p>`
-            : '<p class="ui-empty">No reports found</p>';
+            ? `<p class="ui-empty">${i18n.th('No reports match "{0}"', search)}</p>`
+            : `<p class="ui-empty">${i18n.th('No reports found')}</p>`;
         return;
     }
 
     const pageButton = (label, target, disabled) => `<button onclick="loadReportsManagementPage(${Number(target)})" ${disabled ? 'disabled' : ''} class="ui-btn ui-btn-sm">${label}</button>`;
-    const pagination = totalPages > 1 ? `<nav aria-label="Report pages" class="ui-pager">
-        ${pageButton('First', 1, page === 1)}
-        ${pageButton('Previous', page - 1, page === 1)}
-        <span class="ui-muted">Page ${Number(page)} of ${Number(totalPages)}</span>
-        ${pageButton('Next', page + 1, page === totalPages)}
-        ${pageButton('Last', totalPages, page === totalPages)}
+    const pagination = totalPages > 1 ? `<nav aria-label="${i18n.th('Report pages')}" class="ui-pager">
+        ${pageButton(i18n.th('First'), 1, page === 1)}
+        ${pageButton(i18n.th('Previous'), page - 1, page === 1)}
+        <span class="ui-muted">${i18n.th('Page {0} of {1}', Number(page), Number(totalPages))}</span>
+        ${pageButton(i18n.th('Next'), page + 1, page === totalPages)}
+        ${pageButton(i18n.th('Last'), totalPages, page === totalPages)}
     </nav>` : '';
     const dateTime = value => value ? formatTime(value, { seconds: false }) : '-';
     const day = ts => ts ? formatDay(ts * 1000) : '-';
@@ -1417,16 +1448,16 @@ function renderReportsManagementTable(reports, allowDelete, { total, page, total
 
     content.innerHTML = `
         <div class="ui-table ui-stack" data-sort-handler="sortReportsManagement" data-sort-icon="off" style="${cols}; --ui-table-min: 780px">
-            <div class="ui-tr ui-tr-head"><span data-sort-kind="date"${reportsSortAttr('created_at')}>Import Date</span><span data-sort-kind="text"${reportsSortAttr('type')}>Type</span><span data-sort-kind="text"${reportsSortAttr('domain')}>Domain</span><span data-sort-kind="text"${reportsSortAttr('reporter')}>Reporter</span><span class="ui-td-end" data-sort-kind="number"${reportsSortAttr('records')}>Records</span><span data-sort-kind="date"${reportsSortAttr('period')}>Period</span>${allowDelete ? '<span class="ui-td-end">Actions</span>' : ''}</div>
+            <div class="ui-tr ui-tr-head"><span data-sort-kind="date"${reportsSortAttr('created_at')}>${i18n.th('Import Date')}</span><span data-sort-kind="text"${reportsSortAttr('type')}>${i18n.th('Type')}</span><span data-sort-kind="text"${reportsSortAttr('domain')}>${i18n.th('Domain')}</span><span data-sort-kind="text"${reportsSortAttr('reporter')}>${i18n.th('Reporter')}</span><span class="ui-td-end" data-sort-kind="number"${reportsSortAttr('records')}>${i18n.th('Records')}</span><span data-sort-kind="date"${reportsSortAttr('period')}>${i18n.th('Period')}</span>${allowDelete ? `<span class="ui-td-end">${i18n.th('Actions')}</span>` : ''}</div>
             ${reports.map(report => `
             <div class="ui-tr">
                 <span class="ui-td">${dateTime(report.created_at)}</span>
                 <span class="ui-td"><span class="ui-tag${report.type === 'dmarc' ? ' ui-tag-info' : ' ui-tag-ok'}">${escapeHtml(String(report.type).toUpperCase())}</span></span>
                 <b class="ui-td">${escapeHtml(report.domain)}</b>
-                <span class="ui-td${report.shared_report_id ? ' ui-td-wrap' : ''}">${escapeHtml(report.org_name || '-')}${report.shared_report_id ?' <span class="ui-tag ui-tag-warn" title="Another report has the same report ID and different content.">Shared report ID</span>' : ''}</span>
-                <span class="ui-td ui-td-end"><small class="ui-sec-unit">Records </small>${escapeHtml(String(report.record_count))}</span>
+                <span class="ui-td${report.shared_report_id ? ' ui-td-wrap' : ''}">${escapeHtml(report.org_name || '-')}${report.shared_report_id ? ` <span class="ui-tag ui-tag-warn" title="${i18n.th('Another report has the same report ID and different content.')}">${i18n.th('Shared report ID')}</span>` : ''}</span>
+                <span class="ui-td ui-td-end"><small class="ui-sec-unit">${i18n.th('Records')} </small>${escapeHtml(String(report.record_count))}</span>
                 <span class="ui-td">${day(report.begin_date)} - ${day(report.end_date)}</span>
-                ${allowDelete ? `<span class="ui-td ui-td-end ui-row-actions"><button data-acts="dmarc" onclick="deleteReport('${escapeJsArg(report.type)}', ${Number(report.id)}, '${escapeJsArg(report.domain)}')" class="ui-btn ui-btn-sm ui-btn-danger" title="Delete report">Delete</button></span>` : ''}
+                ${allowDelete ? `<span class="ui-td ui-td-end ui-row-actions"><button data-acts="dmarc" onclick="deleteReport('${escapeJsArg(report.type)}', ${Number(report.id)}, '${escapeJsArg(report.domain)}')" class="ui-btn ui-btn-sm ui-btn-danger" title="${i18n.th('Delete report')}">${i18n.th('Delete')}</button></span>` : ''}
             </div>`).join('')}
         </div>
         ${pagination}
@@ -1435,7 +1466,7 @@ function renderReportsManagementTable(reports, allowDelete, { total, page, total
 
 async function deleteReport(reportType, reportId, domain) {
     if (!uiMayAct('dmarc')) return;
-    if (!await showConfirmModal({ title: 'Delete report', message: `Delete this ${reportType.toUpperCase()} report for ${domain}?\n\nThis cannot be undone.`, confirmText: 'Delete', isDangerous: true })) {
+    if (!await showConfirmModal({ title: i18n.t('Delete report'), message: `${i18n.t('Delete this {0} report for {1}?', reportType.toUpperCase(), domain)}\n\n${i18n.t('This cannot be undone.')}`, confirmText: i18n.t('Delete'), isDangerous: true })) {
         return;
     }
 
@@ -1445,7 +1476,7 @@ async function deleteReport(reportType, reportId, domain) {
         });
 
         if (response.status === 403) {
-            showToast('Report deletion is disabled', 'error');
+            showToast(i18n.t('Report deletion is disabled'), 'error');
             return;
         }
 
@@ -1453,11 +1484,11 @@ async function deleteReport(reportType, reportId, domain) {
             throw await responseError(response);
         }
 
-        showToast(`${reportType.toUpperCase()} report deleted`, 'success');
+        showToast(i18n.t('{0} report deleted', reportType.toUpperCase()), 'success');
         await refreshAfterReportDelete();
 
     } catch (error) {
         console.error('Error deleting report:', error);
-        showToast(`Failed to delete report: ${uiErrorText(error)}`, 'error');
+        showToast(i18n.t('Failed to delete report: {0}', uiErrorText(error)), 'error');
     }
 }

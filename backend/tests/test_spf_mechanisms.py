@@ -1,6 +1,7 @@
 import pytest
 
 from app.config import settings
+from app import stored_texts
 from app.routers import domains
 
 
@@ -14,7 +15,7 @@ async def _check(monkeypatch, spf_text):
         return [FakeTXT(spf_text)] if record_type == 'TXT' else []
     monkeypatch.setattr(domains, 'resolve_dns_with_fallback', fake_resolve)
     monkeypatch.setattr(settings._inner, 'domain_spf_source_dmarc_history', False)
-    return await domains.check_spf_record('example.com', spf_source_ips=[])
+    return stored_texts.render_check(await domains.check_spf_record('example.com', spf_source_ips=[]))
 
 
 @pytest.mark.asyncio
@@ -241,7 +242,7 @@ async def test_an_invalid_length_for_the_other_family_never_authorizes(monkeypat
         ('example.com', address_type): [FakeAddr(address)],
     })
     monkeypatch.setattr(settings._inner, 'domain_spf_source_dmarc_history', False)
-    result = await domains.check_spf_record('example.com', spf_source_ips=[{'ip': server, 'source': 'test'}])
+    result = stored_texts.render_check(await domains.check_spf_record('example.com', spf_source_ips=[{'ip': server, 'source': 'test'}]))
     assert result['status'] == 'error', result['message']
     assert f'Invalid SPF mechanisms: {term}' in result['message']
 
@@ -296,7 +297,7 @@ async def test_a_term_with_a_macro_is_skipped_when_checking_an_ip(monkeypatch):
 async def test_a_macro_term_does_not_block_an_authorized_server(monkeypatch):
     _fake_dns(monkeypatch, {('example.com', 'TXT'): [FakeTXT('v=spf1 a:%{d/} ip4:192.0.2.99 -all')]})
     monkeypatch.setattr(settings._inner, 'domain_spf_source_dmarc_history', False)
-    result = await domains.check_spf_record('example.com', spf_source_ips=[{'ip': '192.0.2.99', 'source': 'test'}])
+    result = stored_texts.render_check(await domains.check_spf_record('example.com', spf_source_ips=[{'ip': '192.0.2.99', 'source': 'test'}]))
     assert result['status'] == 'success', result['message']
 
 
@@ -320,7 +321,7 @@ async def test_an_address_of_the_other_family_never_authorizes(monkeypatch, term
         ('example.net', 'TXT'): [FakeTXT(f'v=spf1 {term} -all')],
     })
     monkeypatch.setattr(settings._inner, 'domain_spf_source_dmarc_history', False)
-    result = await domains.check_spf_record('example.com', spf_source_ips=[{'ip': server, 'source': 'test'}])
+    result = stored_texts.render_check(await domains.check_spf_record('example.com', spf_source_ips=[{'ip': server, 'source': 'test'}]))
     assert result['status'] == 'error', result['message']
     assert f'Invalid SPF mechanisms: {term}' in result['message']
     assert await domains.check_ip_in_spf('example.com', server, 'v=spf1 include:example.net -all') == (False, None)
@@ -358,7 +359,7 @@ async def test_an_include_with_a_macro_does_not_block_an_authorized_server(monke
     _fake_dns(monkeypatch, {('example.com', 'TXT'): [FakeTXT('v=spf1 include:%{d}._spf.example.net a -all')],
                             ('example.com', 'A'): [FakeAddr('192.0.2.20')]})
     monkeypatch.setattr(settings._inner, 'domain_spf_source_dmarc_history', False)
-    result = await domains.check_spf_record('example.com', spf_source_ips=[{'ip': '192.0.2.20', 'source': 'test'}])
+    result = stored_texts.render_check(await domains.check_spf_record('example.com', spf_source_ips=[{'ip': '192.0.2.20', 'source': 'test'}]))
     assert result['status'] == 'success', result['message']
     assert 'authorized via a' in result['message']
 

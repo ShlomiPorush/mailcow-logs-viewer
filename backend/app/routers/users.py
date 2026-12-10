@@ -1,10 +1,11 @@
 import logging
-from typing import List, Literal, Optional
+from typing import Annotated, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from .. import i18n
 from ..api_models import Invalid, documented
 from ..api_models import users as m
 from ..database import get_db
@@ -14,7 +15,9 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
-Access = Literal["admin", "operator", "viewer", "custom"]
+Access = Literal["admin", "operator", "viewer", "custom", "limited"]
+Entry = Annotated[str, Field(max_length=320)]
+LIMIT_TO = "limited: the domains and addresses whose mail the user may see, such as example.com or alice@example.com"
 
 
 class _Body(BaseModel):
@@ -29,6 +32,7 @@ class NewUser(_Body):
     access: Access
     views: List[str] = Field(default_factory=list, max_length=50, description="custom: the areas with View")
     acts: List[str] = Field(default_factory=list, max_length=50, description="custom: the areas with Act (includes View)")
+    limit_to: List[Entry] = Field(default_factory=list, max_length=100, description=LIMIT_TO)
     disabled: bool = False
 
 
@@ -36,6 +40,7 @@ class UserChange(_Body):
     access: Access
     views: List[str] = Field(default_factory=list, max_length=50)
     acts: List[str] = Field(default_factory=list, max_length=50)
+    limit_to: List[Entry] = Field(default_factory=list, max_length=100, description=LIMIT_TO)
     disabled: bool
     password: Optional[str] = Field(default=None, max_length=1024, description="A new password for a local user, "
                                                                                "8 to 256 characters; leave out to keep it")
@@ -47,7 +52,7 @@ class PasswordCheck(_Body):
 
 
 class DefaultChange(_Body):
-    value: Literal["admin", "operator", "viewer", "none"]
+    value: Literal["admin", "operator", "viewer", "own", "none"]
     version: int = Field(description="The version the change was made on")
 
 
@@ -71,7 +76,7 @@ def create_user(body: NewUser, request: Request, db: Session = Depends(get_db)):
     admin's username, or a change that would leave no admin who can sign in."""
     return _run(users_store.create_user, db, kind=body.kind, username=body.username, email=body.email,
                 password=body.password, access_level=body.access, views=body.views, acts=body.acts,
-                disabled=body.disabled, principal=getattr(request.state, "principal", None))
+                limit_to=body.limit_to, disabled=body.disabled, principal=getattr(request.state, "principal", None))
 
 
 @router.post("/password-check", responses=documented(m.PasswordChecked, errors={422: Invalid, 500: None}))
@@ -79,7 +84,7 @@ def check_password(body: PasswordCheck):
     """Whether a local user's password would be accepted as it is, by the same rule as adding a
     user or setting a new password, so the dialog can say why before Save. Nothing is stored."""
     problem = passwords.password_problem(body.password)
-    return {"ok": problem is None, "problem": problem}
+    return {"ok": problem is None, "problem": i18n.t(problem) if problem else problem}
 
 
 @router.put("/oauth2-default", responses=documented(m.OAuth2DefaultSaved, errors={409: None, 422: Invalid, 500: None}))
@@ -95,7 +100,7 @@ def change_user(user_id: int, body: UserChange, request: Request, db: Session = 
     """Change a user's access, password or whether they are disabled. 409 when the user changed
     since row_version, or when no admin could sign in afterwards."""
     return _run(users_store.update_user, db, user_id, access_level=body.access, views=body.views, acts=body.acts,
-                disabled=body.disabled, password=body.password, row_version=body.row_version,
+                limit_to=body.limit_to, disabled=body.disabled, password=body.password, row_version=body.row_version,
                 principal=getattr(request.state, "principal", None))
 
 

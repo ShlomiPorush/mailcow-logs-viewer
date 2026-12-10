@@ -3,6 +3,7 @@ from typing import Annotated, Optional
 
 from pydantic import BeforeValidator
 
+from . import i18n, stored_texts
 from .app_time import is_date_only, range_bound
 
 
@@ -33,7 +34,7 @@ RangeStart = Annotated[datetime, _date_as_day(end=False)]
 RangeEnd = Annotated[datetime, _date_as_day(end=True)]
 
 
-MAILCOW_NO_ANSWER ="mailcow did not answer. Try again in a moment."
+MAILCOW_NO_ANSWER = i18n.mark("mailcow did not answer. Try again in a moment.")
 
 
 def internal_error(e: Exception, status_code: int = 500):
@@ -41,8 +42,8 @@ def internal_error(e: Exception, status_code: int = 500):
     from .config import settings
     from .mailcow_api import MailcowAPIError, MailcowShownError
     if isinstance(e, MailcowShownError):
-        return HTTPException(status_code=502, detail=str(e))
+        return HTTPException(status_code=502, detail=stored_texts.render(e.text))
     if isinstance(e, MailcowAPIError):
-        return HTTPException(status_code=502, detail=str(e) if settings.debug else MAILCOW_NO_ANSWER)
+        return HTTPException(status_code=502, detail=str(e) if settings.debug else i18n.t(MAILCOW_NO_ANSWER))
     detail = str(e) if settings.debug else "Internal server error"
     return HTTPException(status_code=status_code, detail=detail)

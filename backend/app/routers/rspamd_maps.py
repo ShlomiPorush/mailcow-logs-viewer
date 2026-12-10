@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any, Union
 
+from .. import i18n
 from ..config import settings
 from ..mailcow_api import mailcow_api, MailcowAPIError
 from ..services.rspamd_map_lock import MapBusyError, map_write_lock_async
@@ -19,94 +20,94 @@ router = APIRouter()
 RSPAMD_MAPS = [
     {
         "filename": "global_mime_from_blacklist.map",
-        "name": "Header-From: Denylist",
+        "name": i18n.mark("Header-From: Denylist"),
         "category": "sender",
-        "description": "Block emails by From header address",
+        "description": i18n.mark("Block emails by From header address"),
         "supports_regex": True,
     },
     {
         "filename": "global_mime_from_whitelist.map",
-        "name": "Header-From: Allowlist",
+        "name": i18n.mark("Header-From: Allowlist"),
         "category": "sender",
-        "description": "Allow emails by From header address",
+        "description": i18n.mark("Allow emails by From header address"),
         "supports_regex": True,
     },
     {
         "filename": "global_smtp_from_blacklist.map",
-        "name": "Envelope Sender Denylist",
+        "name": i18n.mark("Envelope Sender Denylist"),
         "category": "sender",
-        "description": "Block by envelope sender address",
+        "description": i18n.mark("Block by envelope sender address"),
         "supports_regex": True,
     },
     {
         "filename": "global_smtp_from_whitelist.map",
-        "name": "Envelope Sender Allowlist",
+        "name": i18n.mark("Envelope Sender Allowlist"),
         "category": "sender",
-        "description": "Allow by envelope sender address",
+        "description": i18n.mark("Allow by envelope sender address"),
         "supports_regex": True,
     },
     {
         "filename": "global_rcpt_blacklist.map",
-        "name": "Recipient Denylist",
+        "name": i18n.mark("Recipient Denylist"),
         "category": "recipient",
-        "description": "Block sending to these recipient addresses",
+        "description": i18n.mark("Block sending to these recipient addresses"),
         "supports_regex": True,
         "managed_by_suppression": True,
     },
     {
         "filename": "global_rcpt_whitelist.map",
-        "name": "Recipient Allowlist",
+        "name": i18n.mark("Recipient Allowlist"),
         "category": "recipient",
-        "description": "Allow sending to these recipient addresses",
+        "description": i18n.mark("Allow sending to these recipient addresses"),
         "supports_regex": True,
     },
     {
         "filename": "fishy_tlds.map",
-        "name": "Fishy TLDs",
+        "name": i18n.mark("Fishy TLDs"),
         "category": "content",
-        "description": "Suspicious TLDs (only fired in combination with bad words)",
+        "description": i18n.mark("Suspicious TLDs (only fired in combination with bad words)"),
         "supports_regex": True,
     },
     {
         "filename": "bad_words.map",
-        "name": "Bad Words",
+        "name": i18n.mark("Bad Words"),
         "category": "content",
-        "description": "Bad words (only fired in combination with fishy TLDs)",
+        "description": i18n.mark("Bad words (only fired in combination with fishy TLDs)"),
         "supports_regex": True,
     },
     {
         "filename": "bad_words_de.map",
-        "name": "Bad Words DE",
+        "name": i18n.mark("Bad Words DE"),
         "category": "content",
-        "description": "German bad words (only fired in combination with fishy TLDs)",
+        "description": i18n.mark("German bad words (only fired in combination with fishy TLDs)"),
         "supports_regex": True,
     },
     {
         "filename": "bad_languages.map",
-        "name": "Bad Languages",
+        "name": i18n.mark("Bad Languages"),
         "category": "content",
-        "description": "Blocked languages",
+        "description": i18n.mark("Blocked languages"),
         "supports_regex": True,
     },
     {
         "filename": "bulk_header.map",
-        "name": "Bulk Mail Headers",
+        "name": i18n.mark("Bulk Mail Headers"),
         "category": "content",
-        "description": "Bulk/mass mail header patterns",
+        "description": i18n.mark("Bulk/mass mail header patterns"),
         "supports_regex": True,
     },
     {
         "filename": "bad_header.map",
-        "name": "Bad Mail Headers",
+        "name": i18n.mark("Bad Mail Headers"),
         "category": "content",
-        "description": "Junk mail header patterns",
+        "description": i18n.mark("Junk mail header patterns"),
         "supports_regex": True,
     },
     {
         "filename": "monitoring_nolog.map",
-        "name": "Monitoring Hosts",
+        "name": i18n.mark("Monitoring Hosts"),
         "category": "system",
-        "description": "Hosts excluded from logging",
+        "description": i18n.mark("Hosts excluded from logging"),
         "supports_regex": True,
     },
 ]
@@ -114,12 +115,20 @@ RSPAMD_MAPS = [
 _MAP_METADATA = {m["filename"]: m for m in RSPAMD_MAPS}
 
 
+def _shown(metadata: Dict[str, Any]) -> Dict[str, Any]:
+    return {**metadata, "name": i18n.t(metadata["name"]), "description": i18n.t(metadata["description"])}
+
+
+def _shown_maps() -> List[Dict[str, Any]]:
+    return [_shown(metadata) for metadata in RSPAMD_MAPS]
+
+
 class MapContentRequest(BaseModel):
     content: str
     base_hash: Optional[str] = None
 
 
-MAP_CHANGED_TEXT = "The map changed since you opened it. Your edits were not saved."
+MAP_CHANGED_TEXT = i18n.mark("The map changed since you opened it. Your edits were not saved.")
 
 
 def content_hash(content: str) -> str:
@@ -161,14 +170,14 @@ def validate_map_content(content: str) -> List[Dict[str, Any]]:
                     "line": i,
                     "content": stripped,
                     "severity": "error",
-                    "error": f"Invalid regex: {str(e)}"
+                    "error": i18n.t("Invalid regex: {0}", str(e))
                 })
             except (OverflowError, RecursionError) as e:
                 errors.append({
                     "line": i,
                     "content": stripped,
                     "severity": "error",
-                    "error": f"Pattern cannot be checked: {str(e)}"
+                    "error": i18n.t("Pattern cannot be checked: {0}", str(e))
                 })
             continue
 
@@ -177,7 +186,7 @@ def validate_map_content(content: str) -> List[Dict[str, Any]]:
                 "line": i,
                 "content": stripped,
                 "severity": "warning",
-                "error": "A bare address matches as a substring: mail to every recipient containing it is affected. It is anchored automatically when saved (for example /^user@example\\.com$/i)"
+                "error": i18n.t("A bare address matches as a substring: mail to every recipient containing it is affected. It is anchored automatically when saved (for example /^user@example\\.com$/i)")
             })
             continue
 
@@ -210,8 +219,8 @@ async def list_rspamd_maps():
     if not settings.is_rspamd_configured:
         return {
             "configured": False,
-            "message": "Rspamd password not configured. Set RSPAMD_PASSWORD in Settings.",
-            "maps": RSPAMD_MAPS,
+            "message": i18n.t("Rspamd password not configured. Set RSPAMD_PASSWORD in Settings."),
+            "maps": _shown_maps(),
         }
     
     try:
@@ -232,7 +241,7 @@ async def list_rspamd_maps():
         
         result_maps = []
         for m in RSPAMD_MAPS:
-            entry = {**m}
+            entry = _shown(m)
             live = live_lookup.get(m["filename"])
             if live:
                 entry.update(live)
@@ -251,8 +260,8 @@ async def list_rspamd_maps():
         logger.error(f"Failed to list Rspamd maps: {e}")
         return {
             "configured": True,
-            "error": "Unable to load Rspamd maps. Check the application logs.",
-            "maps": RSPAMD_MAPS,
+            "error": i18n.t("Unable to load Rspamd maps. Check the application logs."),
+            "maps": _shown_maps(),
         }
 
 
@@ -264,10 +273,10 @@ async def get_map_content(filename: str):
     Reads via Rspamd API using the map ID.
     """
     if filename not in _MAP_METADATA:
-        raise HTTPException(status_code=404, detail=f"Unknown map file: {filename}")
+        raise HTTPException(status_code=404, detail=i18n.t("Unknown map file: {0}", filename))
     
     if not settings.is_rspamd_configured:
-        raise HTTPException(status_code=400, detail="Rspamd password not configured")
+        raise HTTPException(status_code=400, detail=i18n.t("Rspamd password not configured"))
     
     try:
         map_id = await mailcow_api.find_rspamd_map_id(filename)
@@ -289,7 +298,7 @@ async def get_map_content(filename: str):
             "content": content,
             "content_hash": content_hash(content),
             "entry_count": len(lines),
-            "metadata": _MAP_METADATA[filename],
+            "metadata": _shown(_MAP_METADATA[filename]),
         }
         
     except MailcowAPIError as e:
@@ -306,12 +315,12 @@ async def update_map_content(filename: str, body: MapContentRequest):
     Requires MAILCOW_API_KEY_RW.
     """
     if filename not in _MAP_METADATA:
-        raise HTTPException(status_code=404, detail=f"Unknown map file: {filename}")
+        raise HTTPException(status_code=404, detail=i18n.t("Unknown map file: {0}", filename))
     
     if not mailcow_api.has_rw_key:
         raise HTTPException(
             status_code=403,
-            detail="Read-Write API key (MAILCOW_API_KEY_RW) is not configured. Cannot save map changes."
+            detail=i18n.t("Read-Write API key (MAILCOW_API_KEY_RW) is not configured. Cannot save map changes.")
         )
     
     from .suppressions import migrate_manual_map_line
@@ -327,7 +336,7 @@ async def update_map_content(filename: str, body: MapContentRequest):
         raise HTTPException(
             status_code=400,
             detail={
-                "message": "Map content contains invalid entries",
+                "message": i18n.t("Map content contains invalid entries"),
                 "validation_errors": errors,
             }
         )
@@ -338,7 +347,7 @@ async def update_map_content(filename: str, body: MapContentRequest):
             readable = settings.is_rspamd_configured
             if body.base_hash is not None and readable \
                     and content_hash(await _read_map(filename)) != body.base_hash:
-                raise HTTPException(status_code=409, detail={"code": "map_changed", "message": MAP_CHANGED_TEXT})
+                raise HTTPException(status_code=409, detail={"code": "map_changed", "message": i18n.t(MAP_CHANGED_TEXT)})
             result = await mailcow_api.edit_rspamd_map(filename, content_to_save)
             if readable:
                 try:
@@ -364,7 +373,7 @@ async def update_map_content(filename: str, body: MapContentRequest):
     except HTTPException:
         raise
     except MapBusyError as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        raise HTTPException(status_code=409, detail=i18n.t(str(e)))
     except MailcowAPIError as e:
         logger.error(f"Failed to update map {filename}: {e}")
         raise internal_error(e, status_code=502)

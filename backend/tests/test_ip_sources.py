@@ -4,6 +4,7 @@ from datetime import datetime, timezone, timedelta
 import pytest
 
 from app.config import Settings, settings
+from app import stored_texts
 from app.routers import domains
 from app.services import blacklist_service
 
@@ -28,6 +29,10 @@ def _set_spf_sources(monkeypatch, server_ip=False, transports=False,
     monkeypatch.setattr(settings._inner, 'domain_spf_source_relayhosts', relayhosts)
     monkeypatch.setattr(settings._inner, 'domain_spf_source_manual_hosts', manual)
     monkeypatch.setattr(settings._inner, 'domain_spf_source_dmarc_history', dmarc_history)
+
+
+async def _checked_spf(*args):
+    return stored_texts.render_check(await domains.check_spf_record(*args))
 
 
 def _set_blacklist_sources(monkeypatch, server_ip=True, transports=True,
@@ -300,7 +305,7 @@ async def test_check_spf_record_validates_provided_sources(monkeypatch):
         domains, 'resolve_dns_with_fallback',
         _fake_txt_resolver('v=spf1 ip4:203.0.113.10 ip6:2001:db8::/32 -all'))
 
-    result = await domains.check_spf_record('example.com', [
+    result = await _checked_spf('example.com', [
         {'ip': '203.0.113.10', 'source': 'configured'},
         {'ip': '2001:db8::10', 'source': 'configured'},
     ])
@@ -319,7 +324,7 @@ async def test_check_spf_record_flags_unauthorized_ips(monkeypatch):
         domains, 'resolve_dns_with_fallback',
         _fake_txt_resolver('v=spf1 ip4:198.51.100.1 -all'))
 
-    result = await domains.check_spf_record('example.com', [
+    result = await _checked_spf('example.com', [
         {'ip': '203.0.113.10', 'source': 'configured'},
         {'ip': '2001:db8::10', 'source': 'transport'},
     ])
@@ -337,7 +342,7 @@ async def test_check_spf_record_resolves_sources_itself_when_not_provided(monkey
         _fake_txt_resolver('v=spf1 ip4:203.0.113.99 -all'))
     monkeypatch.setattr(domains, '_server_ip_cache', '203.0.113.99')
 
-    result = await domains.check_spf_record('example.com')
+    result = await _checked_spf('example.com')
     assert result['status'] == 'success'
     assert result['checked_ips'] == [
         {'ip': '203.0.113.99', 'source': 'auto-detected', 'authorized': True},
@@ -356,7 +361,7 @@ async def test_checked_ips_empty_when_no_source_yields_an_ip(monkeypatch):
         return None
     monkeypatch.setattr(domains, 'init_server_ip', no_ip)
 
-    result = await domains.check_spf_record('example.com')
+    result = await _checked_spf('example.com')
     assert result['status'] == 'success'
     assert result['checked_ips'] == []
 
@@ -369,7 +374,7 @@ async def test_checked_ips_absent_when_no_spf_record(monkeypatch):
         return []
     monkeypatch.setattr(domains, 'resolve_dns_with_fallback', no_txt)
 
-    result = await domains.check_spf_record('example.com')
+    result = await _checked_spf('example.com')
     assert result['status'] == 'error'
     assert 'checked_ips' not in result
 
@@ -388,7 +393,7 @@ async def test_dmarc_history_ips_get_source_label_and_are_checked(monkeypatch):
             'newest_report_age_days': 1.0,
         })
 
-    result = await domains.check_spf_record('example.com', [])
+    result = await _checked_spf('example.com', [])
     assert result['checked_ips'] == [
         {'ip': '203.0.113.50', 'source': 'dmarc-history', 'authorized': True},
         {'ip': '2001:db8::66', 'source': 'dmarc-history', 'authorized': True},
@@ -409,7 +414,7 @@ async def test_dmarc_history_does_not_duplicate_existing_source_ips(monkeypatch)
             'ips': ['203.0.113.50'], 'reports_found': True, 'newest_report_age_days': 0.5,
         })
 
-    result = await domains.check_spf_record('example.com', [
+    result = await _checked_spf('example.com', [
         {'ip': '203.0.113.50', 'source': 'configured'},
     ])
     assert result['checked_ips'] == [
@@ -429,23 +434,27 @@ async def test_dmarc_history_no_reports_note_is_additive_only(monkeypatch):
             'ips': [], 'reports_found': False, 'newest_report_age_days': None,
         })
 
-    result = await domains.check_spf_record('example.com', [
+    result = await _checked_spf('example.com', [
         {'ip': '203.0.113.50', 'source': 'configured'},
     ])
     assert result['status'] == 'success'
     assert any('no reports are available yet' in w for w in result['warnings'])
 
 
+def _rendered_notes(dmarc_data):
+    return [stored_texts.render(note) for note in domains.dmarc_history_notes(dmarc_data)]
+
+
 def test_dmarc_history_notes_staleness_logic():
-    notes = domains.dmarc_history_notes(
+    notes = _rendered_notes(
         {'ips': [], 'reports_found': False, 'newest_report_age_days': None})
     assert len(notes) == 1 and 'no reports are available yet' in notes[0]
 
-    notes = domains.dmarc_history_notes(
+    notes = _rendered_notes(
         {'ips': ['a'], 'reports_found': True, 'newest_report_age_days': 10.2})
     assert len(notes) == 1 and '10 days old' in notes[0]
 
-    notes = domains.dmarc_history_notes(
+    notes = _rendered_notes(
         {'ips': ['a'], 'reports_found': True, 'newest_report_age_days': 2.0})
     assert notes == []
 
@@ -807,7 +816,7 @@ def test_non_dnsbl_answer_is_never_reported_as_listed(monkeypatch):
         '203.0.113.5', {'name': 'Test RBL', 'zone': 'rbl.test', 'info_url': ''}, 0))
     assert result['listed'] is False
     assert result['status'] == 'error'
-    assert 'rewrite' in result['response']
+    assert 'rewrite' in stored_texts.render_stored(result['response'])
 
 
 def test_real_127_answer_still_reported_as_listed(monkeypatch):

@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
+from app import stored_texts
 from app.services import notification_channels as nc
 
 
@@ -56,6 +57,7 @@ CONFIGS = {
 def test_a_redirect_is_reported_and_not_followed(redirecting_server, channel_type):
     base, hits = redirecting_server
     ok, error = nc.send_to_config(channel_type, CONFIGS[channel_type](base), "Subject", "Body")
+    error = stored_texts.english(error)
     assert ok is False
     assert "redirect" in error.lower()
     assert "307" in error
@@ -82,6 +84,7 @@ def test_every_send_disables_redirects(monkeypatch):
                "telegram": {"bot_token": f"123:{SECRET}", "chat_id": "42"}}
     for channel_type, config in configs.items():
         ok, error = nc.send_to_config(channel_type, config, "S", "M")
+        error = stored_texts.english(error)
         assert ok is False and "redirect" in error.lower(), channel_type
     assert seen == [False] * len(configs)
     assert "/landing" not in hits and len(hits) == len(configs)

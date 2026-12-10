@@ -31,6 +31,7 @@ function harness(filters, status = 200, contentType = 'text/csv; charset=utf-8')
         alert: message => result.notices.push({ message }),
         console: { error: () => {} }
     });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../frontend/i18n.js'), 'utf8'), context);
     vm.runInContext(errorHelpers, context);
     vm.runInContext(handler, context);
     return { result, run: () => context.exportCSV('messages') };

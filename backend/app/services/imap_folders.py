@@ -5,6 +5,8 @@ import re
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
+from .. import stored_texts
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_FOLDER = 'INBOX'
@@ -166,10 +168,14 @@ def parse_list(data) -> Tuple[List[Folder], int]:
     return [folder for folder in folders if counts[_key(folder.name)] == 1], unreadable + len(clashing)
 
 
+class FolderListRefusedError(stored_texts.TextError, RuntimeError):
+    pass
+
+
 def list_folders(connection) -> Tuple[List[Folder], int]:
     status, data = connection.list('""', '*')
     if status != 'OK':
-        raise RuntimeError("The server did not list its folders")
+        raise FolderListRefusedError(stored_texts.text("imap.folders_not_listed"))
     return parse_list(data)
 
 

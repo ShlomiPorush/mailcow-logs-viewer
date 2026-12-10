@@ -17,7 +17,7 @@ class UserAreaInfo(Fixed):
 
 class AccessPreset(Fixed):
     """An access level and the areas it gives today (a preset covers a new area by itself)."""
-    id: str = Field(description="admin, operator, viewer or custom")
+    id: str = Field(description="admin, operator, viewer, custom or limited")
     label: str
     areas: Dict[str, str] = Field(description="area id -> view or act; empty for custom, which has its own")
 
@@ -31,7 +31,8 @@ class BuiltinAdmin(Fixed):
 class OAuth2Access(Fixed):
     """What everyone the OAuth2 provider signs in gets, unless an entry gives their email its own access."""
     enabled: bool = Field(description="Whether OAuth2 sign-in is on")
-    default_access: str = Field(description="admin, operator, viewer or none (no access)")
+    default_access: str = Field(description="admin, operator, viewer, own (limited to the address they sign in "
+                                            "with) or none (no access)")
     version: int = Field(description="Send it with a change, so a change made meanwhile is not undone")
     provider_name: str = Field(description="The provider's name as set (OAUTH2_PROVIDER_NAME); empty when not set")
 
@@ -51,8 +52,10 @@ class UserRow(Fixed):
     kind: str = Field(description="local or oauth2")
     username: Optional[str] = Field(description="A local user's username; null for an OAuth2 entry")
     email: Optional[str] = Field(description="An OAuth2 entry's email address; null for a local user")
-    access: str = Field(description="admin, operator, viewer or custom")
+    access: str = Field(description="admin, operator, viewer, custom or limited")
     areas: Dict[str, str] = Field(description="area id -> view or act, as the access gives today")
+    limit_to: List[str] = Field(description="limited: the domains and addresses whose mail the user may see; "
+                                            "empty otherwise")
     disabled: bool
     name_conflict: bool = Field(description="A local user with the built-in admin's username: the built-in admin "
                                             "wins and this user cannot sign in")

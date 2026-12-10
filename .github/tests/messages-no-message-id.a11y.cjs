@@ -36,7 +36,7 @@ function page() {
         script.textContent = source;
         w.document.head.appendChild(script);
     };
-    [read('utils.js'), read('router.js'), read('app.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('router.js'), read('app.js')].forEach(run);
     run(`checkAuthentication = async () => false; var asked = []; var noidTotal = 3;
         afterMessagesRendered = () => {};
         authenticatedFetch = async url => {
@@ -243,7 +243,7 @@ test('the answer for a message opened before another one is not shown', async ()
     const w = dom.window;
     w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
     const run = source => { const s = w.document.createElement('script'); s.textContent = source; w.document.head.appendChild(s); };
-    [read('utils.js'), read('message-details.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('message-details.js')].forEach(run);
     run(`window.disabledFeatures = []; var release = {};
         authenticatedFetch = url => new Promise(resolve => { release[url.split('/')[3]] = data => resolve({ ok: true, json: async () => data }); });`);
     const details = (key, sender) => ({ correlation_key: key, sender, recipient: 'office@example.com', recipients: ['office@example.com'],
@@ -279,7 +279,7 @@ test('the reading pane shows where the client is and no Spam Analysis tab', asyn
     const w = dom.window;
     w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
     const run = source => { const s = w.document.createElement('script'); s.textContent = source; w.document.head.appendChild(s); };
-    [read('utils.js'), read('message-details.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('message-details.js')].forEach(run);
     const details = (key, client) => ({ correlation_key: key, sender: 'scanner@example.com', recipient: 'office@example.com',
         recipients: ['office@example.com'], recipient_count: 1, subject: null, final_status: 'delivered', is_complete: true,
         first_seen: '2026-10-24T10:00:00Z', related_deliveries: [], rspamd: null, dovecot: null, postfix: [], postfix_by_recipient: {},

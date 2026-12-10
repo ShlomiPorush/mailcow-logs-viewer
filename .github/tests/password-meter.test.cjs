@@ -9,14 +9,15 @@ const root = path.join(__dirname, '../..');
 const draws = { count: 0 };
 const crypto = { getRandomValues: array => { draws.count++; return webcrypto.getRandomValues(array); } };
 const context = vm.createContext({ escapeHtml: text => String(text), crypto, Uint32Array });
+vm.runInContext(fs.readFileSync(path.join(root, 'frontend/i18n.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(root, 'frontend/users.js'), 'utf8'), context);
 const check = password => JSON.parse(JSON.stringify(context.usersPasswordCheck(password)));
 const value = name => vm.runInContext(name, context);
 const server = fs.readFileSync(path.join(root, 'backend/app/services/passwords.py'), 'utf8');
 
 test('the dialog uses the server\'s words and limits', () => {
-    assert.equal(value('USERS_PASSWORD_SHORT'), server.match(/^SHORT_PROBLEM = "([^"]+)"/m)[1]);
-    assert.equal(value('USERS_PASSWORD_LONG'), server.match(/^LONG_PROBLEM = "([^"]+)"/m)[1]);
+    assert.equal(value('USERS_PASSWORD_SHORT'), server.match(/^SHORT_PROBLEM = i18n\.mark\("([^"]+)"\)/m)[1]);
+    assert.equal(value('USERS_PASSWORD_LONG'), server.match(/^LONG_PROBLEM = i18n\.mark\("([^"]+)"\)/m)[1]);
     assert.equal(value('USERS_PASSWORD_SHORT'), 'Use at least 8 characters.');
     assert.match(server, /^MIN_LENGTH = 8$/m);
     assert.match(server, /^MAX_LENGTH = 256$/m);
@@ -79,7 +80,7 @@ test('the username and email: only missing or too long is stopped here, the serv
     for (const ok of ['alice', 'Alice', 'groß', 'ﬁona', 'al ice', 'x'.repeat(64), '\u{1F600}'.repeat(64), ' bob ']) assert.equal(name(ok), '', ok);
     assert.equal(name('x'.repeat(65)), value('USERS_USERNAME_RULE'));
     const store = fs.readFileSync(path.join(root, 'backend/app/services/users_store.py'), 'utf8');
-    assert.ok(store.includes(`return "${value('USERS_USERNAME_RULE')}"`), 'the server\'s words');
+    assert.ok(store.includes(`return i18n.mark("${value('USERS_USERNAME_RULE')}")`), 'the server\'s words');
     assert.equal(email(''), 'Enter the email address.');
     assert.equal(email('  '), 'Enter the email address.');
     assert.equal(email('carol'), '');
@@ -96,6 +97,7 @@ test('Generate draws from crypto.getRandomValues', () => {
 test('a draw from the uneven top of the range is drawn again (no bias)', () => {
     const values = [0xFFFFFFFF, 0xFFFFFFFE, 7];
     const fixed = vm.createContext({ escapeHtml: String, Uint32Array, crypto: { getRandomValues: array => { array[0] = values.shift(); return array; } } });
+    vm.runInContext(fs.readFileSync(path.join(root, 'frontend/i18n.js'), 'utf8'), fixed);
     vm.runInContext(fs.readFileSync(path.join(root, 'frontend/users.js'), 'utf8'), fixed);
     assert.equal(fixed.usersRandomIndex(3), 2);
     assert.deepEqual(values, [7]);

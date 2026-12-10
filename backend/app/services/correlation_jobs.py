@@ -5,6 +5,7 @@ from typing import Optional
 from sqlalchemy import case, desc, or_
 from sqlalchemy.orm import Session
 
+from .. import stored_texts
 from ..config import settings
 from ..database import get_db_context
 from ..models import MessageCorrelation, PostfixLog, RspamdLog
@@ -270,7 +271,7 @@ def complete_incomplete_correlations():
 
     except Exception as e:
         logger.error(f"[ERROR] Complete correlations error: {e}")
-        update_job_status('complete_correlations', 'failed', str(e))
+        update_job_status('complete_correlations', 'failed', stored_texts.error_text(e))
 
 
 def expire_old_correlations():
@@ -303,7 +304,7 @@ def expire_old_correlations():
 
     except Exception as e:
         logger.error(f"[ERROR] Expire correlations error: {e}")
-        update_job_status('expire_correlations', 'failed', str(e))
+        update_job_status('expire_correlations', 'failed', stored_texts.error_text(e))
 
 
 def recompute_correlation_from_postfix(db: Session, correlation: MessageCorrelation,
@@ -458,4 +459,4 @@ def update_final_status_for_correlations():
 
     except Exception as e:
         logger.error(f"[ERROR] Update final status error: {e}")
-        update_job_status('update_final_status', 'failed', str(e))
+        update_job_status('update_final_status', 'failed', stored_texts.error_text(e))

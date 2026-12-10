@@ -12,7 +12,7 @@ const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
 const alert = (id, alert_type = 'volume_spike') => ({ id, alert_type, severity: 'warning', title: `Alert ${id}`, detail: 'detail', created_at: '2026-10-22T10:00:00Z' });
 
 function page({ still = false } = {}) {
-    const dom = new JSDOM('<!doctype html><html lang="en"><head><title>t</title><style>.hidden { display: none; }</style></head><body><span id="theme-toggle-light-icon" class="hidden"></span><span id="theme-toggle-dark-icon" class="hidden"></span><main><div id="list"></div></main></body></html>',
+    const dom = new JSDOM('<!doctype html><html lang="en"><head><title>t</title><style>.hidden { display: none; }</style></head><body><main><div id="list"></div></main></body></html>',
         { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/dashboard' });
     const w = dom.window;
     w.Element.prototype.getClientRects = function () { return this.isConnected && !this.closest('.hidden') ? [{}] : []; };
@@ -24,7 +24,7 @@ function page({ still = false } = {}) {
         script.textContent = source;
         w.document.head.appendChild(script);
     };
-    [read('utils.js'), read('router.js'), read('app.js')].forEach(run);
+    [read('i18n.js'), read('utils.js'), read('router.js'), read('app.js')].forEach(run);
     w.dismissed = [];
     w.fail = false;
     run(`acknowledgeSecurityAlert = async id => { window.dismissed.push(id); await null;
@@ -75,7 +75,7 @@ test('the row follows the finger, and a shorter swipe slides back', async () => 
     fire('pointermove', 90);
     fire('pointerup', 90);
     assert.equal(r.style.transform, '');
-    assert.match(r.style.transition, /transform \.2s/);
+    assert.match(r.style.transition, /transform 0?\.2s/);
     await flush();
     assert.deepEqual(w.dismissed, []);
 });
@@ -145,5 +145,5 @@ test('the row slides back with its animation under reduced motion too', () => {
     const r = row(w, 1);
     swipe(w, r, [[-30, 0], [-50, 0]]);
     assert.equal(r.style.transform, '');
-    assert.match(r.style.transition, /transform \.2s/);
+    assert.match(r.style.transition, /transform 0?\.2s/);
 });

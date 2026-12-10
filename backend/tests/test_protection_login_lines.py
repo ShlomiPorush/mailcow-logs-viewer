@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from app import stored_texts
 from test_protection_rules import (  # noqa: F401
     DOMAIN, MARKER, SPRAY_IP, TRAP_IP, TYPO_IP, _context, _fail, _hits, _rules, db,
 )
@@ -134,7 +135,7 @@ def test_a_breach_alert_for_a_new_country_names_that_country(db, located):
     hits = _hits(db)
     assert [(h.ip, h.rule, h.country_code, h.country_name) for h in hits] == [
         (SPRAY_IP, 'breach', 'US', 'United States')]
-    assert 'logged in from US' in hits[0].reason
+    assert 'logged in from US' in stored_texts.english(stored_texts.stored(hits[0].reason))
 
 
 def _new_country_rules(session, context):
@@ -250,8 +251,8 @@ def test_a_real_login_behind_many_lines_that_only_look_like_one_still_counts(db)
     ('postfix/smtpd', 'ABC123DEF: client=unknown[192.0.2.7]', None),
 ])
 def test_an_smtp_login_line_is_read_only_in_the_shape_smtpd_writes_it(program, message, expected):
-    from app.services.protection_rules import _postfix_login
-    assert _postfix_login(program, message) == expected
+    from app.services.protection_rules import postfix_login
+    assert postfix_login(program, message) == expected
 
 
 @pytest.mark.parametrize('message,expected', [

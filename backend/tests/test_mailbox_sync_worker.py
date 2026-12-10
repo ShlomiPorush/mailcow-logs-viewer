@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app import scheduler
+from app import scheduler, stored_texts
 
 
 @pytest.fixture
@@ -75,4 +75,5 @@ def test_database_failure_sets_failed_status(monkeypatch, state):
     monkeypatch.setattr(scheduler.mailcow_api, "get_mailboxes", AsyncMock(return_value=[{"username": "user@example.com"}]))
     monkeypatch.setattr(scheduler, "get_db_context", Mock(side_effect=RuntimeError("Database unavailable")))
     asyncio.run(scheduler.update_mailbox_statistics())
-    scheduler.update_job_status.assert_called_with("mailbox_stats", "failed", "Database unavailable")
+    status = scheduler.update_job_status.call_args.args
+    assert (*status[:2], stored_texts.english(status[2])) == ("mailbox_stats", "failed", "Database unavailable")

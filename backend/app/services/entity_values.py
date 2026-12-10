@@ -5,6 +5,8 @@ from typing import List, Optional, Tuple
 
 import idna
 
+from .. import i18n
+
 ADDRESS_MAX = 254
 LOCAL_MAX = 64
 DOMAIN_MAX = 253
@@ -29,27 +31,27 @@ def _unsafe_char(value: str) -> bool:
 
 def _clean(value, max_length: int, what: str, slack: int = 0) -> str:
     if not isinstance(value, str):
-        raise InvalidValue(f"Enter {what}.")
+        raise InvalidValue(i18n.t("Enter {0}.", i18n.t(what)))
     value = value.strip()
     if not value:
-        raise InvalidValue(f"Enter {what}.")
+        raise InvalidValue(i18n.t("Enter {0}.", i18n.t(what)))
     if len(value) > max_length + slack:
-        raise InvalidValue(f"That is too long for {what} ({max_length} characters at most).")
+        raise InvalidValue(i18n.t("That is too long for {0} ({1} characters at most).", i18n.t(what), max_length))
     if _unsafe_char(value):
-        raise InvalidValue(f"Enter {what}, without spaces or control characters.")
+        raise InvalidValue(i18n.t("Enter {0}, without spaces or control characters.", i18n.t(what)))
     return value
 
 
 def normalize_ip(value) -> str:
-    value = _clean(value, IP_MAX, "one IP address")
+    value = _clean(value, IP_MAX, i18n.mark("one IP address"))
     if "/" in value:
-        raise InvalidValue("Enter one IP address, not a network.")
+        raise InvalidValue(i18n.t("Enter one IP address, not a network."))
     if "%" in value:
-        raise InvalidValue("Enter the IP address without an interface (the part after %).")
+        raise InvalidValue(i18n.t("Enter the IP address without an interface (the part after %)."))
     try:
         address = ipaddress.ip_address(value)
     except ValueError:
-        raise InvalidValue("Enter one IP address, like 192.0.2.1 or 2001:db8::1.")
+        raise InvalidValue(i18n.t("Enter one IP address, like 192.0.2.1 or 2001:db8::1."))
     if address.version == 6 and address.ipv4_mapped:
         address = address.ipv4_mapped
     return str(address)
@@ -99,7 +101,7 @@ def same_ip(stored, ip: str) -> bool:
 
 
 def fail2ban_entry_problem(value) -> Optional[str]:
-    problem = "'ip' must be one IP address or one network, like 192.0.2.1 or 192.0.2.0/24"
+    problem = i18n.mark("'ip' must be one IP address or one network, like 192.0.2.1 or 192.0.2.0/24")
     if not isinstance(value, str) or not value or len(value) > IP_MAX:
         return problem
     if _unsafe_char(value) or "," in value or "%" in value:
@@ -123,23 +125,23 @@ def _to_ascii(value: str) -> str:
     try:
         return idna.encode(value, uts46=True).decode("ascii").lower()
     except idna.IDNAError:
-        raise InvalidValue("Enter a valid domain, like example.com.")
+        raise InvalidValue(i18n.t("Enter a valid domain, like example.com."))
 
 
 def normalize_domain(value) -> str:
-    value = _clean(value, DOMAIN_MAX, "one domain", slack=1)
+    value = _clean(value, DOMAIN_MAX, i18n.mark("one domain"), slack=1)
     if value.endswith("."):
         value = value[:-1]
     if "@" in value or "/" in value or ":" in value:
-        raise InvalidValue("Enter a domain, like example.com.")
+        raise InvalidValue(i18n.t("Enter a domain, like example.com."))
     ascii_name = _to_ascii(value)
     if len(ascii_name) > DOMAIN_MAX:
-        raise InvalidValue(f"That is too long for a domain ({DOMAIN_MAX} characters at most).")
+        raise InvalidValue(i18n.t("That is too long for a domain ({0} characters at most).", DOMAIN_MAX))
     labels = ascii_name.split(".")
     if len(labels) < 2 or not all(_LABEL.match(label) for label in labels):
-        raise InvalidValue("Enter a valid domain, like example.com.")
+        raise InvalidValue(i18n.t("Enter a valid domain, like example.com."))
     if labels[-1].isdigit():
-        raise InvalidValue("Enter a valid domain, like example.com.")
+        raise InvalidValue(i18n.t("Enter a valid domain, like example.com."))
     return ascii_name
 
 
@@ -154,19 +156,19 @@ def domain_forms(domain: str) -> List[str]:
 
 
 def normalize_address(value) -> Tuple[str, str]:
-    display = _clean(value, ADDRESS_MAX, "one email address")
+    display = _clean(value, ADDRESS_MAX, i18n.mark("one email address"))
     local, at, domain = display.rpartition("@")
     if not at or not local:
-        raise InvalidValue("Enter one email address, like ann@example.com.")
+        raise InvalidValue(i18n.t("Enter one email address, like ann@example.com."))
     if len(local) > LOCAL_MAX:
-        raise InvalidValue(f"The part before @ is too long ({LOCAL_MAX} characters at most).")
+        raise InvalidValue(i18n.t("The part before @ is too long ({0} characters at most).", LOCAL_MAX))
     try:
         domain = normalize_domain(domain)
     except InvalidValue:
-        raise InvalidValue("Enter one email address, like ann@example.com.")
+        raise InvalidValue(i18n.t("Enter one email address, like ann@example.com."))
     normalized = f"{local.lower()}@{domain}"
     if len(normalized) > ADDRESS_MAX:
-        raise InvalidValue(f"That is too long for an email address ({ADDRESS_MAX} characters at most).")
+        raise InvalidValue(i18n.t("That is too long for an email address ({0} characters at most).", ADDRESS_MAX))
     return normalized, display
 
 

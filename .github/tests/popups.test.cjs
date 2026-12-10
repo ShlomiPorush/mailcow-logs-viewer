@@ -20,6 +20,9 @@ const BUILDERS = {
         attnWindowOpen: 'Needs attention: a window anchored under the bell on a wide screen, a sheet on a phone (NL-19)',
         showNavFlyout: "the sidebar's flyout of a page's tabs on hover (NL-8)",
     },
+    'i18n.js': {
+        i18nLanguageMenu: 'the language menu, uiMenu markup built here because the sign-in page loads no utils.js',
+    },
     'session-guard.js': {
         sessionGuardAsk: '"Are you still there?" before sign-out for inactivity, the frame of uiDialog',
         sessionGuardNotice: 'the longest-session notice, the frame of showToast',
@@ -34,6 +37,7 @@ const STATIC_LAYERS = {
     'messages-time-panel': 'Messages time picker panel (uiPicker markup)',
     'date-range-dropdown': 'Mailbox Stats period picker panel (uiPicker markup)',
     'suppression-more-menu': 'Suppressions More menu on the popover layer (uiMenu markup)',
+    'ui-account-menu': 'the sidebar account menu on the popover layer (uiMenu markup)',
 };
 
 const FLOATING_CSS = {

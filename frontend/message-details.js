@@ -94,7 +94,7 @@ async function viewMessageDetails(correlationKey) {
     if (header) header.innerHTML = '';
     const body = document.getElementById('message-modal-body');
     if (body) body.scrollTop = 0;
-    content.innerHTML = '<div class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>';
+    content.innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`;
 
     try {
         const response = await authenticatedFetch(`/api/message/${encodeURIComponent(correlationKey)}/details`);
@@ -121,7 +121,7 @@ async function viewMessageDetails(correlationKey) {
 
         const netfilterTab = document.getElementById('modal-tab-netfilter');
         if (netfilterTab) {
-            netfilterTab.style.display = window.disabledFeatures.includes('netfilter') ? 'none' : '';
+            netfilterTab.style.display = window.disabledFeatures.includes('netfilter') || userIsLimited() ? 'none' : '';
         }
         const spamTab = document.getElementById('modal-tab-spam');
         if (spamTab) spamTab.style.display = mdNoMessageId(data) ? 'none' : '';
@@ -140,7 +140,7 @@ async function viewMessageDetails(correlationKey) {
     } catch (error) {
         if (window.openMessageKey !== correlationKey) return;
         console.error('Failed to load message details:', error);
-        content.innerHTML = `<p class="ui-empty ui-text-fail">Failed to load message details: ${escapeHtml(uiErrorText(error))}</p>`;
+        content.innerHTML = `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load message details: {0}', i18n.markup(escapeHtml(uiErrorText(error))))}</p>`;
     }
 }
 
@@ -178,32 +178,32 @@ function mdFact(label, valueHtml, extra = '') {
 const DOVECOT_VERDICTS = {
     discarded: {
         icon: '⊘',
-        label: 'Discarded by Sieve',
-        fallback: 'A Sieve rule dropped this message - it never reached the mailbox.',
+        label: i18n.t('Discarded by Sieve'),
+        fallback: i18n.t('A Sieve rule dropped this message - it never reached the mailbox.'),
         tone: ''
     },
     rejected: {
         icon: '✗',
-        label: 'Rejected by Sieve',
-        fallback: 'A Sieve rule refused this message and reported it back to the sender.',
+        label: i18n.t('Rejected by Sieve'),
+        fallback: i18n.t('A Sieve rule refused this message and reported it back to the sender.'),
         tone: 'fail'
     },
     failed: {
         icon: '!',
-        label: 'Delivery to mailbox failed',
-        fallback: 'Dovecot could not store this message.',
+        label: i18n.t('Delivery to mailbox failed'),
+        fallback: i18n.t('Dovecot could not store this message.'),
         tone: 'warn'
     },
     forwarded: {
         icon: '→',
-        label: 'Forwarded by Sieve',
-        fallback: 'A Sieve rule redirected this message.',
+        label: i18n.t('Forwarded by Sieve'),
+        fallback: i18n.t('A Sieve rule redirected this message.'),
         tone: 'info'
     },
     stored: {
         icon: '✓',
-        label: 'Stored in mailbox',
-        fallback: 'Dovecot wrote this message to the mailbox.',
+        label: i18n.t('Stored in mailbox'),
+        fallback: i18n.t('Dovecot wrote this message to the mailbox.'),
         tone: 'ok'
     }
 };
@@ -213,18 +213,18 @@ function getDovecotVerdictText(dovecot) {
     switch (dovecot.status) {
         case 'stored':
             return dovecot.mailbox
-                ? `Stored in the folder "${dovecot.mailbox}".`
+                ? i18n.t('Stored in the folder "{0}".', dovecot.mailbox)
                 : verdict.fallback;
         case 'forwarded':
             return dovecot.detail
-                ? `Redirected to ${dovecot.detail}.`
+                ? i18n.t('Redirected to {0}.', dovecot.detail)
                 : verdict.fallback;
         case 'failed':
             return dovecot.detail
-                ? `${dovecot.detail}${dovecot.mailbox ? ` (target folder: ${dovecot.mailbox})` : ''}`
+                ? (dovecot.mailbox ? i18n.t('{0} (target folder: {1})', dovecot.detail, dovecot.mailbox) : dovecot.detail)
                 : verdict.fallback;
         case 'rejected':
-            return dovecot.detail ? `Reason: ${dovecot.detail}` : verdict.fallback;
+            return dovecot.detail ? i18n.t('Reason: {0}', dovecot.detail) : verdict.fallback;
         default:
             return verdict.fallback;
     }
@@ -238,14 +238,14 @@ function renderDovecotSummary(dovecot) {
     return `
         <div class="ui-banner${verdict.tone ? ` ui-banner-${verdict.tone}` : ' ui-banner-muted'}">
             <span class="ui-md-verdict-icon" aria-hidden="true">${verdict.icon}</span>
-            <div class="ui-md-verdict">Mailbox delivery: ${verdict.label}
+            <div class="ui-md-verdict">${i18n.th('Mailbox delivery: {0}', verdict.label)}
                 <p>${escapeHtml(getDovecotVerdictText(dovecot))}</p>
             </div>
         </div>
     `;
 }
 
-const MD_SHARED_TAG = '<span class="ui-tag ui-tag-line">All recipients</span>';
+const MD_SHARED_TAG = `<span class="ui-tag ui-tag-line">${i18n.th('All recipients')}</span>`;
 
 function renderDovecotTimelineRow(log, shared = false) {
     return `
@@ -271,8 +271,8 @@ function renderPostfixTimelineRow(log, shared = false) {
                 ${log.status ? `<span class="ui-md-log-status">${uiStatusTag(log.status)}</span>` : ''}
             </div>
             <p class="ui-md-log-msg">${escapeHtml(log.message)}</p>
-            ${log.relay ? `<p class="ui-md-log-note">Relay: ${escapeHtml(log.relay)}</p>` : ''}
-            ${log.delay ? `<p class="ui-md-log-note">Delay: ${log.delay.toFixed(2)}s</p>` : ''}
+            ${log.relay ? `<p class="ui-md-log-note">${i18n.th('Relay: {0}', i18n.markup(escapeHtml(log.relay)))}</p>` : ''}
+            ${log.delay ? `<p class="ui-md-log-note">${i18n.th('Delay: {0}s', log.delay.toFixed(2))}</p>` : ''}
         </div>
     `;
 }
@@ -285,7 +285,7 @@ function renderLogTimeline(postfixLogs, dovecotLogs) {
     const sources = [...new Set(entries.map(e => timelineSource(e)))];
     const filterBar = sources.length > 1 ? `
         <div class="ui-chip-row" id="log-timeline-filters">
-            <button type="button" data-source="" data-md-focus="source-" onclick="filterLogTimeline(this)" class="ui-chip" aria-pressed="${!mdView.source}">All</button>
+            <button type="button" data-source="" data-md-focus="source-" onclick="filterLogTimeline(this)" class="ui-chip" aria-pressed="${!mdView.source}">${i18n.th('All')}</button>
             ${sources.map(s => `
                 <button type="button" data-source="${escapeHtml(s)}" data-md-focus="source-${escapeHtml(s)}" onclick="filterLogTimeline(this)" class="ui-chip" aria-pressed="${mdView.source === s}">${escapeHtml(s)}</button>
             `).join('')}
@@ -302,30 +302,30 @@ function renderLogTimeline(postfixLogs, dovecotLogs) {
     const shown = entries.filter(e => (!mdView.source || timelineSource(e) === mdView.source)
         && (!narrowed || !ownersOf(e).length || ownLine(ownersOf(e))));
     const listName = listed ? `${[mdView.status ? mdStatusInfo(mdView.status).word : '', query ? `"${query}"` : ''].filter(Boolean).join(' ')} (${listed.size})` : '';
-    const count = shown.length === entries.length ? `${entries.length} entries` : `${shown.length} of ${entries.length} entries`;
+    const count = shown.length === entries.length ? i18n.t('{0} entries', entries.length) : i18n.t('{0} of {1} entries', shown.length, entries.length);
     const picker = mdRecipients.length > 1 ? `
         ${uiPicker({
-            id: 'md-rcpt-pick', label: 'Recipient', set: narrowed, search: 'Find a recipient', panelLabel: 'Show the logs of', panelClass: 'ui-md-rcpt-panel', onOpen: 'mdRecipientPickerOpen',
-            value: picked ? `<bdi>${escapeHtml(picked.address)}</bdi>` : listed ? `<bdi>${escapeHtml(listName)}</bdi>` : 'All recipients',
-            options: [{ label: 'All recipients', value: -1, selected: !narrowed, onclick: 'pickMessageRecipient(-1)' }]
+            id: 'md-rcpt-pick', label: i18n.t('Recipient'), set: narrowed, search: i18n.t('Find a recipient'), panelLabel: i18n.t('Show the logs of'), panelClass: 'ui-md-rcpt-panel', onOpen: 'mdRecipientPickerOpen',
+            value: picked ? `<bdi>${escapeHtml(picked.address)}</bdi>` : listed ? `<bdi>${escapeHtml(listName)}</bdi>` : i18n.th('All recipients'),
+            options: [{ label: i18n.t('All recipients'), value: -1, selected: !narrowed, onclick: 'pickMessageRecipient(-1)' }]
                 .concat(mdRecipients.map((r, i) => ({ r, i })).sort((a, b) => mdRecipientOrder(a.r, b.r)).map(({ r, i }) => {
                     const status = mdStatusInfo(r.status);
                     return { label: r.address, hint: status.word, dot: status.tone, value: i, selected: mdView.picked === i, onclick: `pickMessageRecipient(${i})` };
                 })),
         })}
-        ${narrowed ? `<button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="pickMessageRecipient(-1)" title="Show every recipient" aria-label="Show every recipient"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>` : ''}` : '';
+        ${narrowed ? `<button type="button" class="ui-icon-btn ui-icon-btn-sm" onclick="pickMessageRecipient(-1)" title="${i18n.th('Show every recipient')}" aria-label="${i18n.th('Show every recipient')}"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>` : ''}` : '';
 
     return `
         <div class="ui-md-timeline" id="md-timeline">
             <div class="ui-md-timeline-head">
-                <h4 class="ui-md-h">Complete Log Timeline <span class="ui-muted" id="log-timeline-count">${count}</span></h4>
+                <h4 class="ui-md-h">${i18n.th('Complete Log Timeline')} <span class="ui-muted" id="log-timeline-count">${escapeHtml(count)}</span></h4>
                 <div class="ui-md-timeline-tools">${picker}${filterBar}</div>
             </div>
             <div class="ui-md-timeline-entries" id="log-timeline-entries">
                 ${shown.length ? shown.map(e => {
                     const shared = narrowed && !ownersOf(e).length;
                     return `<div data-log-source="${escapeHtml(timelineSource(e))}">${e.dovecot ? renderDovecotTimelineRow(e.log, shared) : renderPostfixTimelineRow(e.log, shared)}</div>`;
-                }).join('') : '<p class="ui-muted">No log lines for this filter</p>'}
+                }).join('') : `<p class="ui-muted">${i18n.th('No log lines for this filter')}</p>`}
             </div>
         </div>
     `;
@@ -353,14 +353,14 @@ function renderRelatedDeliveries(data) {
         const s = leg.final_status || 'never completed';
         statusCounts[s] = (statusCounts[s] || 0) + 1;
     });
-    const statusSummary = Object.entries(statusCounts).map(([s, n]) => `${n} ${escapeHtml(s)}`).join(', ');
+    const statusSummary = Object.entries(statusCounts).map(([s, n]) => `${n} ${escapeHtml(s === 'never completed' ? i18n.t('never completed') : s)}`).join(', ');
 
     return `
         <section class="ui-md-card">
             <div class="ui-md-toggle" role="button" tabindex="0" data-row-open aria-expanded="false" aria-controls="delivery-journey-legs" onclick="if (!uiRowHeld(event)) toggleDeliveryJourney()">
                 <div>
-                    <h4 class="ui-md-h">Delivery journey</h4>
-                    <p class="ui-muted">This message passed through the server ${legs.length} times: ${statusSummary}.</p>
+                    <h4 class="ui-md-h">${i18n.th('Delivery journey')}</h4>
+                    <p class="ui-muted">${i18n.th('This message passed through the server {0} times: {1}.', legs.length, i18n.markup(statusSummary))}</p>
                 </div>
                 <svg id="delivery-journey-chevron" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
@@ -370,14 +370,14 @@ function renderRelatedDeliveries(data) {
                 ${legs.map((leg, i) => `
                     <div class="ui-md-leg${leg.current ? ' is-current' : ''}"
                         ${leg.current ? 'aria-current="true"' : `onclick="if (!uiRowHeld(event)) viewMessageDetails('${escapeJsArg(leg.correlation_key)}')"`}>
-                        ${leg.current ? `<span class="ui-muted">${i + 1}.</span>` : `<button type="button" class="ui-row-open ui-muted" aria-label="Open delivery ${i + 1}: ${escapeHtml(leg.sender || '-')} to ${escapeHtml(leg.recipient || '-')}">${i + 1}.</button>`}
+                        ${leg.current ? `<span class="ui-muted">${i + 1}.</span>` : `<button type="button" class="ui-row-open ui-muted" aria-label="${i18n.th('Open delivery {0}: {1} to {2}', i + 1, i18n.markup(escapeHtml(leg.sender || '-')), i18n.markup(escapeHtml(leg.recipient || '-')))}">${i + 1}.</button>`}
                         <span class="ui-md-leg-who">${uiEntity('address', leg.sender || '-', { plain: true })} =&gt; ${uiEntity('address', leg.recipient || '-', { plain: true })}</span>
-                        ${leg.current ? '<span class="ui-tag ui-tag-info">viewing</span>' : ''}
+                        ${leg.current ? `<span class="ui-tag ui-tag-info">${i18n.th('viewing')}</span>` : ''}
                         <span class="ui-md-leg-meta">
                             <span class="ui-mono ui-muted ui-md-leg-time">${formatTime(leg.first_seen)}</span>
                             ${leg.final_status
                                 ? uiStatusTag(leg.final_status)
-                                : '<span class="ui-tag" title="This delivery attempt never reached a final outcome">no final status</span>'}
+                                : `<span class="ui-tag" title="${i18n.th('This delivery attempt never reached a final outcome')}">${i18n.th('no final status')}</span>`}
                             ${leg.dovecot_status === 'stored' && leg.dovecot_mailbox ? `<span class="ui-tag ui-tag-warn ui-md-folder">${folderIconSvg('ui-md-folder-icon')}${escapeHtml(leg.dovecot_mailbox)}</span>` : ''}
                         </span>
                     </div>
@@ -418,10 +418,10 @@ function relayParts(relay) {
 function renderRelay(relay, copy = true) {
     const { host, ip, port } = relayParts(relay);
     const named = ip && ip !== host;
-    const name = host === 'none' || !copy ? `<bdi>${escapeHtml(host)}</bdi>` : copyableText(host).replace(' title="Click to copy"', '');
-    const tip = named ? ` data-ip="${escapeHtml(ip)}" data-tip="IP ${escapeHtml(ip)}"` : '';
+    const name = host === 'none' || !copy ? `<bdi>${escapeHtml(host)}</bdi>` : copyableText(host).replace(` title="${i18n.th('Click to copy')}"`, '');
+    const tip = named ? ` data-ip="${escapeHtml(ip)}" data-tip="${i18n.th('IP {0}', i18n.markup(escapeHtml(ip)))}"` : '';
     return `<span class="ui-md-relay">
-        <span class="ui-md-relay-host${ip && !named ? ' ui-mono' : ''}" data-host="${escapeHtml(host)}"${tip}${copy ? ' tabindex="0"' : ''} onpointerenter="mdRelayTipFit(this)" onfocus="mdRelayTipFit(this)" onpointerup="mdRelayTipTap(event, this)">${name}${named ? `<span class="ui-sr-only">, IP ${escapeHtml(ip)}</span>` : ''}</span>
+        <span class="ui-md-relay-host${ip && !named ? ' ui-mono' : ''}" data-host="${escapeHtml(host)}"${tip}${copy ? ' tabindex="0"' : ''} onpointerenter="mdRelayTipFit(this)" onfocus="mdRelayTipFit(this)" onpointerup="mdRelayTipTap(event, this)">${name}${named ? `<span class="ui-sr-only">, ${i18n.th('IP {0}', i18n.markup(escapeHtml(ip)))}</span>` : ''}</span>
         ${port ? `<span class="ui-md-relay-port">:${escapeHtml(port)}</span>` : ''}
     </span>`;
 }
@@ -430,7 +430,7 @@ function mdRelayTipFit(el) {
     const name = el.querySelector('bdi');
     const cut = !!name && name.scrollWidth > name.clientWidth;
     const { host, ip } = el.dataset;
-    const tip = cut ? (ip ? `${host} · IP ${ip}` : host) : (ip ? `IP ${ip}` : '');
+    const tip = cut ? (ip ? `${host} · ${i18n.t('IP {0}', ip)}` : host) : (ip ? i18n.t('IP {0}', ip) : '');
     if (tip) el.dataset.tip = tip;
     else delete el.dataset.tip;
 }
@@ -465,18 +465,18 @@ const mdView = { status: '', query: '', all: false, picked: -1, source: '' };
 const MD_RCPT_ROWS = 6;
 
 const MD_RCPT_STATUS = {
-    bounced: { word: 'Bounced', many: 'bounced', tone: 'fail', rank: 0 },
-    rejected: { word: 'Rejected', many: 'rejected', tone: 'fail', rank: 0 },
-    expired: { word: 'Expired', many: 'expired', tone: 'fail', rank: 0 },
-    deferred: { word: 'Deferred', many: 'deferred', tone: 'warn', rank: 1 },
-    none: { word: 'Not logged', many: 'not logged yet', tone: '', rank: 2 },
-    sent: { word: 'Delivered', many: 'delivered', tone: 'ok', rank: 3 },
+    bounced: { word: i18n.t('Bounced'), many: n => i18n.t('{0} bounced', n), tone: 'fail', rank: 0 },
+    rejected: { word: i18n.t('Rejected'), many: n => i18n.t('{0} rejected', n), tone: 'fail', rank: 0 },
+    expired: { word: i18n.t('Expired'), many: n => i18n.t('{0} expired', n), tone: 'fail', rank: 0 },
+    deferred: { word: i18n.t('Deferred'), many: n => i18n.t('{0} deferred', n), tone: 'warn', rank: 1 },
+    none: { word: i18n.t('Not logged'), many: n => i18n.t('{0} not logged yet', n), tone: '', rank: 2 },
+    sent: { word: i18n.t('Delivered'), many: n => i18n.t('{0} delivered', n), tone: 'ok', rank: 3 },
 };
 
 function mdStatusInfo(status) {
     if (MD_RCPT_STATUS[status]) return MD_RCPT_STATUS[status];
     const word = String(status);
-    return { word: word.charAt(0).toUpperCase() + word.slice(1), many: word, tone: 'info', rank: 1 };
+    return { word: word.charAt(0).toUpperCase() + word.slice(1), many: n => `${n} ${word}`, tone: 'info', rank: 1 };
 }
 
 function mdFailureReason(log) {
@@ -490,7 +490,7 @@ function mdFailureReason(log) {
 const mdAddressKey = address => String(address || '').trim().toLowerCase();
 
 const MD_PF_ADDR = '(?:"(?:[^"\\\\]|\\\\.)*"|[^>"])*';
-const MD_ORIG_TO_RE = new RegExp(`^[0-9A-F]+: to=<${MD_PF_ADDR}>, orig_to=<(${MD_PF_ADDR})>, `);
+const MD_ORIG_TO_RE = new RegExp(`^(?:[0-9A-F]+: )?to=<${MD_PF_ADDR}>, orig_to=<(${MD_PF_ADDR})>, `);
 function mdLineAddress(log) {
     const orig = String(log.message || '').match(MD_ORIG_TO_RE);
     return (orig && orig[1]) || log.recipient || '';
@@ -589,7 +589,7 @@ function messageRecipients(data) {
         if (expiry && (status === 'deferred' || status === 'none')) status = 'expired';
         const mailbox = mdMailboxVerdict(r.dovecot);
         const reason = last && status !== 'sent' ? mdFailureReason(last)
-            : status === 'sent' && mailbox && mailbox !== 'stored' ? `Mailbox delivery: ${DOVECOT_VERDICTS[mailbox].label}` : '';
+            : status === 'sent' && mailbox && mailbox !== 'stored' ? i18n.t('Mailbox delivery: {0}', DOVECOT_VERDICTS[mailbox].label) : '';
         const delivered = [...reached.keys()].filter(to => to !== r.key).map(to => reached.get(to).address);
         return { ...r, status, last, attempts: worst ? worst.attempts : 0, relay: last ? last.relay : '', reason, delivered };
     });
@@ -630,11 +630,11 @@ function recipientsVerdict(data, recipients) {
     const n = recipients.length;
     if ((counts.none || 0) === n) return null;
     const delivered = counts.sent || 0;
-    if (delivered === n) return { tone: 'ok', text: `Delivered to all ${n} recipients` };
-    if (delivered) return { tone: 'warn', text: `Delivered to ${delivered} of ${n} recipients` };
+    if (delivered === n) return { tone: 'ok', text: i18n.t('Delivered to all {0} recipients', n) };
+    if (delivered) return { tone: 'warn', text: i18n.t('Delivered to {0} of {1} recipients', delivered, n) };
     const waiting = counts.deferred || counts.none;
     const failed = recipients.some(r => mdStatusInfo(r.status).tone === 'fail');
-    return { tone: failed ? 'fail' : 'warn', text: waiting ? `Not delivered yet to any of the ${n} recipients` : `Not delivered to any of the ${n} recipients` };
+    return { tone: failed ? 'fail' : 'warn', text: waiting ? i18n.t('Not delivered yet to any of the {0} recipients', n) : i18n.t('Not delivered to any of the {0} recipients', n) };
 }
 
 function showMessageRecipients(status) {
@@ -726,22 +726,22 @@ function renderRecipientRows() {
     const row = ({ r, index }) => {
         const info = mdStatusInfo(r.status);
         const host = relayHost(r.relay);
-        const sub = !r.last ? `<span>${r.status === 'none' ? 'No delivery logged yet' : 'No delivery attempt logged'}</span>`
-            : `${host ? `<span class="ui-md-rrow-via">via ${renderRelay(r.relay, false)}</span>` : `<span>${escapeHtml(info.word)}</span>`}${r.delivered.length ? `<span>· to <bdi>${escapeHtml(r.delivered.join(', '))}</bdi></span>` : ''}${r.attempts > 1 ? `<span>· ${r.attempts} attempts</span>` : ''}${r.last.time ? `<span>· ${escapeHtml(formatTime(r.last.time))}</span>` : ''}`;
+        const sub = !r.last ? `<span>${r.status === 'none' ? i18n.th('No delivery logged yet') : i18n.th('No delivery attempt logged')}</span>`
+            : `${host ? `<span class="ui-md-rrow-via">${i18n.th('via {0}', i18n.markup(renderRelay(r.relay, false)))}</span>` : `<span>${escapeHtml(info.word)}</span>`}${r.delivered.length ? `<span>· ${i18n.th('to {0}', i18n.markup(`<bdi>${escapeHtml(r.delivered.join(', '))}</bdi>`))}</span>` : ''}${r.attempts > 1 ? `<span>· ${i18n.th('{0} attempts', r.attempts)}</span>` : ''}${r.last.time ? `<span>· ${escapeHtml(formatTime(r.last.time))}</span>` : ''}`;
         return `
-            <div class="ui-md-rrow" title="Show the logs of ${escapeHtml(r.address)}" onclick="if (!uiRowHeld(event) && !mdRelayTapped(event)) pickMessageRecipient(${index}, true)">
-                <span class="ui-md-rrow-addr">${uiEntity('address', r.address)}</span><button type="button" data-md-focus="row-${index}" aria-pressed="${mdView.picked === index}" aria-label="${escapeHtml(info.word)}, show the logs of ${escapeHtml(r.address)}" onfocus="mdRelayTip(this.parentElement)" class="ui-row-open ui-tag${info.tone ? ` ui-tag-${info.tone}` : ''}">${escapeHtml(info.word)}</button>
+            <div class="ui-md-rrow" title="${i18n.th('Show the logs of {0}', i18n.markup(escapeHtml(r.address)))}" onclick="if (!uiRowHeld(event) && !mdRelayTapped(event)) pickMessageRecipient(${index}, true)">
+                <span class="ui-md-rrow-addr">${uiEntity('address', r.address)}</span><button type="button" data-md-focus="row-${index}" aria-pressed="${mdView.picked === index}" aria-label="${i18n.th('{0}, show the logs of {1}', i18n.markup(escapeHtml(info.word)), i18n.markup(escapeHtml(r.address)))}" onfocus="mdRelayTip(this.parentElement)" class="ui-row-open ui-tag${info.tone ? ` ui-tag-${info.tone}` : ''}">${escapeHtml(info.word)}</button>
                 <span class="ui-md-rrow-sub">${sub}</span>
                 ${r.reason ? `<span class="ui-md-rrow-why ${info.tone && info.tone !== 'ok' ? `ui-text-${info.tone}` : 'ui-muted'}">${escapeHtml(r.reason)}</span>` : ''}
             </div>`;
     };
     return `
         ${mdRecipients.length > 1 ? `<div class="ui-chip-row">
-            ${chip('', 'All', mdRecipients.length)}
+            ${chip('', i18n.t('All'), mdRecipients.length)}
             ${mdStatusList(mdRecipients).map(s => chip(s.status, s.word, s.count)).join('')}
         </div>` : ''}
-        <div class="ui-md-rlist">${shown.length ? shown.map(row).join('') : '<div class="ui-md-rnone">No recipient matches</div>'}</div>
-        ${rows.length > MD_RCPT_ROWS ? `<button type="button" class="ui-btn ui-btn-sm ui-md-rmore" data-md-focus="more" onclick="moreMessageRecipients()">${mdView.all ? 'Show fewer' : `Show all ${rows.length}`}</button>` : ''}
+        <div class="ui-md-rlist">${shown.length ? shown.map(row).join('') : `<div class="ui-md-rnone">${i18n.th('No recipient matches')}</div>`}</div>
+        ${rows.length > MD_RCPT_ROWS ? `<button type="button" class="ui-btn ui-btn-sm ui-md-rmore" data-md-focus="more" onclick="moreMessageRecipients()">${mdView.all ? i18n.th('Show fewer') : i18n.th('Show all {0}', rows.length)}</button>` : ''}
         ${renderOtherDeliveryRecipients()}`;
 }
 
@@ -751,7 +751,7 @@ function renderOtherDeliveryRecipients() {
     if (!others.length) return '';
     const outcome = r => {
         const leg = r.leg;
-        let word = 'no final status';
+        let word = i18n.t('no final status');
         let tone = '';
         if (leg.final_status) {
             const status = leg.final_status === 'delivered' ? 'sent' : leg.final_status;
@@ -759,15 +759,15 @@ function renderOtherDeliveryRecipients() {
             word = info.word;
             tone = (MD_RCPT_STATUS[status] ? info.tone : UI_STATUS_TONE[leg.final_status]) || '';
         }
-        return `<button type="button" aria-label="${escapeHtml(word)}, open the delivery to ${escapeHtml(r.address)}" class="ui-row-open ui-tag${tone ? ` ui-tag-${tone}` : ''}">${escapeHtml(word)}</button>`;
+        return `<button type="button" aria-label="${i18n.th('{0}, open the delivery to {1}', i18n.markup(escapeHtml(word)), i18n.markup(escapeHtml(r.address)))}" class="ui-row-open ui-tag${tone ? ` ui-tag-${tone}` : ''}">${escapeHtml(word)}</button>`;
     };
     const row = r => `
-            <div class="ui-md-rrow" title="Open the delivery to ${escapeHtml(r.address)}" onclick="if (!uiRowHeld(event)) viewMessageDetails('${escapeJsArg(r.leg.correlation_key)}')">
+            <div class="ui-md-rrow" title="${i18n.th('Open the delivery to {0}', i18n.markup(escapeHtml(r.address)))}" onclick="if (!uiRowHeld(event)) viewMessageDetails('${escapeJsArg(r.leg.correlation_key)}')">
                 <span class="ui-md-rrow-addr">${uiEntity('address', r.address)}</span>${outcome(r)}
-                <span class="ui-md-rrow-sub"><span>In another delivery of this message</span>${r.leg.first_seen ? `<span>· ${escapeHtml(formatTime(r.leg.first_seen))}</span>` : ''}</span>
+                <span class="ui-md-rrow-sub"><span>${i18n.th('In another delivery of this message')}</span>${r.leg.first_seen ? `<span>· ${escapeHtml(formatTime(r.leg.first_seen))}</span>` : ''}</span>
             </div>`;
     return `
-        <h5 class="ui-md-sub">Other deliveries of this message</h5>
+        <h5 class="ui-md-sub">${i18n.th('Other deliveries of this message')}</h5>
         <div class="ui-md-rlist">${others.map(row).join('')}</div>`;
 }
 
@@ -777,8 +777,8 @@ function renderRecipientsSection() {
     return `
         <section class="ui-md-rcpts" id="md-rcpts">
             <div class="ui-md-rcpts-head">
-                <h4 class="ui-md-h">Recipients <span class="ui-muted">${total}</span></h4>
-                <input type="search" class="ui-input" placeholder="Find a recipient" aria-label="Find a recipient" autocomplete="off" spellcheck="false" value="${escapeHtml(mdView.query)}" oninput="searchMessageRecipients(this.value)">
+                <h4 class="ui-md-h">${i18n.th('Recipients')} <span class="ui-muted">${total}</span></h4>
+                <input type="search" class="ui-input" placeholder="${i18n.th('Find a recipient')}" aria-label="${i18n.th('Find a recipient')}" autocomplete="off" spellcheck="false" value="${escapeHtml(mdView.query)}" oninput="searchMessageRecipients(this.value)">
             </div>
             <div class="ui-md-rcpts" id="md-rcpt-results">${renderRecipientRows()}</div>
         </section>`;
@@ -791,17 +791,17 @@ function messageVerdict(data) {
     switch (status) {
         case 'delivered':
         case 'sent':
-            if (dovecot.status === 'stored' && dovecot.mailbox) return { tone: 'ok', text: `Delivered to the folder "${dovecot.mailbox}"` };
-            return { tone: 'ok', text: relayHost(lastSent && lastSent.relay) ? `Delivered to ${relayHost(lastSent.relay)}` : 'Delivered' };
-        case 'deferred': return { tone: 'warn', text: 'Deferred, Postfix will try again' };
-        case 'bounced': return { tone: 'fail', text: 'Bounced back to the sender' };
-        case 'rejected': return { tone: 'fail', text: 'Rejected' };
-        case 'spam': return { tone: 'spam', text: 'Marked as spam' };
-        case 'discarded': return { tone: '', text: 'Discarded by a Sieve rule' };
-        case 'expired': return { tone: '', text: 'Expired in the queue' };
+            if (dovecot.status === 'stored' && dovecot.mailbox) return { tone: 'ok', text: i18n.t('Delivered to the folder "{0}"', dovecot.mailbox) };
+            return { tone: 'ok', text: relayHost(lastSent && lastSent.relay) ? i18n.t('Delivered to {0}', relayHost(lastSent.relay)) : i18n.t('Delivered') };
+        case 'deferred': return { tone: 'warn', text: i18n.t('Deferred, Postfix will try again') };
+        case 'bounced': return { tone: 'fail', text: i18n.t('Bounced back to the sender') };
+        case 'rejected': return { tone: 'fail', text: i18n.t('Rejected') };
+        case 'spam': return { tone: 'spam', text: i18n.t('Marked as spam') };
+        case 'discarded': return { tone: '', text: i18n.t('Discarded by a Sieve rule') };
+        case 'expired': return { tone: '', text: i18n.t('Expired in the queue') };
         default:
-            if (data.queue_id_reused) return { tone: 'info', text: 'Outcome unknown: Postfix gave its queue ID to another message too' };
-            return data.is_complete === false ? { tone: 'info', text: 'In progress, waiting for Postfix logs' } : { tone: 'info', text: 'Linked' };
+            if (data.queue_id_reused) return { tone: 'info', text: i18n.t('Outcome unknown: Postfix gave its queue ID to another message too') };
+            return data.is_complete === false ? { tone: 'info', text: i18n.t('In progress, waiting for Postfix logs') } : { tone: 'info', text: i18n.t('Linked') };
     }
 }
 
@@ -816,38 +816,51 @@ function renderMessageHeader(data) {
     const verdict = counted || messageVerdict(data);
     const tally = counted ? mdStatusList(own).filter(s => s.status !== 'sent') : [];
     const toHtml = many
-        ? `<div class="ui-md-to"><span class="ui-md-to-list">${all.slice(0, 12).map(r => uiEntity('address', r.address, { plain: true })).join(', ')}</span><button type="button" class="ui-md-link" onclick="showMessageRecipients('')">All ${all.length} recipients</button></div>`
+        ? `<div class="ui-md-to"><span class="ui-md-to-list">${all.slice(0, 12).map(r => uiEntity('address', r.address, { plain: true })).join(', ')}</span><button type="button" class="ui-md-link" onclick="showMessageRecipients('')">${i18n.th('All {0} recipients', all.length)}</button></div>`
         : uiEntity('address', all.length ? all[0].address : (recipients[0] || '-'));
     const facts = [];
     if (data.rspamd && data.rspamd.size) facts.push(formatSize(data.rspamd.size));
     if (data.direction) facts.push(data.direction);
     const r = data.rspamd;
     const spamHtml = r && typeof r.score === 'number' ? `
-            <button type="button" class="ui-md-spam" onclick="switchModalTab('spam')" title="Open Spam Analysis">
-                <span><small>Spam score</small><b class="${r.score >= (r.required_score || 15) ? 'ui-text-fail' : 'ui-text-ok'}">${r.score.toFixed(2)}</b></span>
-                <span><small>Action</small><b>${escapeHtml(String(r.action || '-'))}</b></span>
-                <span><small>Class</small><b class="${r.is_spam ? 'ui-text-fail' : 'ui-text-ok'}">${r.is_spam ? 'SPAM' : 'CLEAN'}</b></span>
+            <button type="button" class="ui-md-spam" onclick="switchModalTab('spam')" title="${i18n.th('Open Spam Analysis')}">
+                <span><small>${i18n.th('Spam score')}</small><b class="${r.score >= (r.required_score || 15) ? 'ui-text-fail' : 'ui-text-ok'}">${r.score.toFixed(2)}</b></span>
+                <span><small>${i18n.th('Action')}</small><b>${escapeHtml(String(r.action || '-'))}</b></span>
+                <span><small>${i18n.th('Class')}</small><b class="${r.is_spam ? 'ui-text-fail' : 'ui-text-ok'}">${r.is_spam ? i18n.th('SPAM') : i18n.th('CLEAN')}</b></span>
                 <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
             </button>` : '';
     const hasSubject = data.subject && data.subject !== 'Postfix Log Details';
     header.innerHTML = `
-        <h2 class="ui-md-subject" dir="auto" title="${escapeHtml(hasSubject ? data.subject : 'No subject')}">${escapeHtml(hasSubject ? data.subject : 'No subject')}</h2>
+        <h2 class="ui-md-subject" dir="auto" title="${escapeHtml(hasSubject ? data.subject : i18n.t('No subject'))}">${escapeHtml(hasSubject ? data.subject : i18n.t('No subject'))}</h2>
         <div class="ui-md-who">
-            <span>From</span><div>${uiEntity('address', data.sender || '-')}</div>
-            <span>${many ? `To (${all.length})` : 'To'}</span><div>${toHtml}</div>
-            <span>When</span><div>${formatTime(data.first_seen)}</div>
+            <span>${i18n.th('From')}</span><div>${uiEntity('address', data.sender || '-')}</div>
+            <span>${many ? i18n.th('To ({0})', all.length) : i18n.th('To')}</span><div>${toHtml}</div>
+            <span>${i18n.th('When')}</span><div>${formatTime(data.first_seen)}</div>
         </div>
         <div class="ui-md-verdict-bar${verdict.tone ? ` ui-md-verdict-${verdict.tone}` : ''}">
             <div>${escapeHtml(verdict.text)}
             ${facts.length ? `<small>${escapeHtml(facts.join(', '))}</small>` : ''}
-            ${tally.length ? `<div class="ui-md-tally">${tally.map(s => `<button type="button" class="ui-tag${s.tone ? ` ui-tag-${s.tone}` : ''}" onclick="showMessageRecipients('${escapeJsArg(s.status)}')">${s.count} ${escapeHtml(s.many)}</button>`).join('')}</div>` : ''}</div>
+            ${tally.length ? `<div class="ui-md-tally">${tally.map(s => `<button type="button" class="ui-tag${s.tone ? ` ui-tag-${s.tone}` : ''}" onclick="showMessageRecipients('${escapeJsArg(s.status)}')">${escapeHtml(s.many(s.count))}</button>`).join('')}</div>` : ''}</div>
             ${spamHtml}
         </div>`;
 }
 
+const MD_STEP_GROUP_TITLES = {
+    bounced: n => i18n.tn(n, 'Bounced for {0} recipient', 'Bounced for {0} recipients', n),
+    rejected: n => i18n.tn(n, 'Rejected for {0} recipient', 'Rejected for {0} recipients', n),
+    expired: n => i18n.tn(n, 'Expired for {0} recipient', 'Expired for {0} recipients', n),
+    deferred: n => i18n.tn(n, 'Deferred for {0} recipient', 'Deferred for {0} recipients', n),
+};
+
+function mdStatusStage(word) {
+    return /^(Rejected|Received)/.test(word) ? 0 : /^Queued/.test(word) ? 1 : /^Rspamd/.test(word) ? 2
+        : /^(Delivered|Deferred|Bounced)/.test(word) ? 3 : 4;
+}
+
 function buildDeliverySteps(data) {
     const steps = [];
-    const add = (time, tone, title, detail, html) => steps.push({ time: time || '', tone, title, detail, ...(html || {}) });
+    const add = (time, stage, tone, title, detail, html) => steps.push({ time: time || '', stage, tone, title, detail, ...(html || {}) });
+    const capitalized = status => `${status.charAt(0).toUpperCase()}${status.slice(1)}`;
     const recipients = messageRecipients(data);
     const many = recipients.length > 1;
     for (const log of data.postfix || []) {
@@ -855,47 +868,50 @@ function buildDeliverySteps(data) {
         const message = log.message || '';
         const program = log.program || 'postfix';
         if (/NOQUEUE: reject/i.test(message)) {
-            add(log.time, 'fail', 'Rejected while receiving', program);
+            add(log.time, 0, 'fail', i18n.t('Rejected while receiving'), program);
         } else if (/client=/.test(message) && /smtpd/.test(program)) {
             const ip = (message.match(/client=.*?\[([^\]]+)\]/) || [])[1];
             const user = (message.match(/sasl_username=(\S+)/) || [])[1];
-            add(log.time, 'ok', ip ? `Received from ${ip}` : 'Received', `${program}${user ? `, authenticated as ${user}` : ''}`, {
-                titleHtml: ip ? `Received from ${uiEntity('ip', ip)}` : '',
-                detailHtml: `${escapeHtml(program)}${user ? `, authenticated as ${uiEntity('address', user)}` : ''}`
+            add(log.time, 0, 'ok', ip ? i18n.t('Received from {0}', ip) : i18n.t('Received'), user ? i18n.t('{0}, authenticated as {1}', program, user) : program, {
+                titleHtml: ip ? i18n.th('Received from {0}', i18n.markup(uiEntity('ip', ip))) : '',
+                detailHtml: user ? i18n.th('{0}, authenticated as {1}', i18n.markup(escapeHtml(program)), i18n.markup(uiEntity('address', user))) : escapeHtml(program)
             });
         } else if (/cleanup/.test(program) && /message-id=/.test(message)) {
             const qid = log.queue_id || data.queue_id;
-            add(log.time, 'ok', qid ? `Queued as ${qid}` : 'Queued', program, { titleHtml: qid ? `Queued as ${copyableText(qid)}` : '' });
+            add(log.time, 1, 'ok', qid ? i18n.t('Queued as {0}', qid) : i18n.t('Queued'), program, { titleHtml: qid ? i18n.th('Queued as {0}', i18n.markup(copyableText(qid))) : '' });
         } else if (log.status) {
             const target = relayHost(log.relay) || log.recipient || '';
             const detail = `status=${log.status}${log.dsn ? ` (${log.dsn})` : ''}`;
-            if (log.status === 'sent') add(log.time, 'ok', target ? `Delivered to ${target}` : 'Delivered', detail, { titleHtml: target ? `Delivered to ${uiEntity('address', target)}` : '' });
-            else if (log.status === 'deferred') add(log.time, 'warn', target ? `Deferred for ${target}` : 'Deferred', detail);
-            else if (log.status === 'bounced') add(log.time, 'fail', target ? `Bounced for ${target}` : 'Bounced', detail);
-            else add(log.time, 'fail', `${log.status.charAt(0).toUpperCase()}${log.status.slice(1)}`, detail);
+            if (log.status === 'sent') add(log.time, 3, 'ok', target ? i18n.t('Delivered to {0}', target) : i18n.t('Delivered'), detail, { titleHtml: target ? i18n.th('Delivered to {0}', i18n.markup(uiEntity('address', target))) : '' });
+            else if (log.status === 'deferred') add(log.time, 3, 'warn', target ? i18n.t('Deferred for {0}', target) : i18n.t('Deferred'), detail);
+            else if (log.status === 'bounced') add(log.time, 3, 'fail', target ? i18n.t('Bounced for {0}', target) : i18n.t('Bounced'), detail);
+            else add(log.time, mdStatusStage(capitalized(log.status)), 'fail', capitalized(log.status), detail);
         }
     }
     if (many) {
-        const plural = n => `${n} recipient${n === 1 ? '' : 's'}`;
         mdStatusList(recipients).forEach(group => {
             const list = recipients.filter(r => r.status === group.status);
+            const n = list.length;
             const time = list.map(r => (r.last && r.last.time) || '').sort().pop();
-            let title = `${group.word} for ${plural(list.length)}`, detail = '';
+            let title = MD_STEP_GROUP_TITLES[group.status] ? MD_STEP_GROUP_TITLES[group.status](n) : i18n.tn(n, '{0} for {1} recipient', '{0} for {1} recipients', group.word, n);
+            let stage = mdStatusStage(capitalized(group.status)), detail = '';
             if (group.status === 'sent') {
                 const hosts = [...new Set(list.map(r => relayHost(r.relay)).filter(Boolean))];
-                title = `Delivered to ${plural(list.length)}`;
-                detail = hosts.length === 1 ? `via ${hosts[0]}` : hosts.length ? `via ${hosts.length} servers` : '';
+                title = i18n.tn(n, 'Delivered to {0} recipient', 'Delivered to {0} recipients', n);
+                stage = 3;
+                detail = hosts.length === 1 ? i18n.t('via {0}', hosts[0]) : hosts.length ? i18n.t('via {0} servers', hosts.length) : '';
             } else if (group.status === 'deferred') {
-                detail = 'Postfix will try again';
+                detail = i18n.t('Postfix will try again');
             } else if (group.status === 'none') {
-                title = `${plural(list.length)} with no delivery logged yet`;
+                title = i18n.tn(n, '{0} recipient with no delivery logged yet', '{0} recipients with no delivery logged yet', n);
+                stage = 4;
             }
-            const view = `<button type="button" class="ui-md-link" onclick="showMessageRecipients('${escapeJsArg(group.status)}')">View</button>`;
-            add(time || '9', group.tone || 'info', title, detail, { detailHtml: `${detail ? `${escapeHtml(detail)} ` : ''}${view}`, showTime: !!time });
+            const view = `<button type="button" class="ui-md-link" onclick="showMessageRecipients('${escapeJsArg(group.status)}')">${i18n.th('View')}</button>`;
+            add(time || '9', stage, group.tone || 'info', title, detail, { detailHtml: `${detail ? `${escapeHtml(detail)} ` : ''}${view}`, showTime: !!time });
         });
     }
     if (data.rspamd && typeof data.rspamd.score === 'number') {
-        add(data.rspamd.time, data.rspamd.is_spam ? 'fail' : 'ok', `Rspamd score ${data.rspamd.score.toFixed(1)}`,
+        add(data.rspamd.time, 2, data.rspamd.is_spam ? 'fail' : 'ok', i18n.t('Rspamd score {0}', data.rspamd.score.toFixed(1)),
             data.rspamd.action || '');
     }
     const dovecot = data.dovecot;
@@ -904,15 +920,13 @@ function buildDeliverySteps(data) {
         const last = (dovecot.logs || []).slice(-1)[0];
         const handOver = (data.postfix || []).filter(log => log.status === 'sent' && /dovecot/i.test(log.relay || '')).slice(-1)[0];
         const time = last ? last.time : handOver ? handOver.time : '';
-        add(time || '9', verdict.tone || 'warn', verdict.label, getDovecotVerdictText(dovecot), { showTime: !!time });
+        add(time || '9', dovecot.status === 'rejected' ? 0 : 4, verdict.tone || 'warn', verdict.label, getDovecotVerdictText(dovecot), { showTime: !!time });
     }
-    const stage = step => /^(Rejected|Received)/.test(step.title) ? 0 : /^Queued/.test(step.title) ? 1 : /^Rspamd/.test(step.title) ? 2
-        : /^(Delivered|Deferred|Bounced)/.test(step.title) ? 3 : 4;
-    steps.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : stage(a) - stage(b)));
+    steps.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : a.stage - b.stage));
     const merged = [];
     for (const step of steps) {
         const prev = merged[merged.length - 1];
-        if (prev && prev.title === step.title) { prev.count = (prev.count || 1) + 1; prev.time = step.time; prev.detail = step.detail; prev.detailHtml = step.detailHtml; continue; }
+        if (prev && prev.title === step.title && prev.tone === step.tone && prev.stage === step.stage) { prev.count = (prev.count || 1) + 1; prev.time = step.time; prev.detail = step.detail; prev.detailHtml = step.detailHtml; continue; }
         merged.push({ ...step });
     }
     return merged;
@@ -920,11 +934,11 @@ function buildDeliverySteps(data) {
 
 function renderDeliverySteps(data) {
     const steps = buildDeliverySteps(data);
-    if (!steps.length) return '<p class="ui-muted">No delivery steps recorded yet.</p>';
+    if (!steps.length) return `<p class="ui-muted">${i18n.th('No delivery steps recorded yet.')}</p>`;
     return `<ol class="ui-steps">${steps.map(step => `
         <li class="${step.tone ? `ui-step-${step.tone}` : ''}">
             ${step.time && step.time !== '9' && step.showTime !== false ? `<time class="ui-step-time" datetime="${escapeHtml(step.time)}">${escapeHtml(formatTime(step.time))}</time>` : ''}
-            <b>${step.titleHtml || escapeHtml(step.title)}${step.count > 1 ? ` <span class="ui-tag">${step.count} attempts</span>` : ''}</b>
+            <b>${step.titleHtml || escapeHtml(step.title)}${step.count > 1 ? ` <span class="ui-tag">${i18n.th('{0} attempts', step.count)}</span>` : ''}</b>
             <span>${step.detailHtml || escapeHtml(step.detail)}</span>
         </li>`).join('')}</ol>`;
 }
@@ -953,24 +967,24 @@ function renderOverviewTab(content, data) {
         place.asn_org ? `<span class="ui-muted">· ${escapeHtml(place.asn_org)}</span>` : ''
     ].filter(Boolean).join(' ') : '';
     const identifiers = [
-        clientIp ? mdIdRow('Client IP', `<span class="ui-mono">${uiEntity('ip', clientIp, { mono: true })}</span>`, geoNote) : '',
-        (clientUser && clientUser !== 'unknown') || rspamd.has_auth ? mdIdRow('Authenticated user',
-            clientUser && clientUser !== 'unknown' ? uiEntity('address', clientUser) : '<span class="ui-muted">Unknown user</span>', rspamd.has_auth ? 'Verified (MAILCOW_AUTH)' : '') : '',
-        data.queue_id ? mdIdRow('Queue ID', `<span class="ui-mono">${copyableText(data.queue_id)}</span>`) : '',
-        data.message_id ? mdIdRow('Message ID', `<span class="ui-mono">${copyableText(data.message_id)}</span>`) : '',
-        mdNoMessageId(data) ? mdIdRow('Message ID', '<span class="ui-muted">Missing</span>', 'Without a Message-ID it could not be linked to its spam scan. Only what Postfix logged is shown') : '',
+        clientIp ? mdIdRow(i18n.th('Client IP'), `<span class="ui-mono">${uiEntity('ip', clientIp, { mono: true })}</span>`, geoNote) : '',
+        (clientUser && clientUser !== 'unknown') || rspamd.has_auth ? mdIdRow(i18n.th('Authenticated user'),
+            clientUser && clientUser !== 'unknown' ? uiEntity('address', clientUser) : `<span class="ui-muted">${i18n.th('Unknown user')}</span>`, rspamd.has_auth ? i18n.th('Verified (MAILCOW_AUTH)') : '') : '',
+        data.queue_id ? mdIdRow(i18n.th('Queue ID'), `<span class="ui-mono">${copyableText(data.queue_id)}</span>`) : '',
+        data.message_id ? mdIdRow(i18n.th('Message ID'), `<span class="ui-mono">${copyableText(data.message_id)}</span>`) : '',
+        mdNoMessageId(data) ? mdIdRow(i18n.th('Message ID'), `<span class="ui-muted">${i18n.th('Missing')}</span>`, i18n.th('Without a Message-ID it could not be linked to its spam scan. Only what Postfix logged is shown')) : '',
 
     ].join('');
 
     content.innerHTML = `
         <div class="ui-md-stack">
             <section>
-                <h4 class="ui-md-h">What happened</h4>
+                <h4 class="ui-md-h">${i18n.th('What happened')}</h4>
                 ${renderDeliverySteps(data)}
             </section>
             ${renderDovecotSummary(data.dovecot)}
             ${renderRelatedDeliveries(data)}
-            ${identifiers ? `<section><h4 class="ui-md-h">Identifiers</h4><dl class="ui-md-idlist">${identifiers}</dl></section>` : ''}
+            ${identifiers ? `<section><h4 class="ui-md-h">${i18n.th('Identifiers')}</h4><dl class="ui-md-idlist">${identifiers}</dl></section>` : ''}
         </div>
     `;
 }
@@ -981,14 +995,14 @@ function renderPostfixTab(content, data) {
     if (!data.postfix || data.postfix.length === 0) {
         content.innerHTML = dovecotLogs.length ? `
             <div class="ui-md-fill">
-                <p class="ui-muted">No Postfix delivery logs available</p>
+                <p class="ui-muted">${i18n.th('No Postfix delivery logs available')}</p>
                 ${renderRecipientsSection()}
                 <div id="md-timeline-slot">${renderLogTimeline([], dovecotLogs)}</div>
             </div>
         ` : `
             <div class="ui-md-fill">
                 <div class="ui-empty">
-                    <b>No Postfix delivery logs available</b>
+                    <b>${i18n.th('No Postfix delivery logs available')}</b>
                 </div>
                 ${renderRecipientsSection()}
             </div>
@@ -1055,14 +1069,14 @@ function renderPostfixTab(content, data) {
 
     const errorSummaryHtml = dedupedErrors.length > 0 && !many ? `
         <div class="ui-banner ui-banner-fail ui-md-errors">
-            <div>Delivery Error
+            <div>${i18n.th('Delivery Error')}
                 <div class="ui-md-error-list">
                     ${dedupedErrors.map(err => `
                         <div class="ui-md-error">
                             ${err.recipient || err.count > 1 ? `
                                 <div class="ui-md-tags">
                                     ${err.recipient ? `<b>${uiEntity('address', err.recipient, { plain: true })}</b>` : ''}
-                                    ${err.count > 1 ? `<span class="ui-tag ui-tag-fail">${err.count} attempts</span>` : ''}
+                                    ${err.count > 1 ? `<span class="ui-tag ui-tag-fail">${i18n.th('{0} attempts', err.count)}</span>` : ''}
                                 </div>
                             ` : ''}
                             <p>${escapeHtml(err.reason)}</p>
@@ -1076,18 +1090,18 @@ function renderPostfixTab(content, data) {
     let toFact = '';
     if (many) {
     } else if (recipientsFromPostfix.size > 0) {
-        toFact = mdFact(`This delivery (${recipientsFromPostfix.size})`, recipientsFromPostfix.size === 1 ? uiEntity('address', Array.from(recipientsFromPostfix)[0]) : `${recipientsFromPostfix.size} recipients`);
+        toFact = mdFact(i18n.th('This delivery ({0})', recipientsFromPostfix.size), recipientsFromPostfix.size === 1 ? uiEntity('address', Array.from(recipientsFromPostfix)[0]) : i18n.th('{0} recipients', recipientsFromPostfix.size));
     } else if (data.recipients && data.recipients.length > 0) {
-        toFact = mdFact(`This delivery (${data.recipients.length})`, data.recipients.length === 1 ? uiEntity('address', data.recipients[0]) : `${data.recipients.length} recipients`);
+        toFact = mdFact(i18n.th('This delivery ({0})', data.recipients.length), data.recipients.length === 1 ? uiEntity('address', data.recipients[0]) : i18n.th('{0} recipients', data.recipients.length));
     }
 
     const relays = [...new Set(mdRecipients.map(r => r.relay).filter(Boolean))];
     const stripRelay = many ? (relays.length === 1 ? relays[0] : '') : relay;
     const stripFacts = [
         toFact,
-        finalStatus && !many ? mdFact('Final Status', uiStatusTag(finalStatus)) : '',
-        clientIp ? mdFact('Client IP', `<span class="ui-mono">${uiEntity('ip', clientIp, { mono: true })}</span>`) : '',
-        stripRelay ? mdFact('Relay', renderRelay(stripRelay)) : '',
+        finalStatus && !many ? mdFact(i18n.th('Final Status'), uiStatusTag(finalStatus)) : '',
+        clientIp ? mdFact(i18n.th('Client IP'), `<span class="ui-mono">${uiEntity('ip', clientIp, { mono: true })}</span>`) : '',
+        stripRelay ? mdFact(i18n.th('Relay'), renderRelay(stripRelay)) : '',
     ].join('');
 
     content.innerHTML = `
@@ -1124,7 +1138,7 @@ function renderSpamTab(content, data) {
     if (!data.rspamd) {
         content.innerHTML = `
             <div class="ui-empty">
-                <b>No spam analysis data available</b>
+                <b>${i18n.th('No spam analysis data available')}</b>
             </div>
         `;
         return;
@@ -1133,16 +1147,16 @@ function renderSpamTab(content, data) {
     content.innerHTML = `
         <div class="ui-md-stack">
             <div class="ui-md-figures ui-md-card">
-                <div><b class="${data.rspamd.score >= (data.rspamd.required_score || 15) ? 'ui-text-fail' : 'ui-text-ok'}">${Number(data.rspamd.score).toFixed(2)}</b><span>Score</span><small>Limit: ${escapeHtml(String(data.rspamd.required_score || 15))}</small></div>
-                <div><b>${escapeHtml(String(data.rspamd.action))}</b><span>Action</span></div>
-                <div><b class="${data.rspamd.is_spam ? 'ui-text-fail' : 'ui-text-ok'}">${data.rspamd.is_spam ? 'SPAM' : 'CLEAN'}</b><span>Class</span></div>
+                <div><b class="${data.rspamd.score >= (data.rspamd.required_score || 15) ? 'ui-text-fail' : 'ui-text-ok'}">${Number(data.rspamd.score).toFixed(2)}</b><span>${i18n.th('Score')}</span><small>${i18n.th('Limit: {0}', i18n.markup(escapeHtml(String(data.rspamd.required_score || 15))))}</small></div>
+                <div><b>${escapeHtml(String(data.rspamd.action))}</b><span>${i18n.th('Action')}</span></div>
+                <div><b class="${data.rspamd.is_spam ? 'ui-text-fail' : 'ui-text-ok'}">${data.rspamd.is_spam ? i18n.th('SPAM') : i18n.th('CLEAN')}</b><span>${i18n.th('Class')}</span></div>
             </div>
 
             ${data.rspamd.symbols && Object.keys(data.rspamd.symbols).length > 0 ? `
                 <section>
                     <div class="ui-md-card-head">
-                        <h4 class="ui-md-h">Detection Symbols</h4>
-                        <button data-hiding="1" onclick="toggleZeroSymbols(this)" class="ui-chip" aria-pressed="false">Show zero scores</button>
+                        <h4 class="ui-md-h">${i18n.th('Detection Symbols')}</h4>
+                        <button data-hiding="1" onclick="toggleZeroSymbols(this)" class="ui-chip" aria-pressed="false">${i18n.th('Show zero scores')}</button>
                     </div>
                     <div class="ui-md-symbols" id="spam-symbols-list">
                         ${Object.entries(data.rspamd.symbols)
@@ -1179,7 +1193,7 @@ function renderSpamTab(content, data) {
 function toggleZeroSymbols(button) {
     const hiding = button.dataset.hiding !== '1';
     button.dataset.hiding = hiding ? '1' : '0';
-    button.textContent = hiding ? 'Show zero scores' : 'Hide zero scores';
+    button.textContent = hiding ? i18n.t('Show zero scores') : i18n.t('Hide zero scores');
     button.setAttribute('aria-pressed', String(!hiding));
     document.querySelectorAll('#spam-symbols-list > [data-zero-score="1"]').forEach(row => {
         row.classList.toggle('hidden', hiding);
@@ -1190,8 +1204,8 @@ function renderNetfilterTab(content, data) {
     if (!data.netfilter || data.netfilter.length === 0) {
         content.innerHTML = `
             <div class="ui-empty">
-                <b>No security events detected</b>
-                This is good - no failed authentication attempts from this sender
+                <b>${i18n.th('No security events detected')}</b>
+                ${i18n.th('This is good - no failed authentication attempts from this sender')}
             </div>
         `;
         return;
@@ -1200,12 +1214,12 @@ function renderNetfilterTab(content, data) {
     content.innerHTML = `
         <div class="ui-md-stack">
             <div class="ui-banner ui-banner-warn">
-                <div>Security Events Detected
-                    <p>${data.netfilter.length} authentication event(s) from the sender's IP within 1 hour of this message</p>
+                <div>${i18n.th('Security Events Detected')}
+                    <p>${i18n.th('{0} authentication event(s) from the sender\'s IP within 1 hour of this message', data.netfilter.length)}</p>
                 </div>
             </div>
 
-            <h3 class="ui-md-h">Related Security Events</h3>
+            <h3 class="ui-md-h">${i18n.th('Related Security Events')}</h3>
             <div class="ui-md-stack-tight">
                 ${data.netfilter.map(log => `
                     <div class="ui-md-log">
@@ -1214,9 +1228,9 @@ function renderNetfilterTab(content, data) {
                             <b class="ui-mono">${uiEntity('ip', log.ip, { mono: true })}</b>
                             <span class="ui-md-log-status">${uiActionTag(log.action)}</span>
                         </div>
-                        ${log.username ? `<p>User: ${uiEntity('address', log.username)}</p>` : ''}
-                        ${log.auth_method ? `<p class="ui-muted">Method: ${escapeHtml(log.auth_method)}</p>` : ''}
-                        ${log.attempts_left !== null ? `<p class="ui-muted">Attempts remaining: ${escapeHtml(String(log.attempts_left))}</p>` : ''}
+                        ${log.username ? `<p>${i18n.th('User: {0}', i18n.markup(uiEntity('address', log.username)))}</p>` : ''}
+                        ${log.auth_method ? `<p class="ui-muted">${i18n.th('Method: {0}', i18n.markup(escapeHtml(log.auth_method)))}</p>` : ''}
+                        ${log.attempts_left !== null ? `<p class="ui-muted">${i18n.th('Attempts remaining: {0}', i18n.markup(escapeHtml(String(log.attempts_left))))}</p>` : ''}
                         <p class="ui-md-log-msg">${escapeHtml(log.message)}</p>
                     </div>
                 `).join('')}
@@ -1230,9 +1244,9 @@ function updateSecurityTabIndicator(data) {
     if (!securityTab) return;
 
     const events = data.netfilter ? data.netfilter.length : 0;
-    const indicator = events ? ` <span class="ui-tab-n is-fail" title="Security events">${events}</span>` : '';
+    const indicator = events ? ` <span class="ui-tab-n is-fail" title="${i18n.th('Security events')}">${events}</span>` : '';
 
-    securityTab.innerHTML = `<span>Security</span>${indicator}`;
+    securityTab.innerHTML = `<span>${i18n.th('Security')}</span>${indicator}`;
 }
 
 function closeMessageModal() {
@@ -1245,7 +1259,7 @@ function closeMessageModal() {
         markSelectedMessageRow(null);
         const securityTab = document.getElementById('modal-tab-netfilter');
         if (securityTab) {
-            securityTab.innerHTML = '<span>Security</span>';
+            securityTab.innerHTML = `<span>${i18n.th('Security')}</span>`;
         }
         const header = document.getElementById('message-modal-header');
         if (header) header.innerHTML = '';

@@ -65,6 +65,7 @@ class InfoConfiguration(Fixed):
     timezone: str = Field(description="The zone in use")
     date_format: str
     time_format: str
+    app_language: str = Field(description="The system language code")
     app_title: str
     log_level: str
     blacklist_enabled: bool = Field(description="BLACKLIST_EMAILS has addresses")
@@ -458,6 +459,6 @@ class SignInTestResult(Fixed):
     ok: Optional[bool] = None
     message: Optional[str] = None
     unverified: Optional[bool] = Field(default=None, description="true when the provider said email_verified=false")
-    access: Optional[str] = Field(default=None, description="admin, operator, viewer or custom: the access this person would get")
+    access: Optional[str] = Field(default=None, description="admin, operator, viewer, custom or limited: the access this person would get")
     access_label: Optional[str] = None
     details: Optional[SignInTestDetails] = None

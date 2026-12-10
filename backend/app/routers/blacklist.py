@@ -1,6 +1,6 @@
 import logging
 from fastapi import APIRouter, Depends, Query, HTTPException
-from .. import leader
+from .. import i18n, leader, stored_texts
 from pydantic import BaseModel
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, Union
@@ -13,7 +13,8 @@ from app.services.blacklist_service import (
     BLACKLISTS,
     CACHE_TTL_HOURS,
     check_all_blacklists,
-    apply_ignored_lists
+    apply_ignored_lists,
+    shown_results
 )
 from app.services.ignore_lists import load_ignored, set_ignored, IGNORED_BLOCKLISTS_KEY
 from app.routers.domains import get_cached_server_ip, init_server_ip
@@ -68,7 +69,7 @@ def get_monitored_hosts() -> Dict[str, Any]:
                         "total_blacklists": check.total_blacklists,
                         "checked_at": format_datetime(check.checked_at),
                         "cache_valid": is_valid,
-                        "results": check.results or []
+                        "results": shown_results(check.results)
                     })
                     status_data = apply_ignored_lists(status_data, ignored)
 
@@ -79,7 +80,7 @@ def get_monitored_hosts() -> Dict[str, Any]:
         logger.error(f"Error getting monitored hosts: {e}")
         return {"hosts": []}
 
-BUSY_TEXT = "A blocklist check is already running. Try again when it is done."
+BUSY_TEXT = i18n.mark("A blocklist check is already running. Try again when it is done.")
 
 
 def _check_error(address: str, total: int, error: str) -> Dict[str, Any]:
@@ -122,7 +123,7 @@ async def check_blacklists(
     from ..scheduler import blacklist_check_admits, blacklist_check_lock
 
     if not blacklist_check_admits():
-        return {"status": "busy", "message": BUSY_TEXT}
+        return {"status": "busy", "message": i18n.t(BUSY_TEXT)}
 
     if not target_ip:
         from ..scheduler import check_monitored_hosts_job
@@ -136,18 +137,18 @@ async def check_blacklists(
     except ValueError:
         target_ip = await _address_of(host)
         if target_ip is None:
-            return _check_error(host, len(BLACKLISTS), f"No address could be found for {host}. Check the name and try again.")
+            return _check_error(host, len(BLACKLISTS), i18n.t("No address could be found for {0}. Check the name and try again.", host))
 
     try:
         if not blacklist_check_admits():
-            return {"status": "busy", "message": BUSY_TEXT}
+            return {"status": "busy", "message": i18n.t(BUSY_TEXT)}
         async with blacklist_check_lock():
             results = await get_blacklist_check_results(force=force, ip=target_ip)
-        return results
+        return {**results, "results": shown_results(results.get("results"))}
     except Exception as e:
         logger.error(f"Error checking blacklists: {type(e).__name__} - {str(e)}")
         from app.services.blacklist_service import applicable_blacklists
-        return _check_error(target_ip, len(applicable_blacklists(target_ip)), "Unable to check blacklists. Check the application logs.")
+        return _check_error(target_ip, len(applicable_blacklists(target_ip)), i18n.t("Unable to check blacklists. Check the application logs."))
 
 @router.get("/progress", response_model=None, responses=documented(m.CheckProgress))
 def get_progress() -> Dict[str, Any]:
@@ -159,7 +160,7 @@ def get_progress() -> Dict[str, Any]:
         "in_progress": progress["in_progress"],
         "current": progress["current"],
         "total": progress["total"],
-        "current_blacklist": progress["current_blacklist"],
+        "current_blacklist": stored_texts.render(progress["current_blacklist"]),
         "percent": int((progress["current"] / progress["total"]) * 100) if progress["total"] > 0 else 0
     }
 
@@ -266,7 +267,7 @@ def ignore_blocklist(zone: str, body: IgnoreRequest) -> Dict[str, Any]:
     """Ignore or stop ignoring one blocklist for every monitored address."""
     known = {bl["zone"]: bl["name"] for bl in BLACKLISTS}
     if zone not in known:
-        raise HTTPException(status_code=404, detail="Unknown blocklist.")
+        raise HTTPException(status_code=404, detail=i18n.t("Unknown blocklist."))
     with get_db_context() as db:
         set_ignored(db, IGNORED_BLOCKLISTS_KEY, zone, body.ignored)
     return {"zone": zone, "name": known[zone], "ignored": body.ignored}

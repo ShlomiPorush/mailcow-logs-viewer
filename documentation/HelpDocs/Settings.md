@@ -40,7 +40,7 @@ All features are on by default. A feature that is off disappears from the menu, 
 
 ## Application
 
-**Time zone** is the time zone the whole app works in; see [Using the app](../Using_the_App.md#time-zone). Saving a new one reloads the page and moves the scheduled jobs at once. **Date format** and **Time format** set how dates and times are written on every page and in emails. The port is set in `docker-compose.yml`, not here.
+**Time zone** is the time zone the whole app works in; see [Using the app](../Using_the_App.md#time-zone). Saving a new one reloads the page and moves the scheduled jobs at once. **Date format** and **Time format** set how dates and times are written on every page and in emails. **Language** is the system language; see [Using the app](../Using_the_App.md#language). The port is set in `docker-compose.yml`, not here.
 
 ## Mailcow
 
@@ -68,7 +68,7 @@ Basic authentication and OAuth2/OIDC can be on together. Turning on **Enable Bas
 
 ## Users
 
-Who may sign in, and what each user may see and do: **Admin**, **Operator**, **Viewer** or **Custom**. The built-in admin from `.env` is always first and always has full access. Users who sign in with your OAuth2 provider are added by email; everyone else your provider lets in gets the access set below the list, **Admin** by default. Changes apply at once, and the app asks before a change that lowers your own access. The list works even while editing settings is off. See [Users](../OAuth2_Configuration.md#users).
+Who may sign in, and what each user may see and do: **Admin**, **Operator**, **Viewer**, **Custom** or **Limited**, which sees only mail to or from a list of addresses and domains. The built-in admin from `.env` is always first and always has full access. Users who sign in with your OAuth2 provider are added by email; everyone else your provider lets in gets the access set below the list, **Admin** by default. Changes apply at once, and the app asks before a change that lowers your own access. The list works even while editing settings is off. See [Users](../OAuth2_Configuration.md#users).
 
 ## Agents
 

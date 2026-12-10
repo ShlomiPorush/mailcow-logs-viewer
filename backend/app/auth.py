@@ -13,6 +13,7 @@ from fastapi import HTTPException, status
 import secrets
 import base64
 
+from . import i18n
 from .config import settings
 from .session import auth_generation, get_session_from_request, session_state
 from .agent_access import live as agent_live
@@ -148,7 +149,7 @@ def _authenticate_basic_request(request: Request) -> bool:
         if _is_rate_limited(client_ip):
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Too many failed login attempts. Try again later.",
+                detail=i18n.t("Too many failed login attempts. Try again later."),
                 headers={"Retry-After": str(_AUTH_WINDOW_SECONDS)},
             )
 
@@ -184,7 +185,7 @@ def sign_in_budget(request: Request) -> str:
         if _is_rate_limited(client_ip):
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Too many failed login attempts. Try again later.",
+                detail=i18n.t("Too many failed login attempts. Try again later."),
                 headers={"Retry-After": str(_AUTH_WINDOW_SECONDS)},
             )
         return client_ip
@@ -239,12 +240,12 @@ def _login_redirect(request: Request, reason: Optional[str] = None) -> Response:
     )
 
 
-SESSION_ENDED_DETAIL = "Your session ended. Sign in again."
+SESSION_ENDED_DETAIL = i18n.mark("Your session ended. Sign in again.")
 
 
 def session_ended_response(reason: str) -> JSONResponse:
     return JSONResponse(
-        {"detail": SESSION_ENDED_DETAIL, "reason": reason},
+        {"detail": i18n.t(SESSION_ENDED_DETAIL), "reason": reason},
         status_code=status.HTTP_401_UNAUTHORIZED,
         headers={"X-Session-End": reason, "Cache-Control": "no-store"},
     )

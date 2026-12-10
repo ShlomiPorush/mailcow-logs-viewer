@@ -11,6 +11,7 @@ sf.StaticFiles.__init__ = lambda s, *a, **k: _orig_init(s, *a, **{**k, 'check_di
 import dns.resolver
 import httpx
 
+from app import stored_texts
 from app.routers import domains
 
 
@@ -47,7 +48,7 @@ def _check(monkeypatch, records, policy=None):
     monkeypatch.setattr(domains, 'resolve_dns_with_fallback', _dns(records))
     if policy is not None:
         monkeypatch.setattr(domains, '_fetch_mta_sts_policy', _policy(policy))
-    return asyncio.run(domains.check_mta_sts_record('example.test'))
+    return stored_texts.render_check(asyncio.run(domains.check_mta_sts_record('example.test')))
 
 
 GOOD_POLICY = "version: STSv1\nmode: enforce\nmx: mail.example.test\nmax_age: 604800\n"
@@ -203,7 +204,7 @@ def test_compressed_policy_makes_the_check_an_error(monkeypatch):
         ('_mta-sts.example.test', 'TXT'): [FakeTXT('v=STSv1; id=1;')]}))
     _policy_host(monkeypatch, FakeBody([gzip.compress(GOOD_POLICY.encode())]),
                  {'Content-Encoding': 'gzip'})
-    result = asyncio.run(domains.check_mta_sts_record('example.test'))
+    result = stored_texts.render_check(asyncio.run(domains.check_mta_sts_record('example.test')))
     assert result['status'] == 'error'
     assert 'could not be fetched' in result['message']
 
@@ -244,7 +245,7 @@ def test_valid_policy_is_fetched_uncompressed_and_parsed(monkeypatch):
     }))
     requests = _policy_host(monkeypatch, FakeBody([GOOD_POLICY[:20].encode(), GOOD_POLICY[20:].encode()]),
                             {'Content-Type': 'text/plain'})
-    result = asyncio.run(domains.check_mta_sts_record('example.test'))
+    result = stored_texts.render_check(asyncio.run(domains.check_mta_sts_record('example.test')))
     assert result['status'] == 'success'
     assert [str(r.url) for r in requests] == ['https://mta-sts.example.test/.well-known/mta-sts.txt']
     assert requests[0].headers['Accept-Encoding'] == 'identity'

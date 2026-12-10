@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from app import stored_texts
 from app.services import correlation_jobs
 
 
@@ -100,7 +101,7 @@ def test_failed_expiry_reports_its_status(monkeypatch):
     monkeypatch.setattr(correlation_jobs, "get_db_context", database)
     monkeypatch.setattr(correlation_jobs, "update_job_status", lambda *event: events.append(event))
     correlation_jobs.expire_old_correlations()
-    assert events == [
+    assert [(*event[:2], *map(stored_texts.english, event[2:])) for event in events] == [
         ("expire_correlations", "running"),
         ("expire_correlations", "failed", "fixture database failure"),
     ]

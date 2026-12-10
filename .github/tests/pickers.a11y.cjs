@@ -8,7 +8,7 @@ const { JSDOM } = require(path.join(modules, 'jsdom'));
 const axeSource = fs.readFileSync(path.join(modules, 'axe-core', 'axe.min.js'), 'utf8');
 
 const frontend = path.join(__dirname, '../../frontend');
-const utils = fs.readFileSync(path.join(frontend, 'utils.js'), 'utf8');
+const utils = ['i18n.js', 'utils.js'].map(name => fs.readFileSync(path.join(frontend, name), 'utf8')).join("\n");
 const indexHtml = fs.readFileSync(path.join(frontend, 'index.html'), 'utf8');
 
 function page(body) {

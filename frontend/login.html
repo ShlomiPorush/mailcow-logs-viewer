@@ -35,7 +35,7 @@
         <div class="ui-login-head">
             <img id="app-logo" src="" alt="" class="ui-login-logo hidden">
             <img id="default-logo" src="/static/assets/icons/app-icon.svg" alt="" class="ui-login-logo">
-            <h1 id="app-title" class="ui-h1">mailcow Logs Viewer</h1>
+            <h1 id="app-title" class="ui-h1" translate="no">mailcow Logs Viewer</h1>
             <p class="ui-muted">Please enter your credentials to continue</p>
         </div>
         
@@ -53,7 +53,7 @@
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
                 </svg>
-                <span id="oauth2-login-text">Login with <span id="oauth2-provider-name">OAuth2</span></span>
+                <span id="oauth2-login-text">Login with <span>OAuth2</span></span>
             </button>
         </div>
         
@@ -123,8 +123,10 @@
                 </span>
             </button>
         </form>
+        <button type="button" class="ui-btn ui-btn-sm ui-login-lang hidden" data-lang-menu title="Language"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path></svg><span data-lang-current translate="no"></span><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg></button>
     </div>
 
+    <script src="/static/i18n.js?v="></script>
     <script>
         function initDarkMode() {
             const theme = localStorage.getItem('theme');
@@ -138,6 +140,7 @@
         }
         
         initDarkMode();
+        i18n.menus();
 
         function safeReturnPath(value) {
             if (!value || value.length > 2048 || !value.startsWith('/') || value.startsWith('//')
@@ -198,14 +201,14 @@
                     window.location.replace(returnTo);
                 } else {
                     const message = response.status === 429
-                        ? 'Too many login attempts. Please try again later.'
+                        ? i18n.t('Too many login attempts. Please try again later.')
                         : response.status === 503
-                            ? 'Login capacity reached. Please try again later.'
+                            ? i18n.t('Login capacity reached. Please try again later.')
                             : response.status === 409
-                                ? 'Sign-in settings just changed. Please sign in again.'
+                                ? i18n.t('Sign-in settings just changed. Please sign in again.')
                                 : response.status === 401
-                                    ? 'Invalid username or password'
-                                    : 'Unable to sign in. Please try again later.';
+                                    ? i18n.t('Invalid username or password')
+                                    : i18n.t('Unable to sign in. Please try again later.');
                     const error = new Error(message);
                     error.loginResponse = true;
                     throw error;
@@ -215,7 +218,7 @@
                     errorDiv.classList.remove('hidden');
                     if (errorText) {
                         errorText.textContent = error.loginResponse
-                            ? error.message : 'Unable to connect. Check your connection and try again.';
+                            ? error.message : i18n.t('Unable to connect. Check your connection and try again.');
                     }
                 }
                 
@@ -234,7 +237,7 @@
             const shown = field.type === 'password';
             field.type = shown ? 'text' : 'password';
             button.setAttribute('aria-pressed', String(shown));
-            button.title = shown ? 'Hide password' : 'Show password';
+            button.title = shown ? i18n.t('Hide password') : i18n.t('Show password');
             field.focus();
         }
 
@@ -260,31 +263,31 @@
                 const errorDiv = document.getElementById('login-error');
                 const errorText = document.getElementById('login-error-text');
                 if (errorDiv && errorText) {
-                    let errorMessage = 'Authentication failed';
+                    let errorMessage = i18n.t('Authentication failed');
                     switch(error) {
                         case 'oauth2_error':
-                            errorMessage = 'OAuth2 authentication failed. Please try again.';
+                            errorMessage = i18n.t('OAuth2 authentication failed. Please try again.');
                             break;
                         case 'invalid_state':
-                            errorMessage = 'Invalid authentication state. Please try again.';
+                            errorMessage = i18n.t('Invalid authentication state. Please try again.');
                             break;
                         case 'missing_code':
-                            errorMessage = 'Authentication code missing. Please try again.';
+                            errorMessage = i18n.t('Authentication code missing. Please try again.');
                             break;
                         case 'no_token':
-                            errorMessage = 'Failed to obtain access token. Please try again.';
+                            errorMessage = i18n.t('Failed to obtain access token. Please try again.');
                             break;
                         case 'session_capacity':
-                            errorMessage = 'Login capacity reached. Please try again later.';
+                            errorMessage = i18n.t('Login capacity reached. Please try again later.');
                             break;
                         case 'sign_in_changed':
-                            errorMessage = 'Sign-in settings just changed. Please sign in again.';
+                            errorMessage = i18n.t('Sign-in settings just changed. Please sign in again.');
                             break;
                         case 'no_access':
-                            errorMessage = 'Your account has no access to this app. Ask an administrator.';
+                            errorMessage = i18n.t('Your account has no access to this app. Ask an administrator.');
                             break;
                         case 'server_error':
-                            errorMessage = 'Server error during authentication. Please try again.';
+                            errorMessage = i18n.t('Server error during authentication. Please try again.');
                             break;
                     }
                     errorText.textContent = errorMessage;
@@ -300,13 +303,13 @@
             let message = '';
             switch (urlParams.get('reason')) {
                 case 'session_idle':
-                    message = 'You were signed out because there was no activity. Sign in again to continue.';
+                    message = i18n.t('You were signed out because there was no activity. Sign in again to continue.');
                     break;
                 case 'session_expired':
-                    message = 'Your session reached its maximum length. Sign in again to continue.';
+                    message = i18n.t('Your session reached its maximum length. Sign in again to continue.');
                     break;
                 case 'access_changed':
-                    message = 'Your access changed. Sign in again.';
+                    message = i18n.t('Your access changed. Sign in again.');
                     break;
             }
             if (message) {
@@ -351,9 +354,9 @@
                             oauth2Section.classList.remove('hidden');
                         }
                         
-                        const providerNameEl = document.getElementById('oauth2-provider-name');
-                        if (providerNameEl && providerData.provider_name) {
-                            providerNameEl.textContent = providerData.provider_name;
+                        const loginTextEl = document.getElementById('oauth2-login-text');
+                        if (loginTextEl) {
+                            loginTextEl.textContent = i18n.t('Login with {0}', providerData.provider_name || 'OAuth2');
                         }
                     }
                     
@@ -394,7 +397,7 @@
                     const data = await response.json();
                     if (data.app_title) {
                         document.getElementById('app-title').textContent = data.app_title;
-                        document.title = `Login - ${data.app_title}`;
+                        document.title = i18n.t('Login - {0}', data.app_title);
                     }
                     if (data.app_logo_url) {
                         const logoImg = document.getElementById('app-logo');

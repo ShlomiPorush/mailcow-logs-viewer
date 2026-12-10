@@ -2,6 +2,8 @@ import asyncio
 import threading
 from contextlib import asynccontextmanager, contextmanager
 
+from .. import i18n
+
 _LOCK = threading.Lock()
 WAIT_SECONDS = 120
 
@@ -9,7 +11,7 @@ WAIT_SECONDS = 120
 class MapBusyError(Exception):
 
     def __init__(self):
-        super().__init__("Another change to the Rspamd maps is still running. Try again in a minute.")
+        super().__init__(i18n.mark("Another change to the Rspamd maps is still running. Try again in a minute."))
 
 
 @contextmanager

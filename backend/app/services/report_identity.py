@@ -7,11 +7,13 @@ from decimal import Decimal
 from io import BytesIO
 from typing import Iterable, Mapping, Optional
 
+from .. import stored_texts
+
 MAX_REPORT_ATTACHMENTS_PER_EMAIL = 10
 MAX_REPORT_ITEMS = 20_000
 MAX_REPORT_DATA_BYTES = 10 * 1024 * 1024
 
-REPORT_TOO_LARGE = "The report is larger than 10 MB, or expands to more than 10 MB."
+REPORT_TOO_LARGE = stored_texts.text("reports.too_large")
 
 MAX_STORED_COUNT = 2**31 - 1
 
@@ -25,7 +27,7 @@ TLS_POLICY_FIELDS = ('policy_type', 'policy_domain', 'policy_string', 'mx_host',
                      'successful_session_count', 'failed_session_count', 'failure_details')
 
 
-class ReportRejectedError(ValueError):
+class ReportRejectedError(stored_texts.TextError, ValueError):
     pass
 
 
@@ -36,7 +38,7 @@ class ReportLimitError(ReportRejectedError):
 def _number(value) -> str:
     if isinstance(value, float):
         if not math.isfinite(value):
-            raise ReportRejectedError("The report has a number that is not finite.")
+            raise ReportRejectedError(stored_texts.text("reports.not_finite"))
         number = Decimal(repr(value))
     else:
         number = Decimal(value)
@@ -65,7 +67,7 @@ def canonical(value) -> str:
                               for key, item in sorted(value.items(), key=lambda pair: str(pair[0]))) + "}"
     if isinstance(value, (list, tuple)):
         return "[" + ",".join(canonical(item) for item in value) + "]"
-    raise ReportRejectedError("The report has a value of an unsupported type.")
+    raise ReportRejectedError(stored_texts.text("reports.unsupported_value"))
 
 
 def _fields(row: Mapping, names) -> str:
@@ -105,7 +107,7 @@ def report_data_size(report: Mapping, report_fields, children: Iterable[Mapping]
 def zip_report_member(archive: zipfile.ZipFile, extension: str) -> Optional[str]:
     reports = [name for name in archive.namelist() if name.lower().endswith(('.xml', '.json'))]
     if len(reports) > 1:
-        raise ReportRejectedError("The ZIP file holds more than one report. Send each report in its own file.")
+        raise ReportRejectedError(stored_texts.text("reports.zip_with_several"))
     if reports and reports[0].lower().endswith(extension):
         return reports[0]
     return None
@@ -136,7 +138,7 @@ class ReportBudget:
         self.items += items
         self.size += size
         if self.items > MAX_REPORT_ITEMS:
-            raise ReportLimitError(f"The reports have more than {MAX_REPORT_ITEMS:,} records.")
+            raise ReportLimitError(stored_texts.text("reports.too_many_records_all", f"{MAX_REPORT_ITEMS:,}"))
         if self.size > MAX_REPORT_DATA_BYTES:
             raise ReportLimitError(
-                f"The reports hold more than {MAX_REPORT_DATA_BYTES // (1024 * 1024)} MB of data.")
+                stored_texts.text("reports.too_much_data", MAX_REPORT_DATA_BYTES // (1024 * 1024)))

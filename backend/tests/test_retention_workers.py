@@ -3,7 +3,7 @@ import threading
 from contextlib import contextmanager
 from unittest.mock import Mock
 import pytest
-from app import scheduler
+from app import scheduler, stored_texts
 from app.services import job_status as job_status_store
 from app.config import settings
 
@@ -65,7 +65,7 @@ def test_worker_database_failure_is_reported(monkeypatch, name, status_key):
     monkeypatch.setattr(scheduler, "get_db_context", broken_session)
     asyncio.run(getattr(scheduler, name)())
     assert scheduler.job_status[status_key]["status"] == "failed"
-    assert scheduler.job_status[status_key]["error"] == "fixture database failure"
+    assert stored_texts.english(scheduler.job_status[status_key]["error"]) == "fixture database failure"
 
 
 def test_disabled_dmarc_cleanup_does_not_open_database(monkeypatch):

@@ -4,14 +4,16 @@ from sqlalchemy.orm import Session, aliased
 from sqlalchemy import Integer, and_, case, cast, desc, exists, func, literal, or_, select, true, tuple_
 from datetime import datetime, timedelta, timezone
 import re
+from types import SimpleNamespace
 from typing import List, Optional
 
+from .. import i18n
 from ..database import get_db
 from ..models import MessageCorrelation, PostfixLog, RspamdLog, NetfilterLog, RawServiceLog
-from ..correlation import shown_postfix_lines
+from ..correlation import derive_final_status, rspamd_marks_spam, shown_postfix_lines
 from ..config import settings
 from ..app_time import range_bound
-from ..services import entity_values, excluded_addresses, written_recipients
+from ..services import entity_values, excluded_addresses, mail_scope, written_recipients
 from ..services.message_recipients import (legs_recipients, listed_recipients, resolve_recipients,
                                            union_recipients, written_address)
 from ..services.dovecot_parser import dovecot_line_user, parse_dovecot_message
@@ -21,7 +23,8 @@ from ..api_models.messages import (MessageDetailsResponse, MessageFacetsResponse
                                    NewMessagesResponse, NoMessageIdListResponse)
 from ..services import no_message_id
 from ..agent_access.scopes import READ
-from ..user_access import caller_may
+from ..user_access import caller_may, limited_viewer
+from . import limited
 
 logger = logging.getLogger(__name__)
 
@@ -160,12 +163,28 @@ def _ip_match(column, value: str, exact: bool):
     return column.in_(entity_values.spellings_of_typed_ip(value))
 
 
+def _recipient_is(scope, value, match):
+    if scope is None:
+        return match
+    return and_(match, or_(mail_scope.sent_by(scope), mail_scope.owns_recipient(scope, value)))
+
+
+def _recipients_match(scope, match):
+    written = written_recipients.any_value(MessageCorrelation.written_recipients, match)
+    if scope is not None:
+        written = or_(and_(mail_scope.sent_by(scope), written), written_recipients.any_value(
+            MessageCorrelation.written_recipients, lambda v: and_(match(v), mail_scope.owns_recipient(scope, v))))
+    return or_(_recipient_is(scope, MessageCorrelation.recipient, match(MessageCorrelation.recipient)), written)
+
+
 def _filtered_messages_query(db, search=None, sender=None, recipient=None, direction=None, status=None,
                              user=None, ip=None, start_date=None, end_date=None, exact=False, base=None,
-                             address=None, domain=None, exact_ip=False):
+                             address=None, domain=None, exact_ip=False, scope=None):
     exact = exact is True
     exact_ip = exact_ip is True
     query = (base if base is not None else db.query(MessageCorrelation)).filter(excluded_addresses.correlation_visible())
+    if scope is not None:
+        query = query.filter(mail_scope.owned_leg(scope))
 
     if search:
         lowered_term = func.lower(f"%{search}%")
@@ -175,11 +194,10 @@ def _filtered_messages_query(db, search=None, sender=None, recipient=None, direc
 
         correlation_filters = or_(
             contains_term(MessageCorrelation.sender),
-            contains_term(MessageCorrelation.recipient),
-            written_recipients.any_value(MessageCorrelation.written_recipients, contains_term),
+            _recipients_match(scope, contains_term),
             contains_term(MessageCorrelation.subject),
             contains_term(MessageCorrelation.message_id),
-            contains_term(MessageCorrelation.queue_id)
+            contains_term(MessageCorrelation.queue_id) if scope is None else literal(False)
         )
 
         rspamd_subquery = select(RspamdLog.id).where(
@@ -200,19 +218,16 @@ def _filtered_messages_query(db, search=None, sender=None, recipient=None, direc
         query = query.filter(_address_match(MessageCorrelation.sender, sender, exact))
     
     if recipient:
-        query = query.filter(or_(
-            _address_match(MessageCorrelation.recipient, recipient, exact),
-            written_recipients.any_value(MessageCorrelation.written_recipients, lambda v: _address_match(v, recipient, exact))))
+        query = query.filter(_recipients_match(scope, lambda v: _address_match(v, recipient, exact)))
 
     if isinstance(address, str) and address.strip():
         query = query.filter(or_(address_equals(MessageCorrelation.sender, address),
-                                 address_equals(MessageCorrelation.recipient, address),
-                                 written_recipients.any_value(MessageCorrelation.written_recipients,
-                                                              lambda v: address_equals(v, address))))
+                                 _recipients_match(scope, lambda v: address_equals(v, address))))
 
     if isinstance(domain, str) and domain.strip():
         query = query.filter(or_(on_domain(MessageCorrelation.sender, domain),
-                                 on_domain(MessageCorrelation.recipient, domain)))
+                                 _recipient_is(scope, MessageCorrelation.recipient,
+                                               on_domain(MessageCorrelation.recipient, domain))))
 
     if direction:
         query = query.filter(MessageCorrelation.direction == direction)
@@ -304,6 +319,7 @@ def get_message_facets(
     address: Optional[str] = Query(None, max_length=320, description=ADDRESS_DESCRIPTION),
     domain: Optional[str] = Query(None, max_length=260, description=DOMAIN_DESCRIPTION),
     exact_ip: bool = Query(False, description=EXACT_IP_DESCRIPTION),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """
@@ -314,10 +330,14 @@ def get_message_facets(
     Each outcome count applies every filter except the outcome itself, and each
     direction count every filter except the direction, so the numbers say what
     choosing that facet would show.
+
+    A user limited to their own mail gets the same over their own mail, without other recipients of mail they
+    received and without queue ids.
     """
     try:
         query = _filtered_messages_query(db, search=search, sender=sender, recipient=recipient, user=user, ip=ip,
-                                         exact=exact, address=address, domain=domain, exact_ip=exact_ip)
+                                         exact=exact, address=address, domain=domain, exact_ip=exact_ip,
+                                         scope=limited.viewer_scope(request, db))
         in_range = and_(true(), *_first_seen_within(start_date, end_date))
         if not since:
             query = query.filter(in_range)
@@ -364,6 +384,7 @@ def count_new_messages(
     address: Optional[str] = Query(None, max_length=320, description=ADDRESS_DESCRIPTION),
     domain: Optional[str] = Query(None, max_length=260, description=DOMAIN_DESCRIPTION),
     exact_ip: bool = Query(False, description=EXACT_IP_DESCRIPTION),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """
@@ -371,10 +392,14 @@ def count_new_messages(
     with a matching delivery stored after its watermark and no delivery stored
     before it. A message that was there already, whose status changed or which
     got another delivery, is not new. Returns the count and the watermark now.
+
+    A user limited to their own mail gets the same over their own mail, without other recipients of mail they
+    received and without queue ids.
     """
     try:
+        own = limited.viewer_scope(request, db)
         query = _filtered_messages_query(db, search, sender, recipient, direction, status, user, ip, start_date, end_date,
-                                         exact=exact, address=address, domain=domain, exact_ip=exact_ip)
+                                         exact=exact, address=address, domain=domain, exact_ip=exact_ip, scope=own)
         fresh = query.filter(MessageCorrelation.id > after_id).with_entities(
             MessageCorrelation.message_id.label("message_id"),
             message_group_key().label("group_key"),
@@ -384,6 +409,7 @@ def count_new_messages(
             earlier.id <= after_id,
             func.nullif(fresh.c.message_id, "").isnot(None),
             earlier.message_id == fresh.c.message_id,
+            *([mail_scope.owned_leg(own, earlier)] if own is not None else []),
         )
         count = db.query(func.count(func.distinct(fresh.c.group_key))).select_from(fresh).filter(~was_there).scalar() or 0
         return {"count": count, "watermark": messages_watermark(db)}
@@ -412,10 +438,14 @@ def get_unified_messages(
     address: Optional[str] = Query(None, max_length=320, description=ADDRESS_DESCRIPTION),
     domain: Optional[str] = Query(None, max_length=260, description=DOMAIN_DESCRIPTION),
     exact_ip: bool = Query(False, description=EXACT_IP_DESCRIPTION),
+    request: Request = None,
     db: Session = Depends(get_db)
 ):
     """
     Get unified messages view (combines Postfix + Rspamd)
+
+    A user limited to their own mail gets the same over their own mail, without other recipients of mail they
+    received and without queue ids.
     """
     after = None
     if isinstance(cursor, str) and cursor:
@@ -423,11 +453,12 @@ def get_unified_messages(
             at, leg = cursor.rsplit("|", 1)
             after = (datetime.fromisoformat(at), int(leg))
         except ValueError:
-            raise HTTPException(status_code=422, detail="Invalid cursor")
+            raise HTTPException(status_code=422, detail=i18n.t("Invalid cursor"))
     try:
+        own = limited.viewer_scope(request, db)
         watermark = upto_id if isinstance(upto_id, int) else messages_watermark(db)
         query = _filtered_messages_query(db, search, sender, recipient, direction, status, user, ip, start_date, end_date,
-                                         exact=exact, address=address, domain=domain, exact_ip=exact_ip)
+                                         exact=exact, address=address, domain=domain, exact_ip=exact_ip, scope=own)
         query = query.filter(MessageCorrelation.id <= watermark)
 
         legs = query.with_entities(
@@ -467,7 +498,8 @@ def get_unified_messages(
         legs_of = {}
         if message_ids:
             for leg in db.query(MessageCorrelation).filter(
-                MessageCorrelation.message_id.in_(message_ids), excluded_addresses.correlation_visible()
+                MessageCorrelation.message_id.in_(message_ids), excluded_addresses.correlation_visible(),
+                *([mail_scope.owned_leg(own)] if own is not None else [])
             ).all():
                 legs_of.setdefault(leg.message_id, []).append(leg)
 
@@ -521,6 +553,8 @@ def get_unified_messages(
                 "user": rspamd_log.user if rspamd_log else None,
                 "ip": rspamd_log.ip if rspamd_log else None
             })
+        if own is not None:
+            limited.mask_rows(db, own, result_messages, messages, row_legs, rspamd_logs)
 
         return {
             "total": total_before_filter,
@@ -563,7 +597,7 @@ def get_messages_without_message_id(
             at, anchor = cursor.rsplit("|", 1)
             after = (datetime.fromisoformat(at), int(anchor))
         except ValueError:
-            raise HTTPException(status_code=422, detail="Invalid cursor")
+            raise HTTPException(status_code=422, detail=i18n.t("Invalid cursor"))
     filters = dict(start=start_date if isinstance(start_date, datetime) else None,
                    end=end_date if isinstance(end_date, datetime) else None,
                    search=search if isinstance(search, str) else None)
@@ -593,7 +627,7 @@ def get_messages_without_message_id(
 def _no_message_id_details(db: Session, key: str, with_security: bool = True) -> dict:
     found = no_message_id.find(db, key)
     if not found:
-        raise HTTPException(status_code=404, detail="Message not found")
+        raise HTTPException(status_code=404, detail=i18n.t("Message not found"))
     anchor, reused = found
     lines, reused = no_message_id.instance_lines(db, [(anchor, reused)])[anchor.id]
     row = no_message_id.summary(anchor, reused, lines, format_datetime_utc)
@@ -653,7 +687,71 @@ def _no_message_id_details(db: Session, key: str, with_security: bool = True) ->
     }
 
 
-@router.get("/message/{correlation_key}/details", responses=documented(MessageDetailsResponse, errors={404: None, 500: None}))
+def _limited_message_details(db: Session, viewer, key: str) -> dict:
+    opened = limited.opened_message(db, viewer, key)
+    row, scan, leg = opened.row, opened.scan, opened.leg
+    lines = limited.shown_lines(db, opened)
+    recipients = limited.shown_recipients(db, opened, lines)
+    dovecot = limited.dovecot_outcome(db, opened)
+    shown = [limited.without_queue_id(line) for line in lines]
+    times = [line.time for line in lines if line.time] + ([row.time] if row.time else [])
+    return {
+        "correlation_key": leg.correlation_key,
+        "message_id": row.message_id,
+        "queue_id": None,
+        "sender": leg.sender,
+        "recipient": row.address,
+        "recipients": recipients,
+        "recipient_count": len(recipients),
+        "subject": leg.subject or (scan.subject if scan else None),
+        "direction": leg.direction,
+        "final_status": derive_final_status(
+            lines, SimpleNamespace(action=scan.action, is_spam=rspamd_marks_spam(scan)) if scan else None,
+            dovecot["status"] if dovecot else None, None),
+        "is_complete": leg.is_complete,
+        "first_seen": format_datetime_utc(min(times)) if times else None,
+        "last_seen": format_datetime_utc(max(times)) if times else None,
+        "related_deliveries": [],
+        "rspamd": {
+            "time": format_datetime_utc(scan.time),
+            "score": scan.score,
+            "required_score": scan.required_score,
+            "action": scan.action,
+            "symbols": limited.shown_symbols(opened),
+            "is_spam": rspamd_marks_spam(scan),
+            "direction": scan.direction,
+            "ip": scan.ip,
+            "user": scan.user,
+            "has_auth": scan.has_auth,
+            "size": scan.size,
+            "country_code": scan.country_code,
+            "country_name": scan.country_name,
+            "city": scan.city,
+            "asn": scan.asn,
+            "asn_org": scan.asn_org
+        } if scan else None,
+        "dovecot": dovecot,
+        "postfix_by_recipient": _group_postfix_by_recipient(shown),
+        "postfix": [
+            {
+                "time": format_datetime_utc(line.time),
+                "program": line.program,
+                "priority": line.priority,
+                "message": line.message,
+                "status": line.status,
+                "relay": line.relay,
+                "delay": line.delay,
+                "dsn": line.dsn,
+                "recipient": line.recipient
+            }
+            for line in shown
+        ],
+        "netfilter": [],
+    }
+
+
+@router.get("/message/{correlation_key}/details",
+            responses=documented(MessageDetailsResponse, errors={404: None, 500: None}))
 def get_message_full_details(
     correlation_key: str,
     request: Request = None,
@@ -664,7 +762,18 @@ def get_message_full_details(
     Including Postfix, Rspamd, and Netfilter logs. A noid- key (GET /api/messages/without-message-id)
     opens a message without a Message-ID: its Postfix lines only, rspamd and dovecot null.
     The Netfilter events belong to Security: empty for a caller without View for Security.
+    A user limited to their own mail gets the same over their own mail, without other recipients of mail they
+    received and without queue ids.
     """
+    viewer = limited_viewer(request)
+    if viewer is not None:
+        try:
+            return _limited_message_details(db, viewer, correlation_key)
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error fetching limited message details: {e}")
+            raise internal_error(e)
     with_security = caller_may(request, "security", READ)
     try:
         if no_message_id.is_key(correlation_key):
@@ -674,7 +783,7 @@ def get_message_full_details(
         ).first()
         
         if not correlation or excluded_addresses.correlation_listed(correlation):
-            raise HTTPException(status_code=404, detail="Message not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Message not found"))
 
         rspamd_log = None
         if correlation.rspamd_log_id:
@@ -694,7 +803,7 @@ def get_message_full_details(
         queue_lines = excluded_addresses.queue_lines(db, correlation.queue_id)
         if excluded_addresses.delivery_hidden(
                 correlation, deduplicated_postfix_logs if queue_lines is None else queue_lines):
-            raise HTTPException(status_code=404, detail="Message not found")
+            raise HTTPException(status_code=404, detail=i18n.t("Message not found"))
         postfix_logs = excluded_addresses.visible_postfix_lines(deduplicated_postfix_logs, queue_lines)
         if not correlation.queue_id and postfix_logs and excluded_addresses.listed():
             visible = {line_id for (line_id,) in db.query(PostfixLog.id).filter(

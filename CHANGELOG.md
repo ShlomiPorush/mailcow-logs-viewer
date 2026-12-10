@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Limited users** - A user can be limited to a list of addresses and domains. They see only mail to or from them in Messages, Quarantine, Mailbox Stats and Devices, and can release or delete their own quarantined messages. The OAuth2 default **Own mail only** limits each person to the address they signed in with. [#656](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/656)
+
+### Security
+
+- **Every dependency pinned and checked** - The image installs each Python package, including the ones they pull in, from a lock file that records its SHA-256 hash, and only as a ready-built wheel. The base image is pinned by digest, the build actions by commit, and the libraries the pages load by hash. A new release is taken only once it is a week old. [#616](https://github.com/ShlomiPorush/mailcow-logs-viewer/pull/616). Thanks to [@DEV-F0x](https://github.com/DEV-F0x).
+
+### Changed
+
+- **Current libraries** - FastAPI 0.165, SQLAlchemy 2.1, cryptography 50 and the other Python packages, and Chart.js 4.6.2, marked 18.3.0, DOMPurify 3.5.0 and the Scalar API reference 1.84.0 in the pages.
+- **Python 3.14** - The image runs on Python 3.14 instead of 3.11.
+
 ### Fixed
 
 - **DNS records reported missing by mistake** - A domain's DKIM, SPF or DMARC record is no longer reported as missing, with a DNS change alert, when one public DNS resolver fails to find it. The check now asks the next resolver first. [#649](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/649). Thanks to [@mjisoton](https://github.com/mjisoton).

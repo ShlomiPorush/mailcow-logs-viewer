@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app import scheduler
+from app import scheduler, stored_texts
 from app.config import settings
 
 
@@ -94,4 +94,5 @@ def test_failed_commit_prevents_queue_cleanup(monkeypatch,state):
     asyncio.run(scheduler.detect_suppressions_job())
     scheduler.mailcow_api.get_queue.assert_not_awaited()
     scheduler.mailcow_api.delete_queue.assert_not_awaited()
-    scheduler.update_job_status.assert_called_with("detect_suppressions","failed","Database unavailable")
+    status = scheduler.update_job_status.call_args.args
+    assert (*status[:2], stored_texts.english(status[2])) == ("detect_suppressions","failed","Database unavailable")

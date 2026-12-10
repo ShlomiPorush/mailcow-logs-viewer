@@ -10,6 +10,7 @@ const helperStart = utils.indexOf('function uiApiErrorText(');
 const helperEnd = utils.indexOf('\nconst uiUnsavedEntries', helperStart);
 assert.ok(helperStart > 0 && helperEnd > helperStart, 'the error-text helpers must be in utils.js');
 const context = vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(frontend, 'i18n.js'), 'utf8'), context);
 vm.runInContext(utils.slice(helperStart, helperEnd), context);
 const { uiHttpErrorText, uiErrorText, uiReadJson } = context;
 

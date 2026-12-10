@@ -5,6 +5,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from .. import i18n, stored_texts
 from ..config import settings
 from ..database import get_db
 from ..mailcow_api import mailcow_api
@@ -21,7 +22,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/protection")
 
 
-_hit = rules_service.hit_dict
+def _hit(hit) -> dict:
+    return rules_service.shown_hit(rules_service.hit_dict(hit))
 
 
 def _capabilities() -> dict:
@@ -68,6 +70,8 @@ def get_rules(db: Session = Depends(get_db)):
 
 @router.put("/rules", responses=documented(m.SavedRulesResponse, errors={400: None, 422: Invalid, 500: None}))
 def put_rules(payload: dict = Body(...), db: Session = Depends(get_db)):
+    """Save {"rules": {...}}; omitted rules and fields keep their values. The country rule's list_type is deny
+    (catch the countries in countries) or allow (catch every known country not in allowed_countries); saving empties the other list."""
     try:
         return {"rules": rules_service.save_rules(db, payload.get("rules") or {}, can_ban=bool(mailcow_api.has_rw_key))}
     except ValueError as e:
@@ -97,7 +101,7 @@ def get_hits(status: str = Query("active", pattern="^(active|history|watching|di
 def _get_or_404(db: Session, hit_id: int) -> ProtectionHit:
     hit = db.query(ProtectionHit).filter(ProtectionHit.id == hit_id).first()
     if not hit:
-        raise HTTPException(status_code=404, detail="Not found")
+        raise HTTPException(status_code=404, detail=i18n.t("Not found"))
     return hit
 
 
@@ -119,11 +123,11 @@ async def ban_hit(hit_id: int, db: Session = Depends(get_db)):
     from ..scheduler import _protection_lock
     hit = _get_or_404(db, hit_id)
     if hit.rule not in rules_service.BAN_RULES:
-        raise HTTPException(status_code=400, detail="This rule only alerts; it does not ban")
+        raise HTTPException(status_code=400, detail=i18n.t("This rule only alerts; it does not ban"))
     if not mailcow_api.has_rw_key:
-        raise HTTPException(status_code=400, detail="Banning requires a read-write API key. Add it in Settings > mailcow > Connection.")
+        raise HTTPException(status_code=400, detail=i18n.t("Banning requires a read-write API key. Add it in Settings > mailcow > Connection."))
     if hit.status != "watching":
-        raise HTTPException(status_code=409, detail="This match is no longer being watched. Refresh Security to see its current status.")
+        raise HTTPException(status_code=409, detail=i18n.t("This match is no longer being watched. Refresh Security to see its current status."))
     async with _protection_lock:
         rules_service.request_ban(db, hit_id)
         await rules_service.enforce(mailcow_api)
@@ -131,7 +135,7 @@ async def ban_hit(hit_id: int, db: Session = Depends(get_db)):
     security_addresses.forget()
     hit = _get_or_404(db, hit_id)
     if hit.status != "banned":
-        raise HTTPException(status_code=502, detail=hit.error or "The ban could not be written to mailcow; the next run tries again")
+        raise HTTPException(status_code=502, detail=stored_texts.render_stored(hit.error) or i18n.t("The ban could not be written to mailcow; the next run tries again"))
     logger.info("Protection hit banned by the admin: %s (%s)", hit.ip, hit.rule)
     return _hit(hit)
 
@@ -142,14 +146,14 @@ async def undo_hit(hit_id: int, db: Session = Depends(get_db)):
     from ..scheduler import _protection_lock
     hit = _get_or_404(db, hit_id)
     if hit.status not in ("banned", "pending"):
-        raise HTTPException(status_code=409, detail="This match is no longer banned. Refresh Security to see its current status.")
+        raise HTTPException(status_code=409, detail=i18n.t("This match is no longer banned. Refresh Security to see its current status."))
     if hit.status == "banned" and hit.owned and not mailcow_api.has_rw_key:
-        raise HTTPException(status_code=400, detail="Unbanning requires a read-write API key. Add it in Settings > mailcow > Connection.")
+        raise HTTPException(status_code=400, detail=i18n.t("Unbanning requires a read-write API key. Add it in Settings > mailcow > Connection."))
     async with _protection_lock:
         try:
             done = await rules_service.undo(mailcow_api, hit_id)
         except RuntimeError as e:
-            raise HTTPException(status_code=502, detail=str(e))
+            raise HTTPException(status_code=502, detail=stored_texts.render(stored_texts.error_text(e)))
         finally:
             security_addresses.forget()
     return _hit(done)
