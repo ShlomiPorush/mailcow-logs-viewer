@@ -1,6 +1,8 @@
 import base64
 import json
 import logging
+from functools import cache
+from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from fastapi import APIRouter, Request
@@ -35,26 +37,25 @@ UNSUPPORTED_VERSION = -32022
 
 failed_tokens = Window(limit=30, seconds=900)
 
-APP_ICON_SVG_BASE64 = (
-    "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBh"
-    "cmlhLWxhYmVsbGVkYnk9InRpdGxlIGRlc2MiPgogIDx0aXRsZSBpZD0idGl0bGUiPm1haWxjb3cgTG9ncyBWaWV3ZXI8L3Rp"
-    "dGxlPgogIDxkZXNjIGlkPSJkZXNjIj5Mb2cgbGluZXMgdW5kZXIgYSBzZWFyY2ggbGVuczwvZGVzYz4KICA8cmVjdCB4PSIz"
-    "IiB5PSIzIiB3aWR0aD0iNTgiIGhlaWdodD0iNTgiIHJ4PSIxNCIgZmlsbD0iIzBmMTcyYSIvPgogIDxyZWN0IHg9IjEyIiB5"
-    "PSIxNSIgd2lkdGg9IjMxIiBoZWlnaHQ9IjUiIHJ4PSIyLjUiIGZpbGw9IiNlMmU4ZjAiLz4KICA8cmVjdCB4PSIxMiIgeT0i"
-    "MjYiIHdpZHRoPSIyNiIgaGVpZ2h0PSI1IiByeD0iMi41IiBmaWxsPSIjOTRhM2I4Ii8+CiAgPHJlY3QgeD0iMTIiIHk9IjM3"
-    "IiB3aWR0aD0iMjAiIGhlaWdodD0iNSIgcng9IjIuNSIgZmlsbD0iIzY0NzQ4YiIvPgogIDxjaXJjbGUgY3g9IjM5IiBjeT0i"
-    "MzgiIHI9IjEyIiBmaWxsPSIjMGYxNzJhIiBzdHJva2U9IiMyMmM1NWUiIHN0cm9rZS13aWR0aD0iNSIvPgogIDxwYXRoIGQ9"
-    "Ik00OCA0N2w4IDgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzIyYzU1ZSIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWNh"
-    "cD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSIzOSIgY3k9IjM4IiByPSIzIiBmaWxsPSIjZjhmYWZjIi8+Cjwvc3ZnPgo="
+ICON_DIR = Path("/app/frontend/assets/icons")
+APP_ICONS = (
+    ("android-chrome-192x192.png", "image/png", "192x192"),
+    ("app-icon.svg", "image/svg+xml", "any"),
 )
 
-SERVER_INFO = {
-    "name": "mailcow-logs-viewer",
-    "title": "mailcow Logs Viewer",
-    "version": __version__,
-    "icons": [{"src": "data:image/svg+xml;base64," + APP_ICON_SVG_BASE64, "mimeType": "image/svg+xml"}],
-    "websiteUrl": "https://shlomiporush.github.io/mailcow-logs-viewer/",
-}
+
+@cache
+def server_info() -> Dict[str, Any]:
+    icons = [{"src": f"data:{mime};base64," + base64.b64encode((ICON_DIR / name).read_bytes()).decode(),
+              "mimeType": mime, "sizes": [size]}
+             for name, mime, size in APP_ICONS]
+    return {
+        "name": "mailcow-logs-viewer",
+        "title": "mailcow Logs Viewer",
+        "version": __version__,
+        "icons": icons,
+        "websiteUrl": "https://shlomiporush.github.io/mailcow-logs-viewer/",
+    }
 
 INSTRUCTIONS = (
     "mailcow Logs Viewer monitors a mailcow mail server: messages and their delivery, the mail queue, "
@@ -412,7 +413,7 @@ async def _modern(request: Request, grant, id_, method: str, params: Dict[str, A
     if method == "server/discover":
         return _result(id_, {"supportedVersions": list(SUPPORTED_VERSIONS),
                              "capabilities": {"tools": {"listChanged": False}},
-                             "_meta": {"io.modelcontextprotocol/serverInfo": SERVER_INFO},
+                             "_meta": {"io.modelcontextprotocol/serverInfo": server_info()},
                              "instructions": INSTRUCTIONS}, True)
     if method == "ping":
         return _result(id_, {}, True)
@@ -432,7 +433,7 @@ async def _legacy(request: Request, grant, id_, method: str, params: Dict[str, A
         version = asked if asked in LEGACY_VERSIONS else LEGACY_VERSIONS[0]
         return _result(id_, {"protocolVersion": version,
                              "capabilities": {"tools": {"listChanged": False}},
-                             "serverInfo": SERVER_INFO,
+                             "serverInfo": server_info(),
                              "instructions": INSTRUCTIONS}, False)
     header = request.headers.get("mcp-protocol-version")
     if header is not None and header not in LEGACY_VERSIONS:
