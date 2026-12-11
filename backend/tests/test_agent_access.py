@@ -5,6 +5,7 @@ import html
 import secrets
 import threading
 from datetime import datetime, timedelta
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -626,6 +627,21 @@ def test_legacy_handshake_and_tools(live_agents):
     names = [t["name"] for t in _mcp(client, token, "tools/list").json()["result"]["tools"]]
     assert names == ["get_access", "list_endpoints", "read_api"]
     assert _mcp(client, token, "nope").json()["error"]["code"] == -32601
+
+
+def test_server_info_carries_the_app_icon(live_agents):
+    client, _, tokens = _connect()
+    token = tokens["access_token"]
+    info = _mcp(client, token, "initialize", {"protocolVersion": "2025-11-25"}).json()["result"]["serverInfo"]
+    [icon] = info["icons"]
+    assert icon["mimeType"] == "image/svg+xml"
+    prefix = "data:image/svg+xml;base64,"
+    assert icon["src"].startswith(prefix) and len(icon["src"]) < 32 * 1024
+    app_icon = Path(__file__).resolve().parents[2] / "frontend" / "assets" / "icons" / "app-icon.svg"
+    assert base64.b64decode(icon["src"][len(prefix):]) == app_icon.read_bytes()
+    assert info["websiteUrl"].startswith("https://")
+    discover = _mcp(client, token, "server/discover", modern=True).json()["result"]
+    assert discover["_meta"]["io.modelcontextprotocol/serverInfo"] == info
 
 
 def test_modern_requests_and_header_checks(live_agents):
