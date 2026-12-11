@@ -27,6 +27,7 @@ PASSWORD = secrets.token_hex(16)
 APP_URL = "https://logs.example.com"
 REDIRECT = "http://127.0.0.1:53682/callback"
 BASIC = "Basic " + base64.b64encode(f"{USERNAME}:{PASSWORD}".encode()).decode()
+APP_ICON_DIR = Path(__file__).resolve().parents[2] / "frontend" / "assets" / "icons"
 
 
 def _postgres_available() -> bool:
@@ -64,6 +65,8 @@ def live_agents(monkeypatch):
     monkeypatch.setattr(inner, "agent_access_url", APP_URL)
     monkeypatch.setattr(inner, "agent_access_max_days", 90)
     monkeypatch.setattr(store, "_known_fingerprint", None)
+    monkeypatch.setattr(mcp, "ICON_DIR", APP_ICON_DIR)
+    mcp.server_info.cache_clear()
     for window in (oauth.registrations, oauth.token_requests, oauth.device_requests, oauth.code_lookups,
                    oauth.unknown_device_codes, mcp.failed_tokens):
         monkeypatch.setattr(window, "_events", type(window._events)())
@@ -633,12 +636,12 @@ def test_server_info_carries_the_app_icon(live_agents):
     client, _, tokens = _connect()
     token = tokens["access_token"]
     info = _mcp(client, token, "initialize", {"protocolVersion": "2025-11-25"}).json()["result"]["serverInfo"]
-    [icon] = info["icons"]
-    assert icon["mimeType"] == "image/svg+xml"
-    prefix = "data:image/svg+xml;base64,"
-    assert icon["src"].startswith(prefix) and len(icon["src"]) < 32 * 1024
-    app_icon = Path(__file__).resolve().parents[2] / "frontend" / "assets" / "icons" / "app-icon.svg"
-    assert base64.b64decode(icon["src"][len(prefix):]) == app_icon.read_bytes()
+    expected = [("android-chrome-192x192.png", "image/png", ["192x192"]), ("app-icon.svg", "image/svg+xml", ["any"])]
+    assert [(icon["mimeType"], icon["sizes"]) for icon in info["icons"]] == [(m, s) for _, m, s in expected]
+    for icon, (name, mime, _) in zip(info["icons"], expected):
+        prefix = f"data:{mime};base64,"
+        assert icon["src"].startswith(prefix) and len(icon["src"]) < 32 * 1024
+        assert base64.b64decode(icon["src"][len(prefix):]) == (APP_ICON_DIR / name).read_bytes()
     assert info["websiteUrl"].startswith("https://")
     discover = _mcp(client, token, "server/discover", modern=True).json()["result"]
     assert discover["_meta"]["io.modelcontextprotocol/serverInfo"] == info
