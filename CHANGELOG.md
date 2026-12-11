@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Limited users** - A user can be limited to a list of addresses and domains. They see only mail to or from them in Messages, Quarantine, Mailbox Stats and Devices, and can release or delete their own quarantined messages. The OAuth2 default **Own mail only** limits each person to the address they signed in with. [#656](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/656)
+- **App icon in AI agents** - AI agents that connect over MCP show the app's icon next to the connection.
 
 ### Security
 
