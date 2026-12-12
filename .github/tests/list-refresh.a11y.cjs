@@ -11,7 +11,7 @@ const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
 
 const BODY = `
     <section id="content-outbound"><p id="queue-summary"></p><span id="queue-count"></span>
-        <input id="queue-filter-search" value=""><input id="queue-filter-queue-id" value="">
+        <input id="queue-filter-search" value="">
         <div id="queue-logs"></div></section>
     <section id="content-quarantine"><p id="quarantine-summary"></p><span id="quarantine-count"></span>
         <div id="quarantine-logs"></div></section>`;
@@ -55,6 +55,20 @@ test('a Queue refresh keeps the checked rows, and drops one that left', async ()
     assert.equal(p.$('#queue-selection-count').textContent, '1 selected');
     assert.ok(!p.$('#queue-bulk-retry-btn').classList.contains('hidden'));
     assert.ok(p.$('#queue-delete-all-btn').classList.contains('hidden'));
+});
+
+test('the Queue search matches a queue ID as well as sender and recipients', async () => {
+    const p = page();
+    const other = id => ({ ...item(id), recipients: ['r@example.org'] });
+    p.w.served['/api/queue'] = { data: [other('9F3A1'), other('7C2B4')] };
+    p.w.served['/api/suppressions/config'] = { list_kept: false };
+    await p.w.loadQueue();
+    p.$('#queue-filter-search').value = ' 9f3a ';
+    p.w.applyQueueFilters();
+    assert.deepEqual(p.$$('.queue-checkbox').map(cb => cb.value), ['9F3A1']);
+    p.$('#queue-filter-search').value = 'r@example';
+    p.w.applyQueueFilters();
+    assert.equal(p.$$('.queue-checkbox').length, 2);
 });
 
 test('every row checked reads Deselect All, also after a redraw', async () => {
