@@ -418,9 +418,17 @@ function mailboxSparkline(mb) {
         <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${n ? `<polygon points="0,${h} ${pts} ${w},${h}"></polygon><polyline points="${pts}"></polyline>` : ''}</svg></button>`;
 }
 
+function mailboxActivityParts(bucket, unit) {
+    if (unit !== 'hour') return [formatDayKey(bucket, { year: false })];
+    return [formatDayMonth(bucket), formatClock(bucket)];
+}
+
 function mailboxActivityLabel(bucket, unit) {
-    if (unit !== 'hour') return formatDayKey(bucket, { year: false, weekday: 'short' });
-    return `${formatDayMonth(bucket, { weekday: 'short' })}, ${formatClock(bucket)}`;
+    return mailboxActivityParts(bucket, unit).join(', ');
+}
+
+function mailboxBusiestHtml(bucket, unit) {
+    return mailboxActivityParts(bucket, unit).map(part => `<span>${escapeHtml(part)}</span>`).join(', ');
 }
 
 function openMailboxActivity(username) {
@@ -442,7 +450,7 @@ function openMailboxActivity(username) {
             <div><small>${i18n.th('Sent')}</small><b>${(limited ? mb.sent || 0 : mb.combined_sent).toLocaleString()}</b></div>
             <div><small>${i18n.th('Received')}</small><b>${(limited ? mb.received || 0 : mb.combined_received).toLocaleString()}</b></div>
             ${limited ? '' : `<div><small>${i18n.th('Failed')}</small><b${mb.combined_failure_rate >= 10 ? ' class="ui-text-fail"' : ''}>${mb.combined_failure_rate}%</b></div>`}
-            <div><small>${unit === 'hour' ? i18n.th('Busiest hour') : i18n.th('Busiest day')}</small><b>${busiest === null ? '-' : escapeHtml(mailboxActivityLabel(buckets[busiest], unit))}</b></div>
+            <div class="ui-aa-when"><small>${unit === 'hour' ? i18n.th('Busiest hour') : i18n.th('Busiest day')}</small><b>${busiest === null ? '-' : mailboxBusiestHtml(buckets[busiest], unit)}</b></div>
         </div>
         <section>
             <div class="ui-aa-head"><b>${unit === 'hour' ? i18n.th('Messages per hour') : i18n.th('Messages per day')}</b><span class="ui-muted">${i18n.th('sent and received')}</span></div>

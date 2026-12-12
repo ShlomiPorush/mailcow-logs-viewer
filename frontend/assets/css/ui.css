@@ -300,7 +300,7 @@
 .ui-msg-spam { border-inline-start-color: var(--ui-spam); }
 .ui-msg-l1 { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 10px; }
 .ui-msg-l1 .ui-msg-who { flex: 1; min-width: 0; }
-.ui-msg-l1 time { flex: none; color: var(--ui-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ui-msg-l1 time { flex: none; color: var(--ui-muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ui-msg-to { margin-top: 1px; font-size: 12.5px; }
 .ui-msg-to-word { flex: none; color: var(--ui-muted); }
 .ui-msg-l3 { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
@@ -2962,6 +2962,9 @@ button.ui-dm-node { cursor: pointer; }
 .ui-aa-strip > div:first-child { border-inline-start: 0; }
 .ui-aa-strip small { display: block; color: var(--ui-muted); font-size: 12.5px; }
 .ui-aa-strip b { display: block; margin-top: 3px; font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.ui-aa-when { container-type: inline-size; }
+.ui-aa-strip .ui-aa-when b { font-size: min(22px, 14.5cqi); }
+.ui-aa-when b > span { white-space: nowrap; }
 .ui-aa-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; }
 .ui-aa-head .ui-muted { font-size: 12.5px; }
 .ui-aa-chart { position: relative; height: 200px; margin-inline-start: 34px; border-bottom: 1px solid var(--ui-line); }

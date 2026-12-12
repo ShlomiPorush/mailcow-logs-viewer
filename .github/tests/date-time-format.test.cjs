@@ -43,7 +43,7 @@ test('every date format writes the same date in the order it names', () => {
         'DD/MM/YYYY': ['15/01/2026', '15/01'],
         'MM/DD/YYYY': ['01/15/2026', '01/15'],
         'DD.MM.YYYY': ['15.01.2026', '15.01'],
-        'YYYY-MM-DD': ['2026-01-15', '01-15'],
+        'YYYY-MM-DD': ['2026-01-15', '2026-01-15'],
     };
     for (const [format, [full, short]] of Object.entries(cases)) {
         for (const language of ['en-US', 'de-DE', 'he-IL']) {
@@ -56,6 +56,24 @@ test('every date format writes the same date in the order it names', () => {
             assert.equal(c.formatTime(NOON), `${full}, 13:05:09`, `${format} ${language}`);
         }
     }
+});
+
+test('YYYY-MM-DD keeps the year in a short date, because 01-15 reads as a month and a day in no order', () => {
+    const c = load({ date: 'YYYY-MM-DD' });
+    assert.equal(c.formatDayMonth(NOON), '2026-01-15');
+    assert.equal(c.formatDayKey('2026-01-15', { year: false }), '2026-01-15');
+    const thisYear = new Date().getUTCFullYear();
+    const notToday = new Date().getUTCMonth() === 0 && new Date().getUTCDate() <= 2 ? `${thisYear}-12-31` : `${thisYear}-01-01`;
+    assert.equal(c.formatListTime(`${notToday}T12:00:00Z`), notToday);
+    assert.equal(c.formatDayMonth(NOON, { tight: true }), '01-15');
+    assert.equal(load({ date: 'DD/MM/YYYY' }).formatDayMonth(NOON, { tight: true }), '15/01');
+});
+
+test('the busiest day of a mailbox is one unbroken date, the busiest hour breaks only before its clock', () => {
+    const c = load({ date: 'YYYY-MM-DD', files: ['mailbox-stats.js'] });
+    assert.equal(c.mailboxBusiestHtml('2026-01-15', 'day'), '<span>2026-01-15</span>');
+    assert.equal(c.mailboxBusiestHtml(NOON, 'hour'), '<span>2026-01-15</span>, <span>13:05</span>');
+    assert.equal(c.mailboxActivityLabel('2026-01-15', 'day'), '2026-01-15');
 });
 
 test('browser dates follow the browser language, as they always did', () => {

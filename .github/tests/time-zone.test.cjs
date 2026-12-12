@@ -262,11 +262,11 @@ test('a Rate Limits hour bucket is a UTC instant shown in the app zone', () => {
 
 test('a Mailbox Stats hour slot is a UTC instant shown in the app zone, a day slot as it is', () => {
     const c = load(['mailbox-stats.js'], 'Europe/Berlin', 'DD/MM/YYYY');
-    assert.equal(c.mailboxActivityLabel('2026-10-25T00:00:00Z', 'hour'), 'Sun, 25/10, 02:00');
-    assert.equal(c.mailboxActivityLabel('2026-10-25T01:00:00Z', 'hour'), 'Sun, 25/10, 02:00');
-    assert.equal(c.mailboxActivityLabel('2026-10-24T22:00:00Z', 'hour'), 'Sun, 25/10, 00:00');
-    assert.equal(c.mailboxActivityLabel('2026-10-25', 'day'), 'Sun, 25/10');
-    assert.equal(c.mailboxActivityLabel('2026-03-29T00:00:00', 'day'), 'Sun, 29/03');
+    assert.equal(c.mailboxActivityLabel('2026-10-25T00:00:00Z', 'hour'), '25/10, 02:00');
+    assert.equal(c.mailboxActivityLabel('2026-10-25T01:00:00Z', 'hour'), '25/10, 02:00');
+    assert.equal(c.mailboxActivityLabel('2026-10-24T22:00:00Z', 'hour'), '25/10, 00:00');
+    assert.equal(c.mailboxActivityLabel('2026-10-25', 'day'), '25/10');
+    assert.equal(c.mailboxActivityLabel('2026-03-29T00:00:00', 'day'), '29/03');
 });
 
 test('the Mailbox Stats custom range starts as the last 30 days of the app zone', () => {
