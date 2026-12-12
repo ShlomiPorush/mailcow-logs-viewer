@@ -136,6 +136,19 @@ def test_containers(client, rows):
     assert c.get('/api/status/containers').status_code == 502
 
 
+def test_remove_container_clears_record_and_ignore(client, rows):
+    c, answers, _ = client
+    c.get('/api/status/containers')
+    assert c.put(f'/api/status/containers/{EXITED}/ignore', json={'ignored': True}).status_code == 200
+    answers['/api/v1/get/status/containers'] = [{RUNNING: {'state': 'running'}}]
+    assert c.get('/api/status/containers').json()['containers'][EXITED]['state'] == 'stopped'
+    assert c.delete(f'/api/status/containers/{EXITED}').json() == {'container': EXITED}
+    assert EXITED not in c.get('/api/status/containers').json()['containers']
+    assert c.delete(f'/api/status/containers/{EXITED}').status_code == 404
+    answers['/api/v1/get/status/containers'] = MAILCOW['/api/v1/get/status/containers']
+    assert c.get('/api/status/containers').json()['containers'][EXITED]['ignored'] is False
+
+
 def test_containers_when_the_database_fails(client, monkeypatch):
     c, _, _ = client
     monkeypatch.setattr(status, 'SessionLocal', _broken_context)

@@ -171,6 +171,18 @@ def ignore_container(container: str, body: ContainerIgnoreRequest):
     return {"container": container, "ignored": body.ignored}
 
 
+@router.delete("/status/containers/{container}", responses=documented(m.ContainerRemoved, errors={404: None, 500: None}))
+def remove_container(container: str):
+    """Remove one container from the app's list and its ignore setting, by its full name. Docker is not touched; mailcow reporting the container again lists it again."""
+    with SessionLocal() as db:
+        known = db.query(KnownContainer).filter(KnownContainer.container_name == container).first()
+        if not known:
+            raise HTTPException(status_code=404, detail=i18n.t("Unknown container."))
+        db.delete(known)
+        set_ignored(db, IGNORED_CONTAINERS_KEY, container, False)
+    return {"container": container}
+
+
 @router.get("/status/storage", responses=documented(StorageStatus, description="mailcow's mail storage, as mailcow reports it; unknown and zeros when it reports nothing", errors={500: None, 502: None}))
 async def get_storage_status():
     """

@@ -35,6 +35,10 @@ class ContainerIgnored(Fixed):
     ignored: bool
 
 
+class ContainerRemoved(Fixed):
+    container: str
+
+
 class MailcowVersion(Fixed):
     """The running mailcow version against mailcow's latest release on GitHub, checked at most once an hour."""
     current_version: Optional[str] = Field(description="As mailcow reports it")

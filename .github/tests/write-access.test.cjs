@@ -22,6 +22,7 @@ const WRITES = {
     'app.js deleteQuarantineRule': 'quarantine',
     'app.js toggleQuarantineRule': 'quarantine',
     'app.js setContainerIgnored': 'status',
+    'app.js removeContainer': 'status',
     'app.js checkBlacklists': 'status',
     'app.js setBlocklistIgnored': 'status',
     'app.js runBackgroundJob': 'admin',

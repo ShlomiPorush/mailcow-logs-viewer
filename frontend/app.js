@@ -5255,7 +5255,7 @@ function renderStatusAttention() {
     for (const c of statusState.containers || []) {
         if (c.ignored || c.running) continue;
         items.push({ tone: 'fail', title: i18n.t('{0} is stopped', c.name), detail: i18n.t('State: {0}. It is not running, so what it does is off until it starts again.', c.state),
-            actions: `<button type="button" class="ui-btn ui-btn-sm" onclick="setContainerIgnored('${escapeJsArg(c.container)}', true)" title="${i18n.th('Stop counting and alerting on {0}', c.name)}" data-acts="status">${i18n.th('Ignore')}</button>` });
+            actions: `<button type="button" class="ui-btn ui-btn-sm" onclick="setContainerIgnored('${escapeJsArg(c.container)}', true)" title="${i18n.th('Stop counting and alerting on {0}', c.name)}" data-acts="status">${i18n.th('Ignore')}</button>${containerRemoveButton(c)}` });
     }
     const blOff = (window.disabledFeatures || []).includes('blacklist');
     for (const host of blOff ? [] : (statusState.blocklists || [])) {
@@ -5351,6 +5351,24 @@ async function setContainerIgnored(container, ignored) {
     }
 }
 
+function containerRemoveButton(c) {
+    if (c.state !== 'stopped') return '';
+    return `<button type="button" class="ui-btn ui-btn-sm" onclick="removeContainer('${escapeJsArg(c.container)}')" title="${i18n.th('Remove {0} from this list. It comes back if mailcow reports it again.', c.name)}" data-acts="status">${i18n.th('Remove')}</button>`;
+}
+
+async function removeContainer(container) {
+    if (!uiMayAct('status')) return;
+    try {
+        const res = await authenticatedFetch(`/api/status/containers/${encodeURIComponent(container)}`, { method: 'DELETE' });
+        if (!res.ok) throw await responseError(res);
+        showToast(i18n.t('{0} is removed from the list.', container.replace('-mailcow', '')), 'success');
+        loadStatusContainers();
+        loadNavCounters();
+    } catch (e) {
+        showToast(i18n.t('Could not change the container: {0}', uiErrorText(e)), 'error');
+    }
+}
+
 async function loadStatusContainers() {
     try {
         const response = await authenticatedFetch('/api/status/containers');
@@ -5388,9 +5406,9 @@ async function loadStatusContainers() {
                 const up = isRunning(c);
                 const since = c.started_at ? formatAgoShort(c.started_at) : '';
                 const arg = escapeJsArg(c.container);
-                const action = c.ignored
+                const action = (c.ignored
                     ? `<button type="button" class="ui-btn ui-btn-sm" onclick="setContainerIgnored('${arg}', false)" data-acts="status">${i18n.th('Stop ignoring')}</button>`
-                    : (up ? '' : `<button type="button" class="ui-btn ui-btn-sm" onclick="setContainerIgnored('${arg}', true)" title="${i18n.th('Stop counting and alerting on {0}', c.name)}" data-acts="status">${i18n.th('Ignore')}</button>`);
+                    : (up ? '' : `<button type="button" class="ui-btn ui-btn-sm" onclick="setContainerIgnored('${arg}', true)" title="${i18n.th('Stop counting and alerting on {0}', c.name)}" data-acts="status">${i18n.th('Ignore')}</button>`)) + containerRemoveButton(c);
                 const state = c.ignored ? i18n.t('ignored') : (up ? (since ? i18n.t('up {0}', since) : i18n.t('running')) : String(c.state || 'unknown'));
                 return `
                 <div class="ui-ctr${c.ignored ? ' is-ignored' : (up ? '' : ' is-down')}" title="${escapeHtml(c.ignored ? i18n.t('Ignored: shown here but never counted or alerted') : (c.started_at ? i18n.t('Started {0}', formatTime(c.started_at)) : i18n.t('Start time unknown')))}">

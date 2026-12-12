@@ -1588,7 +1588,7 @@ button.ui-st-card { cursor: pointer; }
 .ui-ctr[hidden] { display: none; }
 .ui-ctr b { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .ui-ctr small { color: var(--ui-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ui-ctr-act { grid-column: 1 / -1; }
+.ui-ctr-act { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; }
 .ui-ctr.is-down { background: color-mix(in srgb, var(--ui-fail) 10%, var(--ui-panel)); color: var(--ui-fail-text); }
 .ui-ctr.is-down small { color: inherit; }
 .ui-ctr.is-ignored { color: var(--ui-muted); }

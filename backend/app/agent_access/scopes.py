@@ -18,7 +18,8 @@ class Area:
 AREAS: Tuple[Area, ...] = (
     Area("status", i18n.mark("Dashboard & Status"),
          i18n.mark("Dashboard statistics, server and container status, versions, background job status and IP blocklist results"),
-         i18n.mark("Change which containers and blocklists are ignored, run blocklist checks and email the system summary")),
+         i18n.mark("Change which containers and blocklists are ignored, remove containers from the list, "
+                   "run blocklist checks and email the system summary")),
     Area("messages", i18n.mark("Messages"),
          i18n.mark("Messages and delivery details, Postfix and Rspamd logs, and CSV exports"),
          ""),
@@ -100,7 +101,8 @@ POLICY: Dict[Tuple[str, str], Rule] = {
          "GET /api/blacklist/monitored", "GET /api/blacklist/progress", "GET /api/blacklist/config",
          "GET /api/blacklist/summary", "GET /api/blacklist/ignored",
          area="status", kind=READ),
-    **_r("PUT /api/status/containers/{container}/ignore", "PUT /api/blacklist/lists/{zone}/ignore",
+    **_r("PUT /api/status/containers/{container}/ignore", "DELETE /api/status/containers/{container}",
+         "PUT /api/blacklist/lists/{zone}/ignore",
          "POST /api/blacklist/check", "POST /api/system/summary/email",
          area="status", kind=WRITE),
 
