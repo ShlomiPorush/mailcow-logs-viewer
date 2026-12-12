@@ -1266,6 +1266,12 @@ Ignores a container by its full name, for example `ipv6nat-mailcow` on a server 
 
 ---
 
+### DELETE /status/containers/{container}
+
+Removes a container from the app's list by its full name, for example one taken out of the mailcow stack, and clears its ignore setting. It does not touch Docker; if mailcow reports the container again, it is listed again. Returns `{ "container": "crowdsec-mailcow" }`. A name the app does not list returns 404.
+
+---
+
 ### GET /status/storage
 
 mailcow's mail storage: `{ "disk": "/dev/sda1", "used": "45G", "total": "100G", "used_percent": "45%" }`.

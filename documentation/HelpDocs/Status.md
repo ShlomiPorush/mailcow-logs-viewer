@@ -17,7 +17,7 @@ When a newer mailcow is out, **Update available** shows its release notes; it do
 
 **Message linking** counts how many messages are fully linked. The app links each message's Postfix log lines to its Rspamd scan. Expired means the app stopped waiting for more log lines, not that the message expired in the queue.
 
-Only the container state `running` counts as running. An ignored container stays in the list, marked **ignored**, with **Stop ignoring** to count it again.
+Only the container state `running` counts as running. An ignored container stays in the list, marked **ignored**, with **Stop ignoring** to count it again. The app keeps listing a container after mailcow stops reporting it, as **stopped**; **Remove** takes it off the list, and it comes back if mailcow reports it again.
 
 ### Log import
 
