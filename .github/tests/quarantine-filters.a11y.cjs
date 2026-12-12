@@ -1,0 +1,106 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { test } = require('node:test');
+
+const modules = process.env.A11Y_MODULES || '/tmp/a11y/node_modules';
+const { JSDOM } = require(path.join(modules, 'jsdom'));
+
+const frontend = path.join(__dirname, '../../frontend');
+const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
+
+function quarantineSection() {
+    const html = read('index.html');
+    const start = html.indexOf('<div class="ui-scroll" id="quarantine-tab-messages"');
+    const end = html.indexOf('<div class="ui-scroll hidden" id="quarantine-tab-rules"');
+    assert.ok(start > 0 && end > start, 'the Quarantine messages tab is in index.html');
+    return html.slice(start, end);
+}
+
+const held = (id, fields) => ({ id, qid: `Q${id}`, subject: `Held ${id}`, sender: 'news@sender.test', rcpt: 'anna@one.test',
+    action: 'reject', score: 9, created: '2026-12-01T10:00:00Z', ...fields });
+
+const ITEMS = [
+    held(1, { subject: 'Invoice 4411', rcpt: 'anna@one.test' }),
+    held(2, { sender: 'boss@partner.test', rcpt: 'ben@Two.test' }),
+    held(3, { rcpt: 'carl@two.test', qid: 'ABC123' }),
+];
+
+async function page(items = ITEMS) {
+    const dom = new JSDOM(`<!doctype html><html lang="en"><head><title>t</title></head><body>
+        <section id="content-quarantine"><p id="quarantine-summary"></p>${quarantineSection()}</section></body></html>`,
+    { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/quarantine' });
+    const w = dom.window;
+    w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    const run = source => {
+        const script = w.document.createElement('script');
+        script.textContent = source;
+        w.document.head.appendChild(script);
+    };
+    [read('i18n.js'), read('utils.js'), read('router.js'), read('app.js')].forEach(run);
+    run(`mailcowRwConfigured = true; rwStatusReady = Promise.resolve();
+        authenticatedFetch = async () => ({ ok: true, json: async () => (${JSON.stringify({ data: items, total: items.length })}) });`);
+    await w.loadQuarantine();
+    const $ = s => w.document.querySelector(s);
+    const type = text => {
+        $('#quarantine-filter-search').value = text;
+        $('#quarantine-filter-search').dispatchEvent(new w.Event('input'));
+    };
+    const pick = domain => {
+        $('#quarantine-filter-domain').value = domain;
+        $('#quarantine-filter-domain').dispatchEvent(new w.Event('change'));
+    };
+    const shown = () => [...w.document.querySelectorAll('.quarantine-checkbox')].map(cb => cb.value);
+    return { w, $, type, pick, shown };
+}
+
+test('the search finds a message by subject, sender, recipient or queue ID', async () => {
+    const p = await page();
+    p.type('invoice');
+    assert.deepEqual(p.shown(), ['1']);
+    p.type('BOSS@partner');
+    assert.deepEqual(p.shown(), ['2']);
+    p.type('carl@');
+    assert.deepEqual(p.shown(), ['3']);
+    p.type('abc1');
+    assert.deepEqual(p.shown(), ['3']);
+    assert.equal(p.$('#quarantine-count').textContent, '1 message');
+    assert.ok(!p.$('.ui-clear-filters').classList.contains('hidden'));
+});
+
+test('the domain filter lists recipient domains and works with the search', async () => {
+    const p = await page();
+    assert.ok(!p.$('#quarantine-domain-pick').classList.contains('hidden'));
+    assert.deepEqual([...p.$('#quarantine-filter-domain').options].map(o => o.value), ['', 'one.test', 'two.test']);
+    p.pick('two.test');
+    assert.deepEqual(p.shown(), ['2', '3']);
+    p.type('boss');
+    assert.deepEqual(p.shown(), ['2']);
+});
+
+test('the domain filter stays hidden when every message goes to one domain', async () => {
+    const p = await page([held(1), held(2)]);
+    assert.ok(p.$('#quarantine-domain-pick').classList.contains('hidden'));
+});
+
+test('Release All and Delete All leave while a filter is on, so they never act on hidden messages', async () => {
+    const p = await page();
+    assert.ok(p.$('#quarantine-release-all-btn'));
+    p.type('invoice');
+    assert.equal(p.$('#quarantine-release-all-btn'), null);
+    assert.equal(p.$('#quarantine-delete-all-btn'), null);
+});
+
+test('no match offers Clear filters, which brings every message back', async () => {
+    const p = await page();
+    p.pick('one.test');
+    p.type('nothing like this');
+    assert.deepEqual(p.shown(), []);
+    assert.match(p.$('#quarantine-logs').textContent, /No quarantined messages match these filters/);
+    p.$('#quarantine-logs .ui-empty button').click();
+    assert.deepEqual(p.shown(), ['1', '2', '3']);
+    assert.equal(p.$('#quarantine-filter-search').value, '');
+    assert.equal(p.$('#quarantine-filter-domain').value, '');
+    assert.ok(p.$('.ui-clear-filters').classList.contains('hidden'));
+    assert.equal(p.$('#quarantine-count').textContent, '3 messages');
+});

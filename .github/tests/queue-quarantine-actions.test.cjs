@@ -27,7 +27,7 @@ function decodeEntities(value) {
 function loadApp() {
     const elements = {};
     const inserted = [];
-    const element = () => ({ innerHTML: '', textContent: '', value: '', style: {}, dataset: {}, classList: stub(), remove() {}, focus() {},
+    const element = () => ({ innerHTML: '', textContent: '', value: '', options: [], style: {}, dataset: {}, classList: stub(), remove() {}, focus() {},
         contains: () => false, closest: () => null, querySelectorAll: () => [] });
     const document = new Proxy(stub(), {
         get: (target, key) => key === 'getElementById' ? id => (elements[id] = elements[id] || element())
