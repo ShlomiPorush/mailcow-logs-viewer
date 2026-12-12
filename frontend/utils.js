@@ -690,7 +690,7 @@ const DATE_FORMAT_ORDERS = {
     'DD/MM/YYYY': { order: ['day', 'month', 'year'], sep: '/' },
     'MM/DD/YYYY': { order: ['month', 'day', 'year'], sep: '/' },
     'DD.MM.YYYY': { order: ['day', 'month', 'year'], sep: '.' },
-    'YYYY-MM-DD': { order: ['year', 'month', 'day'], sep: '-' },
+    'YYYY-MM-DD': { order: ['year', 'month', 'day'], sep: '-', keepsYear: true },
 };
 
 function appDateFmt() {
@@ -708,16 +708,17 @@ function browserFormat(options) {
     return browserFormats.get(key);
 }
 
-function writeDate(p, { year = true, weekday = '', fmt = appDateFmt() } = {}) {
+function writeDate(p, { year = true, weekday = '', tight = false, fmt = appDateFmt() } = {}) {
     const utc = new Date(Date.UTC(p.year, p.month - 1, p.day));
     let text;
     if (!DATE_FORMAT_ORDERS[fmt]) fmt = 'browser';
     if (fmt === 'browser') {
         text = browserFormat({ day: '2-digit', month: '2-digit', ...(year ? { year: 'numeric' } : {}) }).format(utc);
     } else {
-        const { order, sep } = DATE_FORMAT_ORDERS[fmt];
+        const { order, sep, keepsYear } = DATE_FORMAT_ORDERS[fmt];
+        const withYear = year || (keepsYear && !tight);
         const part = { day: pad2(p.day), month: pad2(p.month), year: String(p.year).padStart(4, '0') };
-        text = order.filter(k => year || k !== 'year').map(k => part[k]).join(sep);
+        text = order.filter(k => withYear || k !== 'year').map(k => part[k]).join(sep);
     }
     if (!weekday) return text;
     return `${new Intl.DateTimeFormat('en-US', { weekday, timeZone: 'UTC' }).format(utc)}, ${text}`;
@@ -752,13 +753,13 @@ function formatDate(value) {
     return formatTime(value);
 }
 
-function formatDay(value, { year = true, weekday = '' } = {}) {
+function formatDay(value, { year = true, weekday = '', tight = false } = {}) {
     const p = zonedOrNull(value);
-    return p ? writeDate(p, { year, weekday }) : '-';
+    return p ? writeDate(p, { year, weekday, tight }) : '-';
 }
 
-function formatDayMonth(value, { weekday = '' } = {}) {
-    return formatDay(value, { year: false, weekday });
+function formatDayMonth(value, { weekday = '', tight = false } = {}) {
+    return formatDay(value, { year: false, weekday, tight });
 }
 
 function formatClock(value, { seconds = false, compact = false } = {}) {
