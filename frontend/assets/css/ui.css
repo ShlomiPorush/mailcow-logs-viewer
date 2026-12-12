@@ -3066,7 +3066,7 @@ button.ui-aa-col:focus-visible { outline: 2px solid var(--ui-focus); outline-off
 @media (hover: hover) { .ui-clear-filters:hover { color: var(--ui-ink); } }
 @media (max-width: 760px) {
     .ui-fbar-row > .ui-search { flex-basis: 100%; max-width: none; }
-    .ui-fbar-row > .ui-search:has(+ .ui-filters-toggle) { flex: 1 1 0; }
+    .ui-fbar-row > .ui-search:has(+ .ui-filters-toggle), .ui-fbar-row > .ui-search:has(+ .ui-fbar-pick:not(.hidden)) { flex: 1 1 0; }
     .ui-fbar-row > .ui-toolbar-gap { display: none; }
     .ui-fbar-row > .ui-btn, .ui-fbar-row > .ui-more-wrap > .ui-btn { padding-inline: 10px; font-size: 13px; }
 }

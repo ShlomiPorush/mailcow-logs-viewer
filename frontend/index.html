@@ -920,11 +920,11 @@
                             <label class="ui-search"><svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                                 <input type="text" id="quarantine-filter-search" oninput="applyQuarantineFilters()" placeholder="Search sender, recipient, subject or ID..." aria-label="Search quarantined messages">
                             </label>
-                        </div>
-                        <div id="quarantine-domain-pick" class="ui-fbar-pickers hidden">
-                            <select id="quarantine-filter-domain" onchange="applyQuarantineFilters()" class="ui-select" aria-label="Domain" data-picker-label="Domain">
-                                <option value="" data-short="All">All Domains</option>
-                            </select>
+                            <span id="quarantine-domain-pick" class="ui-fbar-pick hidden">
+                                <select id="quarantine-filter-domain" onchange="applyQuarantineFilters()" class="ui-select" aria-label="Domain" data-picker-label="Domain">
+                                    <option value="" data-short="All">All Domains</option>
+                                </select>
+                            </span>
                         </div>
                     </section>
                     <p class="ui-list-summary" id="quarantine-list-summary"><span id="quarantine-count" class="ui-count"></span><button type="button" class="ui-clear-filters hidden" onclick="clearQuarantineFilters()">Clear filters</button></p>
