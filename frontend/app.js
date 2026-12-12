@@ -480,7 +480,7 @@ async function fetchRwStatus() {
         renderSecuritySettings();
     }
     if (currentTab === 'outbound' && allQueueData.length) applyQueueFilters();
-    if (currentTab === 'quarantine' && quarantineLastData) renderQuarantineData(quarantineLastData);
+    if (currentTab === 'quarantine') applyQuarantineFilters();
 }
 
 function showQuarantineRulesAccess() {
@@ -3961,8 +3961,6 @@ async function queueDeleteRequest(itemIds) {
     }
 }
 
-let quarantineLastData = null;
-
 function quarantineActionTone(action) {
     return ['reject', 'discard'].includes(String(action || '').toLowerCase()) ? 'fail' : 'warn';
 }
@@ -3992,6 +3990,7 @@ async function loadQuarantine() {
     const container = document.getElementById('quarantine-logs');
     uiFilterBarSync();
     const id = ++quarantineAsked;
+    lastDataCache.quarantine = null;
 
     try {
         container.innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`;
@@ -4061,7 +4060,6 @@ function drawQuarantineRows(data) {
     const container = document.getElementById('quarantine-logs');
     if (!container) return;
 
-    quarantineLastData = data;
     const all = data.data || [];
     quarantineFillDomains(all);
     const search = (document.getElementById('quarantine-filter-search')?.value || '').trim().toLowerCase();
@@ -4269,7 +4267,6 @@ async function quarantineAction(action, itemIds) {
         };
         if (res.ok && result && result.status === 'success') {
             showToast(mailcowWords(result.msg) || actionDone[action] || i18n.t('Message(s) {0} successfully', action), 'success');
-            lastDataCache.quarantine = null;
             await loadQuarantine();
         } else {
             showToast(i18n.t('Failed to {0} message(s): {1}', action, actionErrorText(res, result)), 'error');

@@ -74,8 +74,8 @@ test('queue rows get their actions when the Read-Write status arrives after them
 test('quarantine rows get their actions when the Read-Write status arrives after them', async () => {
     const app = loadApp();
     const data = { total: 1, data: [{ id: 7, sender: 'sender@example.com', rcpt: 'user@example.org', subject: 'Hello', score: 9, action: 'reject', created: 1760000000 }] };
-    vm.runInContext(`currentTab = 'quarantine'; mailcowRwConfigured = false;`, app.context);
-    app.context.renderQuarantineData(data);
+    vm.runInContext(`currentTab = 'quarantine'; mailcowRwConfigured = false; lastDataCache.quarantine = ${JSON.stringify(data)};`, app.context);
+    app.context.applyQuarantineFilters();
     assert.match(app.elements['quarantine-logs'].innerHTML, /Quarantine actions are locked/);
     app.context.authenticatedFetch = async () => ({ ok: true, json: async () => ({ rw_configured: true }) });
     await app.context.fetchRwStatus();

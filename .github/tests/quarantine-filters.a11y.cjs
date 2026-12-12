@@ -115,6 +115,31 @@ test('after a failed reload, typing keeps the error instead of bringing back old
     assert.match(p.$('#quarantine-logs').textContent, /Failed to load quarantine/);
 });
 
+test('typing while the list reloads keeps Loading instead of drawing the old rows', async () => {
+    const p = await page();
+    let finish;
+    p.w.answer = () => new Promise(resolve => { finish = resolve; });
+    const loading = p.w.loadQuarantine();
+    p.type('invoice');
+    assert.deepEqual(p.shown(), []);
+    assert.ok(p.$('#quarantine-logs .ui-loading'));
+    finish({ ok: true, json: async () => ({ data: ITEMS, total: ITEMS.length }) });
+    await loading;
+    assert.deepEqual(p.shown(), ['1']);
+});
+
+test('a Read-Write status that arrives after a failed reload keeps the error', async () => {
+    const p = await page();
+    p.w.answer = async url => url === '/api/rw-status'
+        ? { ok: true, json: async () => ({ rw_configured: true }) }
+        : { ok: false, status: 502, json: async () => ({ detail: 'mailcow did not answer' }) };
+    await p.w.loadQuarantine();
+    p.w.eval(`currentTab = 'quarantine'`);
+    await p.w.fetchRwStatus();
+    assert.deepEqual(p.shown(), []);
+    assert.match(p.$('#quarantine-logs').textContent, /Failed to load quarantine/);
+});
+
 test('no match offers Clear filters, which brings every message back', async () => {
     const p = await page();
     p.pick('one.test');
