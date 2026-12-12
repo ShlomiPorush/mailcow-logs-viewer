@@ -3715,21 +3715,15 @@ function applyQueueFilters() {
 }
 
 function drawQueueRows() {
-    const searchTerm = document.getElementById('queue-filter-search')?.value.toLowerCase() || '';
-    const queueId = document.getElementById('queue-filter-queue-id')?.value.toLowerCase() || '';
+    const searchTerm = document.getElementById('queue-filter-search')?.value.trim().toLowerCase() || '';
 
     let filteredData = allQueueData;
 
     if (searchTerm) {
         filteredData = filteredData.filter(item =>
             item.sender.toLowerCase().includes(searchTerm) ||
-            item.recipients.some(r => r.toLowerCase().includes(searchTerm))
-        );
-    }
-
-    if (queueId) {
-        filteredData = filteredData.filter(item =>
-            item.queue_id.toLowerCase().includes(queueId)
+            item.recipients.some(r => r.toLowerCase().includes(searchTerm)) ||
+            item.queue_id.toLowerCase().includes(searchTerm)
         );
     }
 
@@ -3741,7 +3735,7 @@ function drawQueueRows() {
     }
 
     if (filteredData.length === 0) {
-        container.innerHTML = searchTerm || queueId ? `
+        container.innerHTML = searchTerm ? `
             <div class="ui-empty">
                 <p><b>${i18n.th('No queued messages match these filters')}</b></p>
                 <p><button onclick="clearQueueFilters()" class="ui-btn ui-btn-sm">${i18n.th('Clear filters')}</button></p>
@@ -3820,7 +3814,6 @@ function drawQueueRows() {
 
 function clearQueueFilters() {
     document.getElementById('queue-filter-search').value = '';
-    document.getElementById('queue-filter-queue-id').value = '';
     applyQueueFilters();
 }
 

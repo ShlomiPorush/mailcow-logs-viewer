@@ -15,7 +15,7 @@ The summary counts messages waiting for retry, on hold and being delivered. The 
 
 ### Mail Queue
 
-Search matches part of the sender or any recipient. Search and the queue ID filter use the loaded queue without asking mailcow again.
+Search matches part of the sender, any recipient or the queue ID. It runs on Enter and uses the loaded queue without asking mailcow again.
 
 **Last response** is Postfix's last result for each recipient, usually the remote server's reason for delaying or refusing delivery. See [How the Postfix queue works](#how-the-postfix-queue-works) for queue states.
 
