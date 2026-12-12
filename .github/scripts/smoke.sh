@@ -22,7 +22,7 @@ cleanup() {
     echo
     echo "==> Container logs (${APP})"
     docker logs "${APP}" 2>&1 | tail -n 200 || true
-    docker rm -f "${APP}" "${DB}" >/dev/null 2>&1 || true
+    docker rm -fv "${APP}" "${DB}" >/dev/null 2>&1 || true
     docker network rm "${NET}" >/dev/null 2>&1 || true
     rm -rf "${WORK}"
 }
