@@ -893,7 +893,6 @@
     "qrule-match-value",
     "qrule-name",
     "qrule-notes",
-    "queue-filter-queue-id",
     "queue-filter-search",
     "rate-limit-bulk-frame",
     "rate-limit-bulk-value",
