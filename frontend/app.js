@@ -480,7 +480,7 @@ async function fetchRwStatus() {
         renderSecuritySettings();
     }
     if (currentTab === 'outbound' && allQueueData.length) applyQueueFilters();
-    if (currentTab === 'quarantine' && quarantineLastData) renderQuarantineData(quarantineLastData);
+    if (currentTab === 'quarantine') applyQuarantineFilters();
 }
 
 function showQuarantineRulesAccess() {
@@ -3954,8 +3954,6 @@ async function queueDeleteRequest(itemIds) {
     }
 }
 
-let quarantineLastData = null;
-
 function quarantineActionTone(action) {
     return ['reject', 'discard'].includes(String(action || '').toLowerCase()) ? 'fail' : 'warn';
 }
@@ -3985,6 +3983,7 @@ async function loadQuarantine() {
     const container = document.getElementById('quarantine-logs');
     uiFilterBarSync();
     const id = ++quarantineAsked;
+    lastDataCache.quarantine = null;
 
     try {
         container.innerHTML = `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`;
@@ -4015,14 +4014,54 @@ function renderQuarantineData(data) {
     keepCheckedRows('.quarantine-checkbox', () => drawQuarantineRows(data), quarantineUpdateSelection);
 }
 
+function applyQuarantineFilters() {
+    uiFilterBarSync();
+    if (lastDataCache.quarantine && !quarantineActing) renderQuarantineData(lastDataCache.quarantine);
+}
+
+function clearQuarantineFilters() {
+    document.getElementById('quarantine-filter-search').value = '';
+    document.getElementById('quarantine-filter-domain').value = '';
+    applyQuarantineFilters();
+}
+
+function quarantineDomainOf(address) {
+    const text = String(address || '');
+    return text.includes('@') ? text.slice(text.lastIndexOf('@') + 1).toLowerCase() : '';
+}
+
+function quarantineFillDomains(items) {
+    const select = document.getElementById('quarantine-filter-domain');
+    if (!select) return;
+    const picked = select.value;
+    const domains = [...new Set(items.map(item => quarantineDomainOf(item.rcpt)).filter(Boolean))].sort();
+    if (picked && !domains.includes(picked)) domains.push(picked);
+    document.getElementById('quarantine-domain-pick')?.classList.toggle('hidden', domains.length < 2 && !picked);
+    if ([...select.options].slice(1).map(o => o.value).join('\n') === domains.join('\n')) return;
+    select.innerHTML = `<option value="" data-short="${i18n.th('All')}">${i18n.th('All Domains')}</option>`
+        + domains.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+    select.value = picked;
+    uiFilterBarSync();
+}
+
+function quarantineMatches(item, search, domain) {
+    if (domain && quarantineDomainOf(item.rcpt) !== domain) return false;
+    return !search || [item.sender, item.rcpt, item.subject, item.qid].some(value => String(value || '').toLowerCase().includes(search));
+}
+
 function drawQuarantineRows(data) {
     const container = document.getElementById('quarantine-logs');
     if (!container) return;
 
-    quarantineLastData = data;
+    const all = data.data || [];
+    quarantineFillDomains(all);
+    const search = (document.getElementById('quarantine-filter-search')?.value || '').trim().toLowerCase();
+    const domain = document.getElementById('quarantine-filter-domain')?.value || '';
+    const filtering = !!(search || domain);
+    const items = filtering ? all.filter(item => quarantineMatches(item, search, domain)) : all;
     const summary = document.getElementById('quarantine-summary');
     const countEl = document.getElementById('quarantine-count');
-    if (countEl) countEl.textContent = uiCountLabel(data.total || (data.data || []).length, 'message', 'messages');
+    if (countEl) countEl.textContent = uiCountLabel(filtering ? items.length : data.total || all.length, 'message', 'messages');
     if (summary) {
         const total = data.total || (data.data || []).length;
         summary.textContent = total
@@ -4030,15 +4069,18 @@ function drawQuarantineRows(data) {
             : i18n.t('Nothing is held right now.');
     }
 
-    if (!data.data || data.data.length === 0) {
-        container.innerHTML = `<p class="ui-empty">${i18n.th('Messages that mailcow holds as likely spam show up here.')}</p>`;
+    if (items.length === 0) {
+        container.innerHTML = all.length ? `
+            <div class="ui-empty">
+                <p><b>${i18n.th('No quarantined messages match these filters')}</b></p>
+                <p><button onclick="clearQuarantineFilters()" class="ui-btn ui-btn-sm">${i18n.th('Clear filters')}</button></p>
+            </div>` : `<p class="ui-empty">${i18n.th('Messages that mailcow holds as likely spam show up here.')}</p>`;
         return;
     }
 
     const mayAct = userCan('quarantine', 'write');
     const canAct = mailcowRwConfigured && mayAct;
     const mayLearn = !userIsLimited();
-    const items = data.data;
 
     const lockedWhy = mayLearn ? i18n.th('Release, delete, spam learning and the auto-rules requires a {0}. Add it in Settings > mailcow > Connection.', uiRwKeyName())
         : i18n.th('Release and delete need a {0}, which an administrator adds in Settings.', uiRwKeyName());
@@ -4049,7 +4091,7 @@ function drawQuarantineRows(data) {
 
     container.innerHTML = `
         ${lockedNote}
-        <div class="ui-table ui-stack" data-sort-at="quarantine-list-summary" data-sort-name="${i18n.th('quarantined messages')}" data-sort-default="held:desc" style="${cols}">
+        <div class="ui-table ui-stack" data-sort-at="quarantine-filter-search" data-sort-name="${i18n.th('quarantined messages')}" data-sort-default="held:desc" style="${cols}">
         ${!canAct ? '' : `
             <div class="ui-toolbar ui-table-tools">
                 <button onclick="quarantineSelectAll()" id="quarantine-select-all-btn" class="ui-btn ui-btn-sm">${i18n.th('Select All')}</button>
@@ -4059,8 +4101,8 @@ function drawQuarantineRows(data) {
                 <button onclick="quarantineBulkLearnSpam()" id="quarantine-bulk-learnspam-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Learn Spam')}</button>` : ''}
                 <span id="quarantine-selection-count" class="hidden ui-muted"></span>
                 <span class="ui-toolbar-gap"></span>
-                <button onclick="quarantineReleaseAll()" id="quarantine-release-all-btn" class="ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Release All')}</button>
-                <button onclick="quarantineDeleteAll()" id="quarantine-delete-all-btn" class="ui-btn ui-btn-sm ui-btn-danger-solid">${i18n.th('Delete All')}</button>
+                ${filtering ? '' : `<button onclick="quarantineReleaseAll()" id="quarantine-release-all-btn" class="ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Release All')}</button>
+                <button onclick="quarantineDeleteAll()" id="quarantine-delete-all-btn" class="ui-btn ui-btn-sm ui-btn-danger-solid">${i18n.th('Delete All')}</button>`}
             </div>
         `}
             <div class="ui-tr ui-tr-head">${canAct ? '<span></span>' : ''}<span data-sort-kind="text">${i18n.th('Message')}</span><span data-sort-kind="text">${i18n.th('For')}</span><span data-sort-kind="text">${i18n.th('Why')}</span><span class="ui-td-end" data-sort-kind="number">${i18n.th('Score')}</span><span data-sort-key="held" data-sort-kind="date">${i18n.th('Held')}</span><span class="ui-td-end">${i18n.th('Actions')}</span></div>
@@ -4218,7 +4260,6 @@ async function quarantineAction(action, itemIds) {
         };
         if (res.ok && result && result.status === 'success') {
             showToast(mailcowWords(result.msg) || actionDone[action] || i18n.t('Message(s) {0} successfully', action), 'success');
-            lastDataCache.quarantine = null;
             await loadQuarantine();
         } else {
             showToast(i18n.t('Failed to {0} message(s): {1}', action, actionErrorText(res, result)), 'error');
@@ -4228,6 +4269,7 @@ async function quarantineAction(action, itemIds) {
     } finally {
         quarantineActing--;
         document.querySelectorAll(allBtns).forEach(el => { el.disabled = false; el.style.opacity = ''; });
+        applyQuarantineFilters();
     }
 }
 
