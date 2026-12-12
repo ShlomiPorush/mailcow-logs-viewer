@@ -753,13 +753,13 @@ function formatDate(value) {
     return formatTime(value);
 }
 
-function formatDay(value, { year = true, weekday = '', tight = false } = {}) {
+function formatDay(value, { year = true, tight = false } = {}) {
     const p = zonedOrNull(value);
-    return p ? writeDate(p, { year, weekday, tight }) : '-';
+    return p ? writeDate(p, { year, tight }) : '-';
 }
 
-function formatDayMonth(value, { weekday = '', tight = false } = {}) {
-    return formatDay(value, { year: false, weekday, tight });
+function formatDayMonth(value, { tight = false } = {}) {
+    return formatDay(value, { year: false, tight });
 }
 
 function formatClock(value, { seconds = false, compact = false } = {}) {
