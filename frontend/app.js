@@ -4098,7 +4098,7 @@ function drawQuarantineRows(data) {
 
     container.innerHTML = `
         ${lockedNote}
-        <div class="ui-table ui-stack" data-sort-at="quarantine-list-summary" data-sort-name="${i18n.th('quarantined messages')}" data-sort-default="held:desc" style="${cols}">
+        <div class="ui-table ui-stack" data-sort-at="quarantine-filter-search" data-sort-name="${i18n.th('quarantined messages')}" data-sort-default="held:desc" style="${cols}">
         ${!canAct ? '' : `
             <div class="ui-toolbar ui-table-tools">
                 <button onclick="quarantineSelectAll()" id="quarantine-select-all-btn" class="ui-btn ui-btn-sm">${i18n.th('Select All')}</button>
