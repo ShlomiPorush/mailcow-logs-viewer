@@ -38,8 +38,9 @@ async function page(items = ITEMS) {
         w.document.head.appendChild(script);
     };
     [read('i18n.js'), read('utils.js'), read('router.js'), read('app.js')].forEach(run);
-    run(`mailcowRwConfigured = true; rwStatusReady = Promise.resolve();
-        authenticatedFetch = async () => ({ ok: true, json: async () => (${JSON.stringify({ data: items, total: items.length })}) });`);
+    run(`mailcowRwConfigured = true; rwStatusReady = Promise.resolve(); var answer = null;
+        authenticatedFetch = async url => answer ? answer(url)
+            : ({ ok: true, json: async () => (${JSON.stringify({ data: items, total: items.length })}) });`);
     await w.loadQuarantine();
     const $ = s => w.document.querySelector(s);
     const type = text => {
@@ -89,6 +90,29 @@ test('Release All and Delete All leave while a filter is on, so they never act o
     p.type('invoice');
     assert.equal(p.$('#quarantine-release-all-btn'), null);
     assert.equal(p.$('#quarantine-delete-all-btn'), null);
+});
+
+test('typing during a release keeps the rows locked, and the filter applies when it ends', async () => {
+    const p = await page();
+    let finish;
+    p.w.answer = () => new Promise(resolve => { finish = resolve; });
+    const acting = p.w.quarantineAction('release', ['2']);
+    p.type('invoice');
+    assert.deepEqual(p.shown(), ['1', '2', '3']);
+    assert.ok(p.w.document.querySelector('.quarantine-checkbox').disabled);
+    finish({ ok: false, status: 502, json: async () => ({ detail: 'mailcow did not answer' }) });
+    await acting;
+    assert.deepEqual(p.shown(), ['1']);
+    assert.ok(!p.w.document.querySelector('.quarantine-action-btn').disabled);
+});
+
+test('after a failed reload, typing keeps the error instead of bringing back old rows', async () => {
+    const p = await page();
+    p.w.answer = async () => ({ ok: false, status: 502, json: async () => ({ detail: 'mailcow did not answer' }) });
+    await p.w.loadQuarantine();
+    p.type('invoice');
+    assert.deepEqual(p.shown(), []);
+    assert.match(p.$('#quarantine-logs').textContent, /Failed to load quarantine/);
 });
 
 test('no match offers Clear filters, which brings every message back', async () => {

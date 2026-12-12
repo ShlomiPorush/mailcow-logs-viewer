@@ -4024,7 +4024,7 @@ function renderQuarantineData(data) {
 
 function applyQuarantineFilters() {
     uiFilterBarSync();
-    if (quarantineLastData) renderQuarantineData(quarantineLastData);
+    if (lastDataCache.quarantine && !quarantineActing) renderQuarantineData(lastDataCache.quarantine);
 }
 
 function clearQuarantineFilters() {
@@ -4279,6 +4279,7 @@ async function quarantineAction(action, itemIds) {
     } finally {
         quarantineActing--;
         document.querySelectorAll(allBtns).forEach(el => { el.disabled = false; el.style.opacity = ''; });
+        applyQuarantineFilters();
     }
 }
 
