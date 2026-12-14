@@ -33,6 +33,7 @@ const domain = {
     tlsRecord: {},
     spfPct: 0, dkimSeen: true,
     groups: [group('Hosting', 300, 300, 300), group('Newsletter', 100, 10, 100)],
+    excludedGroups: [],
 };
 
 test('the SPF window lists the senders, weakest first, each opening its details', () => {

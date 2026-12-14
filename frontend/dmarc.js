@@ -6,6 +6,7 @@ let dmarcState = {
     domains: null,
     daily: [],
     insights: null,
+    exclusions: [],
     domain: null
 };
 
@@ -230,12 +231,15 @@ async function loadDmarcDomains({ quiet = false } = {}) {
     try {
         const insightsRead = dmarcGet('/api/dmarc/insights', read.timeout);
         const listRead = dmarcGet('/api/dmarc/domains', read.timeout);
+        const exclusionsRead = dmarcGet('/api/dmarc/exclusions', read.timeout);
         listRead.then(list => { if (seq === dmarcLoadSeq) dmarcUpdateManageButton(list.domains || []); }).catch(() => {});
-        const [list, insights] = await Promise.all([listRead, read.strict ? insightsRead : insightsRead.catch(() => null)]);
+        const [list, insights, excluded] = await Promise.all([listRead, read.strict ? insightsRead : insightsRead.catch(() => null),
+            read.strict ? exclusionsRead : exclusionsRead.catch(() => null)]);
         if (seq !== dmarcLoadSeq) return;
         dmarcState.domains = list.domains || [];
         dmarcState.daily = list.daily || [];
         dmarcState.insights = insights;
+        if (excluded) dmarcState.exclusions = excluded.exclusions || [];
         dmarcState.domain = null;
         if (dmarcState.currentView === 'domains' && !(quiet && dmarcBusy())) renderDmarcHome(quiet);
     } catch (error) {
@@ -283,17 +287,18 @@ function renderDmarcHome(quiet = false) {
     const domains = dmarcState.domains || [];
     if (!domains.length) {
         const empty = userCan('dmarc', 'write') ? i18n.th('No reports yet. They arrive from the report mailbox, or upload one with Upload Report.') : i18n.th('No reports yet. They arrive from the report mailbox.');
-        dmarcShow(`<div class="ui-dm-card"><p class="ui-dm-empty">${empty}</p></div>`, quiet);
+        dmarcShow(`<div class="ui-dm-card"><p class="ui-dm-empty">${empty}</p></div>${dmarcExclusionsCard()}`, quiet);
         return;
     }
-    const total = domains.reduce((s, d) => s + ((d.stats_30d || {}).total_messages || 0), 0);
-    const pass = total ? domains.reduce((s, d) => s + ((d.stats_30d || {}).total_messages || 0) * ((d.stats_30d || {}).dmarc_pass_pct || 0), 0) / total : 0;
+    const sum = key => domains.reduce((s, d) => s + ((d.stats_30d || {})[key] || 0), 0);
+    const total = sum('total_messages'), evaluated = sum('evaluated');
+    const pass = evaluated ? sum('dmarc_pass') / evaluated * 100 : 0;
     const enforced = domains.filter(d => ['reject', 'quarantine'].includes((d.dmarc_record || {}).policy)).length;
     dmarcShow(`
         <div class="ui-dm-card"><header>${i18n.th('Last 30 days')}</header><div class="ui-dm-strip">
             <div><small>${i18n.th('Domains with reports')}</small><b class="is-big">${domains.length}</b></div>
             <div><small>${i18n.th('Messages reported')}</small><b class="is-big">${dmarcNum(total)}</b></div>
-            <div><small>${i18n.th('Passed DMARC')}</small><b class="is-big">${dmarcRate(pass.toFixed(1), total)}</b></div>
+            <div><small>${i18n.th('Passed DMARC')}</small><b class="is-big">${dmarcRate(pass.toFixed(1), evaluated)}</b></div>
             <div><small>${i18n.th('Enforced (quarantine or reject)')}</small><b class="is-big">${i18n.th('{0} of {1}', enforced, domains.length)}</b></div></div></div>
         <div class="ui-dm-lay"><div>
             <div class="ui-dm-card"><header>${i18n.th('Messages per day')}<small>${i18n.th('every domain')}</small></header><div class="ui-dm-body">${dmarcChart(dmarcState.daily, { h: 150, open: null })}</div></div>
@@ -303,12 +308,12 @@ function renderDmarcHome(quiet = false) {
                 const s = d.stats_30d || {}, tls = d.tls_rpt_record || {};
                 return `<tr class="is-go" onclick="if (!uiRowHeld(event)) loadDomainOverview('${escapeJsArg(d.domain)}')"><td data-sort="${escapeHtml(d.domain)}"><button type="button" class="ui-dm-link">${escapeHtml(d.domain)}</button>${dmarcNotOnServer(d)}</td>
                     <td data-label="${i18n.th('DMARC policy')}">${dmarcDomainPolicyTag(d)}</td><td class="r ui-num" data-label="${i18n.th('Messages')}">${d.has_dmarc ? dmarcNum(s.total_messages) : '<span class="ui-muted">-</span>'}</td>
-                    <td class="r" data-label="${i18n.th('Passed DMARC')}">${dmarcRate(s.dmarc_pass_pct, d.has_dmarc && s.total_messages)}</td>
+                    <td class="r" data-label="${i18n.th('Passed DMARC')}">${dmarcRate(s.dmarc_pass_pct, d.has_dmarc && s.evaluated)}</td>
                     <td class="ui-dm-hm" data-label="TLS-RPT">${!tls.checked ? dmarcTag('mut', i18n.t('Not checked')) : tls.found ? dmarcTag('ok', i18n.t('Published')) : dmarcTag('warn', i18n.t('Missing'))}</td>
                     <td class="r ui-dm-hm" data-label="${i18n.th('Encrypted')}">${dmarcRate(s.tls_success_pct, d.has_tls && s.tls_sessions)}</td>
                     <td class="r ui-dm-hm" data-label="${i18n.th('Failing senders')}">${d.failing_sources ? `<span class="ui-text-fail">${escapeHtml(String(d.failing_sources))}</span>` : '<span class="ui-muted">0</span>'}</td></tr>`;
             }).join('')}</tbody></table></div>
-        </div><aside>${dmarcTodoCard(dmarcHomeTasks(domains), true)}</aside></div>`, quiet);
+        </div><aside>${dmarcTodoCard(dmarcHomeTasks(domains), true)}${dmarcExclusionsCard()}</aside></div>`, quiet);
 }
 
 function dmarcCalendarCard(x) {
@@ -328,10 +333,18 @@ function dmarcCalendarCard(x) {
     for (let i = 0; i < lead; i++) cells.push('<span class="ui-dm-cal-pad" aria-hidden="true"></span>');
     for (let n = first; n <= last; n++) {
         const date = dateOf(n), d = byDate[date];
-        const pct = d && d.total ? d.pass / d.total * 100 : null;
-        const tone = pct === null ? 'is-empty' : pct >= 98 ? 'is-ok' : pct >= 90 ? 'is-warn' : 'is-fail';
+        const excluded = d ? d.excluded || 0 : 0;
+        const judged = d ? d.total - excluded : 0;
+        const pct = judged ? d.pass / judged * 100 : null;
+        const tone = d && d.total && !judged ? 'is-excl' : pct === null ? 'is-empty' : pct >= 98 ? 'is-ok' : pct >= 90 ? 'is-warn' : 'is-fail';
         const strength = d && d.total ? (0.35 + 0.65 * Math.log(d.total + 1) / Math.log(max + 1)).toFixed(2) : '';
-        const words = d && d.total
+        const words = d && d.total && !judged
+            ? (n < old ? i18n.t('{0}: {1} messages, all from excluded senders, reports of this day may have been cleaned up', dayWords(date), dmarcNum(d.total))
+                : i18n.t('{0}: {1} messages, all from excluded senders', dayWords(date), dmarcNum(d.total)))
+            : d && d.total && excluded
+            ? (n < old ? i18n.t('{0}: {1} messages, {2} passed DMARC, {3} from excluded senders, reports of this day may have been cleaned up', dayWords(date), dmarcNum(d.total), dmarcPct(pct), dmarcNum(excluded))
+                : i18n.t('{0}: {1} messages, {2} passed DMARC, {3} from excluded senders', dayWords(date), dmarcNum(d.total), dmarcPct(pct), dmarcNum(excluded)))
+            : d && d.total
             ? (n < old ? i18n.t('{0}: {1} messages, {2} passed DMARC, reports of this day may have been cleaned up', dayWords(date), dmarcNum(d.total), dmarcPct(pct))
                 : i18n.t('{0}: {1} messages, {2} passed DMARC', dayWords(date), dmarcNum(d.total), dmarcPct(pct)))
             : (n < old ? i18n.t('{0}: no reports, reports of this day may have been cleaned up', dayWords(date)) : i18n.t('{0}: no reports', dayWords(date)));
@@ -344,7 +357,7 @@ function dmarcCalendarCard(x) {
     return `<div class="ui-dm-card"><header>${i18n.th('Pass rate per day')} <span class="ui-muted">${i18n.th('last {0} days', span)}</span></header>
         <div class="ui-dm-body"><div class="ui-dm-cal-scroll"><div class="ui-dm-cal-wrap"><div class="ui-dm-cal" style="--cell:${size}px" role="group" aria-label="${i18n.th('DMARC pass rate per day, last {0} days. Arrow keys move by day and week, Enter opens a day', span)}" onkeydown="dmarcCalendarKey(event)" onfocusin="dmarcCalendarStop(event)">${cells.join('')}</div>
             <div class="ui-dm-x ui-dm-cal-x" aria-hidden="true"><span>${escapeHtml(dayWords(cal.from))}</span><span>${escapeHtml(dayWords(cal.to))}</span></div></div></div>
-        <div class="ui-dm-legend ui-dm-cal-legend"><span><i class="is-ok"></i>${i18n.th('98% or more')}</span><span><i class="is-warn"></i>${i18n.th('90% to 98%')}</span><span><i class="is-fail"></i>${i18n.th('Under 90%')}</span><span><i class="is-empty"></i>${i18n.th('No reports')}</span>${old > first ? `<span><i class="is-old"></i>${i18n.th('Before the retention')}</span>` : ''}</div></div></div>`;
+        <div class="ui-dm-legend ui-dm-cal-legend"><span><i class="is-ok"></i>${i18n.th('98% or more')}</span><span><i class="is-warn"></i>${i18n.th('90% to 98%')}</span><span><i class="is-fail"></i>${i18n.th('Under 90%')}</span><span><i class="is-empty"></i>${i18n.th('No reports')}</span>${(cal.days || []).some(d => d.total && d.total === (d.excluded || 0)) ? `<span><i class="is-excl"></i>${i18n.th('Only excluded senders')}</span>` : ''}${old > first ? `<span><i class="is-old"></i>${i18n.th('Before the retention')}</span>` : ''}</div></div></div>`;
 }
 
 function dmarcCalendarStop(event) {
@@ -378,20 +391,23 @@ function dmarcChart(daily, opts = {}) {
     const h = opts.h || 190;
     const ok = x => opts.tls ? x.total_success : x.dmarc_pass;
     const bad = x => opts.tls ? x.total_fail : x.dmarc_fail;
-    const max = Math.max(1, ...daily.map(x => ok(x) + bad(x)));
+    const out = x => opts.tls ? 0 : x.excluded || 0;
+    const anyOut = daily.some(x => out(x) > 0);
+    const max = Math.max(1, ...daily.map(x => ok(x) + bad(x) + out(x)));
     const step = Math.pow(10, Math.floor(Math.log10(max)));
     const top = Math.ceil(max / step) * step;
     const short = v => v >= 10000 ? `${(v / 1000).toFixed(1).replace(/\.0$/, '')}k` : dmarcNum(v);
     const domain = dmarcState.currentDomain ? escapeJsArg(dmarcState.currentDomain) : '';
-    return `<div class="ui-dm-legend"><span><i class="is-ok"></i>${opts.tls ? i18n.th('Encrypted') : i18n.th('Passed DMARC')}</span><span><i class="is-fail"></i>${i18n.th('Failed')}</span></div>
+    return `<div class="ui-dm-legend"><span><i class="is-ok"></i>${opts.tls ? i18n.th('Encrypted') : i18n.th('Passed DMARC')}</span><span><i class="is-fail"></i>${i18n.th('Failed')}</span>${anyOut ? `<span><i class="is-excl"></i>${i18n.th('Excluded senders')}</span>` : ''}</div>
         <div class="ui-dm-chart"><div class="ui-dm-grid" style="height:${h}px">${[top, top * .75, top * .5, top * .25, 0].map(t => `<i><span>${short(Math.round(t))}</span></i>`).join('')}</div>
         <div class="ui-dm-cols" style="height:${h}px">${daily.map(x => {
             const tip = opts.tls ? i18n.t('{0}: {1} encrypted, {2} failed', dmarcDay(x.date), dmarcNum(ok(x)), dmarcNum(bad(x)))
+                : out(x) ? i18n.t('{0}: {1} passed, {2} failed, {3} from excluded senders', dmarcDay(x.date), dmarcNum(ok(x)), dmarcNum(bad(x)), dmarcNum(out(x)))
                 : i18n.t('{0}: {1} passed, {2} failed', dmarcDay(x.date), dmarcNum(ok(x)), dmarcNum(bad(x)));
             const day = escapeJsArg(x.date);
             const open = opts.open === null || !domain ? 'disabled'
                 : opts.tls ? `onclick="loadTLSReportDetails('${domain}', '${day}')"` : `onclick="loadReportDetails('${domain}', '${day}')"`;
-            return `<button type="button" class="ui-dm-col" data-tip="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}" ${open}><i style="height:${ok(x) / top * h}px"></i><i class="is-fail" style="height:${bad(x) / top * h}px"></i></button>`;
+            return `<button type="button" class="ui-dm-col" data-tip="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}" ${open}><i style="height:${ok(x) / top * h}px"></i><i class="is-fail" style="height:${bad(x) / top * h}px"></i>${out(x) ? `<i class="is-excl" style="height:${out(x) / top * h}px"></i>` : ''}</button>`;
         }).join('')}</div>
         <div class="ui-dm-x"><span>${dmarcDay(daily[0].date)}</span><span>${dmarcDay(daily[daily.length - 1].date)}</span></div></div>`;
 }
@@ -540,11 +556,126 @@ function watchDmarcFlowSize() {
     });
 }
 
+function dmarcExclusion(range) {
+    return (dmarcState.exclusions || []).find(e => e.range === range) || { range, shown: range, note: '' };
+}
+
+function dmarcExcludedBy(e) {
+    const when = e.added_at ? formatTime(e.added_at, { seconds: false }) : '';
+    return e.added_by ? i18n.th('Excluded by {0} on {1}', e.added_by, when) : i18n.th('Excluded on {0}', when);
+}
+
+function dmarcStopExcludingButton(e) {
+    return `<button type="button" class="ui-btn ui-btn-sm" data-acts="dmarc" onclick="stopDmarcExclusion('${escapeJsArg(e.range)}', this)">${i18n.th('Stop excluding')}</button>`;
+}
+
+function dmarcExclusionsCard() {
+    const list = dmarcState.exclusions || [];
+    if (!list.length) return '';
+    return `<div class="ui-dm-card"><header>${i18n.th('Excluded senders')} <span class="ui-count">${list.length}</span></header>
+        <p class="ui-dm-excl-lead">${i18n.th('Their mail still counts in message totals, but not in pass rates, failing senders or the to-do list.')}</p>
+        <div>${list.map(e => dmarcMRow({
+            title: `<b class="ui-mono">${escapeHtml(e.shown)}</b>`,
+            count: dmarcStopExcludingButton(e),
+            sub: e.note ? escapeHtml(e.note) : '',
+            note: dmarcExcludedBy(e) })).join('')}</div></div>`;
+}
+
+function dmarcExclusionCard(e) {
+    return `<div class="ui-dm-card"><div class="ui-dm-body"><b>${i18n.th('Excluded from DMARC checks')}</b>
+        <p class="ui-dm-note">${i18n.th('{0} is excluded for every domain. Its mail still counts in message totals, but not in pass rates, failing senders or the to-do list.', i18n.markup(`<b class="ui-mono">${escapeHtml(e.shown)}</b>`))}</p>
+        ${e.note ? `<p class="ui-dm-note">${i18n.th('Note: {0}', e.note)}</p>` : ''}
+        <p class="ui-dm-note ui-muted">${dmarcExcludedBy(e)}</p>
+        <p class="ui-dm-note">${dmarcStopExcludingButton(e)}</p></div></div>`;
+}
+
+function openDmarcExclude(sourceIp) {
+    if (!uiMayAct('dmarc')) return;
+    const x = dmarcState.domain;
+    const g = x && x.groups.find(gr => gr.ips.some(ip => ip.source_ip === sourceIp));
+    const ips = g ? g.ips.map(ip => ip.source_ip) : [sourceIp];
+    document.getElementById('dmarc-exclude-modal')?.remove();
+    uiDialog({
+        id: 'dmarc-exclude-modal', title: i18n.t('Exclude a sender'), size: 'sm', close: closeDmarcExclude, bodyClass: 'ui-form',
+        body: `<p class="ui-muted">${i18n.th('Its mail is left out of pass rates, failing senders and the to-do list, for every domain. It still counts in message totals.')}</p>
+            <label><span class="ui-label">${i18n.th('Address or range')}</span>
+                <input type="text" id="dmarc-exclude-range" class="ui-input ui-mono" value="${ips.length === 1 ? escapeHtml(ips[0]) : ''}" placeholder="${i18n.th('192.0.2.1 or 192.0.2.0/24')}" autocomplete="off" spellcheck="false" translate="no">
+                ${ips.length > 1 ? `<small class="ui-muted">${i18n.th('This sender uses {0}.', ips.join(', '))}</small>` : ''}
+            </label>
+            <label><span class="ui-label">${i18n.th('Note (optional)')}</span>
+                <input type="text" id="dmarc-exclude-note" class="ui-input" maxlength="200" placeholder="${i18n.th('Why it is excluded')}">
+            </label>`,
+        foot: `<button type="button" onclick="closeDmarcExclude()" class="ui-btn">${i18n.th('Cancel')}</button>
+            <button type="button" onclick="saveDmarcExcludeOnce(this)" class="ui-btn ui-btn-primary" data-acts="dmarc">${i18n.th('Exclude')}</button>`,
+    });
+    uiGuardDialog(document.getElementById('dmarc-exclude-modal'));
+    document.getElementById(ips.length === 1 ? 'dmarc-exclude-note' : 'dmarc-exclude-range')?.focus();
+}
+
+function closeDmarcExclude(saved = false) {
+    const overlay = document.getElementById('dmarc-exclude-modal');
+    if (!overlay) return;
+    if (saved) {
+        uiDialogSaved(overlay);
+        overlay.remove();
+    } else uiCloseGuarded(overlay, () => overlay.remove());
+}
+
+function saveDmarcExcludeOnce(button) {
+    return uiOnce('dmarc-exclude', saveDmarcExclude, button, i18n.t('Saving...'));
+}
+
+async function saveDmarcExclude() {
+    if (!uiMayAct('dmarc')) return;
+    const field = document.getElementById('dmarc-exclude-range');
+    const range = (field?.value || '').trim();
+    if (!range) { uiFieldProblem(field, i18n.t('Enter an IP address or a range.')); return; }
+    try {
+        const res = await authenticatedFetch('/api/dmarc/exclusions', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ range, note: (document.getElementById('dmarc-exclude-note')?.value || '').trim() })
+        });
+        if (res.status === 422) { uiFieldProblem(field, uiApiErrorText(await uiReadJson(res), i18n.t('Enter an IP address or a range.'))); return; }
+        if (!res.ok) throw await responseError(res);
+        dmarcState.exclusions = (await res.json()).exclusions || [];
+        closeDmarcExclude(true);
+        showToast(i18n.t('{0} is excluded from DMARC checks.', range), 'success');
+        dmarcAfterExclusionChange();
+    } catch (e) {
+        showToast(i18n.t('Could not exclude the sender: {0}', uiErrorText(e)), 'error');
+    }
+}
+
+async function stopDmarcExclusion(range, button) {
+    if (!uiMayAct('dmarc')) return;
+    const shown = dmarcExclusion(range).shown;
+    return uiOnce(`dmarc-unexclude-${range}`, async () => {
+        try {
+            const res = await authenticatedFetch(`/api/dmarc/exclusions?range=${encodeURIComponent(range)}`, { method: 'DELETE' });
+            if (!res.ok && res.status !== 404) throw await responseError(res);
+            if (res.ok) dmarcState.exclusions = (await res.json()).exclusions || [];
+            else dmarcState.exclusions = (dmarcState.exclusions || []).filter(e => e.range !== range);
+            showToast(i18n.t('DMARC checks count {0} again.', shown), 'success');
+            dmarcAfterExclusionChange();
+        } catch (e) {
+            showToast(i18n.t('Could not stop excluding the sender: {0}', uiErrorText(e)), 'error');
+        }
+    }, button);
+}
+
+function dmarcAfterExclusionChange() {
+    dmarcState.domain = null;
+    dmarcReload();
+    if (typeof loadNavCounters === 'function') loadNavCounters();
+}
+
 function dmarcGroups(sources) {
     const groups = Object.create(null);
     sources.forEach(s => {
-        const key = s.asn_org || s.source_ip;
-        const g = groups[key] || (groups[key] = { key, name: s.asn_org || s.source_ip, ips: [], total: 0, pass: 0, spf: 0, dkim: 0, reporters: Object.create(null) });
+        const exclusion = s.excluded_range ? dmarcExclusion(s.excluded_range) : null;
+        const key = exclusion ? `excluded:${exclusion.range}` : s.asn_org || s.source_ip;
+        const name = exclusion ? exclusion.note || exclusion.shown : s.asn_org || s.source_ip;
+        const g = groups[key] || (groups[key] = { key, name, exclusion, ips: [], total: 0, pass: 0, spf: 0, dkim: 0, reporters: Object.create(null) });
         g.ips.push(s);
         g.total += s.total_count || 0; g.pass += s.dmarc_pass || 0; g.spf += s.spf_pass || 0; g.dkim += s.dkim_pass || 0;
         (s.reporters || []).forEach(r => {
@@ -556,7 +687,7 @@ function dmarcGroups(sources) {
         ...g, reporters: Object.values(g.reporters),
         passPct: g.total ? g.pass / g.total * 100 : 0, spfPct: g.total ? g.spf / g.total * 100 : 0, dkimPct: g.total ? g.dkim / g.total * 100 : 0,
         place: [g.ips[0].asn, g.ips[0].country_name].filter(Boolean).join(' · ')
-    })).sort((a, b) => (a.passPct >= 50) - (b.passPct >= 50) || b.total - a.total);
+    })).sort((a, b) => Boolean(a.exclusion) - Boolean(b.exclusion) || (a.passPct >= 50) - (b.passPct >= 50) || b.total - a.total);
 }
 
 async function dmarcLoadDomain(domain, read = dmarcQuietRead(false)) {
@@ -566,23 +697,28 @@ async function dmarcLoadDomain(domain, read = dmarcQuietRead(false)) {
         const asked = dmarcGet(url, read.timeout);
         return read.strict ? asked : asked.catch(() => fallback);
     };
-    const [overview, sources, tls, insight, days, calendar] = await Promise.all([
+    const seq = dmarcLoadSeq;
+    const [overview, sources, tls, insight, days, calendar, excluded] = await Promise.all([
         dmarcGet(`/api/dmarc/domains/${enc}/overview?days=30`, read.timeout),
         dmarcGet(`/api/dmarc/domains/${enc}/sources?days=30&limit=500`, read.timeout),
         part(`/api/dmarc/domains/${enc}/tls-reports/daily?days=30&limit=31`, { data: [] }),
         part(`/api/dmarc/insights?domain=${enc}`, null),
         part(`/api/dmarc/domains/${enc}/reports?days=30&limit=31`, { data: [] }),
-        part(`/api/dmarc/domains/${enc}/calendar`, null)
+        part(`/api/dmarc/domains/${enc}/calendar`, null),
+        part('/api/dmarc/exclusions', null)
     ]);
-    const groups = dmarcGroups(sources.data || []);
+    if (excluded) dmarcState.exclusions = excluded.exclusions || [];
+    const all = dmarcGroups(sources.data || []);
+    const groups = all.filter(g => !g.exclusion);
     const sent = groups.reduce((s, g) => s + g.total, 0);
-    dmarcState.domain = {
-        name: domain, overview, groups, tls: tls || { data: [] }, insight, days: (days || {}).data || [], calendar,
+    const loaded = {
+        name: domain, overview, groups, excludedGroups: all.filter(g => g.exclusion), tls: tls || { data: [] }, insight, days: (days || {}).data || [], calendar,
         totals: overview.totals || {}, record: overview.dmarc_record || {}, tlsRecord: overview.tls_rpt_record || {},
         spfPct: sent ? groups.reduce((s, g) => s + g.spf, 0) / sent * 100 : 0,
         dkimSeen: groups.some(g => g.dkim > 0)
     };
-    return dmarcState.domain;
+    if (seq === dmarcLoadSeq) dmarcState.domain = loaded;
+    return loaded;
 }
 
 function dmarcDomainTasks(x) {
@@ -613,7 +749,7 @@ function dmarcRecordsCard(x) {
     const name = escapeJsArg(x.name);
     const policy = x.record.record ? String(x.record.policy || (x.record.settings || {}).policy || '').toLowerCase() : '';
     const sent = x.groups.reduce((s, g) => s + g.total, 0);
-    const noMail = [i18n.t('No mail in the last 30 days'), dmarcTag('mut', i18n.t('No data'))];
+    const noMail = [x.excludedGroups.length ? i18n.t('All mail in the last 30 days is from excluded senders') : i18n.t('No mail in the last 30 days'), dmarcTag('mut', i18n.t('No data'))];
     const rows = [
         ['DMARC', x.record.record ? `p=${policy || '?'}` : i18n.t('No record at _dmarc'), dmarcPolicyTag(policy), 'dmarc'],
         sent ? ['SPF', i18n.t('{0} of mail aligned', dmarcPct(x.spfPct)), x.spfPct >= 95 ? dmarcTag('ok', i18n.t('OK')) : dmarcTag('warn', i18n.t('Gaps')), 'spf'] : ['SPF', ...noMail, 'spf'],
@@ -624,13 +760,15 @@ function dmarcRecordsCard(x) {
 }
 
 function dmarcSendersCard(x) {
-    if (!x.groups.length) return '';
+    const all = [...x.groups, ...x.excludedGroups];
+    if (!all.length) return '';
     const name = escapeJsArg(x.name);
-    return `<div class="ui-dm-card"><header>${i18n.th('Senders')} <span class="ui-count">${x.groups.length}</span></header>
+    const muted = pct => `<span class="ui-muted">${dmarcPct(pct)}</span>`;
+    return `<div class="ui-dm-card"><header>${i18n.th('Senders')} <span class="ui-count">${all.length}</span></header>
         <table class="ui-dm-tbl"><thead><tr><th>${i18n.th('Sender')}</th><th class="r">${i18n.th('Messages')}</th><th class="r">${i18n.th('Passed DMARC')}</th><th class="r ui-dm-hm">${i18n.th('SPF aligned')}</th><th class="r ui-dm-hm">${i18n.th('DKIM aligned')}</th><th class="r ui-dm-hm">${i18n.th('Addresses')}</th></tr></thead><tbody>
-        ${x.groups.map(g => `<tr class="is-go" onclick="if (!uiRowHeld(event)) loadSourceDetails('${name}', '${escapeJsArg(g.ips[0].source_ip)}')"><td><button type="button" class="ui-dm-link">${escapeHtml(g.name)}</button>${g.place ? `<small class="ui-dm-sub">${escapeHtml(g.place)}</small>` : ''}</td>
-            <td class="r ui-num">${dmarcNum(g.total)}</td><td class="r">${dmarcRate(g.passPct, g.total)}</td>
-            <td class="r ui-dm-hm">${dmarcRate(g.spfPct, g.total)}</td><td class="r ui-dm-hm">${dmarcRate(g.dkimPct, g.total)}</td><td class="r ui-dm-hm">${g.ips.length}</td></tr>`).join('')}</tbody></table></div>`;
+        ${all.map(g => `<tr class="is-go" onclick="if (!uiRowHeld(event)) loadSourceDetails('${name}', '${escapeJsArg(g.ips[0].source_ip)}')"><td><button type="button" class="ui-dm-link">${escapeHtml(g.name)}</button>${g.exclusion ? `<small class="ui-dm-sub">${escapeHtml(g.exclusion.shown)}</small>` : g.place ? `<small class="ui-dm-sub">${escapeHtml(g.place)}</small>` : ''}</td>
+            <td class="r ui-num">${dmarcNum(g.total)}</td><td class="r">${g.exclusion ? dmarcTag('mut', i18n.t('Excluded')) : dmarcRate(g.passPct, g.total)}</td>
+            <td class="r ui-dm-hm">${g.exclusion ? muted(g.spfPct) : dmarcRate(g.spfPct, g.total)}</td><td class="r ui-dm-hm">${g.exclusion ? muted(g.dkimPct) : dmarcRate(g.dkimPct, g.total)}</td><td class="r ui-dm-hm">${g.ips.length}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 function dmarcDaysCard(x) {
@@ -641,7 +779,7 @@ function dmarcDaysCard(x) {
         <table class="ui-dm-tbl"><thead><tr><th>${i18n.th('Day')}</th><th class="r">${i18n.th('Messages')}</th><th class="r ui-dm-hm">${i18n.th('Senders')}</th><th class="ui-dm-hm">${i18n.th('Reported by')}</th><th class="r">${i18n.th('Passed DMARC')}</th></tr></thead><tbody>
         ${x.days.map(r => `<tr class="is-go" onclick="if (!uiRowHeld(event)) loadReportDetails('${name}', '${escapeJsArg(r.date)}')"><td data-sort="${Date.parse(r.date) || ''}"><button type="button" class="ui-dm-link">${dmarcDay(r.date)}</button></td>
             <td class="r ui-num">${dmarcNum(r.total_messages)}</td><td class="r ui-dm-hm">${dmarcNum(r.unique_ips)}</td><td class="ui-dm-hm ui-muted">${escapeHtml((r.reporters || []).join(', '))}</td>
-            <td class="r">${dmarcRate(r.dmarc_pass_pct, r.total_messages)}</td></tr>`).join('')}</tbody></table></details>`;
+            <td class="r">${dmarcRate(r.dmarc_pass_pct, r.evaluated)}</td></tr>`).join('')}</tbody></table></details>`;
 }
 
 function dmarcTlsCard(x) {
@@ -753,10 +891,11 @@ function dmarcPolicyPlan(x, pick) {
     if (pick === current) return `<p class="ui-dm-note">${pick === 'reject' ? i18n.th('The strictest policy is in place.') : i18n.th('This is the policy in place.')}</p>`;
     const record = dmarcCopyBlock(`_dmarc.${x.name}  TXT  "${dmarcRecordWithPolicy(x, pick)}"`);
     if (pick === 'none') return `<p class="ui-dm-note">${i18n.th('With p=none, mail that fails is delivered and only reported.')}</p>${record}`;
-    if (!x.groups.length) return `<p class="ui-dm-note"><b class="ui-text-warn">${i18n.th('No data.')}</b> ${i18n.th('No mail in the last 30 days, so the reports cannot tell yet.')}</p>${record}`;
-    const failing = x.groups.reduce((s, g) => s + g.total - g.pass, 0);
+    if (!x.groups.length && !x.excludedGroups.length) return `<p class="ui-dm-note"><b class="ui-text-warn">${i18n.th('No data.')}</b> ${i18n.th('No mail in the last 30 days, so the reports cannot tell yet.')}</p>${record}`;
+    const failing = [...x.groups, ...x.excludedGroups].reduce((s, g) => s + g.total - g.pass, 0);
     const yours = x.groups.filter(g => g.passPct >= 50);
-    const verdict = !yours.length ? `<b class="ui-text-warn">${i18n.th('Not yet.')}</b> ${i18n.th('No sender passes on most of its mail: set up SPF or DKIM first.')}`
+    const verdict = !x.groups.length ? i18n.th('All mail in the last 30 days is from excluded senders.')
+        : !yours.length ? `<b class="ui-text-warn">${i18n.th('Not yet.')}</b> ${i18n.th('No sender passes on most of its mail: set up SPF or DKIM first.')}`
         : yours.every(g => g.passPct >= 95) ? `<b class="ui-text-ok">${i18n.th('Ready.')}</b> ${i18n.th('Every sender that passes, passes on 95% or more.')}`
         : `<b class="ui-text-warn">${i18n.th('Not yet.')}</b> ${i18n.th('A sender passes on under 95%: fix it first.')}`;
     const failed = i18n.markup(`<b>${dmarcNum(failing)}</b>`);
@@ -822,6 +961,7 @@ function dmarcDmarcRecord(x) {
 function dmarcAuthRecord(x, kind) {
     const label = kind === 'spf' ? 'SPF' : 'DKIM';
     const sent = x.groups.reduce((s, g) => s + g.total, 0);
+    if (!sent && x.excludedGroups.length) return `<p class="ui-dm-empty">${i18n.th('All mail in the last 30 days is from excluded senders, so the reports say nothing about {0} yet.', label)}</p>`;
     if (!sent) return `<p class="ui-dm-empty">${i18n.th('No mail in the last 30 days, so the reports say nothing about {0} yet.', label)}</p>`;
     const field = kind === 'spf' ? 'spfPct' : 'dkimPct';
     const pct = x.groups.reduce((s, g) => s + g[kind], 0) / sent * 100;
@@ -879,7 +1019,7 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
     dmarcLoadControls();
     try {
         const x = await dmarcLoadDomain(domain, read);
-        const g = x.groups.find(gr => gr.ips.some(ip => ip.source_ip === sourceIp));
+        const g = [...x.groups, ...x.excludedGroups].find(gr => gr.ips.some(ip => ip.source_ip === sourceIp));
         const ips = g ? g.ips : [{ source_ip: sourceIp }];
         const details = await Promise.all(ips.map(ip => {
             const asked = dmarcGet(`/api/dmarc/domains/${encodeURIComponent(domain)}/sources/${encodeURIComponent(ip.source_ip)}/details?days=30`, read.timeout);
@@ -888,6 +1028,7 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
         if (seq !== dmarcLoadSeq || dmarcState.currentView !== 'source' || dmarcState.currentDomain !== domain || dmarcState.currentId !== sourceIp) return;
         if (quiet && dmarcBusy()) return;
         const first = details.find(Boolean) || {};
+        const exclusion = g ? g.exclusion : first.excluded_range ? dmarcExclusion(first.excluded_range) : null;
         const name = g ? g.name : (first.asn_org || sourceIp);
         if (!quiet || !dmarcState.breadcrumb.some(item => item && item.label === name)) setDmarcBreadcrumb('sourceDetails', { domain, ip: sourceIp, name });
         const sum = g || { total: (first.totals || {}).total_messages || 0, passPct: (first.totals || {}).dmarc_pass_pct || 0, spfPct: (first.totals || {}).spf_pass_pct || 0, dkimPct: (first.totals || {}).dkim_pass_pct || 0, pass: (first.totals || {}).dmarc_pass || 0, ips };
@@ -903,8 +1044,10 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
                 : i18n.th('If you do not, someone is sending as you: a DMARC record lets receivers refuse it.');
         dmarcShow(`
             <div class="ui-dm-ttl"><div><small>${i18n.th('Sender')}</small><h2>${escapeHtml(name)}</h2><p class="ui-muted">${escapeHtml([place, first.asn].filter(Boolean).join(' · ') || i18n.t('No location or network known'))}</p></div>
-                <div>${sum.passPct < 50 ? dmarcTag('fail', i18n.t('Fails DMARC'), true) : sum.spfPct < 50 ? dmarcTag('warn', i18n.t('Passes on DKIM only')) : dmarcTag('ok', i18n.t('Passes'))}</div></div>
-            ${sum.passPct < 50 ? `<div class="ui-dm-card ui-dm-alert"><div class="ui-dm-body"><b class="ui-text-fail">${i18n.th('Not set up to send as {0}.', domain)}</b>
+                <div class="ui-dm-ttl-acts">${exclusion ? dmarcTag('mut', i18n.t('Excluded'), true)
+                    : `<button type="button" class="ui-btn ui-btn-sm" data-acts="dmarc" onclick="openDmarcExclude('${escapeJsArg(sourceIp)}')">${i18n.th('Exclude')}</button>${sum.passPct < 50 ? dmarcTag('fail', i18n.t('Fails DMARC'), true) : sum.spfPct < 50 ? dmarcTag('warn', i18n.t('Passes on DKIM only')) : dmarcTag('ok', i18n.t('Passes'))}`}</div></div>
+            ${exclusion ? dmarcExclusionCard(exclusion) : ''}
+            ${!exclusion && sum.passPct < 50 ? `<div class="ui-dm-card ui-dm-alert"><div class="ui-dm-body"><b class="ui-text-fail">${i18n.th('Not set up to send as {0}.', domain)}</b>
                 <p>${escapeHtml(these)}
                 ${i18n.th('If you know this sender (a CRM, a newsletter tool, a scanner), set up SPF or DKIM for it.')} ${spoofed}</p></div></div>` : ''}
             <div class="ui-dm-card"><header>${i18n.th('Last 30 days')}</header><div class="ui-dm-strip ui-dm-strip-facts">
@@ -954,9 +1097,9 @@ async function loadReportDetails(domain, reportDate, updateUrl = true, quiet = f
             <div class="ui-dm-ttl"><div><small>${i18n.th('DMARC reports')}</small><h2>${dmarcDay(reportDate, true)}</h2><p class="ui-muted">${escapeHtml(domain)}</p></div></div>
             <div class="ui-dm-card"><header>${i18n.th('That day')}</header><div class="ui-dm-strip ui-dm-strip-facts">
                 <div><small>${i18n.th('Messages')}</small><b class="is-big">${dmarcNum(t.total_messages)}</b></div>
-                <div><small>${i18n.th('Passed DMARC')}</small><b class="is-big">${dmarcRate(t.dmarc_pass_pct, t.total_messages)}</b></div>
-                <div><small>${i18n.th('SPF aligned')}</small><b class="is-big">${dmarcRate(t.spf_pass_pct, t.total_messages)}</b></div>
-                <div><small>${i18n.th('DKIM aligned')}</small><b class="is-big">${dmarcRate(t.dkim_pass_pct, t.total_messages)}</b></div>
+                <div><small>${i18n.th('Passed DMARC')}</small><b class="is-big">${dmarcRate(t.dmarc_pass_pct, t.evaluated)}</b></div>
+                <div><small>${i18n.th('SPF aligned')}</small><b class="is-big">${dmarcRate(t.spf_pass_pct, t.evaluated)}</b></div>
+                <div><small>${i18n.th('DKIM aligned')}</small><b class="is-big">${dmarcRate(t.dkim_pass_pct, t.evaluated)}</b></div>
                 <div><small>${i18n.th('Reported by')}</small><b>${escapeHtml((t.reporters || []).join(', ') || '-')}</b></div></div></div>
             <div class="ui-dm-card"><header>${i18n.th('Who sent that day')} <span class="ui-count">${(r.sources || []).length}</span></header>
             <div class="ui-dm-mlist">${(r.sources || []).map(s => dmarcMRow({
@@ -965,13 +1108,13 @@ async function loadReportDetails(domain, reportDate, updateUrl = true, quiet = f
                 sub: s.envelope_from
                     ? i18n.th('{0} · envelope {1}', i18n.markup(`<span class="ui-mono">${uiEntity('ip', s.source_ip, { mono: true, plain: true })}</span>`), i18n.markup(uiEntity('domain', s.envelope_from, { plain: true })))
                     : `<span class="ui-mono">${uiEntity('ip', s.source_ip, { mono: true, plain: true })}</span>`,
-                tags: `${dmarcRateTag('DMARC', s.dmarc_pass_pct, s.volume)}${dmarcRateTag('SPF', s.spf_pass_pct, s.volume)}${dmarcRateTag('DKIM', s.dkim_pass_pct, s.volume)}`,
+                tags: s.excluded_range ? dmarcTag('mut', i18n.t('Excluded')) : `${dmarcRateTag('DMARC', s.dmarc_pass_pct, s.volume)}${dmarcRateTag('SPF', s.spf_pass_pct, s.volume)}${dmarcRateTag('DKIM', s.dkim_pass_pct, s.volume)}`,
                 note: s.reporter ? i18n.th('Reported by {0}', s.reporter) : '',
                 action: `loadSourceDetails('${name}', '${escapeJsArg(s.source_ip)}')` })).join('')}</div>
             <table class="ui-dm-tbl ui-dm-tbl-wide"><thead><tr><th>${i18n.th('Sender')}</th><th class="ui-dm-hm">${i18n.th('Address')}</th><th class="ui-dm-hm">${i18n.th('Envelope from')}</th><th class="r">${i18n.th('Messages')}</th><th class="r">${i18n.th('Passed DMARC')}</th><th class="r ui-dm-hm">SPF</th><th class="r ui-dm-hm">DKIM</th><th class="ui-dm-hm">${i18n.th('Reported by')}</th></tr></thead><tbody>
             ${(r.sources || []).map(s => `<tr class="is-go" onclick="if (!uiRowHeld(event)) loadSourceDetails('${name}', '${escapeJsArg(s.source_ip)}')"><td><button type="button" class="ui-dm-link">${escapeHtml(sender(s))}</button></td>
                 <td class="ui-dm-hm ui-mono">${uiEntity('ip', s.source_ip, { mono: true, plain: true })}</td><td class="ui-dm-hm">${uiEntity('domain', s.envelope_from || '-', { plain: true })}</td><td class="r ui-num">${dmarcNum(s.volume)}</td>
-                <td class="r">${dmarcRate(s.dmarc_pass_pct, s.volume)}</td><td class="r ui-dm-hm">${dmarcRate(s.spf_pass_pct, s.volume)}</td>
+                <td class="r">${s.excluded_range ? dmarcTag('mut', i18n.t('Excluded')) : dmarcRate(s.dmarc_pass_pct, s.volume)}</td><td class="r ui-dm-hm">${dmarcRate(s.spf_pass_pct, s.volume)}</td>
                 <td class="r ui-dm-hm">${dmarcRate(s.dkim_pass_pct, s.volume)}</td><td class="ui-dm-hm ui-muted">${escapeHtml(s.reporter || '-')}</td></tr>`).join('')}</tbody></table></div>
             <div class="ui-dm-card"><header>${i18n.th('Other days')}</header><div class="ui-dm-body">${dmarcChart(x.overview.daily_stats || [], { h: 90 })}</div></div>`, quiet);
     } catch (error) {

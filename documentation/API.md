@@ -1753,6 +1753,22 @@ Deletion off returns 403; an unknown type 400; a non-integer ID 422; a missing r
 
 ---
 
+### GET /api/dmarc/exclusions
+
+Sending addresses left out of DMARC pass rates, for every domain: `{ "exclusions": [ {"range": "52.212.19.177/32", "shown": "52.212.19.177", "note": "Recipient filter", "added_by": "admin", "added_at": "2026-12-15T09:30:00Z"} ] }`. `range` is an IPv4 or IPv6 network; `shown` is the same without the prefix for a single address.
+
+An excluded sender stays in the senders lists with `excluded_range` set, and its messages still count in `total_messages`. They are left out of the pass rates, `evaluated`, `failing_sources`, the to-do items and the insights.
+
+### POST /api/dmarc/exclusions
+
+Body `{ "range": "52.212.19.177", "note": "Recipient filter" }`. `range` is an address or a network such as `192.0.2.0/24`; `note` is optional, one line of at most 200 characters. Returns the whole list. A network with host bits set, a range that overlaps one already excluded, or a bad note returns 422 with the reason.
+
+### DELETE /api/dmarc/exclusions?range=52.212.19.177
+
+Stops excluding a range, written as it was added or as `range` or `shown` from the list. Returns the whole list; 404 when it is not excluded, 422 when it is not an address or network.
+
+---
+
 ### GET /api/dmarc/domains
 
 Every domain with DMARC or TLS reports, newest `last_report` first, with 30-day statistics.
@@ -1766,7 +1782,7 @@ Every domain with DMARC or TLS reports, newest `last_report` first, with 30-day 
       "first_report": 1764547200, "last_report": 1767312000,
       "has_dmarc": true, "has_tls": true,
       "tls_rpt_status": "success", "tls_first_report": 1764547200, "tls_last_report": 1767225599,
-      "stats_30d": {"total_messages": 8234, "unique_ips": 89, "dmarc_pass_pct": 98.5, "tls_success_pct": 100.0, "tls_sessions": 1520},
+      "stats_30d": {"total_messages": 8234, "evaluated": 8234, "dmarc_pass": 8111, "unique_ips": 89, "dmarc_pass_pct": 98.5, "tls_success_pct": 100.0, "tls_sessions": 1520},
       "failing_sources": 2,
       "dmarc_record": {"checked": true, "found": true, "status": "success", "policy": "reject"},
       "tls_rpt_record": {"checked": true, "found": true, "status": "success"},
@@ -1779,7 +1795,7 @@ Every domain with DMARC or TLS reports, newest `last_report` first, with 30-day 
 ```
 
 - `first_report` and `last_report`: start of the first and end of the last DMARC report period (TLS for a domain with only TLS reports).
-- `stats_30d` covers reports that started in the last 30 days. `dmarc_pass_pct` counts messages where aligned SPF or aligned DKIM passed (RFC 7489). With no messages or sessions, `dmarc_pass_pct` is `0` and `tls_success_pct` is `100`, so check `total_messages` and `tls_sessions` before reading them as rates.
+- `stats_30d` covers reports that started in the last 30 days. `dmarc_pass_pct` counts messages where aligned SPF or aligned DKIM passed (RFC 7489), out of `evaluated`: the messages not from [excluded senders](#get-apidmarcexclusions). With no messages or sessions, `dmarc_pass_pct` is `0` and `tls_success_pct` is `100`, so check `total_messages` and `tls_sessions` before reading them as rates.
 - `tls_rpt_status`: result of the last stored DNS check of the TLS-RPT record, or null when not checked. Scheduled DNS checks run every 6 hours for active mailcow domains and their alias domains.
 - `dmarc_record` and `tls_rpt_record`: from the stored DNS check, or looked up live for a domain without one (a domain not in mailcow). `checked` is false when the record could not be read; `policy` is set when a DMARC record was found.
 - `failing_sources`: source IPs that failed DMARC for most of their mail in the last 30 days.
@@ -1796,7 +1812,7 @@ The list is cached for 5 minutes. Uploads, IMAP imports, deletions, retention cl
 | --- | --- | --- | --- |
 | `days` | integer | the DMARC retention | Whole days back from today, 1 to 400 |
 
-Messages and DMARC passes per day of the app's time zone, for the domain's calendar: `domain`, `from` and `to` (the first day and today), `retention_days`, `maybe_incomplete_before` (reports are kept by import date, so a day before it may miss some) and `days`: `[{date, total, pass, fail}]` for the days with reports. A day has the same bounds as its own view (`/reports/{date}/details`); a pass is SPF or DKIM passing, as in the overview.
+Messages and DMARC passes per day of the app's time zone, for the domain's calendar: `domain`, `from` and `to` (the first day and today), `retention_days`, `maybe_incomplete_before` (reports are kept by import date, so a day before it may miss some) and `days`: `[{date, total, pass, fail, excluded}]` for the days with reports; `fail` leaves out excluded senders. A day has the same bounds as its own view (`/reports/{date}/details`); a pass is SPF or DKIM passing, as in the overview.
 
 ### GET /api/dmarc/domains/{domain}/overview
 
@@ -1807,8 +1823,9 @@ Messages and DMARC passes per day of the app's time zone, for the domain's calen
 Report summary and DNS record state for one domain: `domain`, `policy`, `daily_stats`, `totals`, `dmarc_record`, `tls_rpt_record` and `on_mailcow`.
 
 - `policy`: `p`, `sp`, `pct`, `adkim` and `aspf` from the latest report in the period, with defaults `p: "none"`, `pct: 100`, `adkim: "r"`, `aspf: "r"` for missing tags; null without reports.
-- `daily_stats` rows: `date`, `total`, `dmarc_pass`, `dmarc_fail`, `spf_pass`, `dkim_pass`.
-- `totals`: `total_messages`, `dmarc_pass`, `dmarc_fail`, `unique_ips`, `unique_reporters`, and `dmarc_pass_pct` when reports exist.
+- `daily_stats` rows: `date`, `total`, `dmarc_pass`, `dmarc_fail`, `spf_pass`, `dkim_pass`, `excluded`.
+- `totals`: `total_messages`, `evaluated`, `excluded`, `dmarc_pass`, `dmarc_fail`, `unique_ips`, `unique_reporters`, and `dmarc_pass_pct` when reports exist.
+- `excluded` counts messages from excluded senders; the pass and fail counts and the SPF and DKIM counts leave them out.
 - `dmarc_record` and `tls_rpt_record` are full DNS check results (`status`, `message`, `record` and more), from the stored check or a live one; `dmarc_record.settings` holds the parsed tags.
 
 ---
@@ -1833,7 +1850,7 @@ DMARC data per day, newest first: `domain`, `total`, `page`, `limit`, `pages` (0
 | `page` | integer | `1` | Page of source addresses, starting at 1 |
 | `limit` | integer | `50` | Source addresses per page, 1 to 500 |
 
-Sending addresses by message count, with GeoIP data, paged like the reports. Each row has `source_ip`, `country_code`, `country_name`, `country_emoji`, `city`, `asn`, `asn_org`, `total_count`, `dmarc_pass`, `dmarc_pass_pct`, `spf_pass`, `spf_pass_pct`, `dkim_pass`, `dkim_pass_pct` and `reporters` (`org_name`, `count`, `dmarc_pass`). Location values can be null.
+Sending addresses by message count, with GeoIP data, paged like the reports. Each row has `source_ip`, `country_code`, `country_name`, `country_emoji`, `city`, `asn`, `asn_org`, `total_count`, `dmarc_pass`, `dmarc_pass_pct`, `spf_pass`, `spf_pass_pct`, `dkim_pass`, `dkim_pass_pct`, `reporters` (`org_name`, `count`, `dmarc_pass`) and `excluded_range`, the exclusion that covers the address or null. Location values can be null.
 
 ---
 

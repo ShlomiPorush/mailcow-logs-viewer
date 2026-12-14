@@ -5,12 +5,15 @@ import json
 from typing import Annotated, List, Optional, Union
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, BackgroundTasks, Query
+from pydantic import BaseModel, Field
 from .. import i18n, leader, stored_texts
 from sqlalchemy.orm import Session, load_only
-from sqlalchemy import func, and_, or_, case, literal, cast, Float
+from sqlalchemy import func, and_, or_, not_, case, literal, cast, Float
 
 from ..database import SessionLocal, get_db
 from ..models import DMARCReport, DMARCRecord, DMARCSync, DomainDNSCheck, TLSReport, TLSReportPolicy
+from ..agent_access.context import agent_call
+from ..services import dmarc_exclusions as exclusions
 from ..services.report_identity import ReportBudget, ReportRejectedError, report_kind
 from ..services.report_store import conflicting_report_ids, prepare_report_file, report_sender, store_report
 from ..services.geoip_service import enrich_dmarc_record
@@ -35,6 +38,17 @@ from ..api_models import dmarc as m
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+DMARC_PASSED = or_(DMARCRecord.spf_result == 'pass', DMARCRecord.dkim_result == 'pass')
+
+
+def _sum_if(condition):
+    return func.coalesce(func.sum(case((condition, DMARCRecord.count), else_=0)), 0)
+
+
+def _pct(part, whole) -> float:
+    return round(part / whole * 100, 2) if whole else 0
 
 
 def _cutoff_epoch(days: int) -> int:
@@ -73,6 +87,55 @@ def get_dmarc_insights(
     except Exception as e:
         logger.error(f"Error computing DMARC insights: {e}")
         raise internal_error(e)
+
+
+class ExclusionRequest(BaseModel):
+    range: str = Field(description="An IP address or a network, such as 192.0.2.1 or 192.0.2.0/24")
+    note: str = Field("", description="Why it is excluded, at most 200 characters")
+
+
+def _caller_label(request: Request) -> Optional[str]:
+    call = agent_call(request.scope)
+    if call is not None and call.grant is not None:
+        return f"agent {call.grant.name}"
+    return getattr(getattr(request.state, 'principal', None), 'label', None)
+
+
+def _exclusions_answer(entries) -> dict:
+    return {'exclusions': [{**entry, 'shown': exclusions.shown_range(entry['range'])} for entry in entries]}
+
+
+@router.get("/dmarc/exclusions", response_model=None, responses=documented(m.Exclusions))
+def get_dmarc_exclusions(db: Session = Depends(get_db)):
+    """Sending addresses and networks left out of DMARC pass rates, failing senders and the to-do list.
+    Their mail still counts in message volumes."""
+    return _exclusions_answer(exclusions.load(db))
+
+
+@router.post("/dmarc/exclusions", response_model=None, responses=documented(m.Exclusions, errors={422: Invalid}))
+def add_dmarc_exclusion(body: ExclusionRequest, request: Request, db: Session = Depends(get_db)):
+    """Exclude an address or network from DMARC judgement, for every domain. A network must not overlap one
+    that is already excluded."""
+    try:
+        exclusions.add(db, body.range, body.note, _caller_label(request))
+    except exclusions.ExclusionError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    return _exclusions_answer(exclusions.load(db))
+
+
+@router.delete("/dmarc/exclusions", response_model=None, responses=documented(m.Exclusions, errors={404: None, 422: Invalid}))
+def remove_dmarc_exclusion(request: Request,
+                           value: str = Query(..., alias="range",
+                                              description="The excluded address or network, as listed"),
+                           db: Session = Depends(get_db)):
+    """Stop excluding an address or network."""
+    try:
+        exclusions.remove(db, value, _caller_label(request))
+    except exclusions.ExclusionError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except exclusions.ExclusionMissing:
+        raise HTTPException(status_code=404, detail=i18n.t("That address or network is not excluded."))
+    return _exclusions_answer(exclusions.load(db))
 
 
 @router.get("/dmarc/reports/config", response_model=None, responses=documented(m.ReportsConfig))
@@ -442,13 +505,12 @@ async def get_domains_list():
     Each domain says whether it is a domain on this server (on_mailcow).
     """
     try:
-        cache_key = get_dmarc_cache_key("domains_list")
-        cached_result = await asyncio.to_thread(_cached_domains_list, cache_key)
+        cache_key, entries, cached_result = await asyncio.to_thread(_cached_domains_list)
         if cached_result is not None:
             _mark_on_mailcow(cached_result['domains'])
             return cached_result
 
-        response, stored = await asyncio.to_thread(_build_domains_list)
+        response, stored = await asyncio.to_thread(_build_domains_list, entries)
         names = [d['domain'] for d in response['domains']]
         checks = await asyncio.gather(*(_live_record_checks(name, *stored.get(name, (None, None))) for name in names))
         checks = dict(zip(names, checks))
@@ -478,9 +540,11 @@ def _mark_on_mailcow(entries):
         entry['on_mailcow'] = on_mailcow(entry['domain'])
 
 
-def _cached_domains_list(cache_key: str):
+def _cached_domains_list():
     with SessionLocal() as db:
-        return get_dmarc_cached(cache_key, db)
+        entries = exclusions.load(db)
+        cache_key = get_dmarc_cache_key("domains_list", exclusions=exclusions.version(entries))
+        return cache_key, entries, get_dmarc_cached(cache_key, db)
 
 
 async def _live_record_checks(domain: str, dmarc_check=None, tls_check=None):
@@ -506,7 +570,7 @@ def _record_state(check, with_policy: bool = False) -> dict:
     return state
 
 
-def _build_domains_list():
+def _build_domains_list(entries):
     with SessionLocal() as db:
         dmarc_domains = db.query(
             DMARCReport.domain,
@@ -554,6 +618,7 @@ def _build_domains_list():
         domains_list = []
         thirty_days_ago = _cutoff_epoch(30)
         thirty_days_ago_datetime = utc_naive(datetime.now(timezone.utc) - timedelta(days=30))
+        counted = exclusions.counted(exclusions.excluded_ips(db, entries, DMARCReport.begin_date >= thirty_days_ago))
 
         for domain in all_domains:
 
@@ -582,12 +647,8 @@ def _build_domains_list():
                 stats = db.query(
                     func.sum(DMARCRecord.count).label('total_messages'),
                     func.count(func.distinct(DMARCRecord.source_ip)).label('unique_ips'),
-                    func.sum(
-                        case(
-                            (or_(DMARCRecord.spf_result == 'pass', DMARCRecord.dkim_result == 'pass'), DMARCRecord.count),
-                            else_=0
-                        )
-                    ).label('dmarc_pass_count')
+                    _sum_if(counted).label('evaluated'),
+                    _sum_if(and_(counted, DMARC_PASSED)).label('dmarc_pass_count')
                 ).join(
                     DMARCReport,
                     DMARCRecord.dmarc_report_id == DMARCReport.id
@@ -599,7 +660,8 @@ def _build_domains_list():
                 ).first()
                 
                 total_msgs = stats.total_messages or 0
-                dmarc_pass = stats.dmarc_pass_count or 0
+                evaluated = int(stats.evaluated or 0)
+                dmarc_pass = int(stats.dmarc_pass_count or 0)
                 
                 domains_list.append({
                     'domain': domain,
@@ -614,8 +676,10 @@ def _build_domains_list():
                     'tls_last_report': tls_ts(domain, 1),
                     'stats_30d': {
                         'total_messages': total_msgs,
+                        'evaluated': evaluated,
+                        'dmarc_pass': dmarc_pass,
                         'unique_ips': stats.unique_ips or 0,
-                        'dmarc_pass_pct': round((dmarc_pass / total_msgs * 100) if total_msgs > 0 else 0, 2),
+                        'dmarc_pass_pct': _pct(dmarc_pass, evaluated),
                         'tls_success_pct': tls_success_pct,
                         'tls_sessions': tls_total
                     }
@@ -642,6 +706,8 @@ def _build_domains_list():
                     'tls_last_report': tls_ts(domain, 1),
                     'stats_30d': {
                         'total_messages': 0,
+                        'evaluated': 0,
+                        'dmarc_pass': 0,
                         'unique_ips': 0,
                         'dmarc_pass_pct': 0,
                         'tls_success_pct': tls_success_pct,
@@ -655,7 +721,7 @@ def _build_domains_list():
             func.sum(DMARCRecord.count),
             func.sum(case((or_(DMARCRecord.spf_result == 'pass', DMARCRecord.dkim_result == 'pass'), DMARCRecord.count), else_=0))
         ).join(DMARCReport, DMARCRecord.dmarc_report_id == DMARCReport.id).filter(
-            DMARCReport.begin_date >= _cutoff_epoch(30)
+            DMARCReport.begin_date >= thirty_days_ago, counted
         ).group_by(DMARCReport.domain, DMARCRecord.source_ip).all():
             if total and (passed or 0) / total < 0.5:
                 failing[name] = failing.get(name, 0) + 1
@@ -670,17 +736,18 @@ def _build_domains_list():
         }
 
         daily = {}
-        for begin, total, passed in db.query(
+        for begin, total, passed, excluded in db.query(
             DMARCReport.begin_date, func.sum(DMARCRecord.count),
-            func.sum(case((or_(DMARCRecord.spf_result == 'pass', DMARCRecord.dkim_result == 'pass'), DMARCRecord.count), else_=0))
+            _sum_if(and_(counted, DMARC_PASSED)), _sum_if(not_(counted))
         ).join(DMARCReport, DMARCRecord.dmarc_report_id == DMARCReport.id).filter(
-            DMARCReport.begin_date >= _cutoff_epoch(30)
+            DMARCReport.begin_date >= thirty_days_ago
         ).group_by(DMARCReport.id, DMARCReport.begin_date).all():
             day = epoch_day_key(begin)
-            entry = daily.setdefault(day, {'date': day, 'total': 0, 'dmarc_pass': 0, 'dmarc_fail': 0})
+            entry = daily.setdefault(day, {'date': day, 'total': 0, 'dmarc_pass': 0, 'dmarc_fail': 0, 'excluded': 0})
             entry['total'] += total or 0
             entry['dmarc_pass'] += passed or 0
-            entry['dmarc_fail'] += (total or 0) - (passed or 0)
+            entry['excluded'] += excluded or 0
+            entry['dmarc_fail'] += (total or 0) - (passed or 0) - (excluded or 0)
 
         domains_list.sort(key=lambda x: x['last_report'] or 0, reverse=True)
 
@@ -749,6 +816,8 @@ def _load_domain_overview(domain: str, days: int, dmarc_record: dict, tls_rpt_re
                 'daily_stats': [],
                 'totals': {
                     'total_messages': 0,
+                    'evaluated': 0,
+                    'excluded': 0,
                     'dmarc_pass': 0,
                     'dmarc_fail': 0,
                     'unique_ips': 0,
@@ -760,11 +829,13 @@ def _load_domain_overview(domain: str, days: int, dmarc_record: dict, tls_rpt_re
         
         latest_report = max(reports, key=lambda r: r.end_date)
         policy = latest_report.policy_published or {}
-        
+        excluded_ips = set(exclusions.excluded_ips(db, exclusions.load(db), DMARCReport.domain == domain,
+                                         DMARCReport.begin_date >= cutoff_timestamp))
+
         daily_data = {}
         all_ips = set()
         all_reporters = set()
-        
+
         for report in reports:
             report_date = epoch_day_key(report.begin_date)
             
@@ -775,20 +846,24 @@ def _load_domain_overview(domain: str, days: int, dmarc_record: dict, tls_rpt_re
                     'dmarc_pass': 0,
                     'dmarc_fail': 0,
                     'spf_pass': 0,
-                    'dkim_pass': 0
+                    'dkim_pass': 0,
+                    'excluded': 0
                 }
-            
+
             all_reporters.add(report.org_name)
-            
+
             records = db.query(DMARCRecord).filter(
                 DMARCRecord.dmarc_report_id == report.id
             ).all()
-            
+
             for record in records:
                 all_ips.add(record.source_ip)
-                
+
                 daily_data[report_date]['total'] += record.count
-                
+                if record.source_ip in excluded_ips:
+                    daily_data[report_date]['excluded'] += record.count
+                    continue
+
                 if record.spf_result == 'pass' or record.dkim_result == 'pass':
                     daily_data[report_date]['dmarc_pass'] += record.count
                 else:
@@ -803,9 +878,10 @@ def _load_domain_overview(domain: str, days: int, dmarc_record: dict, tls_rpt_re
         daily_stats = sorted(daily_data.values(), key=lambda x: x['date'])
         
         total_messages = sum(d['total'] for d in daily_stats)
+        total_excluded = sum(d['excluded'] for d in daily_stats)
         total_dmarc_pass = sum(d['dmarc_pass'] for d in daily_stats)
         total_dmarc_fail = sum(d['dmarc_fail'] for d in daily_stats)
-        
+
         return {
             'domain': domain,
             'policy': {
@@ -818,8 +894,10 @@ def _load_domain_overview(domain: str, days: int, dmarc_record: dict, tls_rpt_re
             'daily_stats': daily_stats,
             'totals': {
                 'total_messages': total_messages,
+                'evaluated': total_messages - total_excluded,
+                'excluded': total_excluded,
                 'dmarc_pass': total_dmarc_pass,
-                'dmarc_pass_pct': round((total_dmarc_pass / total_messages * 100) if total_messages > 0 else 0, 2),
+                'dmarc_pass_pct': _pct(total_dmarc_pass, total_messages - total_excluded),
                 'dmarc_fail': total_dmarc_fail,
                 'unique_ips': len(all_ips),
                 'unique_reporters': len(all_reporters)
@@ -851,18 +929,21 @@ def get_domain_calendar(
         start, _ = day_bounds(first)
         zone = getattr(app_tz(), 'key', 'UTC')
         local_day = func.date(func.timezone(zone, func.to_timestamp(DMARCReport.begin_date)))
-        passed = case((or_(DMARCRecord.spf_result == 'pass', DMARCRecord.dkim_result == 'pass'), DMARCRecord.count), else_=0)
-        rows = db.query(local_day.label('day'), func.sum(DMARCRecord.count), func.sum(passed)).join(
+        counted = exclusions.counted(exclusions.excluded_ips(db, exclusions.load(db), DMARCReport.domain == domain,
+                                         DMARCReport.begin_date >= epoch(start)))
+        rows = db.query(local_day.label('day'), func.sum(DMARCRecord.count), _sum_if(and_(counted, DMARC_PASSED)),
+                        _sum_if(not_(counted))).join(
             DMARCRecord, DMARCRecord.dmarc_report_id == DMARCReport.id
         ).filter(
             DMARCReport.domain == domain, DMARCReport.begin_date >= epoch(start)
         ).group_by(local_day).order_by(local_day).all()
         out = []
-        for day, total, ok in rows:
-            total, ok = int(total or 0), int(ok or 0)
+        for day, total, ok, excluded in rows:
+            total, ok, excluded = int(total or 0), int(ok or 0), int(excluded or 0)
             if day is None or day < first or day > today:
                 continue
-            out.append({'date': day.isoformat(), 'total': total, 'pass': ok, 'fail': total - ok})
+            out.append({'date': day.isoformat(), 'total': total, 'pass': ok, 'fail': total - ok - excluded,
+                        'excluded': excluded})
         return {
             'domain': domain, 'from': first.isoformat(), 'to': today.isoformat(), 'retention_days': keep,
             'maybe_incomplete_before': (today - timedelta(days=keep - 1)).isoformat(),
@@ -894,7 +975,9 @@ def get_domain_reports(
                 DMARCReport.begin_date >= cutoff_timestamp
             )
         ).all()
-        
+        excluded_ips = set(exclusions.excluded_ips(db, exclusions.load(db), DMARCReport.domain == domain,
+                                         DMARCReport.begin_date >= cutoff_timestamp))
+
         daily_reports = {}
         
         for report in reports:
@@ -904,6 +987,7 @@ def get_domain_reports(
                 daily_reports[report_date] = {
                     'date': report_date,
                     'total_messages': 0,
+                    'evaluated': 0,
                     'dmarc_pass': 0,
                     'spf_pass': 0,
                     'dkim_pass': 0,
@@ -917,9 +1001,11 @@ def get_domain_reports(
             ).all()
             
             total_for_report = sum(r.count for r in records)
-            dmarc_pass_for_report = sum(r.count for r in records if r.spf_result == 'pass' or r.dkim_result == 'pass')
-            spf_pass_for_report = sum(r.count for r in records if r.spf_result == 'pass')
-            dkim_pass_for_report = sum(r.count for r in records if r.dkim_result == 'pass')
+            judged = [r for r in records if r.source_ip not in excluded_ips]
+            evaluated_for_report = sum(r.count for r in judged)
+            dmarc_pass_for_report = sum(r.count for r in judged if r.spf_result == 'pass' or r.dkim_result == 'pass')
+            spf_pass_for_report = sum(r.count for r in judged if r.spf_result == 'pass')
+            dkim_pass_for_report = sum(r.count for r in judged if r.dkim_result == 'pass')
             
             daily_reports[report_date]['reports'].append({
                 'report_id': report.report_id,
@@ -927,10 +1013,12 @@ def get_domain_reports(
                 'begin_date': report.begin_date,
                 'end_date': report.end_date,
                 'volume': total_for_report,
-                'dmarc_pass_pct': round((dmarc_pass_for_report / total_for_report * 100) if total_for_report > 0 else 0, 2)
+                'evaluated': evaluated_for_report,
+                'dmarc_pass_pct': _pct(dmarc_pass_for_report, evaluated_for_report)
             })
             
             daily_reports[report_date]['total_messages'] += total_for_report
+            daily_reports[report_date]['evaluated'] += evaluated_for_report
             daily_reports[report_date]['dmarc_pass'] += dmarc_pass_for_report
             daily_reports[report_date]['spf_pass'] += spf_pass_for_report
             daily_reports[report_date]['dkim_pass'] += dkim_pass_for_report
@@ -941,13 +1029,14 @@ def get_domain_reports(
         
         daily_list = []
         for date, data in daily_reports.items():
-            total = data['total_messages']
+            evaluated = data['evaluated']
             daily_list.append({
                 'date': date,
-                'total_messages': total,
-                'dmarc_pass_pct': round((data['dmarc_pass'] / total * 100) if total > 0 else 0, 2),
-                'spf_pass_pct': round((data['spf_pass'] / total * 100) if total > 0 else 0, 2),
-                'dkim_pass_pct': round((data['dkim_pass'] / total * 100) if total > 0 else 0, 2),
+                'total_messages': data['total_messages'],
+                'evaluated': evaluated,
+                'dmarc_pass_pct': _pct(data['dmarc_pass'], evaluated),
+                'spf_pass_pct': _pct(data['spf_pass'], evaluated),
+                'dkim_pass_pct': _pct(data['dkim_pass'], evaluated),
                 'unique_ips': len(data['unique_ips']),
                 'reporters': list(data['reporters']),
                 'reports': data['reports']
@@ -997,8 +1086,10 @@ def get_report_details(
         if not reports:
             raise HTTPException(status_code=404, detail=i18n.t("Report not found"))
         
+        entries = exclusions.load(db)
         sources = {}
         total_messages = 0
+        evaluated = 0
         dmarc_pass_count = 0
         spf_pass_count = 0
         dkim_pass_count = 0
@@ -1032,25 +1123,32 @@ def get_report_details(
                         'dmarc_pass': 0,
                         'dmarc_fail': 0,
                         'spf_pass': 0,
-                        'dkim_pass': 0
+                        'dkim_pass': 0,
+                        'excluded_range': (exclusions.match(ip, entries) or {}).get('range')
                     }
                 
+                judged = sources[key]['excluded_range'] is None
                 sources[key]['volume'] += record.count
                 total_messages += record.count
-                
+                if judged:
+                    evaluated += record.count
+
                 if record.spf_result == 'pass' or record.dkim_result == 'pass':
                     sources[key]['dmarc_pass'] += record.count
-                    dmarc_pass_count += record.count
+                    if judged:
+                        dmarc_pass_count += record.count
                 else:
                     sources[key]['dmarc_fail'] += record.count
                 
                 if record.spf_result == 'pass':
                     sources[key]['spf_pass'] += record.count
-                    spf_pass_count += record.count
+                    if judged:
+                        spf_pass_count += record.count
                 
                 if record.dkim_result == 'pass':
                     sources[key]['dkim_pass'] += record.count
-                    dkim_pass_count += record.count
+                    if judged:
+                        dkim_pass_count += record.count
         
         sources_list = []
         for source_data in sources.values():
@@ -1069,12 +1167,13 @@ def get_report_details(
             'date': report_date,
             'totals': {
                 'total_messages': total_messages,
+                'evaluated': evaluated,
                 'dmarc_pass': dmarc_pass_count,
-                'dmarc_pass_pct': round((dmarc_pass_count / total_messages * 100) if total_messages > 0 else 0, 2),
+                'dmarc_pass_pct': _pct(dmarc_pass_count, evaluated),
                 'spf_pass': spf_pass_count,
-                'spf_pass_pct': round((spf_pass_count / total_messages * 100) if total_messages > 0 else 0, 2),
+                'spf_pass_pct': _pct(spf_pass_count, evaluated),
                 'dkim_pass': dkim_pass_count,
-                'dkim_pass_pct': round((dkim_pass_count / total_messages * 100) if total_messages > 0 else 0, 2),
+                'dkim_pass_pct': _pct(dkim_pass_count, evaluated),
                 'unique_ips': len(sources_list),
                 'reporters': list(reporters)
             },
@@ -1140,9 +1239,11 @@ def get_domain_sources(
             func.sum(DMARCRecord.count).desc()
         ).all()
         
+        entries = exclusions.load(db)
         sources_list = []
         for ip, total, dmarc_pass, spf_pass, dkim_pass in records_query:
             source_data = enrich_dmarc_record({'source_ip': ip})
+            excluded = exclusions.match(ip, entries)
             
             sources_list.append({
                 'source_ip': ip,
@@ -1158,7 +1259,8 @@ def get_domain_sources(
                 'spf_pass': spf_pass,
                 'spf_pass_pct': round((spf_pass / total * 100) if total > 0 else 0, 2),
                 'dkim_pass': dkim_pass,
-                'dkim_pass_pct': round((dkim_pass / total * 100) if total > 0 else 0, 2)
+                'dkim_pass_pct': round((dkim_pass / total * 100) if total > 0 else 0, 2),
+                'excluded_range': excluded['range'] if excluded else None
             })
         
         total = len(sources_list)
@@ -1222,6 +1324,7 @@ def get_source_details(
             raise HTTPException(status_code=404, detail=i18n.t("Source not found"))
         
         source_data = enrich_dmarc_record({'source_ip': source_ip})
+        excluded = exclusions.match(source_ip, exclusions.load(db))
         
         envelope_from_groups = {}
         total_messages = 0
@@ -1278,6 +1381,7 @@ def get_source_details(
             'city': source_data.get('city'),
             'asn': source_data.get('asn'),
             'asn_org': source_data.get('asn_org'),
+            'excluded_range': excluded['range'] if excluded else None,
             'totals': {
                 'total_messages': total_messages,
                 'dmarc_pass': dmarc_pass_count,

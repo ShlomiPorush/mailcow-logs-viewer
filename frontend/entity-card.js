@@ -264,8 +264,10 @@ function entityCardFacts(data) {
         }
         if (entityShows(data, 'dmarc')) {
             const dmarc = entitySrc(data, 'dmarc');
-            const shown = dmarc.messages
-                ? i18n.th('{0}% of {1} passed', Math.round((Number(dmarc.dmarc_pass) || 0) * 100 / dmarc.messages), uiCountLabel(dmarc.messages, 'message', 'messages'))
+            const judged = dmarc.evaluated ?? dmarc.messages;
+            const shown = dmarc.messages && judged
+                ? i18n.th('{0}% of {1} passed', Math.round((Number(dmarc.dmarc_pass) || 0) * 100 / judged), uiCountLabel(judged, 'message', 'messages'))
+                : dmarc.messages ? i18n.th('{0}, all from excluded senders', uiCountLabel(dmarc.messages, 'message', 'messages'))
                 : i18n.th('{0}, no messages', uiCountLabel(dmarc.reports, 'report', 'reports'));
             facts.push(['DMARC', entityOk(dmarc) ? `<button type="button" class="ui-link-row ui-link" onclick="entityCardTab('dmarc')">${shown}</button>` : entityStateText(dmarc)]);
         }
@@ -1055,7 +1057,8 @@ async function entityDmarcDays(data) {
     const daily = overview && Array.isArray(overview.daily_stats) ? overview.daily_stats : null;
     const chart = !daily ? `<div class="ui-empty" role="status"><b class="ui-text-fail">${i18n.th('Could not read the reports per day')}</b>${i18n.th('The details are in the container log.')}</div>`
         : daily.length ? dmarcChart(daily, { open: null, h: 140 }) : `<p class="ui-muted ui-ent-note">${i18n.th('No reports in {0}.', entityRangeText(data))}</p>`;
-    const passed = src.messages ? `<p class="ui-muted ui-ent-note">${i18n.th('SPF passed for {0} and DKIM for {1} of {2}.', entityPct(src.spf_pass, src.messages), entityPct(src.dkim_pass, src.messages), uiCountLabel(src.messages, 'message', 'messages'))}</p>` : '';
+    const judged = src.evaluated ?? src.messages;
+    const passed = judged ? `<p class="ui-muted ui-ent-note">${i18n.th('SPF passed for {0} and DKIM for {1} of {2}.', entityPct(src.spf_pass, judged), entityPct(src.dkim_pass, judged), uiCountLabel(judged, 'message', 'messages'))}</p>` : '';
     box.innerHTML = `<section class="ui-ent-dmarc"><div class="ui-md-card-head"><h4 class="ui-md-h">${i18n.th('Messages per day')}</h4><button type="button" class="ui-link-row ui-link ui-ent-link" data-ent-act="dmarc" onclick="entityCardAct('dmarc', this)">${i18n.th('Open in DMARC')}</button></div>${chart}${passed}</section>`;
 }
 

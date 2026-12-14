@@ -6,6 +6,7 @@ from sqlalchemy import func
 from .. import i18n
 from ..config import settings
 from ..models import DMARCReport, DMARCRecord
+from . import dmarc_exclusions as exclusions
 
 logger = logging.getLogger(__name__)
 
@@ -42,20 +43,26 @@ def compute_domain_insights(db, domain: str) -> dict:
         DMARCRecord.count,
         DMARCRecord.dkim_result,
         DMARCRecord.spf_result,
+        DMARCRecord.source_ip,
     ).filter(DMARCRecord.dmarc_report_id.in_(report_ids)).all()
+    entries = exclusions.load(db)
 
     total = 0
+    evaluated = 0
     passed = 0
-    for count, dkim, spf in records:
+    for count, dkim, spf, source_ip in records:
         c = count or 0
         total += c
+        if exclusions.match(source_ip, entries):
+            continue
+        evaluated += c
         if (dkim or "").lower() == _PASS or (spf or "").lower() == _PASS:
             passed += c
 
-    pass_rate = round((passed / total * 100), 2) if total else 0.0
+    pass_rate = round((passed / evaluated * 100), 2) if evaluated else None
 
-    recommendations = _policy_recommendations(domain, policy, pass_rate, total)
-    new_sources = _detect_new_failing_sources(db, domain, report_ids, window_days)
+    recommendations = _policy_recommendations(domain, policy, pass_rate, evaluated) if evaluated else []
+    new_sources = _detect_new_failing_sources(db, domain, report_ids, window_days, entries)
 
     return {
         "domain": domain,
@@ -63,6 +70,7 @@ def compute_domain_insights(db, domain: str) -> dict:
         "window_days": window_days,
         "current_policy": policy,
         "total_messages": total,
+        "evaluated": evaluated,
         "pass_rate": pass_rate,
         "recommendations": recommendations,
         "new_sources": new_sources,
@@ -135,7 +143,7 @@ def _policy_recommendations(domain, policy, pass_rate, total):
     return recs
 
 
-def _detect_new_failing_sources(db, domain, report_ids, window_days):
+def _detect_new_failing_sources(db, domain, report_ids, window_days, entries):
     recent_days = max(window_days // 4, 3)
     recent_start = int((datetime.now(timezone.utc) - timedelta(days=recent_days)).timestamp())
 
@@ -170,7 +178,7 @@ def _detect_new_failing_sources(db, domain, report_ids, window_days):
 
     new_sources = []
     for source_ip, cnt in recent_failing:
-        if source_ip in known_ips:
+        if source_ip in known_ips or exclusions.match(source_ip, entries):
             continue
         new_sources.append({
             "source_ip": source_ip,

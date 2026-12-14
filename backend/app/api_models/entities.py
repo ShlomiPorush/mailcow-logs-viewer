@@ -156,7 +156,9 @@ class DmarcDomainSource(Source):
     """The domain's own DMARC reports whose period overlaps the range."""
     reports: int = Field(None)
     messages: int = Field(None)
-    dmarc_pass: int = Field(None, description="Messages where SPF or DKIM passed")
+    evaluated: int = Field(None, description="Messages from senders that are not excluded (GET /api/dmarc/exclusions); "
+                                             "the pass counts cover only these")
+    dmarc_pass: int = Field(None, description="Evaluated messages where SPF or DKIM passed")
     spf_pass: int = Field(None)
     dkim_pass: int = Field(None)
     sources: int = Field(None, description="Sending addresses")

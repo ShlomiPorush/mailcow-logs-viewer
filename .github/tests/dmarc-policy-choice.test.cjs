@@ -26,6 +26,7 @@ const domain = {
     name: 'example.com',
     record: { record: 'v=DMARC1; p=none; rua=mailto:dmarc@example.com', policy: 'none', settings: { aggregate_report_uris: ['mailto:dmarc@example.com'] } },
     groups: [{ passPct: 100, total: 700, pass: 700 }, { passPct: 0, total: 61, pass: 0 }],
+    excludedGroups: [],
 };
 
 test('picking a stricter policy explains it and gives its record', () => {
@@ -63,6 +64,7 @@ const tagged = {
         settings: { aggregate_report_uris: ['mailto:dmarc@example.com', 'mailto:reports@example.net'] },
     },
     groups: [{ passPct: 100, total: 700, pass: 700 }],
+    excludedGroups: [],
 };
 
 test('the record to publish changes only the policy and keeps every other tag', () => {
