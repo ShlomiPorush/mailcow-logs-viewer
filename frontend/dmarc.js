@@ -566,7 +566,8 @@ function watchDmarcFlowSize() {
 }
 
 function dmarcExclusion(range, domain) {
-    return (dmarcState.exclusions || []).find(e => e.range === range && (!e.domain || e.domain === String(domain).toLowerCase()))
+    const scope = String(domain).toLowerCase().replace(/\.$/, '');
+    return (dmarcState.exclusions || []).find(e => e.range === range && (!e.domain || e.domain === scope))
         || { range, shown: range, domain, note: '' };
 }
 
