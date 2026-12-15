@@ -260,7 +260,7 @@ function dmarcHomeTasks(domains) {
         const volume = (d.stats_30d || {}).total_messages || 0;
         const judged = (d.stats_30d || {}).evaluated ?? volume;
         const name = escapeJsArg(d.domain);
-        if (rec.checked && !rec.found) tasks.push({ w: 1000 + volume, tone: 'fail', domain: d.domain, title: i18n.t('Publish a DMARC record'),
+        if (rec.checked && !rec.found) tasks.push({ w: 1000 + judged, tone: 'fail', domain: d.domain, title: i18n.t('Publish a DMARC record'),
             text: i18n.tn(volume, '{0} message in 30 days, and receivers have no policy to refuse fakes.', '{0} messages in 30 days, and receivers have no policy to refuse fakes.', dmarcNum(volume)), label: i18n.t('Show the record'), action: `openDmarcRecord('dmarc', '${name}')` });
         if (d.failing_sources) tasks.push({ w: 600 + d.failing_sources, tone: 'fail', domain: d.domain, title: i18n.tn(d.failing_sources, '{0} sender fails DMARC', '{0} senders fail DMARC', dmarcNum(d.failing_sources)),
             text: i18n.t('Mail in your name that failed SPF and DKIM. Open the domain to see who sent it.'), label: i18n.t('Look at it'), action: `loadDomainOverview('${name}')` });

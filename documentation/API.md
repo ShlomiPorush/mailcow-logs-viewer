@@ -1790,7 +1790,7 @@ Every domain with DMARC or TLS reports, newest `last_report` first, with 30-day 
     }
   ],
   "total": 1,
-  "daily": [ {"date": "2026-01-01", "total": 310, "dmarc_pass": 305, "dmarc_fail": 5} ]
+  "daily": [ {"date": "2026-01-01", "total": 310, "dmarc_pass": 305, "dmarc_fail": 5, "excluded": 0} ]
 }
 ```
 
@@ -2628,7 +2628,7 @@ Without `domain`: `window_days`, `domain_count` and `insights`, only domains wit
 
 ```json
 {
-  "domain": "example.com", "has_data": true, "window_days": 28, "current_policy": "none", "total_messages": 5400, "pass_rate": 99.8,
+  "domain": "example.com", "has_data": true, "window_days": 28, "current_policy": "none", "total_messages": 5400, "evaluated": 5400, "pass_rate": 99.8,
   "recommendations": [ {"type": "tighten_policy", "severity": "success", "message": "example.com has a 99.8% DMARC pass rate over 5400 messages under p=none. It looks safe to move to p=quarantine.", "current_policy": "none", "recommended_policy": "quarantine"} ],
   "new_sources": [ {"source_ip": "198.51.100.88", "failing_messages": 80, "first_seen_window_days": 7} ]
 }
@@ -2636,7 +2636,7 @@ Without `domain`: `window_days`, `domain_count` and `insights`, only domains wit
 
 **Recommendation types:** `low_pass_rate` (`warning`: pass rate under 90% with enough volume), `already_strict` (`info`: the policy is `reject`), `insufficient_volume` (`info`: fewer than `DMARC_INSIGHTS_MIN_VOLUME` messages, default 100), `tighten_policy` (`success`: pass rate at or above `DMARC_INSIGHTS_PASS_THRESHOLD`, default 99.5), `monitor` (`info`). Only `tighten_policy` adds `current_policy` and `recommended_policy`.
 
-`new_sources` lists up to 20 addresses, most failing messages first, that fail DMARC and first appeared in the last quarter of the window (at least 3 days, so 7 days with the default 28).
+`pass_rate` is out of `evaluated`, the messages not from [excluded senders](#get-apidmarcexclusions); it is null, with no recommendations, when every message is from an excluded sender. `new_sources` lists up to 20 addresses, most failing messages first, that fail DMARC, leaving out excluded senders, and first appeared in the last quarter of the window (at least 3 days, so 7 days with the default 28).
 
 ---
 

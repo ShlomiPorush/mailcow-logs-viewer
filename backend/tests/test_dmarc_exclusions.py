@@ -51,6 +51,7 @@ def test_a_range_is_stored_in_one_form(value, stored):
     ('192.0.2.7/24', 'Use 192.0.2.0/24.'),
     ('::ffff:192.0.2.7/120', 'Use 192.0.2.0/24.'),
     ('::ffff:192.0.2.10/24', 'as an IPv4 range'),
+    ('::ffff:192.0.2.0/12\u00b2', 'like 192.0.2.1'),
 ])
 def test_a_bad_range_says_what_to_enter(value, says):
     with pytest.raises(ExclusionError, match=says.replace('.', r'\.')):

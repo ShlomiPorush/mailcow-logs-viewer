@@ -32,18 +32,16 @@ def _network(entry: dict):
 
 
 def _as_ipv4(value: str) -> str:
-    address, slash, prefix = value.partition("/")
     try:
-        mapped = ipaddress.IPv6Address(address).ipv4_mapped
+        interface = ipaddress.IPv6Interface(value)
     except ValueError:
         return value
-    if mapped is None or (slash and not prefix.isdigit()):
+    mapped, prefix = interface.ip.ipv4_mapped, interface.network.prefixlen
+    if mapped is None:
         return value
-    if not slash:
-        return str(mapped)
-    if int(prefix) < 96:
+    if prefix < 96:
         raise ExclusionError(i18n.t("Enter {0} as an IPv4 range, like 192.0.2.0/24.", value))
-    return f"{mapped}/{int(prefix) - 96}"
+    return f"{mapped}/{prefix - 96}"
 
 
 def parse_range(value) -> str:
@@ -105,7 +103,7 @@ def _lock(db: Session) -> None:
     db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": EXCLUSIONS_LOCK})
 
 
-def add(db: Session, value, note, actor: Optional[str]) -> dict:
+def add(db: Session, value, note, actor: Optional[str]) -> None:
     network_text = parse_range(value)
     note = str(note or "").strip()
     if len(note) > NOTE_MAX:
@@ -131,7 +129,6 @@ def add(db: Session, value, note, actor: Optional[str]) -> dict:
         db.rollback()
         raise
     action_logger.info(f"Action by {actor or 'unknown'}: excluded DMARC sender {network_text}")
-    return entry
 
 
 def remove(db: Session, value, actor: Optional[str]) -> None:
@@ -171,7 +168,7 @@ def excluded_ips(db: Session, entries: List[dict], *filters) -> List[str]:
     rows = db.query(DMARCRecord.source_ip).join(
         DMARCReport, DMARCRecord.dmarc_report_id == DMARCReport.id
     ).filter(*filters).distinct()
-    return sorted(ip for (ip,) in rows if match(ip, entries))
+    return [ip for (ip,) in rows if match(ip, entries)]
 
 
 def counted(excluded: List[str]):
