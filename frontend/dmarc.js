@@ -565,8 +565,9 @@ function watchDmarcFlowSize() {
     });
 }
 
-function dmarcExclusion(range) {
-    return (dmarcState.exclusions || []).find(e => e.range === range) || { range, shown: range, note: '' };
+function dmarcExclusion(range, domain) {
+    return (dmarcState.exclusions || []).find(e => e.range === range && (!e.domain || e.domain === String(domain).toLowerCase()))
+        || { range, shown: range, domain, note: '' };
 }
 
 function dmarcExcludedBy(e) {
@@ -575,7 +576,7 @@ function dmarcExcludedBy(e) {
 }
 
 function dmarcStopExcludingButton(e) {
-    return `<button type="button" class="ui-btn ui-btn-sm" data-acts="dmarc" onclick="stopDmarcExclusion('${escapeJsArg(e.range)}', this)">${i18n.th('Stop excluding')}</button>`;
+    return `<button type="button" class="ui-btn ui-btn-sm" data-acts="dmarc" onclick="stopDmarcExclusion('${escapeJsArg(e.range)}', '${escapeJsArg(e.domain || '')}', this)">${i18n.th('Stop excluding')}</button>`;
 }
 
 function dmarcExclusionsCard() {
@@ -586,20 +587,21 @@ function dmarcExclusionsCard() {
         <div>${list.map(e => dmarcMRow({
             title: `<b class="ui-mono">${escapeHtml(e.shown)}</b>`,
             count: dmarcStopExcludingButton(e),
-            sub: e.note ? escapeHtml(e.note) : '',
+            sub: escapeHtml([e.domain || i18n.t('All domains'), e.note].filter(Boolean).join(' · ')),
             note: escapeHtml(dmarcExcludedBy(e)) })).join('')}</div></div>`;
 }
 
 function dmarcExcludedTag(e) {
-    const tip = `${i18n.t('{0} is excluded for every domain.', e.shown)}\n${dmarcExcludedBy(e)}`;
+    const scope = e.domain ? i18n.t('{0} is excluded for {1}.', e.shown, e.domain) : i18n.t('{0} is excluded for every domain.', e.shown);
+    const tip = `${scope}\n${dmarcExcludedBy(e)}`;
     return `<span class="ui-dm-pill ui-dm-mut is-solid ui-dm-tip" tabindex="0" data-tip="${escapeHtml(tip)}">${i18n.th('Excluded')}<span class="ui-sr-only">. ${escapeHtml(tip)}</span></span>`;
 }
 
-function dmarcExcludeRowButton(ip) {
-    return `<button type="button" class="ui-btn ui-btn-sm" data-acts="dmarc" aria-label="${i18n.th('Exclude {0}', ip)}" onclick="openDmarcExclude('${escapeJsArg(ip)}', true)">${i18n.th('Exclude')}</button>`;
+function dmarcExcludeRowButton(domain, ip) {
+    return `<button type="button" class="ui-btn ui-btn-sm" data-acts="dmarc" aria-label="${i18n.th('Exclude {0}', ip)}" onclick="openDmarcExclude('${escapeJsArg(domain)}', '${escapeJsArg(ip)}', true)">${i18n.th('Exclude')}</button>`;
 }
 
-function openDmarcExclude(sourceIp, onlyThis = false) {
+function openDmarcExclude(domain, sourceIp, onlyThis = false) {
     if (!uiMayAct('dmarc')) return;
     const x = dmarcState.domain;
     const g = !onlyThis && x && x.groups.find(gr => gr.ips.some(ip => ip.source_ip === sourceIp));
@@ -607,18 +609,21 @@ function openDmarcExclude(sourceIp, onlyThis = false) {
     document.getElementById('dmarc-exclude-modal')?.remove();
     uiDialog({
         id: 'dmarc-exclude-modal', title: i18n.t('Exclude a sender'), size: 'sm', close: closeDmarcExclude, bodyClass: 'ui-form',
-        body: `<p class="ui-muted">${i18n.th('Its mail is left out of pass rates, failing senders and the to-do list, for every domain. It still counts in message totals.')}</p>
+        body: `<p class="ui-muted">${i18n.th('Its mail is left out of pass rates, failing senders and the to-do list. It still counts in message totals.')}</p>
             <label><span class="ui-label">${i18n.th('Address or range')}</span>
                 <input type="text" id="dmarc-exclude-range" class="ui-input ui-mono" value="${ips.length === 1 ? escapeHtml(ips[0]) : ''}" placeholder="${i18n.th('192.0.2.1 or 192.0.2.0/24')}" autocomplete="off" spellcheck="false" translate="no">
                 ${ips.length > 1 ? `<small class="ui-muted">${i18n.th('This sender uses {0} addresses. Enter a range that covers them, or use Exclude on one address in What receivers saw.', ips.length)}</small>` : ''}
             </label>
             <label><span class="ui-label">${i18n.th('Note (optional)')}</span>
                 <input type="text" id="dmarc-exclude-note" class="ui-input" maxlength="200" placeholder="${i18n.th('Why it is excluded')}">
-            </label>`,
+            </label>
+            <label class="ui-check-label"><input type="checkbox" id="dmarc-exclude-all" class="ui-check"> ${i18n.th('For all domains, not only {0}', domain)}</label>`,
         foot: `<button type="button" onclick="closeDmarcExclude()" class="ui-btn">${i18n.th('Cancel')}</button>
             <button type="button" onclick="saveDmarcExcludeOnce(this)" class="ui-btn ui-btn-primary" data-acts="dmarc">${i18n.th('Exclude')}</button>`,
     });
-    uiGuardDialog(document.getElementById('dmarc-exclude-modal'));
+    const overlay = document.getElementById('dmarc-exclude-modal');
+    overlay.dataset.domain = domain;
+    uiGuardDialog(overlay);
     document.getElementById(ips.length === 1 ? 'dmarc-exclude-note' : 'dmarc-exclude-range')?.focus();
 }
 
@@ -640,10 +645,11 @@ async function saveDmarcExclude() {
     const field = document.getElementById('dmarc-exclude-range');
     const range = (field?.value || '').trim();
     if (!range) { uiFieldProblem(field, i18n.t('Enter an IP address or a range.')); return; }
+    const domain = document.getElementById('dmarc-exclude-all')?.checked ? null : document.getElementById('dmarc-exclude-modal')?.dataset.domain;
     try {
         const res = await authenticatedFetch('/api/dmarc/exclusions', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ range, note: (document.getElementById('dmarc-exclude-note')?.value || '').trim() })
+            body: JSON.stringify({ range, domain, note: (document.getElementById('dmarc-exclude-note')?.value || '').trim() })
         });
         if (res.status === 422) { uiFieldProblem(field, uiApiErrorText(await uiReadJson(res), i18n.t('Enter an IP address or a range.'))); return; }
         if (!res.ok) throw await responseError(res);
@@ -656,15 +662,16 @@ async function saveDmarcExclude() {
     }
 }
 
-async function stopDmarcExclusion(range, button) {
+async function stopDmarcExclusion(range, domain, button) {
     if (!uiMayAct('dmarc')) return;
-    const shown = dmarcExclusion(range).shown;
-    return uiOnce(`dmarc-unexclude-${range}`, async () => {
+    const shown = (dmarcState.exclusions || []).find(e => e.range === range && (e.domain || '') === domain)?.shown || range;
+    const query = new URLSearchParams(domain ? { range, domain } : { range });
+    return uiOnce(`dmarc-unexclude-${domain} ${range}`, async () => {
         try {
-            const res = await authenticatedFetch(`/api/dmarc/exclusions?range=${encodeURIComponent(range)}`, { method: 'DELETE' });
+            const res = await authenticatedFetch(`/api/dmarc/exclusions?${query}`, { method: 'DELETE' });
             if (!res.ok && res.status !== 404) throw await responseError(res);
             if (res.ok) dmarcState.exclusions = (await res.json()).exclusions || [];
-            else dmarcState.exclusions = (dmarcState.exclusions || []).filter(e => e.range !== range);
+            else dmarcState.exclusions = (dmarcState.exclusions || []).filter(e => !(e.range === range && (e.domain || '') === domain));
             showToast(i18n.t('DMARC checks count {0} again.', shown), 'success');
             dmarcAfterExclusionChange();
         } catch (e) {
@@ -678,10 +685,10 @@ function dmarcAfterExclusionChange() {
     if (typeof loadNavCounters === 'function') loadNavCounters();
 }
 
-function dmarcGroups(sources) {
+function dmarcGroups(sources, domain) {
     const groups = Object.create(null);
     sources.forEach(s => {
-        const exclusion = s.excluded_range ? dmarcExclusion(s.excluded_range) : null;
+        const exclusion = s.excluded_range ? dmarcExclusion(s.excluded_range, domain) : null;
         const key = exclusion ? `excluded:${exclusion.range}` : s.asn_org || s.source_ip;
         const name = exclusion ? exclusion.note || exclusion.shown : s.asn_org || s.source_ip;
         const g = groups[key] || (groups[key] = { key, name, exclusion, ips: [], total: 0, pass: 0, spf: 0, dkim: 0, reporters: Object.create(null) });
@@ -718,7 +725,7 @@ async function dmarcLoadDomain(domain, read = dmarcQuietRead(false)) {
     ]);
     const fresh = seq === dmarcLoadSeq;
     if (fresh && excluded) dmarcState.exclusions = excluded.exclusions || [];
-    const all = dmarcGroups(sources.data || []);
+    const all = dmarcGroups(sources.data || [], domain);
     const groups = all.filter(g => !g.exclusion);
     const sent = groups.reduce((s, g) => s + g.total, 0);
     const loaded = {
@@ -1038,7 +1045,7 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
         if (seq !== dmarcLoadSeq || dmarcState.currentView !== 'source' || dmarcState.currentDomain !== domain || dmarcState.currentId !== sourceIp) return;
         if (quiet && dmarcBusy()) return;
         const first = details.find(Boolean) || {};
-        const exclusion = g ? g.exclusion : first.excluded_range ? dmarcExclusion(first.excluded_range) : null;
+        const exclusion = g ? g.exclusion : first.excluded_range ? dmarcExclusion(first.excluded_range, domain) : null;
         const name = g ? g.name : (first.asn_org || sourceIp);
         if (!quiet || !dmarcState.breadcrumb.some(item => item && item.label === name)) setDmarcBreadcrumb('sourceDetails', { domain, ip: sourceIp, name });
         const sum = g || { total: (first.totals || {}).total_messages || 0, passPct: (first.totals || {}).dmarc_pass_pct || 0, spfPct: (first.totals || {}).spf_pass_pct || 0, dkimPct: (first.totals || {}).dkim_pass_pct || 0, pass: (first.totals || {}).dmarc_pass || 0, ips };
@@ -1055,7 +1062,7 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
         dmarcShow(`
             <div class="ui-dm-ttl"><div><small>${i18n.th('Sender')}</small><h2>${escapeHtml(name)}</h2><p class="ui-muted">${escapeHtml([place, first.asn].filter(Boolean).join(' · ') || i18n.t('No location or network known'))}</p></div>
                 <div class="ui-dm-ttl-acts">${exclusion ? `${dmarcStopExcludingButton(exclusion)}${dmarcExcludedTag(exclusion)}`
-                    : `<button type="button" class="ui-btn ui-btn-sm" data-acts="dmarc" onclick="openDmarcExclude('${escapeJsArg(sourceIp)}')">${i18n.th('Exclude')}</button>${sum.passPct < 50 ? dmarcTag('fail', i18n.t('Fails DMARC'), true) : sum.spfPct < 50 ? dmarcTag('warn', i18n.t('Passes on DKIM only')) : dmarcTag('ok', i18n.t('Passes'))}`}</div></div>
+                    : `<button type="button" class="ui-btn ui-btn-sm" data-acts="dmarc" onclick="openDmarcExclude('${escapeJsArg(domain)}', '${escapeJsArg(sourceIp)}')">${i18n.th('Exclude')}</button>${sum.passPct < 50 ? dmarcTag('fail', i18n.t('Fails DMARC'), true) : sum.spfPct < 50 ? dmarcTag('warn', i18n.t('Passes on DKIM only')) : dmarcTag('ok', i18n.t('Passes'))}`}</div></div>
             ${!exclusion && sum.passPct < 50 ? `<div class="ui-dm-card ui-dm-alert"><div class="ui-dm-body"><b class="ui-text-fail">${i18n.th('Not set up to send as {0}.', domain)}</b>
                 <p>${escapeHtml(these)}
                 ${i18n.th('If you know this sender (a CRM, a newsletter tool, a scanner), set up SPF or DKIM for it.')} ${spoofed}</p></div></div>` : ''}
@@ -1072,12 +1079,12 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
                 sub: e.envelope_from
                     ? i18n.th('From {0} · envelope {1}', i18n.markup(`<b>${uiEntity('domain', e.header_from || '-', { plain: true })}</b>`), i18n.markup(uiEntity('domain', e.envelope_from, { plain: true })))
                     : i18n.th('From {0}', i18n.markup(`<b>${uiEntity('domain', e.header_from || '-', { plain: true })}</b>`)),
-                tags: `${e.spf_aligned ? dmarcTag('ok', i18n.t('SPF aligned')) : dmarcTag('fail', `SPF ${e.spf_result || 'fail'}`)}${e.dkim_aligned ? dmarcTag('ok', i18n.t('DKIM aligned')) : dmarcTag('fail', `DKIM ${e.dkim_result || 'fail'}`)}${exclusion ? '' : dmarcExcludeRowButton(e.ip)}`,
+                tags: `${e.spf_aligned ? dmarcTag('ok', i18n.t('SPF aligned')) : dmarcTag('fail', `SPF ${e.spf_result || 'fail'}`)}${e.dkim_aligned ? dmarcTag('ok', i18n.t('DKIM aligned')) : dmarcTag('fail', `DKIM ${e.dkim_result || 'fail'}`)}${exclusion ? '' : dmarcExcludeRowButton(domain, e.ip)}`,
                 note: e.reporter ? i18n.th('Reported by {0}', e.reporter) : '' })).join('')}</div>
             <table class="ui-dm-tbl ui-dm-tbl-wide"><thead><tr><th>${i18n.th('Address')}</th><th>${i18n.th('From')}</th><th class="ui-dm-hm">${i18n.th('Envelope from')}</th><th class="r">${i18n.th('Messages')}</th><th>SPF</th><th>DKIM</th><th class="ui-dm-hm">${i18n.th('Reported by')}</th>${exclusion ? '' : `<th><span class="ui-sr-only">${i18n.th('Actions')}</span></th>`}</tr></thead><tbody>
             ${rows.map(e => `<tr><td class="ui-mono">${uiEntity('ip', e.ip, { mono: true, plain: true })}</td><td>${uiEntity('domain', e.header_from || '-', { plain: true })}</td><td class="ui-dm-hm">${uiEntity('domain', e.envelope_from || '-', { plain: true })}</td><td class="r ui-num">${dmarcNum(e.volume)}</td>
                 <td>${e.spf_aligned ? dmarcTag('ok', i18n.t('Aligned')) : dmarcTag('fail', e.spf_result || i18n.t('Fail'))}</td><td>${e.dkim_aligned ? dmarcTag('ok', i18n.t('Aligned')) : dmarcTag('fail', e.dkim_result || i18n.t('Fail'))}</td>
-                <td class="ui-dm-hm ui-muted">${escapeHtml(e.reporter || '-')}</td>${exclusion ? '' : `<td class="r">${dmarcExcludeRowButton(e.ip)}</td>`}</tr>`).join('')}</tbody></table>` : `<p class="ui-dm-empty">${i18n.th('No details for this sender.')}</p>`}</div>`, quiet);
+                <td class="ui-dm-hm ui-muted">${escapeHtml(e.reporter || '-')}</td>${exclusion ? '' : `<td class="r">${dmarcExcludeRowButton(domain, e.ip)}</td>`}</tr>`).join('')}</tbody></table>` : `<p class="ui-dm-empty">${i18n.th('No details for this sender.')}</p>`}</div>`, quiet);
     } catch (error) {
         if (quiet || seq !== dmarcLoadSeq) return;
         console.error('Error loading the DMARC sender:', error);

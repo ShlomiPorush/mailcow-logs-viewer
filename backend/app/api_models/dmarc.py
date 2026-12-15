@@ -20,6 +20,7 @@ EXCLUDED_RANGE = "The excluded network this address is in, as listed by GET /api
 class Exclusion(Fixed):
     range: str = Field(description="A network, such as 192.0.2.0/24; one address is a /32 or /128 network")
     shown: str = Field(description="As shown: the address alone for a single address, otherwise the network")
+    domain: Optional[str] = Field(description="The domain it is excluded for; null for every domain")
     note: str = Field(description="Empty without a note")
     added_by: Optional[str] = Field(description="Who excluded it: a user name, or agent and its connection name")
     added_at: str = Field(description=TIME)
@@ -27,7 +28,7 @@ class Exclusion(Fixed):
 
 class Exclusions(Fixed):
     """Sending addresses and networks left out of DMARC pass rates, failing senders and the to-do list, for
-    every domain. Their mail still counts in message volumes."""
+    one domain or for every domain. Their mail still counts in message volumes."""
     exclusions: List[Exclusion]
 
 

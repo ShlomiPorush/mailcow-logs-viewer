@@ -2,9 +2,9 @@ import ipaddress
 import json
 import logging
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
-from sqlalchemy import text, true
+from sqlalchemy import func, text, true, tuple_
 from sqlalchemy.orm import Session
 
 from .. import i18n
@@ -66,6 +66,24 @@ def shown_range(value: str) -> str:
     return str(network.network_address) if network.num_addresses == 1 else str(network)
 
 
+def _scope(value) -> Optional[str]:
+    value = str(value or "").strip().lower()
+    return value or None
+
+
+def _parse_domain(db: Session, value) -> Optional[str]:
+    domain = _scope(value)
+    if domain is None:
+        return None
+    if len(domain) > 253 or not db.query(DMARCReport.id).filter(func.lower(DMARCReport.domain) == domain).first():
+        raise ExclusionError(i18n.t("There are no DMARC reports for {0}.", domain))
+    return domain
+
+
+def applies(entry: dict, domain) -> bool:
+    return entry["domain"] is None or entry["domain"] == _scope(domain)
+
+
 def load(db: Session) -> List[dict]:
     row = db.query(SystemSetting).filter(SystemSetting.key == EXCLUDED_SENDERS_KEY).first()
     if not row or not row.value:
@@ -80,18 +98,18 @@ def load(db: Session) -> List[dict]:
         try:
             if isinstance(item, dict):
                 _network(item)
-                entries.append(item)
+                entries.append({**item, "domain": _scope(item.get("domain"))})
         except (KeyError, TypeError, ValueError):
             continue
     return entries
 
 
-def ranges(entries: List[dict]) -> List[str]:
-    return sorted(e["range"] for e in entries)
+def keys(entries: List[dict]) -> List[str]:
+    return sorted(f"{e['domain'] or '*'} {e['range']}" for e in entries)
 
 
 def _save(db: Session, entries: List[dict]) -> None:
-    value = json.dumps(sorted(entries, key=lambda e: (_network(e).version, _network(e))))
+    value = json.dumps(sorted(entries, key=lambda e: (e["domain"] or "", _network(e).version, _network(e))))
     row = db.query(SystemSetting).filter(SystemSetting.key == EXCLUDED_SENDERS_KEY).first()
     if row:
         row.value = value
@@ -103,7 +121,7 @@ def _lock(db: Session) -> None:
     db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": EXCLUSIONS_LOCK})
 
 
-def add(db: Session, value, note, actor: Optional[str]) -> None:
+def add(db: Session, value, note, domain, actor: Optional[str]) -> None:
     network_text = parse_range(value)
     note = str(note or "").strip()
     if len(note) > NOTE_MAX:
@@ -112,31 +130,36 @@ def add(db: Session, value, note, actor: Optional[str]) -> None:
         raise ExclusionError(i18n.t("The note can only hold one line of text."))
     network = ipaddress.ip_network(network_text)
     try:
+        domain = _parse_domain(db, domain)
         _lock(db)
         entries = load(db)
         for entry in entries:
             existing = _network(entry)
-            if existing.version == network.version and existing.overlaps(network):
-                raise ExclusionError(i18n.t("{0} is already excluded. Stop excluding it first.", shown_range(entry["range"]))
-                                     if existing == network else
-                                     i18n.t("{0} overlaps {1}, which is already excluded.", shown_range(network_text),
-                                            shown_range(entry["range"])))
-        entry = {"range": network_text, "note": note, "added_by": actor,
+            shared = entry["domain"] is None or domain is None or entry["domain"] == domain
+            if shared and existing.version == network.version and existing.overlaps(network):
+                if existing != network:
+                    raise ExclusionError(i18n.t("{0} overlaps {1}, which is already excluded.", shown_range(network_text),
+                                                shown_range(entry["range"])))
+                raise ExclusionError(i18n.t("{0} is already excluded for {1}.", shown_range(network_text), entry["domain"])
+                                     if entry["domain"] else
+                                     i18n.t("{0} is already excluded for every domain.", shown_range(network_text)))
+        entry = {"range": network_text, "domain": domain, "note": note, "added_by": actor,
                  "added_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")}
         _save(db, entries + [entry])
         db.commit()
     except Exception:
         db.rollback()
         raise
-    action_logger.info(f"Action by {actor or 'unknown'}: excluded DMARC sender {network_text}")
+    action_logger.info(f"Action by {actor or 'unknown'}: excluded DMARC sender {network_text} for {domain or 'every domain'}")
 
 
-def remove(db: Session, value, actor: Optional[str]) -> None:
+def remove(db: Session, value, domain, actor: Optional[str]) -> None:
     network_text = parse_range(value)
+    domain = _scope(domain)
     try:
         _lock(db)
         entries = load(db)
-        kept = [e for e in entries if e["range"] != network_text]
+        kept = [e for e in entries if (e["range"], e["domain"]) != (network_text, domain)]
         if len(kept) == len(entries):
             raise ExclusionMissing(network_text)
         _save(db, kept)
@@ -144,10 +167,11 @@ def remove(db: Session, value, actor: Optional[str]) -> None:
     except Exception:
         db.rollback()
         raise
-    action_logger.info(f"Action by {actor or 'unknown'}: stopped excluding DMARC sender {network_text}")
+    action_logger.info(f"Action by {actor or 'unknown'}: stopped excluding DMARC sender {network_text} "
+                       f"for {domain or 'every domain'}")
 
 
-def match(ip_text, entries: List[dict]) -> Optional[dict]:
+def match(ip_text, entries: List[dict], domain) -> Optional[dict]:
     if not entries:
         return None
     try:
@@ -157,19 +181,19 @@ def match(ip_text, entries: List[dict]) -> Optional[dict]:
     if address.version == 6 and address.ipv4_mapped:
         address = address.ipv4_mapped
     for entry in entries:
-        if address in _network(entry):
+        if applies(entry, domain) and address in _network(entry):
             return entry
     return None
 
 
-def excluded_ips(db: Session, entries: List[dict], *filters) -> List[str]:
+def excluded(db: Session, entries: List[dict], *filters) -> List[Tuple[str, str]]:
     if not entries:
         return []
-    rows = db.query(DMARCRecord.source_ip).join(
+    rows = db.query(DMARCReport.domain, DMARCRecord.source_ip).join(
         DMARCReport, DMARCRecord.dmarc_report_id == DMARCReport.id
     ).filter(*filters).distinct()
-    return [ip for (ip,) in rows if match(ip, entries)]
+    return [(domain, ip) for domain, ip in rows if match(ip, entries, domain)]
 
 
-def counted(excluded: List[str]):
-    return DMARCRecord.source_ip.notin_(excluded) if excluded else true()
+def counted(pairs: List[Tuple[str, str]]):
+    return tuple_(DMARCReport.domain, DMARCRecord.source_ip).notin_(pairs) if pairs else true()

@@ -92,6 +92,8 @@ def get_dmarc_insights(
 class ExclusionRequest(BaseModel):
     range: str = Field(description="An IP address or a network, such as 192.0.2.1 or 192.0.2.0/24")
     note: str = Field("", description="Why it is excluded, at most 200 characters")
+    domain: Optional[str] = Field(None, description="The domain to exclude it for, one with DMARC reports; "
+                                                    "null or left out for every domain")
 
 
 def _caller_label(request: Request) -> Optional[str]:
@@ -114,10 +116,10 @@ def get_dmarc_exclusions(db: Session = Depends(get_db)):
 
 @router.post("/dmarc/exclusions", response_model=None, responses=documented(m.Exclusions, errors={422: Invalid}))
 def add_dmarc_exclusion(body: ExclusionRequest, request: Request, db: Session = Depends(get_db)):
-    """Exclude an address or network from DMARC judgement, for every domain. A network must not overlap one
-    that is already excluded."""
+    """Exclude an address or network from DMARC judgement, for one domain or for every domain. A network must
+    not overlap one that is already excluded for the same domain or for every domain."""
     try:
-        exclusions.add(db, body.range, body.note, _caller_label(request))
+        exclusions.add(db, body.range, body.note, body.domain, _caller_label(request))
     except exclusions.ExclusionError as e:
         raise HTTPException(status_code=422, detail=str(e))
     return _exclusions_answer(exclusions.load(db))
@@ -127,10 +129,12 @@ def add_dmarc_exclusion(body: ExclusionRequest, request: Request, db: Session = 
 def remove_dmarc_exclusion(request: Request,
                            value: str = Query(..., alias="range",
                                               description="The excluded address or network, as listed"),
+                           domain: Optional[str] = Query(None, description="Its domain, as listed; "
+                                                                           "left out for every domain"),
                            db: Session = Depends(get_db)):
     """Stop excluding an address or network."""
     try:
-        exclusions.remove(db, value, _caller_label(request))
+        exclusions.remove(db, value, domain, _caller_label(request))
     except exclusions.ExclusionError as e:
         raise HTTPException(status_code=422, detail=str(e))
     except exclusions.ExclusionMissing:
@@ -543,7 +547,7 @@ def _mark_on_mailcow(entries):
 def _cached_domains_list():
     with SessionLocal() as db:
         entries = exclusions.load(db)
-        cache_key = get_dmarc_cache_key("domains_list", exclusions=exclusions.ranges(entries))
+        cache_key = get_dmarc_cache_key("domains_list", exclusions=exclusions.keys(entries))
         return cache_key, entries, get_dmarc_cached(cache_key, db)
 
 
@@ -618,7 +622,7 @@ def _build_domains_list(entries):
         domains_list = []
         thirty_days_ago = _cutoff_epoch(30)
         thirty_days_ago_datetime = utc_naive(datetime.now(timezone.utc) - timedelta(days=30))
-        counted = exclusions.counted(exclusions.excluded_ips(db, entries, DMARCReport.begin_date >= thirty_days_ago))
+        counted = exclusions.counted(exclusions.excluded(db, entries, DMARCReport.begin_date >= thirty_days_ago))
 
         for domain in all_domains:
 
@@ -829,8 +833,8 @@ def _load_domain_overview(domain: str, days: int, dmarc_record: dict, tls_rpt_re
         
         latest_report = max(reports, key=lambda r: r.end_date)
         policy = latest_report.policy_published or {}
-        excluded_ips = set(exclusions.excluded_ips(db, exclusions.load(db), DMARCReport.domain == domain,
-                                         DMARCReport.begin_date >= cutoff_timestamp))
+        excluded_ips = {ip for _, ip in exclusions.excluded(db, exclusions.load(db), DMARCReport.domain == domain,
+                                                            DMARCReport.begin_date >= cutoff_timestamp)}
 
         daily_data = {}
         all_ips = set()
@@ -929,8 +933,8 @@ def get_domain_calendar(
         start, _ = day_bounds(first)
         zone = getattr(app_tz(), 'key', 'UTC')
         local_day = func.date(func.timezone(zone, func.to_timestamp(DMARCReport.begin_date)))
-        counted = exclusions.counted(exclusions.excluded_ips(db, exclusions.load(db), DMARCReport.domain == domain,
-                                         DMARCReport.begin_date >= epoch(start)))
+        counted = exclusions.counted(exclusions.excluded(db, exclusions.load(db), DMARCReport.domain == domain,
+                                                         DMARCReport.begin_date >= epoch(start)))
         rows = db.query(local_day.label('day'), func.sum(DMARCRecord.count), _sum_if(and_(counted, DMARC_PASSED)),
                         _sum_if(not_(counted))).join(
             DMARCRecord, DMARCRecord.dmarc_report_id == DMARCReport.id
@@ -975,8 +979,8 @@ def get_domain_reports(
                 DMARCReport.begin_date >= cutoff_timestamp
             )
         ).all()
-        excluded_ips = set(exclusions.excluded_ips(db, exclusions.load(db), DMARCReport.domain == domain,
-                                         DMARCReport.begin_date >= cutoff_timestamp))
+        excluded_ips = {ip for _, ip in exclusions.excluded(db, exclusions.load(db), DMARCReport.domain == domain,
+                                                            DMARCReport.begin_date >= cutoff_timestamp)}
 
         daily_reports = {}
         
@@ -1124,7 +1128,7 @@ def get_report_details(
                         'dmarc_fail': 0,
                         'spf_pass': 0,
                         'dkim_pass': 0,
-                        'excluded_range': (exclusions.match(ip, entries) or {}).get('range')
+                        'excluded_range': (exclusions.match(ip, entries, domain) or {}).get('range')
                     }
                 
                 judged = sources[key]['excluded_range'] is None
@@ -1243,7 +1247,7 @@ def get_domain_sources(
         sources_list = []
         for ip, total, dmarc_pass, spf_pass, dkim_pass in records_query:
             source_data = enrich_dmarc_record({'source_ip': ip})
-            excluded = exclusions.match(ip, entries)
+            excluded = exclusions.match(ip, entries, domain)
             
             sources_list.append({
                 'source_ip': ip,
@@ -1324,7 +1328,7 @@ def get_source_details(
             raise HTTPException(status_code=404, detail=i18n.t("Source not found"))
         
         source_data = enrich_dmarc_record({'source_ip': source_ip})
-        excluded = exclusions.match(source_ip, exclusions.load(db))
+        excluded = exclusions.match(source_ip, exclusions.load(db), domain)
         
         envelope_from_groups = {}
         total_messages = 0

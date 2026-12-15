@@ -383,7 +383,7 @@ def _dmarc_of_domain(db: Session, domain: str, start: datetime, end: datetime) -
     reports, last_end, last_received = db.query(
         func.count(DMARCReport.id), func.max(DMARCReport.end_date), func.max(DMARCReport.created_at)).filter(where).one()
     dmarc_pass = or_(DMARCRecord.spf_result == "pass", DMARCRecord.dkim_result == "pass")
-    counted = dmarc_exclusions.counted(dmarc_exclusions.excluded_ips(db, dmarc_exclusions.load(db), where))
+    counted = dmarc_exclusions.counted(dmarc_exclusions.excluded(db, dmarc_exclusions.load(db), where))
     messages, evaluated, passed, spf, dkim, sources = db.query(
         func.coalesce(func.sum(DMARCRecord.count), 0), _passed(counted), _passed(and_(counted, dmarc_pass)),
         _passed(and_(counted, DMARCRecord.spf_result == "pass")), _passed(and_(counted, DMARCRecord.dkim_result == "pass")),

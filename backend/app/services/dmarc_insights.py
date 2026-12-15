@@ -53,7 +53,7 @@ def compute_domain_insights(db, domain: str) -> dict:
     for count, dkim, spf, source_ip in records:
         c = count or 0
         total += c
-        if exclusions.match(source_ip, entries):
+        if exclusions.match(source_ip, entries, domain):
             continue
         evaluated += c
         if (dkim or "").lower() == _PASS or (spf or "").lower() == _PASS:
@@ -178,7 +178,7 @@ def _detect_new_failing_sources(db, domain, report_ids, window_days, entries):
 
     new_sources = []
     for source_ip, cnt in recent_failing:
-        if source_ip in known_ips or exclusions.match(source_ip, entries):
+        if source_ip in known_ips or exclusions.match(source_ip, entries, domain):
             continue
         new_sources.append({
             "source_ip": source_ip,

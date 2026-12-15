@@ -1755,17 +1755,17 @@ Deletion off returns 403; an unknown type 400; a non-integer ID 422; a missing r
 
 ### GET /api/dmarc/exclusions
 
-Sending addresses left out of DMARC pass rates, for every domain: `{ "exclusions": [ {"range": "52.212.19.177/32", "shown": "52.212.19.177", "note": "Recipient filter", "added_by": "admin", "added_at": "2026-12-15T09:30:00Z"} ] }`. `range` is an IPv4 or IPv6 network; `shown` is the same without the prefix for a single address.
+Sending addresses left out of DMARC pass rates: `{ "exclusions": [ {"range": "52.212.19.177/32", "shown": "52.212.19.177", "domain": "example.com", "note": "Recipient filter", "added_by": "admin", "added_at": "2026-12-15T09:30:00Z"} ] }`. `range` is an IPv4 or IPv6 network; `shown` is the same without the prefix for a single address. `domain` is the domain it is excluded for, or null for every domain.
 
 An excluded sender stays in the senders lists with `excluded_range` set, and its messages still count in `total_messages`. They are left out of the pass rates, `evaluated`, `failing_sources`, the to-do items and the insights.
 
 ### POST /api/dmarc/exclusions
 
-Body `{ "range": "52.212.19.177", "note": "Recipient filter" }`. `range` is an address or a network such as `192.0.2.0/24`; `note` is optional, one line of at most 200 characters. Returns the whole list. A network with host bits set, a range that overlaps one already excluded, or a bad note returns 422 with the reason.
+Body `{ "range": "52.212.19.177", "domain": "example.com", "note": "Recipient filter" }`. `range` is an address or a network such as `192.0.2.0/24`; `domain` is a domain with DMARC reports, or null or left out for every domain; `note` is optional, one line of at most 200 characters. Returns the whole list. A network with host bits set, a domain without reports, a range that overlaps one already excluded for the same domain or for every domain, or a bad note returns 422 with the reason.
 
-### DELETE /api/dmarc/exclusions?range=52.212.19.177
+### DELETE /api/dmarc/exclusions?range=52.212.19.177&domain=example.com
 
-Stops excluding a range, written as it was added or as `range` or `shown` from the list. Returns the whole list; 404 when it is not excluded, 422 when it is not an address or network.
+Stops excluding a range, written as it was added or as `range` or `shown` from the list. Give `domain` as listed, or leave it out for an exclusion for every domain. Returns the whole list; 404 when it is not excluded, 422 when it is not an address or network.
 
 ---
 

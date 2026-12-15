@@ -81,7 +81,7 @@ With a record, the window shows where reports go and any warnings, for example a
 
 ### Excluding a sender
 
-A sender you cannot fix can be excluded, for example the mail filter of a recipient that forwards your mail on and fails DMARC for it. **Exclude** in the sender view takes its address or a range such as `192.0.2.0/24`, with an optional note. The exclusion applies to every domain.
+A sender you cannot fix can be excluded, for example the mail filter of a recipient that forwards your mail on and fails DMARC for it. **Exclude** in the sender view takes its address or a range such as `192.0.2.0/24`, with an optional note. The exclusion applies to the domain you are viewing; tick **For all domains** for a sender that handles mail of all of them, such as that mail filter.
 
 An excluded sender stays in **Senders**, tagged **Excluded** and listed last. Its messages still count in message totals, but not in pass rates, **Failing senders** or **To do**. The policy forecast still counts them, because a stricter policy acts on them too. **Excluded senders** on the all-domains view lists every exclusion; **Stop excluding** removes one.
 
