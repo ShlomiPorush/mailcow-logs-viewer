@@ -197,7 +197,7 @@ TEXTS: dict[str, Any] = {
     "channels.http_error": i18n.mark("HTTP {0}: {1}"),
     "jobs.github_status": i18n.mark("GitHub API returned {0}"),
     "jobs.import_failed": i18n.mark("Could not import {0}"),
-    "credentials.see_settings": i18n.mark("{0}. See Settings > Mailcow."),
+    "credentials.see_settings": i18n.mark("{0}. See Settings > mailcow."),
     "credentials.unchecked_first": i18n.mark("The {0} could not be checked"),
     "credentials.unchecked": i18n.mark("the {0} could not be checked"),
     "credentials.unreachable_first": i18n.mark("The {0} could not be reached"),
@@ -240,11 +240,11 @@ TEXTS: dict[str, Any] = {
         "System → Configuration → Access → Administrators → API "
         "that the key is correct and active, and that the IP address of this server is allowed. "
         "A key from mailcow.conf has its allowed IPs there (API_ALLOW_FROM). "
-        "Settings → Mailcow can check the key."),
+        "Settings → mailcow can check the key."),
     "mailcow.rw_key_read_only": i18n.mark(
         "The Read-Write API key is a read-only key in mailcow. "
         "Put a key with Read-Write Access from System → Configuration → Access → Administrators → API "
-        "in Settings → Mailcow."),
+        "in Settings → mailcow."),
     "mailcow.write_unknown": i18n.mark(
         "mailcow did not confirm the change. It may still be running. Check the result before trying again."),
     "mailcow.unreachable": i18n.mark("mailcow cannot be reached. It is tried again within 30 seconds."),
