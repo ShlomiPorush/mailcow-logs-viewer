@@ -17,7 +17,8 @@ from ..models import (AliasStatistics, BlacklistCheck, DMARCRecord, DMARCReport,
                       MailboxStatistics, MessageCorrelation, MonitoredHost, NetfilterLog, ProtectionHit,
                       RspamdLog, SpamSuppression)
 from ..utils import format_datetime_for_api as iso
-from . import entity_values, excluded_addresses, geoip_service, protection_rules, security_addresses, written_recipients
+from . import (dmarc_exclusions, entity_values, excluded_addresses, geoip_service, protection_rules,
+               security_addresses, written_recipients)
 
 logger = logging.getLogger(__name__)
 
@@ -382,12 +383,15 @@ def _dmarc_of_domain(db: Session, domain: str, start: datetime, end: datetime) -
     reports, last_end, last_received = db.query(
         func.count(DMARCReport.id), func.max(DMARCReport.end_date), func.max(DMARCReport.created_at)).filter(where).one()
     dmarc_pass = or_(DMARCRecord.spf_result == "pass", DMARCRecord.dkim_result == "pass")
-    messages, passed, spf, dkim, sources = db.query(
-        func.coalesce(func.sum(DMARCRecord.count), 0), _passed(dmarc_pass), _passed(DMARCRecord.spf_result == "pass"),
-        _passed(DMARCRecord.dkim_result == "pass"), func.count(distinct(DMARCRecord.source_ip)),
+    counted = dmarc_exclusions.counted(dmarc_exclusions.excluded(db, dmarc_exclusions.load(db), where))
+    messages, evaluated, passed, spf, dkim, sources = db.query(
+        func.coalesce(func.sum(DMARCRecord.count), 0), _passed(counted), _passed(and_(counted, dmarc_pass)),
+        _passed(and_(counted, DMARCRecord.spf_result == "pass")), _passed(and_(counted, DMARCRecord.dkim_result == "pass")),
+        func.count(distinct(DMARCRecord.source_ip)),
     ).select_from(DMARCRecord).join(DMARCReport, DMARCRecord.dmarc_report_id == DMARCReport.id).filter(where).one()
     return {
-        "reports": reports, "messages": int(messages), "dmarc_pass": int(passed), "spf_pass": int(spf),
+        "reports": reports, "messages": int(messages), "evaluated": int(evaluated), "dmarc_pass": int(passed),
+        "spf_pass": int(spf),
         "dkim_pass": int(dkim), "sources": sources, "last_period_end": _from_epoch(last_end),
         "last_received": iso(last_received),
     }

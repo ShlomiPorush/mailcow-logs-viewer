@@ -83,7 +83,7 @@ def test_overview_database_wait_keeps_http_responsive(monkeypatch, stage):
                 response = await task
             assert response.status_code == 200, response.text
             data = response.json()
-            assert data["totals"] == {"total_messages": 4, "dmarc_pass": 4,
+            assert data["totals"] == {"total_messages": 4, "evaluated": 4, "excluded": 0, "dmarc_pass": 4,
                 "dmarc_fail": 0, "dmarc_pass_pct": 100.0, "unique_ips": 1, "unique_reporters": 1}
             assert data["daily_stats"][0]["dkim_pass"] == 4
             assert data["daily_stats"][0]["spf_pass"] == 0
@@ -142,7 +142,7 @@ def test_live_dns_runs_after_cache_session_closes(monkeypatch, fail_at):
         assert response.status_code == (500 if fail_at else 200), response.text
         if not fail_at:
             assert response.json() == {"domain": "empty.example.test", "policy": None,
-                "daily_stats": [], "totals": {"total_messages": 0, "dmarc_pass": 0,
+                "daily_stats": [], "totals": {"total_messages": 0, "evaluated": 0, "excluded": 0, "dmarc_pass": 0,
                 "dmarc_fail": 0, "unique_ips": 0, "unique_reporters": 0},
                 "dmarc_record": {"status": "error", "record": None},
                 "tls_rpt_record": {"status": "warning", "message": "TLS-RPT record not published",

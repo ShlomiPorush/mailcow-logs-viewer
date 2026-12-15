@@ -1753,6 +1753,22 @@ Deletion off returns 403; an unknown type 400; a non-integer ID 422; a missing r
 
 ---
 
+### GET /api/dmarc/exclusions
+
+Sending addresses left out of DMARC pass rates: `{ "exclusions": [ {"range": "52.212.19.177/32", "shown": "52.212.19.177", "domain": "example.com", "note": "Recipient filter", "added_by": "admin", "added_at": "2026-12-15T09:30:00Z"} ] }`. `range` is an IPv4 or IPv6 network; `shown` is the same without the prefix for a single address. `domain` is the domain it is excluded for, or null for every domain.
+
+An excluded sender stays in the senders lists with `excluded_range` set, and its messages still count in `total_messages`. They are left out of the pass rates, `evaluated`, `failing_sources`, the to-do items and the insights.
+
+### POST /api/dmarc/exclusions
+
+Body `{ "range": "52.212.19.177", "domain": "example.com", "note": "Recipient filter" }`. `range` is an address or a network such as `192.0.2.0/24`; `domain` is a domain with DMARC reports, or null or left out for every domain; `note` is optional, one line of at most 200 characters. Returns the whole list. A network with host bits set, a domain without reports, a range that overlaps one already excluded for the same domain or for every domain, or a bad note returns 422 with the reason.
+
+### DELETE /api/dmarc/exclusions?range=52.212.19.177&domain=example.com
+
+Stops excluding a range, written as it was added or as `range` or `shown` from the list. Give `domain` as listed, or leave it out for an exclusion for every domain. Returns the whole list; 404 when it is not excluded, 422 when it is not an address or network.
+
+---
+
 ### GET /api/dmarc/domains
 
 Every domain with DMARC or TLS reports, newest `last_report` first, with 30-day statistics.
@@ -1766,7 +1782,7 @@ Every domain with DMARC or TLS reports, newest `last_report` first, with 30-day 
       "first_report": 1764547200, "last_report": 1767312000,
       "has_dmarc": true, "has_tls": true,
       "tls_rpt_status": "success", "tls_first_report": 1764547200, "tls_last_report": 1767225599,
-      "stats_30d": {"total_messages": 8234, "unique_ips": 89, "dmarc_pass_pct": 98.5, "tls_success_pct": 100.0, "tls_sessions": 1520},
+      "stats_30d": {"total_messages": 8234, "evaluated": 8234, "dmarc_pass": 8111, "unique_ips": 89, "dmarc_pass_pct": 98.5, "tls_success_pct": 100.0, "tls_sessions": 1520},
       "failing_sources": 2,
       "dmarc_record": {"checked": true, "found": true, "status": "success", "policy": "reject"},
       "tls_rpt_record": {"checked": true, "found": true, "status": "success"},
@@ -1774,12 +1790,12 @@ Every domain with DMARC or TLS reports, newest `last_report` first, with 30-day 
     }
   ],
   "total": 1,
-  "daily": [ {"date": "2026-01-01", "total": 310, "dmarc_pass": 305, "dmarc_fail": 5} ]
+  "daily": [ {"date": "2026-01-01", "total": 310, "dmarc_pass": 305, "dmarc_fail": 5, "excluded": 0} ]
 }
 ```
 
 - `first_report` and `last_report`: start of the first and end of the last DMARC report period (TLS for a domain with only TLS reports).
-- `stats_30d` covers reports that started in the last 30 days. `dmarc_pass_pct` counts messages where aligned SPF or aligned DKIM passed (RFC 7489). With no messages or sessions, `dmarc_pass_pct` is `0` and `tls_success_pct` is `100`, so check `total_messages` and `tls_sessions` before reading them as rates.
+- `stats_30d` covers reports that started in the last 30 days. `dmarc_pass_pct` counts messages where aligned SPF or aligned DKIM passed (RFC 7489), out of `evaluated`: the messages not from [excluded senders](#get-apidmarcexclusions). With no messages or sessions, `dmarc_pass_pct` is `0` and `tls_success_pct` is `100`, so check `evaluated` and `tls_sessions` before reading them as rates.
 - `tls_rpt_status`: result of the last stored DNS check of the TLS-RPT record, or null when not checked. Scheduled DNS checks run every 6 hours for active mailcow domains and their alias domains.
 - `dmarc_record` and `tls_rpt_record`: from the stored DNS check, or looked up live for a domain without one (a domain not in mailcow). `checked` is false when the record could not be read; `policy` is set when a DMARC record was found.
 - `failing_sources`: source IPs that failed DMARC for most of their mail in the last 30 days.
@@ -1796,7 +1812,7 @@ The list is cached for 5 minutes. Uploads, IMAP imports, deletions, retention cl
 | --- | --- | --- | --- |
 | `days` | integer | the DMARC retention | Whole days back from today, 1 to 400 |
 
-Messages and DMARC passes per day of the app's time zone, for the domain's calendar: `domain`, `from` and `to` (the first day and today), `retention_days`, `maybe_incomplete_before` (reports are kept by import date, so a day before it may miss some) and `days`: `[{date, total, pass, fail}]` for the days with reports. A day has the same bounds as its own view (`/reports/{date}/details`); a pass is SPF or DKIM passing, as in the overview.
+Messages and DMARC passes per day of the app's time zone, for the domain's calendar: `domain`, `from` and `to` (the first day and today), `retention_days`, `maybe_incomplete_before` (reports are kept by import date, so a day before it may miss some) and `days`: `[{date, total, pass, fail, excluded}]` for the days with reports; `fail` leaves out excluded senders. A day has the same bounds as its own view (`/reports/{date}/details`); a pass is SPF or DKIM passing, as in the overview.
 
 ### GET /api/dmarc/domains/{domain}/overview
 
@@ -1807,8 +1823,9 @@ Messages and DMARC passes per day of the app's time zone, for the domain's calen
 Report summary and DNS record state for one domain: `domain`, `policy`, `daily_stats`, `totals`, `dmarc_record`, `tls_rpt_record` and `on_mailcow`.
 
 - `policy`: `p`, `sp`, `pct`, `adkim` and `aspf` from the latest report in the period, with defaults `p: "none"`, `pct: 100`, `adkim: "r"`, `aspf: "r"` for missing tags; null without reports.
-- `daily_stats` rows: `date`, `total`, `dmarc_pass`, `dmarc_fail`, `spf_pass`, `dkim_pass`.
-- `totals`: `total_messages`, `dmarc_pass`, `dmarc_fail`, `unique_ips`, `unique_reporters`, and `dmarc_pass_pct` when reports exist.
+- `daily_stats` rows: `date`, `total`, `dmarc_pass`, `dmarc_fail`, `spf_pass`, `dkim_pass`, `excluded`.
+- `totals`: `total_messages`, `evaluated`, `excluded`, `dmarc_pass`, `dmarc_fail`, `unique_ips`, `unique_reporters`, and `dmarc_pass_pct` when reports exist.
+- `excluded` counts messages from excluded senders; the pass and fail counts and the SPF and DKIM counts leave them out.
 - `dmarc_record` and `tls_rpt_record` are full DNS check results (`status`, `message`, `record` and more), from the stored check or a live one; `dmarc_record.settings` holds the parsed tags.
 
 ---
@@ -1821,7 +1838,7 @@ Report summary and DNS record state for one domain: `domain`, `policy`, `daily_s
 | `page` | integer | `1` | Page of days, starting at 1 |
 | `limit` | integer | `50` | Days per page, 1 to 500 |
 
-DMARC data per day, newest first: `domain`, `total`, `page`, `limit`, `pages` (0 without data) and `data`. Each day has `date`, `total_messages`, `dmarc_pass_pct`, `spf_pass_pct`, `dkim_pass_pct`, `unique_ips`, `reporters` and `reports` (`report_id`, `org_name`, `begin_date`, `end_date`, `volume`, `dmarc_pass_pct`).
+DMARC data per day, newest first: `domain`, `total`, `page`, `limit`, `pages` (0 without data) and `data`. Each day has `date`, `total_messages`, `evaluated`, `dmarc_pass_pct`, `spf_pass_pct`, `dkim_pass_pct`, `unique_ips`, `reporters` and `reports` (`report_id`, `org_name`, `begin_date`, `end_date`, `volume`, `evaluated`, `dmarc_pass_pct`). The pass percentages are out of `evaluated`.
 
 ---
 
@@ -1833,7 +1850,7 @@ DMARC data per day, newest first: `domain`, `total`, `page`, `limit`, `pages` (0
 | `page` | integer | `1` | Page of source addresses, starting at 1 |
 | `limit` | integer | `50` | Source addresses per page, 1 to 500 |
 
-Sending addresses by message count, with GeoIP data, paged like the reports. Each row has `source_ip`, `country_code`, `country_name`, `country_emoji`, `city`, `asn`, `asn_org`, `total_count`, `dmarc_pass`, `dmarc_pass_pct`, `spf_pass`, `spf_pass_pct`, `dkim_pass`, `dkim_pass_pct` and `reporters` (`org_name`, `count`, `dmarc_pass`). Location values can be null.
+Sending addresses by message count, with GeoIP data, paged like the reports. Each row has `source_ip`, `country_code`, `country_name`, `country_emoji`, `city`, `asn`, `asn_org`, `total_count`, `dmarc_pass`, `dmarc_pass_pct`, `spf_pass`, `spf_pass_pct`, `dkim_pass`, `dkim_pass_pct`, `reporters` (`org_name`, `count`, `dmarc_pass`) and `excluded_range`, the exclusion that covers the address or null. Location values can be null.
 
 ---
 
@@ -1858,7 +1875,7 @@ An upload over 10 MB returns 413; a report that decompresses to more than 10 MB,
 
 One domain's DMARC data for one day (`YYYY-MM-DD`): `domain`, `date`, `totals` and `sources`.
 
-`totals`: `total_messages`, `dmarc_pass`, `dmarc_pass_pct`, `spf_pass`, `spf_pass_pct`, `dkim_pass`, `dkim_pass_pct`, `unique_ips` and `reporters`. `sources` has one row per sending address and reporter, largest volume first, so `unique_ips` counts rows, not distinct addresses. Each row has `source_ip`, `source_name`, location and ASN fields, `header_from`, `envelope_from`, `reporter`, `volume`, `dmarc_pass`, `dmarc_fail`, `spf_pass`, `dkim_pass` and the three pass percentages.
+`totals`: `total_messages`, `evaluated`, `dmarc_pass`, `dmarc_pass_pct`, `spf_pass`, `spf_pass_pct`, `dkim_pass`, `dkim_pass_pct`, `unique_ips` and `reporters`; the pass counts and percentages leave out excluded senders. `sources` has one row per sending address and reporter, largest volume first, so `unique_ips` counts rows, not distinct addresses. Each row has `source_ip`, `source_name`, location and ASN fields, `header_from`, `envelope_from`, `reporter`, `volume`, `dmarc_pass`, `dmarc_fail`, `spf_pass`, `dkim_pass`, the three pass percentages and `excluded_range`.
 
 A malformed date returns 400; a day without reports 404.
 
@@ -1870,7 +1887,7 @@ A malformed date returns 400; a day without reports 404.
 | --- | --- | --- | --- |
 | `days` | integer | `30` | How many days back to read, by report start date |
 
-One sending address for one domain over the period: `domain`, `source_ip`, `source_name`, location and ASN fields, `totals` (message and pass counts, percentages, `unique_envelopes`, `reporters`) and `envelope_from_groups`. Each group is one envelope-from and reporter, largest volume first, with `envelope_from`, `header_from`, `reporter`, `volume`, `dmarc_pass`, `dmarc_fail`, `spf_aligned`, `dkim_aligned`, `spf_result` and `dkim_result`. No daily breakdown. An address without records in the period returns 404.
+One sending address for one domain over the period: `domain`, `source_ip`, `source_name`, location and ASN fields, `totals` (message and pass counts, percentages, `unique_envelopes`, `reporters`), `excluded_range` and `envelope_from_groups`. Each group is one envelope-from and reporter, largest volume first, with `envelope_from`, `header_from`, `reporter`, `volume`, `dmarc_pass`, `dmarc_fail`, `spf_aligned`, `dkim_aligned`, `spf_result` and `dkim_result`. No daily breakdown. An address without records in the period returns 404.
 
 ---
 
@@ -2611,7 +2628,7 @@ Without `domain`: `window_days`, `domain_count` and `insights`, only domains wit
 
 ```json
 {
-  "domain": "example.com", "has_data": true, "window_days": 28, "current_policy": "none", "total_messages": 5400, "pass_rate": 99.8,
+  "domain": "example.com", "has_data": true, "window_days": 28, "current_policy": "none", "total_messages": 5400, "evaluated": 5400, "pass_rate": 99.8,
   "recommendations": [ {"type": "tighten_policy", "severity": "success", "message": "example.com has a 99.8% DMARC pass rate over 5400 messages under p=none. It looks safe to move to p=quarantine.", "current_policy": "none", "recommended_policy": "quarantine"} ],
   "new_sources": [ {"source_ip": "198.51.100.88", "failing_messages": 80, "first_seen_window_days": 7} ]
 }
@@ -2619,7 +2636,7 @@ Without `domain`: `window_days`, `domain_count` and `insights`, only domains wit
 
 **Recommendation types:** `low_pass_rate` (`warning`: pass rate under 90% with enough volume), `already_strict` (`info`: the policy is `reject`), `insufficient_volume` (`info`: fewer than `DMARC_INSIGHTS_MIN_VOLUME` messages, default 100), `tighten_policy` (`success`: pass rate at or above `DMARC_INSIGHTS_PASS_THRESHOLD`, default 99.5), `monitor` (`info`). Only `tighten_policy` adds `current_policy` and `recommended_policy`.
 
-`new_sources` lists up to 20 addresses, most failing messages first, that fail DMARC and first appeared in the last quarter of the window (at least 3 days, so 7 days with the default 28).
+`pass_rate` is out of `evaluated`, the messages not from [excluded senders](#get-apidmarcexclusions); it is null, with no recommendations, when every message is from an excluded sender. `new_sources` lists up to 20 addresses, most failing messages first, that fail DMARC, leaving out excluded senders, and first appeared in the last quarter of the window (at least 3 days, so 7 days with the default 28).
 
 ---
 

@@ -30,6 +30,8 @@ const WRITES = {
     'dmarc.js triggerDmarcSync': 'dmarc',
     'dmarc.js deleteDomainReports': 'dmarc',
     'dmarc.js deleteReport': 'dmarc',
+    'dmarc.js saveDmarcExclude': 'dmarc',
+    'dmarc.js stopDmarcExclusion': 'dmarc',
     'domains.js checkAllDomainsDNS': 'domains',
     'domains.js checkSingleDomainDNS': 'domains',
     'entity-card.js entityCardCheckRbl': 'status',

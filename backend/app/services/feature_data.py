@@ -24,6 +24,7 @@ FEATURE_TABLES: Dict[str, List[str]] = {
 FEATURE_KEYS: Dict[str, List[str]] = {
     'netfilter': ['protection.%'],
     'blacklist': ['ignore.blocklists'],
+    'dmarc': ['dmarc.excluded_senders'],
     'domains': ['dns_last_full_check'],
     'suppressions': ['spam_filter.rspamd_%'],
 }

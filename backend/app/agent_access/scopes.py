@@ -41,7 +41,7 @@ AREAS: Tuple[Area, ...] = (
     Area("dmarc", i18n.mark("DMARC & TLS"),
          i18n.mark("DMARC and TLS reports, sending sources, the IMAP import status and history, and report import error alerts"),
          i18n.mark("Delete single reports or all reports of a domain, fetch reports over IMAP, clear the report cache, "
-                   "and dismiss report import error alerts")),
+                   "exclude sending addresses from DMARC pass rates, and dismiss report import error alerts")),
     Area("domains", i18n.mark("Domains"),
          i18n.mark("Domains on this mail server, their saved DNS check results, and DNS change alerts"),
          i18n.mark("Run DNS checks for domains on this mail server and dismiss DNS change alerts")),
@@ -177,10 +177,11 @@ POLICY: Dict[Tuple[str, str], Rule] = {
          "GET /api/dmarc/domains/{domain}/sources", "GET /api/dmarc/domains/{domain}/sources/{source_ip}/details",
          "GET /api/dmarc/domains/{domain}/tls-reports", "GET /api/dmarc/domains/{domain}/tls-reports/daily",
          "GET /api/dmarc/domains/{domain}/tls-reports/{report_date}/details", "GET /api/dmarc/imap/status",
-         "GET /api/dmarc/imap/history",
+         "GET /api/dmarc/imap/history", "GET /api/dmarc/exclusions",
          area="dmarc", kind=READ),
     **_r("POST /api/dmarc/cache/clear", "DELETE /api/dmarc/reports/domains/{domain}",
          "DELETE /api/dmarc/reports/{report_type}/{report_id}", "POST /api/dmarc/imap/sync",
+         "POST /api/dmarc/exclusions", "DELETE /api/dmarc/exclusions",
          area="dmarc", kind=WRITE),
 
     **_r("GET /api/domains/all", area="domains", kind=READ),

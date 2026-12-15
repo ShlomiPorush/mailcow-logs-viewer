@@ -14,6 +14,24 @@ class StatusMessage(Fixed):
     message: str
 
 
+EXCLUDED_RANGE = "The excluded network this address is in, as listed by GET /api/dmarc/exclusions; null when not excluded"
+
+
+class Exclusion(Fixed):
+    range: str = Field(description="A network, such as 192.0.2.0/24; one address is a /32 or /128 network")
+    shown: str = Field(description="As shown: the address alone for a single address, otherwise the network")
+    domain: Optional[str] = Field(description="The domain it is excluded for; null for every domain")
+    note: str = Field(description="Empty without a note")
+    added_by: Optional[str] = Field(description="Who excluded it: a user name, or agent and its connection name")
+    added_at: str = Field(description=TIME)
+
+
+class Exclusions(Fixed):
+    """Sending addresses and networks left out of DMARC pass rates, failing senders and the to-do list, for
+    one domain or for every domain. Their mail still counts in message volumes."""
+    exclusions: List[Exclusion]
+
+
 class Recommendation(Fixed):
     type: str = Field(description="low_pass_rate, already_strict, insufficient_volume, tighten_policy or monitor")
     severity: str = Field(description="warning, info or success")
@@ -36,7 +54,9 @@ class DomainInsights(Fixed):
     window_days: int = Field(None, description="Only with data")
     current_policy: str = Field(None, description="p of the latest report: none, quarantine or reject. Only with data")
     total_messages: int = Field(None, description="Only with data")
-    pass_rate: float = Field(None, description="Percent. Only with data")
+    evaluated: int = Field(None, description="Messages from senders that are not excluded. Only with data")
+    pass_rate: Optional[float] = Field(None, description="Percent of evaluated messages. Only with data; null "
+                                                         "when every message is from an excluded sender")
     recommendations: List[Recommendation]
     new_sources: List[NewSource] = Field(description="Addresses failing DMARC that only started sending recently, "
                                                      "most messages first, at most 20")
@@ -121,8 +141,10 @@ class DmarcRecordState(RecordState):
 
 class Stats30d(Fixed):
     total_messages: int
+    evaluated: int = Field(description="Messages from senders that are not excluded; pass rates use only these")
+    dmarc_pass: int = Field(description="Evaluated messages that passed DMARC")
     unique_ips: int
-    dmarc_pass_pct: float = Field(description="0 without messages")
+    dmarc_pass_pct: float = Field(description="Of evaluated messages; 0 without them")
     tls_success_pct: float = Field(description="100 without sessions")
     tls_sessions: int
 
@@ -153,7 +175,8 @@ class DailyTotal(Fixed):
     date: str
     total: int
     dmarc_pass: int
-    dmarc_fail: int
+    dmarc_fail: int = Field(description="Evaluated messages that failed DMARC")
+    excluded: int = Field(description="Messages from excluded senders")
 
 
 class DomainsList(Fixed):
@@ -208,17 +231,20 @@ class PublishedPolicy(Fixed):
 class OverviewDay(Fixed):
     date: str
     total: int
-    dmarc_pass: int
-    dmarc_fail: int
+    dmarc_pass: int = Field(description="Evaluated messages that passed; spf_pass and dkim_pass count the same way")
+    dmarc_fail: int = Field(description="Evaluated messages that failed")
     spf_pass: int
     dkim_pass: int
+    excluded: int = Field(description="Messages from excluded senders")
 
 
 class OverviewTotals(Fixed):
     total_messages: int
-    dmarc_pass: int
-    dmarc_pass_pct: float = Field(None, description="Only when the period has reports")
-    dmarc_fail: int
+    evaluated: int = Field(description="Messages from senders that are not excluded; pass rates use only these")
+    excluded: int = Field(description="Messages from excluded senders")
+    dmarc_pass: int = Field(description="Evaluated messages that passed")
+    dmarc_pass_pct: float = Field(None, description="Of evaluated messages. Only when the period has reports")
+    dmarc_fail: int = Field(description="Evaluated messages that failed")
     unique_ips: int
     unique_reporters: int
 
@@ -238,8 +264,9 @@ class DomainOverview(Fixed):
 class CalendarDay(Fixed):
     date: str
     total: int
-    pass_: int = Field(alias="pass")
-    fail: int
+    pass_: int = Field(alias="pass", description="Evaluated messages that passed")
+    fail: int = Field(description="Evaluated messages that failed")
+    excluded: int = Field(description="Messages from excluded senders")
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -263,12 +290,14 @@ class DayReport(Fixed):
     begin_date: int = Field(description="Unix time")
     end_date: int = Field(description="Unix time")
     volume: int = Field(description="Messages")
+    evaluated: int = Field(description="Messages from senders that are not excluded; pass rates use only these")
     dmarc_pass_pct: float
 
 
 class ReportDay(Fixed):
     date: str
     total_messages: int
+    evaluated: int = Field(description="Messages from senders that are not excluded; pass rates use only these")
     dmarc_pass_pct: float
     spf_pass_pct: float
     dkim_pass_pct: float
@@ -299,6 +328,8 @@ class _Totals(Fixed):
 
 
 class ReportDetailsTotals(_Totals):
+    """Pass counts and rates cover evaluated messages only."""
+    evaluated: int = Field(description="Messages from senders that are not excluded; pass rates use only these")
     unique_ips: int = Field(description="Rows in sources (one per address and reporter), not distinct addresses")
 
 
@@ -325,6 +356,7 @@ class ReportDetailsSource(_Geo):
     dmarc_pass_pct: float
     spf_pass_pct: float
     dkim_pass_pct: float
+    excluded_range: Optional[str] = Field(description=EXCLUDED_RANGE)
 
 
 class ReportDetails(Fixed):
@@ -352,6 +384,7 @@ class Source(_Geo):
     dkim_pass: int
     dkim_pass_pct: float
     reporters: List[SourceReporter] = Field(description="Who reported this address, most messages first")
+    excluded_range: Optional[str] = Field(description=EXCLUDED_RANGE)
 
 
 class DomainSources(Fixed):
@@ -387,6 +420,7 @@ class SourceDetails(_Geo):
     domain: str
     source_ip: str
     source_name: Optional[str] = Field(description="asn_org")
+    excluded_range: Optional[str] = Field(description=EXCLUDED_RANGE)
     totals: SourceDetailsTotals
     envelope_from_groups: List[EnvelopeGroup] = Field(description="Largest volume first")
 

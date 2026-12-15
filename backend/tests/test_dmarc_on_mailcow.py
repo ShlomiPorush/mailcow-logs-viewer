@@ -33,12 +33,12 @@ def client(monkeypatch):
     from app.main import app
     cached = {}
 
-    def build():
+    def build(entries):
         return {'domains': [_entry(HOSTED), _entry('Alias.Example.COM.'), _entry(GONE)], 'total': 3, 'daily': []}, {}
 
     async def no_lookup(domain, dmarc_check=None, tls_check=None):
         return None, None
-    monkeypatch.setattr(dmarc_router, '_cached_domains_list', lambda key: cached.get(key))
+    monkeypatch.setattr(dmarc_router, '_cached_domains_list', lambda: ('domains_list', [], cached.get('domains_list')))
     monkeypatch.setattr(dmarc_router, 'set_dmarc_cache', lambda key, value: cached.__setitem__(key, value))
     monkeypatch.setattr(dmarc_router, '_build_domains_list', build)
     monkeypatch.setattr(dmarc_router, '_live_record_checks', no_lookup)

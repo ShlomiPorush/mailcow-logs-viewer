@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Limited users** - A user can be limited to a list of addresses and domains. They see only mail to or from them in Messages, Quarantine, Mailbox Stats and Devices, and can release or delete their own quarantined messages. The OAuth2 default **Own mail only** limits each person to the address they signed in with. [#656](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/656)
 - **App icon in AI agents** - AI agents that connect over MCP show the app's icon next to the connection, also agents that do not display SVG images.
 - **Remove old containers from Status** - A container that mailcow no longer reports, such as one taken out of the stack, can be removed from the Status list. [#677](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/677). Thanks to [@skeelkat](https://github.com/skeelkat).
+- **Exclude a sender from DMARC** - A sending address or range that you cannot fix, such as a recipient's mail filter that forwards your mail, can be excluded from DMARC pass rates, failing senders and the to-do list. It stays listed, tagged Excluded. [#685](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/685). Thanks to [@q16marvin](https://github.com/q16marvin).
 
 ### Security
 

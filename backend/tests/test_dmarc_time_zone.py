@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
 from app.database import Base, engine, get_db
-from app.models import DMARCRecord, DMARCReport, DMARCSync, DomainDNSCheck, TLSReport, TLSReportPolicy
+from app.models import DMARCRecord, DMARCReport, DMARCSync, DomainDNSCheck, SystemSetting, TLSReport, TLSReportPolicy
 from app.routers import dmarc as dmarc_router
 
 DOMAIN = "tz.example.com"
@@ -55,7 +55,7 @@ def db(monkeypatch):
     isolated = create_engine(engine.url, connect_args={"options": f"-csearch_path={schema} -ctimezone=UTC"})
     try:
         Base.metadata.create_all(isolated, tables=[model.__table__ for model in
-            (DMARCReport, DMARCRecord, DMARCSync, DomainDNSCheck, TLSReport, TLSReportPolicy)])
+            (DMARCReport, DMARCRecord, DMARCSync, DomainDNSCheck, SystemSetting, TLSReport, TLSReportPolicy)])
         monkeypatch.setattr(dmarc_router, "SessionLocal", sessionmaker(bind=isolated))
         app = FastAPI()
         app.include_router(dmarc_router.router)
@@ -116,7 +116,7 @@ def test_tls_periods_are_utc_epochs_whatever_the_container_zone(db, container_tz
     rows = {row["domain"]: row for row in client.get("/dmarc/reports/domains").json()["domains"]}
     assert rows[TLS_ONLY]["last_report"] == _utc_epoch(end)
 
-    domains, _ = dmarc_router._build_domains_list()
+    domains, _ = dmarc_router._build_domains_list([])
     entry = {d["domain"]: d for d in domains["domains"]}[TLS_ONLY]
     assert (entry["first_report"], entry["last_report"]) == (_utc_epoch(start), _utc_epoch(end))
     assert (entry["tls_first_report"], entry["tls_last_report"]) == (_utc_epoch(start), _utc_epoch(end))
@@ -153,7 +153,7 @@ def test_dmarc_reports_are_grouped_by_app_zone_days(db, app_zone, container_tz):
     local_day = begin.astimezone(ZoneInfo("America/New_York")).date().isoformat()
     assert local_day == (day - timedelta(days=1)).isoformat()
 
-    domains, _ = dmarc_router._build_domains_list()
+    domains, _ = dmarc_router._build_domains_list([])
     assert [d["date"] for d in domains["daily"]] == [local_day]
 
     overview = dmarc_router._load_domain_overview(DOMAIN, 30, None, None)
@@ -206,7 +206,7 @@ def test_the_tls_30_day_window_is_counted_in_utc(db, container_tz):
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     _add_tls(isolated, TLS_ONLY, now - timedelta(days=30) + timedelta(hours=4), now - timedelta(days=29))
 
-    domains, _ = dmarc_router._build_domains_list()
+    domains, _ = dmarc_router._build_domains_list([])
     entry = {d["domain"]: d for d in domains["domains"]}[TLS_ONLY]
     assert entry["tls_report_count"] == 1
     assert entry["stats_30d"]["tls_sessions"] == 5

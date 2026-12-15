@@ -115,6 +115,14 @@ test('a flag image is built only from a two-letter country code', () => {
     assert.equal(context.getFlagUrl(null), null);
 });
 
+test('a DMARC exclusion for a domain is found for the report form of that domain only', () => {
+    const context = load(['i18n.js', 'utils.js', 'dmarc.js']);
+    const listed = { range: '192.0.2.0/24', shown: '192.0.2.0/24', domain: 'example.com', note: 'Filter' };
+    vm.runInContext('dmarcState', context).exclusions = [listed];
+    assert.equal(context.dmarcExclusion('192.0.2.0/24', 'Example.com.'), listed);
+    assert.notEqual(context.dmarcExclusion('192.0.2.0/24', 'example.org'), listed);
+});
+
 test('DMARC reporter names such as __proto__ are counted like any other name', () => {
     const context = load(['i18n.js', 'utils.js', 'dmarc.js']);
     const reporters = [{ org_name: '__proto__', count: 3, dmarc_pass: 1 }, { org_name: 'constructor', count: 2, dmarc_pass: 2 }];

@@ -1697,3 +1697,25 @@ def test_the_users_answer_says_who_asked(oauth2, monkeypatch):
         "kind": "oauth2", "user_id": None, "via_default": True, "email": "dave@example.com"}
     assert _oauth2_client("carol@example.com", verified=False).get("/api/users").json()["you"] == {
         "kind": "oauth2", "user_id": None, "via_default": True, "email": None}
+
+
+def test_excluding_a_dmarc_sender_needs_dmarc_act(people, monkeypatch):
+    from app.database import get_db_context
+    from app.models import SystemSetting
+    from app.services import dmarc_exclusions
+    key = f"test.excluded_senders.{secrets.token_hex(8)}"
+    monkeypatch.setattr(dmarc_exclusions, "EXCLUDED_SENDERS_KEY", key)
+    admin = _admin()
+    _add(admin, "alice", access="custom", views=["dmarc"])
+    _add(admin, "bob", access="custom", views=["dmarc"], acts=["dmarc"])
+    alice, bob = _sign_in("alice"), _sign_in("bob")
+    try:
+        assert alice.get("/api/dmarc/exclusions").json() == {"exclusions": []}
+        assert alice.post("/api/dmarc/exclusions", json={"range": "192.0.2.0/24"}).status_code == 403
+        assert alice.delete("/api/dmarc/exclusions", params={"range": "192.0.2.0/24"}).status_code == 403
+        assert bob.post("/api/dmarc/exclusions", json={"range": "192.0.2.0/24"}).status_code == 200
+        assert bob.delete("/api/dmarc/exclusions", params={"range": "192.0.2.0/24"}).status_code == 200
+    finally:
+        with get_db_context() as db:
+            db.query(SystemSetting).filter(SystemSetting.key == key).delete()
+            db.commit()

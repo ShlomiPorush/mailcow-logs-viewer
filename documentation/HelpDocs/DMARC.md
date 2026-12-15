@@ -79,6 +79,12 @@ With a record, the window shows where reports go and any warnings, for example a
 
 **Fails DMARC** means the sender failed for more than half of its mail. The sender view uses **Passes on DKIM only** when at least half passes DMARC but fewer than half passes aligned SPF; the **To do** item above requires a 95% DMARC pass rate. Review unfamiliar senders before treating them as spoofing or tightening your policy.
 
+### Excluding a sender
+
+A sender you cannot fix can be excluded, for example the mail filter of a recipient that forwards your mail on and fails DMARC for it. **Exclude** in the sender view takes its address or a range such as `192.0.2.0/24`, with an optional note. The exclusion applies to the domain you are viewing; tick **For all domains** for a sender that handles mail of all of them, such as that mail filter.
+
+An excluded sender stays in **Senders**, tagged **Excluded** and listed last. Its messages still count in message totals, but not in pass rates, **Failing senders** or **To do**. The policy forecast still counts them, because a stricter policy acts on them too. **Excluded senders** on the all-domains view lists every exclusion; **Stop excluding** removes one.
+
 In **What receivers saw**, **From** is the header From domain, and **SPF** and **DKIM** show **Aligned** or the result the receiver reported, such as `fail`.
 
 ## A day of TLS reports
