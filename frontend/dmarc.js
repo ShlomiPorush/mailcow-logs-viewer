@@ -598,10 +598,14 @@ function dmarcExclusionCard(e) {
         <p class="ui-dm-note">${dmarcStopExcludingButton(e)}</p></div></div>`;
 }
 
-function openDmarcExclude(sourceIp) {
+function dmarcExcludeRowButton(ip) {
+    return `<button type="button" class="ui-btn ui-btn-sm" data-acts="dmarc" aria-label="${i18n.th('Exclude {0}', ip)}" onclick="openDmarcExclude('${escapeJsArg(ip)}', true)">${i18n.th('Exclude')}</button>`;
+}
+
+function openDmarcExclude(sourceIp, onlyThis = false) {
     if (!uiMayAct('dmarc')) return;
     const x = dmarcState.domain;
-    const g = x && x.groups.find(gr => gr.ips.some(ip => ip.source_ip === sourceIp));
+    const g = !onlyThis && x && x.groups.find(gr => gr.ips.some(ip => ip.source_ip === sourceIp));
     const ips = g ? g.ips.map(ip => ip.source_ip) : [sourceIp];
     document.getElementById('dmarc-exclude-modal')?.remove();
     uiDialog({
@@ -609,7 +613,7 @@ function openDmarcExclude(sourceIp) {
         body: `<p class="ui-muted">${i18n.th('Its mail is left out of pass rates, failing senders and the to-do list, for every domain. It still counts in message totals.')}</p>
             <label><span class="ui-label">${i18n.th('Address or range')}</span>
                 <input type="text" id="dmarc-exclude-range" class="ui-input ui-mono" value="${ips.length === 1 ? escapeHtml(ips[0]) : ''}" placeholder="${i18n.th('192.0.2.1 or 192.0.2.0/24')}" autocomplete="off" spellcheck="false" translate="no">
-                ${ips.length > 1 ? `<small class="ui-muted">${i18n.th('This sender uses {0}.', ips.join(', '))}</small>` : ''}
+                ${ips.length > 1 ? `<small class="ui-muted">${i18n.th('This sender uses {0} addresses. Enter a range that covers them, or use Exclude on one address in What receivers saw.', ips.length)}</small>` : ''}
             </label>
             <label><span class="ui-label">${i18n.th('Note (optional)')}</span>
                 <input type="text" id="dmarc-exclude-note" class="ui-input" maxlength="200" placeholder="${i18n.th('Why it is excluded')}">
@@ -1072,12 +1076,12 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
                 sub: e.envelope_from
                     ? i18n.th('From {0} · envelope {1}', i18n.markup(`<b>${uiEntity('domain', e.header_from || '-', { plain: true })}</b>`), i18n.markup(uiEntity('domain', e.envelope_from, { plain: true })))
                     : i18n.th('From {0}', i18n.markup(`<b>${uiEntity('domain', e.header_from || '-', { plain: true })}</b>`)),
-                tags: `${e.spf_aligned ? dmarcTag('ok', i18n.t('SPF aligned')) : dmarcTag('fail', `SPF ${e.spf_result || 'fail'}`)}${e.dkim_aligned ? dmarcTag('ok', i18n.t('DKIM aligned')) : dmarcTag('fail', `DKIM ${e.dkim_result || 'fail'}`)}`,
+                tags: `${e.spf_aligned ? dmarcTag('ok', i18n.t('SPF aligned')) : dmarcTag('fail', `SPF ${e.spf_result || 'fail'}`)}${e.dkim_aligned ? dmarcTag('ok', i18n.t('DKIM aligned')) : dmarcTag('fail', `DKIM ${e.dkim_result || 'fail'}`)}${exclusion ? '' : dmarcExcludeRowButton(e.ip)}`,
                 note: e.reporter ? i18n.th('Reported by {0}', e.reporter) : '' })).join('')}</div>
-            <table class="ui-dm-tbl ui-dm-tbl-wide"><thead><tr><th>${i18n.th('Address')}</th><th>${i18n.th('From')}</th><th class="ui-dm-hm">${i18n.th('Envelope from')}</th><th class="r">${i18n.th('Messages')}</th><th>SPF</th><th>DKIM</th><th class="ui-dm-hm">${i18n.th('Reported by')}</th></tr></thead><tbody>
+            <table class="ui-dm-tbl ui-dm-tbl-wide"><thead><tr><th>${i18n.th('Address')}</th><th>${i18n.th('From')}</th><th class="ui-dm-hm">${i18n.th('Envelope from')}</th><th class="r">${i18n.th('Messages')}</th><th>SPF</th><th>DKIM</th><th class="ui-dm-hm">${i18n.th('Reported by')}</th>${exclusion ? '' : `<th><span class="ui-sr-only">${i18n.th('Actions')}</span></th>`}</tr></thead><tbody>
             ${rows.map(e => `<tr><td class="ui-mono">${uiEntity('ip', e.ip, { mono: true, plain: true })}</td><td>${uiEntity('domain', e.header_from || '-', { plain: true })}</td><td class="ui-dm-hm">${uiEntity('domain', e.envelope_from || '-', { plain: true })}</td><td class="r ui-num">${dmarcNum(e.volume)}</td>
                 <td>${e.spf_aligned ? dmarcTag('ok', i18n.t('Aligned')) : dmarcTag('fail', e.spf_result || i18n.t('Fail'))}</td><td>${e.dkim_aligned ? dmarcTag('ok', i18n.t('Aligned')) : dmarcTag('fail', e.dkim_result || i18n.t('Fail'))}</td>
-                <td class="ui-dm-hm ui-muted">${escapeHtml(e.reporter || '-')}</td></tr>`).join('')}</tbody></table>` : `<p class="ui-dm-empty">${i18n.th('No details for this sender.')}</p>`}</div>`, quiet);
+                <td class="ui-dm-hm ui-muted">${escapeHtml(e.reporter || '-')}</td>${exclusion ? '' : `<td class="r">${dmarcExcludeRowButton(e.ip)}</td>`}</tr>`).join('')}</tbody></table>` : `<p class="ui-dm-empty">${i18n.th('No details for this sender.')}</p>`}</div>`, quiet);
     } catch (error) {
         if (quiet || seq !== dmarcLoadSeq) return;
         console.error('Error loading the DMARC sender:', error);
