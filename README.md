@@ -86,6 +86,16 @@ The documentation is published at [shlomiporush.github.io/mailcow-logs-viewer](h
 - [API](documentation/API.md)
 - [Changelog](CHANGELOG.md)
 
+## Translations
+
+The interface and notifications are in English, and volunteers translate them into other languages:
+
+| Language | Translated by |
+| --- | --- |
+| Russian (Русский) | [alienkeep](https://github.com/alienkeep) |
+
+Do you speak another language? A translation is welcome: [Translating](documentation/Translating.md) explains how to add one.
+
 ## Help and issues
 
 - The app's own log: `docker compose logs app`, or **Container log** in the account menu at the bottom of the sidebar.
