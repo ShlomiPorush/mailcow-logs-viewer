@@ -21,6 +21,8 @@ Right-to-left languages, such as Hebrew and Arabic, can be translated, but the l
 
 Each translation is one line. A translation with a line break shows in English.
 
+Write mailcow with a lowercase m, as the mailcow team asks, also at the start of a sentence and in the app's name, mailcow Logs Viewer.
+
 ### Keep the placeholders
 
 Text in braces, such as `{0}`, `{1}` or `{minutes}`, is replaced with a value: a number, a name or an input field. Keep each placeholder of the key exactly once in the translation. You can move it anywhere in the sentence. If the placeholders of a translation differ from those of its key, the app shows that text in English.
