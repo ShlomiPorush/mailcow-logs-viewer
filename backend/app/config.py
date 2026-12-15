@@ -305,7 +305,7 @@ class Settings(BaseSettings):
     )
     oauth2_provider_name: str = Field(
         default="OAuth2 Provider",
-        description="Display name for the OAuth2 provider (e.g., 'Mailcow', 'Keycloak')"
+        description="Display name for the OAuth2 provider (e.g., 'mailcow', 'Keycloak')"
     )
     oauth2_issuer_url: Optional[str] = Field(
         default=None,

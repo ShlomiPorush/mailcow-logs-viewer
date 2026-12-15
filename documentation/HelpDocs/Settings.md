@@ -42,7 +42,7 @@ All features are on by default. A feature that is off disappears from the menu, 
 
 **Time zone** is the time zone the whole app works in; see [Using the app](../Using_the_App.md#time-zone). Saving a new one reloads the page and moves the scheduled jobs at once. **Date format** and **Time format** set how dates and times are written on every page and in emails. **Language** is the system language; see [Using the app](../Using_the_App.md#language). The port is set in `docker-compose.yml`, not here.
 
-## Mailcow
+## mailcow
 
 **Validate** in the **Status** panel checks the read-write API key and the Rspamd password without changing anything in mailcow. Saving a new key or password runs the check by itself, and so does the app soon after it starts and every 6 hours, also for a key or password set in the environment (the **Credential Checks** job on Status). A key revoked in mailcow then shows as a problem on Status.
 

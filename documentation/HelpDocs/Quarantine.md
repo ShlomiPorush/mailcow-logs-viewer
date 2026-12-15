@@ -114,6 +114,6 @@ Configure **Read-write API key** under **Settings** > **mailcow** > **Connection
 
 ## How Rspamd decides
 
-Rspamd adds scores from matching rules. Positive scores point toward spam; negative scores toward legitimate mail. Mailcow's thresholds turn the total into an action such as `add header` or `reject`. Zero-score symbols are informational. The symbols in message details explain the score.
+Rspamd adds scores from matching rules. Positive scores point toward spam; negative scores toward legitimate mail. mailcow's thresholds turn the total into an action such as `add header` or `reject`. Zero-score symbols are informational. The symbols in message details explain the score.
 
 **Not spam** and **Spam** train Rspamd with the message as legitimate mail or spam, respectively.

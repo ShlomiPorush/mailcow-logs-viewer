@@ -83,7 +83,7 @@ async function refreshRspamdMaps() {
 }
 
 let rspamdMapsCanSave = true;
-const RSPAMD_MAPS_READONLY_TEXT = i18n.th('{0} is not configured, so maps can be viewed but not saved. Add a read-write mailcow API key in Settings → Mailcow → Connection.', i18n.markup('<code>MAILCOW_API_KEY_RW</code>'));
+const RSPAMD_MAPS_READONLY_TEXT = i18n.th('{0} is not configured, so maps can be viewed but not saved. Add a read-write mailcow API key in Settings → mailcow → Connection.', i18n.markup('<code>MAILCOW_API_KEY_RW</code>'));
 
 function renderRspamdMapsList(maps, rwKeyConfigured) {
     const container = document.getElementById('rspamd-maps-list');

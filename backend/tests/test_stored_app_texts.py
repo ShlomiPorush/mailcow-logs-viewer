@@ -391,15 +391,15 @@ def _credentials_message(monkeypatch, results):
 def test_the_credential_check_says_the_same_in_english(german, monkeypatch):
     one = _credentials_message(monkeypatch, {'rspamd_password': {'configured': True, 'valid': False,
                                                                  'error': 'connection'}})
-    assert stored_texts.english(one) == 'The Rspamd password could not be reached. See Settings > Mailcow.'
+    assert stored_texts.english(one) == 'The Rspamd password could not be reached. See Settings > mailcow.'
     both = _credentials_message(monkeypatch, {
         'mailcow_rw_key': RuntimeError('boom'),
         'rspamd_password': {'configured': True, 'valid': False, 'error': 'odd'}})
     assert stored_texts.english(both) == ('The Read-Write API key could not be checked; the Rspamd password was not '
-                                          'accepted. See Settings > Mailcow.')
+                                          'accepted. See Settings > mailcow.')
     with i18n.speaking('de'):
         assert stored_texts.render(one) == (
-            'DE:{0}. See Settings > Mailcow.'.format('DE:The {0} could not be reached'.format('DE:Rspamd password')))
+            'DE:{0}. See Settings > mailcow.'.format('DE:The {0} could not be reached'.format('DE:Rspamd password')))
 
 
 def test_job_errors_are_shown_in_the_reader_language(open_app, monkeypatch):
