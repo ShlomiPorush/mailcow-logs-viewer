@@ -1234,6 +1234,7 @@
   "Enforced (quarantine or reject)": "Enforced (quarantine or reject)",
   "Enter a domain name.": "Enter a domain name.",
   "Enter a domain, like example.com.": "Enter a domain, like example.com.",
+  "Enter a domain, or leave it out for every domain.": "Enter a domain, or leave it out for every domain.",
   "Enter a name for the rule.": "Enter a name for the rule.",
   "Enter a password.": "Enter a password.",
   "Enter a plain domain name, for example example.com": "Enter a plain domain name, for example example.com",

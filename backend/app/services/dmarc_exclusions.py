@@ -67,15 +67,25 @@ def shown_range(value: str) -> str:
 
 
 def _scope(value) -> Optional[str]:
-    value = str(value or "").strip().lower()
+    value = str(value or "").strip().lower().rstrip(".")
     return value or None
 
 
-def _parse_domain(db: Session, value) -> Optional[str]:
+def _requested_domain(value) -> Optional[str]:
+    if value is None:
+        return None
     domain = _scope(value)
     if domain is None:
+        raise ExclusionError(i18n.t("Enter a domain, or leave it out for every domain."))
+    return domain
+
+
+def _parse_domain(db: Session, value) -> Optional[str]:
+    domain = _requested_domain(value)
+    if domain is None:
         return None
-    if len(domain) > 253 or not db.query(DMARCReport.id).filter(func.lower(DMARCReport.domain) == domain).first():
+    stored = func.rtrim(func.lower(DMARCReport.domain), ".")
+    if len(domain) > 253 or not db.query(DMARCReport.id).filter(stored == domain).first():
         raise ExclusionError(i18n.t("There are no DMARC reports for {0}.", domain))
     return domain
 
@@ -155,7 +165,7 @@ def add(db: Session, value, note, domain, actor: Optional[str]) -> None:
 
 def remove(db: Session, value, domain, actor: Optional[str]) -> None:
     network_text = parse_range(value)
-    domain = _scope(domain)
+    domain = _requested_domain(domain)
     try:
         _lock(db)
         entries = load(db)

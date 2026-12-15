@@ -721,10 +721,10 @@ async function dmarcLoadDomain(domain, read = dmarcQuietRead(false)) {
         part(`/api/dmarc/insights?domain=${enc}`, null),
         part(`/api/dmarc/domains/${enc}/reports?days=30&limit=31`, { data: [] }),
         part(`/api/dmarc/domains/${enc}/calendar`, null),
-        part('/api/dmarc/exclusions', null)
+        dmarcGet('/api/dmarc/exclusions', read.timeout)
     ]);
     const fresh = seq === dmarcLoadSeq;
-    if (fresh && excluded) dmarcState.exclusions = excluded.exclusions || [];
+    if (fresh) dmarcState.exclusions = excluded.exclusions || [];
     const all = dmarcGroups(sources.data || [], domain);
     const groups = all.filter(g => !g.exclusion);
     const sent = groups.reduce((s, g) => s + g.total, 0);

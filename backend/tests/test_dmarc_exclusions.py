@@ -77,6 +77,7 @@ def test_matching_reads_mapped_addresses_and_ignores_junk():
 def test_a_domain_exclusion_matches_only_its_domain():
     entries = [{'range': '192.0.2.0/24', 'domain': 'a.example'}]
     assert match('192.0.2.1', entries, 'A.example') == entries[0]
+    assert match('192.0.2.1', entries, 'a.example.') == entries[0]
     assert match('192.0.2.1', entries, 'b.example') is None
 
 
@@ -209,7 +210,9 @@ def test_a_domain_exclusion_leaves_other_domains_judged(client):
 
     unknown = client.post('/api/dmarc/exclusions', json={'range': FORWARDER_IP, 'domain': 'nobody.example'})
     assert unknown.status_code == 422 and 'no DMARC reports' in unknown.text
-    added = client.post('/api/dmarc/exclusions', json={'range': FORWARDER_IP, 'domain': DOMAIN.upper()})
+    blank = client.post('/api/dmarc/exclusions', json={'range': FORWARDER_IP, 'domain': ' '})
+    assert blank.status_code == 422 and 'leave it out' in blank.text
+    added = client.post('/api/dmarc/exclusions', json={'range': FORWARDER_IP, 'domain': f'{DOMAIN.upper()}.'})
     assert added.status_code == 200, added.text
     assert [e['domain'] for e in added.json()['exclusions']] == [DOMAIN]
 
@@ -225,6 +228,7 @@ def test_a_domain_exclusion_leaves_other_domains_judged(client):
     assert row(OTHER)['failing_sources'] == 0
 
     assert client.delete('/api/dmarc/exclusions', params={'range': FORWARDER_IP}).status_code == 404
+    assert client.delete('/api/dmarc/exclusions', params={'range': FORWARDER_IP, 'domain': ''}).status_code == 422
     left = client.delete('/api/dmarc/exclusions', params={'range': FORWARDER_IP, 'domain': DOMAIN})
     assert left.status_code == 200 and [e['domain'] for e in left.json()['exclusions']] == [OTHER]
     assert row(DOMAIN)['failing_sources'] == 1
