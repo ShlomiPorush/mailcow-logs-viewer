@@ -2800,7 +2800,10 @@ html:has(#entity-card:not(.hidden)) :is(.ui-page, .ui-scroll, .ui-gs-body, .ui-s
 .ui-dm-ttl small { color: var(--ui-muted); font-size: 13px; }
 .ui-dm-ttl h2 { margin: 2px 0 2px; font-size: 26px; font-weight: 750; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .ui-dm-ttl p { margin: 0; }
-.ui-dm-ttl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ui-dm-ttl-acts { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ui-dm-tip { cursor: help; }
+.ui-dm-tip:hover::after, .ui-dm-tip:focus::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 6; width: max-content; max-width: min(300px, 80vw);
+    white-space: pre-line; text-align: start; padding: 8px 10px; border-radius: 6px; background: var(--ui-ink); color: var(--ui-bg); font: 500 12px/1.45 var(--ui-font, inherit); pointer-events: none; }
 .ui-dm-excl-lead { margin: 0; padding: 12px 16px 4px; font-size: 13px; color: var(--ui-muted); }
 .ui-dm-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .ui-dm-strip > div { padding: 14px 16px; border-inline-start: 1px solid var(--dm-line); min-width: 0; }
@@ -2929,6 +2932,7 @@ button.ui-dm-node { cursor: pointer; }
 }
 @media (max-width: 760px) {
     .ui-dm-tbl .ui-dm-hm { display: none; }
+    .ui-dm-tip:hover::after, .ui-dm-tip:focus::after { inset-inline-end: auto; inset-inline-start: 0; }
     .ui-dm-tbl th, .ui-dm-tbl td { padding: 10px; }
     .ui-dm-cards thead { display: none; }
     .ui-dm-cards tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; padding: 12px 16px; border-bottom: 1px solid var(--dm-line); }

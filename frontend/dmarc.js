@@ -571,7 +571,7 @@ function dmarcExclusion(range) {
 
 function dmarcExcludedBy(e) {
     const when = e.added_at ? formatTime(e.added_at, { seconds: false }) : '';
-    return e.added_by ? i18n.th('Excluded by {0} on {1}', e.added_by, when) : i18n.th('Excluded on {0}', when);
+    return e.added_by ? i18n.t('Excluded by {0} on {1}', e.added_by, when) : i18n.t('Excluded on {0}', when);
 }
 
 function dmarcStopExcludingButton(e) {
@@ -587,15 +587,12 @@ function dmarcExclusionsCard() {
             title: `<b class="ui-mono">${escapeHtml(e.shown)}</b>`,
             count: dmarcStopExcludingButton(e),
             sub: e.note ? escapeHtml(e.note) : '',
-            note: dmarcExcludedBy(e) })).join('')}</div></div>`;
+            note: escapeHtml(dmarcExcludedBy(e)) })).join('')}</div></div>`;
 }
 
-function dmarcExclusionCard(e) {
-    return `<div class="ui-dm-card"><div class="ui-dm-body"><b>${i18n.th('Excluded from DMARC checks')}</b>
-        <p class="ui-dm-note">${i18n.th('{0} is excluded for every domain. Its mail still counts in message totals, but not in pass rates, failing senders or the to-do list.', i18n.markup(`<b class="ui-mono">${escapeHtml(e.shown)}</b>`))}</p>
-        ${e.note ? `<p class="ui-dm-note">${i18n.th('Note: {0}', e.note)}</p>` : ''}
-        <p class="ui-dm-note ui-muted">${dmarcExcludedBy(e)}</p>
-        <p class="ui-dm-note">${dmarcStopExcludingButton(e)}</p></div></div>`;
+function dmarcExcludedTag(e) {
+    const tip = `${i18n.t('{0} is excluded for every domain.', e.shown)}\n${dmarcExcludedBy(e)}`;
+    return `<span class="ui-dm-pill ui-dm-mut is-solid ui-dm-tip" tabindex="0" data-tip="${escapeHtml(tip)}">${i18n.th('Excluded')}<span class="ui-sr-only">. ${escapeHtml(tip)}</span></span>`;
 }
 
 function dmarcExcludeRowButton(ip) {
@@ -1057,9 +1054,8 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
                 : i18n.th('If you do not, someone is sending as you: a DMARC record lets receivers refuse it.');
         dmarcShow(`
             <div class="ui-dm-ttl"><div><small>${i18n.th('Sender')}</small><h2>${escapeHtml(name)}</h2><p class="ui-muted">${escapeHtml([place, first.asn].filter(Boolean).join(' · ') || i18n.t('No location or network known'))}</p></div>
-                <div class="ui-dm-ttl-acts">${exclusion ? dmarcTag('mut', i18n.t('Excluded'), true)
+                <div class="ui-dm-ttl-acts">${exclusion ? `${dmarcStopExcludingButton(exclusion)}${dmarcExcludedTag(exclusion)}`
                     : `<button type="button" class="ui-btn ui-btn-sm" data-acts="dmarc" onclick="openDmarcExclude('${escapeJsArg(sourceIp)}')">${i18n.th('Exclude')}</button>${sum.passPct < 50 ? dmarcTag('fail', i18n.t('Fails DMARC'), true) : sum.spfPct < 50 ? dmarcTag('warn', i18n.t('Passes on DKIM only')) : dmarcTag('ok', i18n.t('Passes'))}`}</div></div>
-            ${exclusion ? dmarcExclusionCard(exclusion) : ''}
             ${!exclusion && sum.passPct < 50 ? `<div class="ui-dm-card ui-dm-alert"><div class="ui-dm-body"><b class="ui-text-fail">${i18n.th('Not set up to send as {0}.', domain)}</b>
                 <p>${escapeHtml(these)}
                 ${i18n.th('If you know this sender (a CRM, a newsletter tool, a scanner), set up SPF or DKIM for it.')} ${spoofed}</p></div></div>` : ''}
