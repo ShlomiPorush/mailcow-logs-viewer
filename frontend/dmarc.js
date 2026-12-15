@@ -258,6 +258,7 @@ function dmarcHomeTasks(domains) {
     domains.forEach(d => {
         const rec = d.dmarc_record || {}, tls = d.tls_rpt_record || {};
         const volume = (d.stats_30d || {}).total_messages || 0;
+        const judged = (d.stats_30d || {}).evaluated ?? volume;
         const name = escapeJsArg(d.domain);
         if (rec.checked && !rec.found) tasks.push({ w: 1000 + volume, tone: 'fail', domain: d.domain, title: i18n.t('Publish a DMARC record'),
             text: i18n.tn(volume, '{0} message in 30 days, and receivers have no policy to refuse fakes.', '{0} messages in 30 days, and receivers have no policy to refuse fakes.', dmarcNum(volume)), label: i18n.t('Show the record'), action: `openDmarcRecord('dmarc', '${name}')` });
@@ -265,7 +266,7 @@ function dmarcHomeTasks(domains) {
             text: i18n.t('Mail in your name that failed SPF and DKIM. Open the domain to see who sent it.'), label: i18n.t('Look at it'), action: `loadDomainOverview('${name}')` });
         if (rec.found && rec.policy === 'none') {
             const advice = ((dmarcInsightFor(d.domain) || {}).recommendations || [])[0];
-            tasks.push({ w: volume >= 100 ? 500 : 50, tone: 'warn', domain: d.domain, title: i18n.t('The policy only monitors (p=none)'),
+            tasks.push({ w: judged >= 100 ? 500 : 50, tone: 'warn', domain: d.domain, title: i18n.t('The policy only monitors (p=none)'),
                 text: advice ? advice.message : i18n.t('Mail that fails is still delivered.'), label: i18n.t('See the policy'), action: `openDmarcRecord('dmarc', '${name}')` });
         }
         if (tls.checked && !tls.found) tasks.push({ w: 100, tone: 'warn', domain: d.domain, title: i18n.t('Publish a TLS-RPT record'),
@@ -413,7 +414,7 @@ function dmarcChart(daily, opts = {}) {
 }
 
 function dmarcTodoCard(tasks, withDomain = false) {
-    if (!tasks.length) return `<div class="ui-dm-card"><header>${i18n.th('To do')}</header><p class="ui-dm-empty">${i18n.th('Nothing to do. The records are in place and every sender passes.')}</p></div>`;
+    if (!tasks.length) return `<div class="ui-dm-card"><header>${i18n.th('To do')}</header><p class="ui-dm-empty">${i18n.th('Nothing to do. The records are in place and no sender needs attention.')}</p></div>`;
     return `<div class="ui-dm-card ui-alerts-stack"><header>${i18n.th('To do')} <span class="ui-count">${tasks.length}</span></header>${tasks.slice(0, 8).map(t => `
         <div class="ui-alert ui-alert-${t.tone === 'mut' ? 'info' : t.tone}">
             <div class="ui-alert-text"><div class="ui-alert-title"><b>${escapeHtml(t.title)}</b></div>${withDomain ? `<small class="ui-dm-task-domain">${escapeHtml(t.domain)}</small>` : ''}<p>${escapeHtml(t.text)}</p></div>
@@ -423,11 +424,13 @@ function dmarcTodoCard(tasks, withDomain = false) {
 }
 
 function dmarcFlow(x) {
-    const groups = x.groups.slice(0, 8);
+    const groups = [...x.groups, ...x.excludedGroups].slice(0, 8);
     const receivers = Object.create(null);
     groups.forEach(g => g.reporters.forEach(r => {
-        const e = receivers[r.org_name] || (receivers[r.org_name] = { name: r.org_name, count: 0, pass: 0, from: Object.create(null), passFrom: Object.create(null) });
-        e.count += r.count; e.pass += r.dmarc_pass; e.from[g.key] = (e.from[g.key] || 0) + r.count;
+        const e = receivers[r.org_name] || (receivers[r.org_name] = { name: r.org_name, count: 0, judged: 0, pass: 0, from: Object.create(null), passFrom: Object.create(null) });
+        e.count += r.count; e.from[g.key] = (e.from[g.key] || 0) + r.count;
+        if (g.exclusion) return;
+        e.judged += r.count; e.pass += r.dmarc_pass;
         e.passFrom[g.key] = (e.passFrom[g.key] || 0) + r.dmarc_pass;
     }));
     const recv = Object.values(receivers).sort((a, b) => b.count - a.count).slice(0, 8);
@@ -437,16 +440,20 @@ function dmarcFlow(x) {
     const links = [];
     recv.forEach((r, ri) => Object.entries(r.from).forEach(([key, count]) => {
         const gi = groups.findIndex(g => g.key === key);
-        links.push([gi, ri, Math.max(2, count / rtotal * 24), dmarcTone(groups[gi].passPct)]);
+        links.push([gi, ri, Math.max(2, count / rtotal * 24), dmarcFlowTone(groups[gi].passPct, !groups[gi].exclusion)]);
     }));
-    const node = (col, i, title, sub, pct, action) => `<${action ? 'button type="button"' : 'div'} class="ui-dm-node ui-dm-${dmarcTone(pct)}" data-col="${col}" data-i="${i}" ${action ? `onclick="${action}"` : ''}><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small></${action ? 'button' : 'div'}>`;
+    const node = (col, i, title, sub, tone, action) => `<${action ? 'button type="button"' : 'div'} class="ui-dm-node ui-dm-${tone === 'muted' ? 'mut' : tone}" data-col="${col}" data-i="${i}" ${action ? `onclick="${action}"` : ''}><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small></${action ? 'button' : 'div'}>`;
     const domain = escapeJsArg(x.name);
-    return `<div class="ui-dm-flow" id="dmarc-flow" data-g='${escapeHtml(JSON.stringify(groups.map(g => [Math.max(3, g.total / total * 24), dmarcTone(g.passPct)])))}' data-l='${escapeHtml(JSON.stringify(links))}'>
+    return `<div class="ui-dm-flow" id="dmarc-flow" data-g='${escapeHtml(JSON.stringify(groups.map(g => [Math.max(3, g.total / total * 24), dmarcFlowTone(g.passPct, !g.exclusion)])))}' data-l='${escapeHtml(JSON.stringify(links))}'>
         <svg role="group" aria-label="${i18n.th('Lines of the mail flow')}" onpointermove="dmarcFlowTip(event)" onpointerdown="dmarcFlowTip(event)" onpointerleave="dmarcFlowTipHide(event)"></svg><div class="ui-dm-flow-tip" role="tooltip" hidden></div><span class="ui-dm-colh" data-col="0">${i18n.th('Your domain')}</span><span class="ui-dm-colh" data-col="1">${i18n.th('Sent by')}</span><span class="ui-dm-colh" data-col="2">${i18n.th('Reported by')}</span>
-        ${node(0, 0, x.name, i18n.t('{0} messages · {1} pass', dmarcNum(x.totals.total_messages), dmarcPct(x.totals.dmarc_pass_pct)), x.totals.dmarc_pass_pct)}
-        ${groups.map((g, i) => node(1, i, g.name, i18n.t('{0} · {1} pass', dmarcNum(g.total), dmarcPct(g.passPct)), g.passPct, `loadSourceDetails('${domain}', '${escapeJsArg(g.ips[0].source_ip)}')`)).join('')}
-        ${recv.map((r, i) => node(2, i, r.name, i18n.t('{0} · {1} pass', dmarcNum(r.count), dmarcPct(r.count ? r.pass / r.count * 100 : 0)), r.count ? r.pass / r.count * 100 : 0)).join('')}
+        ${node(0, 0, x.name, x.totals.evaluated ? i18n.t('{0} messages · {1} pass', dmarcNum(x.totals.total_messages), dmarcPct(x.totals.dmarc_pass_pct)) : i18n.t('{0} messages · excluded', dmarcNum(x.totals.total_messages)), dmarcFlowTone(x.totals.dmarc_pass_pct, x.totals.evaluated))}
+        ${groups.map((g, i) => node(1, i, g.name, g.exclusion ? i18n.t('{0} · excluded', dmarcNum(g.total)) : i18n.t('{0} · {1} pass', dmarcNum(g.total), dmarcPct(g.passPct)), dmarcFlowTone(g.passPct, !g.exclusion), `loadSourceDetails('${domain}', '${escapeJsArg(g.ips[0].source_ip)}')`)).join('')}
+        ${recv.map((r, i) => node(2, i, r.name, r.judged ? i18n.t('{0} · {1} pass', dmarcNum(r.count), dmarcPct(r.pass / r.judged * 100)) : i18n.t('{0} · excluded', dmarcNum(r.count)), dmarcFlowTone(r.judged ? r.pass / r.judged * 100 : 0, r.judged))).join('')}
     </div><div class="ui-dm-legend ui-dm-flow-legend"><span><i class="is-ok"></i>${i18n.th('95% or more pass')}</span><span><i class="is-warn"></i>${i18n.th('80% or more')}</span><span><i class="is-fail"></i>${i18n.th('Less')}</span><span>${i18n.th('Line width is the volume')}</span></div>`;
+}
+
+function dmarcFlowTone(pct, judged) {
+    return judged ? dmarcTone(pct) : 'muted';
 }
 
 function drawDmarcFlow() {
@@ -509,10 +516,12 @@ function drawDmarcFlow() {
 function dmarcFlowLabel(gi, ri) {
     const flow = dmarcState.flow, g = flow && flow.groups[gi];
     if (!g) return '';
-    if (ri === undefined) return i18n.t('{0}: {1} messages, {2} passed DMARC', g.name, dmarcNum(g.total), dmarcPct(g.passPct));
+    if (ri === undefined) return g.exclusion ? i18n.t('{0}: {1} messages from an excluded sender', g.name, dmarcNum(g.total))
+        : i18n.t('{0}: {1} messages, {2} passed DMARC', g.name, dmarcNum(g.total), dmarcPct(g.passPct));
     const r = flow.recv[ri];
     if (!r) return '';
     const count = r.from[g.key] || 0;
+    if (g.exclusion) return i18n.t('{0}, reported by {1}: {2} messages from an excluded sender', g.name, r.name, dmarcNum(count));
     return i18n.t('{0}, reported by {1}: {2} messages, {3} passed DMARC', g.name, r.name, dmarcNum(count), dmarcPct(count ? (r.passFrom[g.key] || 0) / count * 100 : 0));
 }
 
@@ -664,7 +673,6 @@ async function stopDmarcExclusion(range, button) {
 }
 
 function dmarcAfterExclusionChange() {
-    dmarcState.domain = null;
     dmarcReload();
     if (typeof loadNavCounters === 'function') loadNavCounters();
 }
@@ -687,7 +695,7 @@ function dmarcGroups(sources) {
         ...g, reporters: Object.values(g.reporters),
         passPct: g.total ? g.pass / g.total * 100 : 0, spfPct: g.total ? g.spf / g.total * 100 : 0, dkimPct: g.total ? g.dkim / g.total * 100 : 0,
         place: [g.ips[0].asn, g.ips[0].country_name].filter(Boolean).join(' · ')
-    })).sort((a, b) => Boolean(a.exclusion) - Boolean(b.exclusion) || (a.passPct >= 50) - (b.passPct >= 50) || b.total - a.total);
+    })).sort((a, b) => (a.passPct >= 50) - (b.passPct >= 50) || b.total - a.total);
 }
 
 async function dmarcLoadDomain(domain, read = dmarcQuietRead(false)) {
@@ -707,7 +715,8 @@ async function dmarcLoadDomain(domain, read = dmarcQuietRead(false)) {
         part(`/api/dmarc/domains/${enc}/calendar`, null),
         part('/api/dmarc/exclusions', null)
     ]);
-    if (excluded) dmarcState.exclusions = excluded.exclusions || [];
+    const fresh = seq === dmarcLoadSeq;
+    if (fresh && excluded) dmarcState.exclusions = excluded.exclusions || [];
     const all = dmarcGroups(sources.data || []);
     const groups = all.filter(g => !g.exclusion);
     const sent = groups.reduce((s, g) => s + g.total, 0);
@@ -717,7 +726,7 @@ async function dmarcLoadDomain(domain, read = dmarcQuietRead(false)) {
         spfPct: sent ? groups.reduce((s, g) => s + g.spf, 0) / sent * 100 : 0,
         dkimSeen: groups.some(g => g.dkim > 0)
     };
-    if (seq === dmarcLoadSeq) dmarcState.domain = loaded;
+    if (fresh) dmarcState.domain = loaded;
     return loaded;
 }
 
@@ -735,7 +744,7 @@ function dmarcDomainTasks(x) {
             : i18n.tn(g.total, '{0} message: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, a stricter policy stops it.', '{0} messages: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, a stricter policy stops it.', dmarcNum(g.total), dmarcPct(g.spfPct), dmarcPct(g.dkimPct)) }));
     if (policy === 'none') {
         const advice = ((x.insight || {}).recommendations || [])[0];
-        tasks.push({ w: volume >= 100 ? 500 : 50, tone: 'warn', title: i18n.t('The policy only monitors (p=none)'), label: i18n.t('See the policy'), action: `openDmarcRecord('dmarc', '${name}')`,
+        tasks.push({ w: (x.totals.evaluated || 0) >= 100 ? 500 : 50, tone: 'warn', title: i18n.t('The policy only monitors (p=none)'), label: i18n.t('See the policy'), action: `openDmarcRecord('dmarc', '${name}')`,
             text: advice ? advice.message : i18n.t('Mail that fails is still delivered.') });
     }
     x.groups.filter(g => g.passPct >= 95 && g.spfPct < 50).forEach(g => tasks.push({ w: 200, tone: 'warn', title: i18n.t('{0} passes on DKIM only', g.name), label: i18n.t('Look at it'),
@@ -821,7 +830,7 @@ async function loadDomainOverview(domain, updateUrl = true, quiet = false) {
             <div class="ui-dm-lay"><div>
                 <div class="ui-dm-ttl"><div><small>${i18n.th('Last 30 days')}</small><h2>${escapeHtml(domain)}${dmarcNotOnServer(x.overview)}</h2></div></div>
                 <div class="ui-dm-card"><header>${i18n.th('Messages per day')}</header><div class="ui-dm-body">${dmarcChart(x.overview.daily_stats || [])}</div></div>
-                ${x.groups.length ? `<div class="ui-dm-card ui-dm-flow-card"><header>${i18n.th('Mail flow')}</header><div class="ui-dm-body">${dmarcFlow(x)}</div></div>` : ''}
+                ${x.groups.length || x.excludedGroups.length ? `<div class="ui-dm-card ui-dm-flow-card"><header>${i18n.th('Mail flow')}</header><div class="ui-dm-body">${dmarcFlow(x)}</div></div>` : ''}
                 ${dmarcSendersCard(x)}
                 ${dmarcDaysCard(x)}
                 ${dmarcTlsCard(x)}

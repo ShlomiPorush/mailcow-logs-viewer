@@ -50,6 +50,7 @@ def test_a_range_is_stored_in_one_form(value, stored):
     ('192.0.2.1 /24', 'like 192.0.2.1'),
     ('192.0.2.7/24', 'Use 192.0.2.0/24.'),
     ('::ffff:192.0.2.7/120', 'Use 192.0.2.0/24.'),
+    ('::ffff:192.0.2.10/24', 'as an IPv4 range'),
 ])
 def test_a_bad_range_says_what_to_enter(value, says):
     with pytest.raises(ExclusionError, match=says.replace('.', r'\.')):
@@ -146,11 +147,14 @@ def test_an_excluded_sender_leaves_the_rates_but_stays_listed(client):
     def row():
         return next(d for d in client.get('/api/dmarc/domains').json()['domains'] if d['domain'] == DOMAIN)
 
-    before = row()['stats_30d']
-    assert before['evaluated'] == 312 and before['dmarc_pass_pct'] == pytest.approx(32.05, abs=0.01)
+    before = row()
+    assert before['stats_30d']['evaluated'] == 312 and before['stats_30d']['dmarc_pass_pct'] == pytest.approx(32.05, abs=0.01)
+    assert before['failing_sources'] == 1
     assert client.post('/api/dmarc/exclusions', json={'range': FORWARDER_IP}).status_code == 200
 
-    after = row()['stats_30d']
+    after = row()
+    assert after['failing_sources'] == 0
+    after = after['stats_30d']
     assert after['total_messages'] == 312 and after['evaluated'] == 100 and after['dmarc_pass_pct'] == 100
 
     totals = client.get(f'/api/dmarc/domains/{DOMAIN}/overview').json()['totals']
@@ -159,6 +163,12 @@ def test_an_excluded_sender_leaves_the_rates_but_stays_listed(client):
 
     [day] = client.get(f'/api/dmarc/domains/{DOMAIN}/calendar').json()['days']
     assert (day['total'], day['pass'], day['fail'], day['excluded']) == (312, 100, 0, 212)
+
+    [listed] = client.get(f'/api/dmarc/domains/{DOMAIN}/reports').json()['data']
+    assert (listed['total_messages'], listed['evaluated'], listed['dmarc_pass_pct']) == (312, 100, 100)
+    details = client.get(f"/api/dmarc/domains/{DOMAIN}/reports/{day['date']}/details").json()
+    assert (details['totals']['total_messages'], details['totals']['evaluated'], details['totals']['dmarc_pass_pct']) == (312, 100, 100)
+    assert {s['source_ip']: s['excluded_range'] for s in details['sources']} == {OWN_IP: None, FORWARDER_IP: f'{FORWARDER_IP}/32'}
 
     sources = {s['source_ip']: s for s in client.get(f'/api/dmarc/domains/{DOMAIN}/sources').json()['data']}
     assert sources[FORWARDER_IP]['excluded_range'] == f'{FORWARDER_IP}/32'

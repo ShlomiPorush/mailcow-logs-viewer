@@ -1,9 +1,8 @@
-import hashlib
 import ipaddress
 import json
 import logging
 from datetime import datetime, timezone
-from typing import Dict, Iterable, List, Optional
+from typing import List, Optional
 
 from sqlalchemy import text, true
 from sqlalchemy.orm import Session
@@ -32,10 +31,19 @@ def _network(entry: dict):
     return ipaddress.ip_network(entry["range"])
 
 
-def _unmapped(network):
-    if network.version == 6 and network.network_address.ipv4_mapped and network.prefixlen >= 96:
-        return ipaddress.ip_network(f"{network.network_address.ipv4_mapped}/{network.prefixlen - 96}")
-    return network
+def _as_ipv4(value: str) -> str:
+    address, slash, prefix = value.partition("/")
+    try:
+        mapped = ipaddress.IPv6Address(address).ipv4_mapped
+    except ValueError:
+        return value
+    if mapped is None or (slash and not prefix.isdigit()):
+        return value
+    if not slash:
+        return str(mapped)
+    if int(prefix) < 96:
+        raise ExclusionError(i18n.t("Enter {0} as an IPv4 range, like 192.0.2.0/24.", value))
+    return f"{mapped}/{int(prefix) - 96}"
 
 
 def parse_range(value) -> str:
@@ -44,15 +52,15 @@ def parse_range(value) -> str:
         raise ExclusionError(i18n.t("Enter an IP address or a range."))
     if len(value) > RANGE_MAX or "%" in value or any(c.isspace() or not c.isprintable() for c in value):
         raise ExclusionError(i18n.t("Enter an IP address or a range, like 192.0.2.1 or 192.0.2.0/24."))
+    value = _as_ipv4(value)
     try:
-        network = ipaddress.ip_network(value, strict=True)
+        return str(ipaddress.ip_network(value, strict=True))
     except ValueError:
         try:
             suggested = ipaddress.ip_network(value, strict=False)
         except ValueError:
             raise ExclusionError(i18n.t("Enter an IP address or a range, like 192.0.2.1 or 192.0.2.0/24."))
-        raise ExclusionError(i18n.t("{0} is not the start of a range. Use {1}.", value, str(_unmapped(suggested))))
-    return str(_unmapped(network))
+        raise ExclusionError(i18n.t("{0} is not the start of a range. Use {1}.", value, str(suggested)))
 
 
 def shown_range(value: str) -> str:
@@ -80,8 +88,8 @@ def load(db: Session) -> List[dict]:
     return entries
 
 
-def version(entries: List[dict]) -> str:
-    return hashlib.sha256(json.dumps(sorted(e["range"] for e in entries)).encode()).hexdigest()[:16]
+def ranges(entries: List[dict]) -> List[str]:
+    return sorted(e["range"] for e in entries)
 
 
 def _save(db: Session, entries: List[dict]) -> None:
@@ -157,24 +165,13 @@ def match(ip_text, entries: List[dict]) -> Optional[dict]:
     return None
 
 
-def matching(ip_texts: Iterable[str], entries: List[dict]) -> Dict[str, dict]:
-    if not entries:
-        return {}
-    found = {}
-    for ip in ip_texts:
-        entry = match(ip, entries)
-        if entry is not None:
-            found[ip] = entry
-    return found
-
-
 def excluded_ips(db: Session, entries: List[dict], *filters) -> List[str]:
     if not entries:
         return []
     rows = db.query(DMARCRecord.source_ip).join(
         DMARCReport, DMARCRecord.dmarc_report_id == DMARCReport.id
     ).filter(*filters).distinct()
-    return sorted(matching((ip for (ip,) in rows), entries))
+    return sorted(ip for (ip,) in rows if match(ip, entries))
 
 
 def counted(excluded: List[str]):

@@ -543,7 +543,7 @@ def _mark_on_mailcow(entries):
 def _cached_domains_list():
     with SessionLocal() as db:
         entries = exclusions.load(db)
-        cache_key = get_dmarc_cache_key("domains_list", exclusions=exclusions.version(entries))
+        cache_key = get_dmarc_cache_key("domains_list", exclusions=exclusions.ranges(entries))
         return cache_key, entries, get_dmarc_cached(cache_key, db)
 
 

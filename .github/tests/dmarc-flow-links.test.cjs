@@ -28,7 +28,7 @@ function load() {
 const ip = (source_ip, reporters) => ({ source_ip, reporters });
 const domain = {
     name: 'example.com',
-    totals: { total_messages: 30, dmarc_pass_pct: 10 },
+    totals: { total_messages: 30, evaluated: 30, dmarc_pass_pct: 10 },
     groups: [
         { key: 'Spoof Net', name: 'Spoof Net', total: 27, passPct: 0,
           ips: [ip('192.0.2.1', [{ org_name: 'google.com', count: 5, dmarc_pass: 0 }]),
@@ -38,6 +38,7 @@ const domain = {
           ips: [ip('198.51.100.7', [{ org_name: 'google.com', count: 3, dmarc_pass: 3 }])],
           reporters: [{ org_name: 'google.com', count: 3, dmarc_pass: 3 }] },
     ],
+    excludedGroups: [],
 };
 
 test('a line from a sender to a reporter tells what that reporter said about that sender', () => {
@@ -74,4 +75,21 @@ test('a reporter name with quotes keeps the drawn data readable', () => {
 
 test('the pass rate per day sits in the side column', () => {
     assert.match(source, /<aside>\$\{dmarcTodoCard\(dmarcDomainTasks\(x\)\)\}\$\{dmarcCalendarCard\(x\)\}/);
+});
+
+test('an excluded sender is grey volume in the flow and leaves the reporter pass rate alone', () => {
+    const filter = { key: 'excluded:52.212.19.177/32', name: 'Recipient filter', total: 212, passPct: 0, exclusion: { range: '52.212.19.177/32' },
+        ips: [ip('52.212.19.177', [{ org_name: 'Enterprise Outlook', count: 212, dmarc_pass: 0 }])],
+        reporters: [{ org_name: 'Enterprise Outlook', count: 212, dmarc_pass: 0 }] };
+    const own = { key: 'Own Server', name: 'Own Server', total: 100, passPct: 100,
+        ips: [ip('198.51.100.7', [{ org_name: 'Enterprise Outlook', count: 100, dmarc_pass: 100 }])],
+        reporters: [{ org_name: 'Enterprise Outlook', count: 100, dmarc_pass: 100 }] };
+    const context = load();
+    const html = context.dmarcFlow({ name: 'example.com', totals: { total_messages: 312, evaluated: 100, dmarc_pass_pct: 100 }, groups: [own], excludedGroups: [filter] });
+    assert.match(html, /Enterprise Outlook<\/b><small>312 · 100% pass/);
+    assert.match(html, /ui-dm-mut[^>]*data-col="1"[^>]*><b>Recipient filter<\/b><small>212 · excluded/);
+    assert.equal(context.dmarcFlowLabel(1, 0), 'Recipient filter, reported by Enterprise Outlook: 212 messages from an excluded sender');
+
+    const all = context.dmarcFlow({ name: 'example.com', totals: { total_messages: 212, evaluated: 0, dmarc_pass_pct: 0 }, groups: [], excludedGroups: [filter] });
+    assert.match(all, /ui-dm-mut[^>]*data-col="0"[^>]*><b>example.com<\/b><small>212 messages · excluded/);
 });

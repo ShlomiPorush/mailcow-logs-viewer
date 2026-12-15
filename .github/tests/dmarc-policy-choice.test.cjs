@@ -120,3 +120,16 @@ test('the record window spells out the alignment', () => {
     const unset = context.dmarcDmarcRecord({ ...tagged, spfPct: 100, dkimSeen: true });
     assert.match(unset, /<dt>Alignment<\/dt><dd>SPF relaxed, DKIM relaxed<\/dd>/);
 });
+
+test('excluded senders count in the forecast but not in the verdict', () => {
+    const { dmarcPolicyPlan } = load();
+    const filter = { passPct: 0, total: 212, pass: 0 };
+    const mixed = dmarcPolicyPlan({ ...domain, groups: [{ passPct: 100, total: 100, pass: 100 }], excludedGroups: [filter] }, 'reject');
+    assert.match(mixed, /Ready\./);
+    assert.match(mixed, /would have refused <b>212<\/b> messages/);
+
+    const all = dmarcPolicyPlan({ ...domain, groups: [], excludedGroups: [filter] }, 'quarantine');
+    assert.doesNotMatch(all, /Ready\./);
+    assert.match(all, /All mail in the last 30 days is from excluded senders\./);
+    assert.match(all, /would have sent to spam <b>212<\/b> messages/);
+});

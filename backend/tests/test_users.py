@@ -1697,3 +1697,15 @@ def test_the_users_answer_says_who_asked(oauth2, monkeypatch):
         "kind": "oauth2", "user_id": None, "via_default": True, "email": "dave@example.com"}
     assert _oauth2_client("carol@example.com", verified=False).get("/api/users").json()["you"] == {
         "kind": "oauth2", "user_id": None, "via_default": True, "email": None}
+
+
+def test_excluding_a_dmarc_sender_needs_dmarc_act(people):
+    admin = _admin()
+    _add(admin, "alice", access="custom", views=["dmarc"])
+    _add(admin, "bob", access="custom", views=["dmarc"], acts=["dmarc"])
+    alice, bob = _sign_in("alice"), _sign_in("bob")
+    assert alice.get("/api/dmarc/exclusions").status_code == 200
+    assert alice.post("/api/dmarc/exclusions", json={"range": "192.0.2.0/24"}).status_code == 403
+    assert alice.delete("/api/dmarc/exclusions", params={"range": "192.0.2.0/24"}).status_code == 403
+    assert bob.post("/api/dmarc/exclusions", json={"range": "192.0.2.0/24"}).status_code == 200
+    assert bob.delete("/api/dmarc/exclusions", params={"range": "192.0.2.0/24"}).status_code == 200

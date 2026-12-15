@@ -1795,7 +1795,7 @@ Every domain with DMARC or TLS reports, newest `last_report` first, with 30-day 
 ```
 
 - `first_report` and `last_report`: start of the first and end of the last DMARC report period (TLS for a domain with only TLS reports).
-- `stats_30d` covers reports that started in the last 30 days. `dmarc_pass_pct` counts messages where aligned SPF or aligned DKIM passed (RFC 7489), out of `evaluated`: the messages not from [excluded senders](#get-apidmarcexclusions). With no messages or sessions, `dmarc_pass_pct` is `0` and `tls_success_pct` is `100`, so check `total_messages` and `tls_sessions` before reading them as rates.
+- `stats_30d` covers reports that started in the last 30 days. `dmarc_pass_pct` counts messages where aligned SPF or aligned DKIM passed (RFC 7489), out of `evaluated`: the messages not from [excluded senders](#get-apidmarcexclusions). With no messages or sessions, `dmarc_pass_pct` is `0` and `tls_success_pct` is `100`, so check `evaluated` and `tls_sessions` before reading them as rates.
 - `tls_rpt_status`: result of the last stored DNS check of the TLS-RPT record, or null when not checked. Scheduled DNS checks run every 6 hours for active mailcow domains and their alias domains.
 - `dmarc_record` and `tls_rpt_record`: from the stored DNS check, or looked up live for a domain without one (a domain not in mailcow). `checked` is false when the record could not be read; `policy` is set when a DMARC record was found.
 - `failing_sources`: source IPs that failed DMARC for most of their mail in the last 30 days.
@@ -1838,7 +1838,7 @@ Report summary and DNS record state for one domain: `domain`, `policy`, `daily_s
 | `page` | integer | `1` | Page of days, starting at 1 |
 | `limit` | integer | `50` | Days per page, 1 to 500 |
 
-DMARC data per day, newest first: `domain`, `total`, `page`, `limit`, `pages` (0 without data) and `data`. Each day has `date`, `total_messages`, `dmarc_pass_pct`, `spf_pass_pct`, `dkim_pass_pct`, `unique_ips`, `reporters` and `reports` (`report_id`, `org_name`, `begin_date`, `end_date`, `volume`, `dmarc_pass_pct`).
+DMARC data per day, newest first: `domain`, `total`, `page`, `limit`, `pages` (0 without data) and `data`. Each day has `date`, `total_messages`, `evaluated`, `dmarc_pass_pct`, `spf_pass_pct`, `dkim_pass_pct`, `unique_ips`, `reporters` and `reports` (`report_id`, `org_name`, `begin_date`, `end_date`, `volume`, `evaluated`, `dmarc_pass_pct`). The pass percentages are out of `evaluated`.
 
 ---
 
@@ -1875,7 +1875,7 @@ An upload over 10 MB returns 413; a report that decompresses to more than 10 MB,
 
 One domain's DMARC data for one day (`YYYY-MM-DD`): `domain`, `date`, `totals` and `sources`.
 
-`totals`: `total_messages`, `dmarc_pass`, `dmarc_pass_pct`, `spf_pass`, `spf_pass_pct`, `dkim_pass`, `dkim_pass_pct`, `unique_ips` and `reporters`. `sources` has one row per sending address and reporter, largest volume first, so `unique_ips` counts rows, not distinct addresses. Each row has `source_ip`, `source_name`, location and ASN fields, `header_from`, `envelope_from`, `reporter`, `volume`, `dmarc_pass`, `dmarc_fail`, `spf_pass`, `dkim_pass` and the three pass percentages.
+`totals`: `total_messages`, `evaluated`, `dmarc_pass`, `dmarc_pass_pct`, `spf_pass`, `spf_pass_pct`, `dkim_pass`, `dkim_pass_pct`, `unique_ips` and `reporters`; the pass counts and percentages leave out excluded senders. `sources` has one row per sending address and reporter, largest volume first, so `unique_ips` counts rows, not distinct addresses. Each row has `source_ip`, `source_name`, location and ASN fields, `header_from`, `envelope_from`, `reporter`, `volume`, `dmarc_pass`, `dmarc_fail`, `spf_pass`, `dkim_pass`, the three pass percentages and `excluded_range`.
 
 A malformed date returns 400; a day without reports 404.
 
@@ -1887,7 +1887,7 @@ A malformed date returns 400; a day without reports 404.
 | --- | --- | --- | --- |
 | `days` | integer | `30` | How many days back to read, by report start date |
 
-One sending address for one domain over the period: `domain`, `source_ip`, `source_name`, location and ASN fields, `totals` (message and pass counts, percentages, `unique_envelopes`, `reporters`) and `envelope_from_groups`. Each group is one envelope-from and reporter, largest volume first, with `envelope_from`, `header_from`, `reporter`, `volume`, `dmarc_pass`, `dmarc_fail`, `spf_aligned`, `dkim_aligned`, `spf_result` and `dkim_result`. No daily breakdown. An address without records in the period returns 404.
+One sending address for one domain over the period: `domain`, `source_ip`, `source_name`, location and ASN fields, `totals` (message and pass counts, percentages, `unique_envelopes`, `reporters`), `excluded_range` and `envelope_from_groups`. Each group is one envelope-from and reporter, largest volume first, with `envelope_from`, `header_from`, `reporter`, `volume`, `dmarc_pass`, `dmarc_fail`, `spf_aligned`, `dkim_aligned`, `spf_result` and `dkim_result`. No daily breakdown. An address without records in the period returns 404.
 
 ---
 
