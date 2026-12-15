@@ -449,7 +449,7 @@ function dmarcFlow(x) {
         ${node(0, 0, x.name, x.totals.evaluated ? i18n.t('{0} messages · {1} pass', dmarcNum(x.totals.total_messages), dmarcPct(x.totals.dmarc_pass_pct)) : i18n.t('{0} messages · excluded', dmarcNum(x.totals.total_messages)), dmarcFlowTone(x.totals.dmarc_pass_pct, x.totals.evaluated))}
         ${groups.map((g, i) => node(1, i, g.name, g.exclusion ? i18n.t('{0} · excluded', dmarcNum(g.total)) : i18n.t('{0} · {1} pass', dmarcNum(g.total), dmarcPct(g.passPct)), dmarcFlowTone(g.passPct, !g.exclusion), `loadSourceDetails('${domain}', '${escapeJsArg(g.ips[0].source_ip)}')`)).join('')}
         ${recv.map((r, i) => node(2, i, r.name, r.judged ? i18n.t('{0} · {1} pass', dmarcNum(r.count), dmarcPct(r.pass / r.judged * 100)) : i18n.t('{0} · excluded', dmarcNum(r.count)), dmarcFlowTone(r.judged ? r.pass / r.judged * 100 : 0, r.judged))).join('')}
-    </div><div class="ui-dm-legend ui-dm-flow-legend"><span><i class="is-ok"></i>${i18n.th('95% or more pass')}</span><span><i class="is-warn"></i>${i18n.th('80% or more')}</span><span><i class="is-fail"></i>${i18n.th('Less')}</span><span>${i18n.th('Line width is the volume')}</span></div>`;
+    </div><div class="ui-dm-legend ui-dm-flow-legend"><span><i class="is-ok"></i>${i18n.th('95% or more pass')}</span><span><i class="is-warn"></i>${i18n.th('80% or more')}</span><span><i class="is-fail"></i>${i18n.th('Less')}</span>${groups.some(g => g.exclusion) ? `<span><i class="is-excl"></i>${i18n.th('Excluded senders')}</span>` : ''}<span>${i18n.th('Line width is the volume')}</span></div>`;
 }
 
 function dmarcFlowTone(pct, judged) {
