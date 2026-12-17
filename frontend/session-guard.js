@@ -39,9 +39,9 @@ function sessionGuardReason(value) {
 function sessionGuardLoginPath(reason, here) {
     const params = [];
     const known = sessionGuardReason(reason);
-    if (known) params.push(`reason=${known}`);
+    params.push(known ? `reason=${known}` : 'signed_out=1');
     if (here && here !== '/') params.push(`next=${encodeURIComponent(here)}`);
-    return params.length ? `/login?${params.join('&')}` : '/login';
+    return `/login?${params.join('&')}`;
 }
 
 function sessionGuardSessionOf(body) {
@@ -293,7 +293,7 @@ async function sessionGuardSignOut() {
     sessionGuardState.leaving = true;
     sessionGuardStop();
     if (typeof uiUnsavedClear === 'function') uiUnsavedClear();
-    window.location.href = '/login';
+    window.location.href = '/login?signed_out=1';
 }
 
 function sessionGuardAsk() {

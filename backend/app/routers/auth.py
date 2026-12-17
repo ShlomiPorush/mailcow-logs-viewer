@@ -482,7 +482,7 @@ async def oauth2_callback(
         return _oauth_redirect("/login?error=server_error", state, request)
 
 
-@router.post("/auth/logout", status_code=302, response_class=RedirectResponse, responses=documented(None, status=302, description="Signed out: to /login, with the session cookie cleared"))
+@router.post("/auth/logout", status_code=302, response_class=RedirectResponse, responses=documented(None, status=302, description="Signed out: to /login?signed_out=1, with the session cookie cleared"))
 def oauth2_logout(request: Request):
     """
     Logout and clear session.
@@ -496,7 +496,7 @@ def oauth2_logout(request: Request):
         delete_session(session_id)
     
     response = RedirectResponse(
-        url="/login",
+        url="/login?signed_out=1",
         status_code=status.HTTP_302_FOUND
     )
     

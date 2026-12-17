@@ -24,9 +24,19 @@ test('only the known reasons are kept', () => {
 test('the sign-in address carries the reason and the page to come back to', () => {
     assert.equal(g.sessionGuardLoginPath('session_idle', '/messages?q=a b'), '/login?reason=session_idle&next=%2Fmessages%3Fq%3Da%20b');
     assert.equal(g.sessionGuardLoginPath('session_expired', '/'), '/login?reason=session_expired');
-    assert.equal(g.sessionGuardLoginPath('', '/'), '/login');
-    assert.equal(g.sessionGuardLoginPath('javascript:alert(1)', '/dmarc'), '/login?next=%2Fdmarc');
-    assert.equal(g.sessionGuardLoginPath(undefined, '/oauth/authorize?request=r1'), '/login?next=%2Foauth%2Fauthorize%3Frequest%3Dr1');
+});
+
+test('a session lost without a reason keeps the sign-in page from starting the provider sign-in', () => {
+    assert.equal(g.sessionGuardLoginPath('', '/'), '/login?signed_out=1');
+    assert.equal(g.sessionGuardLoginPath('javascript:alert(1)', '/dmarc'), '/login?signed_out=1&next=%2Fdmarc');
+    assert.equal(g.sessionGuardLoginPath(undefined, '/oauth/consent?request=r1'), '/login?signed_out=1&next=%2Foauth%2Fconsent%3Frequest%3Dr1');
+});
+
+test('a 401 without a reason on an open page leaves with the signed-out marker', async () => {
+    const left = [];
+    const { ctx } = guardWith([], left);
+    ctx.sessionGuardLeave('');
+    assert.deepEqual(left, ['/login?signed_out=1&next=%2Fmessages']);
 });
 
 test('a 401 gives its reason through the header, else its JSON body', async () => {

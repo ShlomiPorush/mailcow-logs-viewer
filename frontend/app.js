@@ -140,7 +140,7 @@ async function handleLogout() {
         return;
     }
     if (typeof uiUnsavedClear === 'function') uiUnsavedClear();
-    window.location.href = '/login';
+    window.location.href = '/login?signed_out=1';
 }
 
 async function checkAuthentication() {

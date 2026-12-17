@@ -31,7 +31,7 @@ Behind a reverse proxy, the app must know the real visitor address, or all visit
 2. Copy the client ID and the client secret.
 3. Generate a session secret with `openssl rand -hex 32`.
 4. Add the lines below to `.env`, plus the provider lines from one of the [recipes](#provider-recipes).
-5. Run `docker compose up -d`. The login page now shows a **Login with** button with your provider name.
+5. Run `docker compose up -d`. The login page now shows a **Login with** button with your provider name. When OAuth2 is the only sign-in method, opening the app goes straight to your provider. The login page shows only after a sign-in error or a sign-out.
 
 ```dotenv
 OAUTH2_ENABLED=true

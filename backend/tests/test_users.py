@@ -599,7 +599,7 @@ def test_signing_out_works_after_the_access_ended(people, monkeypatch):
     monkeypatch.setattr(users_store, "_end_local_sessions", lambda user_id, below=None: None)
     assert _change(admin, row, disabled=True).status_code == 200
     r = client.post("/api/auth/logout", follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] == "/login"
+    assert r.status_code == 302 and r.headers["location"] == "/login?signed_out=1"
     assert len(session_module._session_store) == 1
 
 

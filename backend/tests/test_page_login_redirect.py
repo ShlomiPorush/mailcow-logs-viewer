@@ -85,7 +85,8 @@ def test_login_page_is_served_when_signed_out(auth_mode, client):
     assert client.get("/static/app.js").status_code != 302
 
 
-def test_login_page_links_its_files_by_content_hash(auth_mode, client, monkeypatch):
+@pytest.fixture
+def frontend_files(monkeypatch):
     def frontend_open(path, *args, **kwargs):
         if str(path).startswith("/app/frontend/"):
             path = FRONTEND / str(path)[len("/app/frontend/"):]
@@ -93,12 +94,45 @@ def test_login_page_links_its_files_by_content_hash(auth_mode, client, monkeypat
 
     monkeypatch.setattr(main_module, "open", frontend_open, raising=False)
     monkeypatch.setattr(main_module, "stamp_asset_versions", lambda html, _: stamp_asset_versions(html, str(FRONTEND)))
+
+
+def test_login_page_links_its_files_by_content_hash(auth_mode, client, frontend_files):
     auth_mode(basic=True, oauth2=False)
     response = client.get("/login")
     assert response.status_code == 200
     refs = re.findall(r'/static/[^"]+\.(?:css|js)\?v=([^"]*)"', response.text)
     assert len(refs) == 3
     assert all(re.fullmatch(r"[0-9a-f]{12}", ref) for ref in refs), refs
+
+
+@pytest.mark.parametrize("query,location", [
+    ("", "/api/auth/login"),
+    ("?next=%2Fmessages%3Fstatus%3Dbounced", "/api/auth/login?next=%2Fmessages%3Fstatus%3Dbounced"),
+    ("?next=%2F%2Fevil.example.com", "/api/auth/login"),
+    ("?next=https%3A%2F%2Fevil.example.com", "/api/auth/login"),
+])
+def test_login_page_starts_the_provider_sign_in_with_oauth2_only(auth_mode, client, query, location):
+    auth_mode(basic=False, oauth2=True)
+    response = client.get("/login" + query)
+    assert response.status_code == 302
+    assert response.headers["location"] == location
+    assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("query", [
+    "?error=no_access",
+    "?reason=session_idle&next=%2Fmessages",
+    "?signed_out=1",
+])
+def test_login_page_with_a_message_stays_with_oauth2_only(auth_mode, client, frontend_files, query):
+    auth_mode(basic=False, oauth2=True)
+    assert client.get("/login" + query).status_code == 200
+
+
+@pytest.mark.parametrize("basic,oauth2", [(True, True), (True, False)])
+def test_login_page_is_shown_when_basic_auth_is_on(auth_mode, client, frontend_files, basic, oauth2):
+    auth_mode(basic=basic, oauth2=oauth2)
+    assert client.get("/login").status_code == 200
 
 
 @pytest.mark.parametrize("query,location", [
