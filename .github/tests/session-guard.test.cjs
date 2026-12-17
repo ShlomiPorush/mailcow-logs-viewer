@@ -29,6 +29,19 @@ test('the sign-in address carries the reason and the page to come back to', () =
     assert.equal(g.sessionGuardLoginPath(undefined, '/oauth/authorize?request=r1'), '/login?next=%2Foauth%2Fauthorize%3Frequest%3Dr1');
 });
 
+test('a session lost without a reason keeps the sign-in page from starting the provider sign-in', () => {
+    assert.equal(g.sessionGuardLoginPath('', '/', true), '/login?signed_out=1');
+    assert.equal(g.sessionGuardLoginPath(undefined, '/dmarc', true), '/login?signed_out=1&next=%2Fdmarc');
+    assert.equal(g.sessionGuardLoginPath('session_idle', '/dmarc', true), '/login?reason=session_idle&next=%2Fdmarc');
+});
+
+test('a 401 without a reason on an open page leaves with the signed-out marker', async () => {
+    const left = [];
+    const { ctx } = guardWith([], left);
+    ctx.sessionGuardLeave('');
+    assert.deepEqual(left, ['/login?signed_out=1&next=%2Fmessages']);
+});
+
 test('a 401 gives its reason through the header, else its JSON body', async () => {
     const response = (header, body) => ({
         headers: { get: name => (name === 'X-Session-End' ? header : null) },

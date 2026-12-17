@@ -57,8 +57,7 @@ let dmarcConfiguration = null;
 function redirectToLogin(reason) {
     if (typeof uiUnsavedClear === 'function') uiUnsavedClear();
     const here = window.location.pathname + window.location.search;
-    window.location.replace(typeof sessionGuardLoginPath === 'function' ? sessionGuardLoginPath(reason, here)
-        : here === '/' ? '/login' : `/login?next=${encodeURIComponent(here)}`);
+    window.location.replace(sessionGuardLoginPath(reason, here, true));
 }
 
 async function loginReasonOf(response) {
@@ -140,7 +139,7 @@ async function handleLogout() {
         return;
     }
     if (typeof uiUnsavedClear === 'function') uiUnsavedClear();
-    window.location.href = '/login';
+    window.location.href = '/login?signed_out=1';
 }
 
 async function checkAuthentication() {

@@ -17,6 +17,7 @@ from starlette.convertors import Convertor, register_url_convertor
 from starlette.datastructures import MutableHeaders
 from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from typing import Optional
+from urllib.parse import quote
 
 from .config import settings, reload_settings, sign_in_problem, SettingsLoadError, StoredSecretRefused
 from .recover import start_hint
@@ -490,10 +491,18 @@ def frontend_page(request: Request, name: str, cache_control: str) -> HTMLRespon
     )
 
 
+LOGIN_PAGE_MESSAGE_KEYS = ("error", "reason", "signed_out")
+
+
 @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
 def login_page(request: Request, next: Optional[str] = None):
     if not settings.is_authentication_enabled or get_session_from_request(request):
         return RedirectResponse(url=safe_return_path(next), status_code=302, headers={"Cache-Control": "no-store"})
+    if (settings.is_oauth2_enabled and not settings.is_basic_auth_enabled
+            and not any(key in request.query_params for key in LOGIN_PAGE_MESSAGE_KEYS)):
+        return_to = safe_return_path(next)
+        provider_login = "/api/auth/login" + ("" if return_to == "/" else "?next=" + quote(return_to, safe=""))
+        return RedirectResponse(url=provider_login, status_code=302, headers={"Cache-Control": "no-store"})
     try:
         return frontend_page(request, "login.html", "no-cache")
     except FileNotFoundError:

@@ -187,5 +187,5 @@ def test_logout(basic):
     client = _client()
     assert client.post('/api/auth/session', headers={'Authorization': BASIC}).status_code == 200
     r = client.post('/api/auth/logout', follow_redirects=False)
-    assert r.status_code == 302 and r.headers['location'] == '/login' and r.content == b''
+    assert r.status_code == 302 and r.headers['location'] == '/login?signed_out=1' and r.content == b''
     assert session_module._session_store == {}

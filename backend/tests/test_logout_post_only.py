@@ -41,7 +41,7 @@ def test_post_logs_out_and_redirects_to_login(signed_in):
     response = signed_in.post("/api/auth/logout", headers={"Origin": "http://viewer.example.com"},
                               follow_redirects=False)
     assert response.status_code == 302
-    assert response.headers["location"] == "/login"
+    assert response.headers["location"] == "/login?signed_out=1"
     assert session_module.SESSION_COOKIE_NAME not in signed_in.cookies
     assert not session_module._session_store
     assert signed_in.get("/api/auth/status").status_code == 401

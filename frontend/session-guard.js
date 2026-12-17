@@ -36,10 +36,11 @@ function sessionGuardReason(value) {
     return SESSION_GUARD_REASONS.includes(value) ? value : '';
 }
 
-function sessionGuardLoginPath(reason, here) {
+function sessionGuardLoginPath(reason, here, sessionWasOpen = false) {
     const params = [];
     const known = sessionGuardReason(reason);
     if (known) params.push(`reason=${known}`);
+    else if (sessionWasOpen) params.push('signed_out=1');
     if (here && here !== '/') params.push(`next=${encodeURIComponent(here)}`);
     return params.length ? `/login?${params.join('&')}` : '/login';
 }
@@ -260,7 +261,7 @@ function sessionGuardLeave(reason) {
     state.leaving = true;
     sessionGuardStop();
     if (typeof uiUnsavedClear === 'function') uiUnsavedClear();
-    window.location.replace(sessionGuardLoginPath(reason, window.location.pathname + window.location.search));
+    window.location.replace(sessionGuardLoginPath(reason, window.location.pathname + window.location.search, true));
 }
 
 function sessionGuardStop() {
@@ -293,7 +294,7 @@ async function sessionGuardSignOut() {
     sessionGuardState.leaving = true;
     sessionGuardStop();
     if (typeof uiUnsavedClear === 'function') uiUnsavedClear();
-    window.location.href = '/login';
+    window.location.href = '/login?signed_out=1';
 }
 
 function sessionGuardAsk() {

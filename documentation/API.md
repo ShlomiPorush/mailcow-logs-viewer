@@ -220,7 +220,7 @@ OAuth2 off returns 400. Every other failure redirects to `/login?error=<code>`:
 
 ### POST /api/auth/logout
 
-Deletes the server-side session (OAuth2 or Basic) and redirects (302) to `/login` with the cookie cleared. POST only, so another site cannot sign you out with a link or an image: `GET /api/auth/logout` returns 405 with `Allow: POST`, and a cross-site POST gets the [same-origin 403](#403-forbidden).
+Deletes the server-side session (OAuth2 or Basic) and redirects (302) to `/login?signed_out=1` with the cookie cleared. `signed_out=1` keeps the login page shown when OAuth2 is the only sign-in method, which otherwise goes straight to the provider. POST only, so another site cannot sign you out with a link or an image: `GET /api/auth/logout` returns 405 with `Allow: POST`, and a cross-site POST gets the [same-origin 403](#403-forbidden).
 
 ---
 

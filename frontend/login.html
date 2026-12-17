@@ -43,6 +43,10 @@
             <span id="login-notice-text"></span>
         </div>
 
+        <div id="login-error" class="hidden ui-banner ui-banner-fail ui-login-notice" role="alert">
+            <span id="login-error-text"></span>
+        </div>
+
         <div id="oauth2-section" class="hidden ui-login-oauth">
             <button 
                 type="button"
@@ -67,10 +71,6 @@
         </div>
         
         <form id="login-form" onsubmit="handleLogin(event)" class="ui-login-form">
-            <div id="login-error" class="hidden ui-banner ui-banner-fail" role="alert">
-                <span id="login-error-text"></span>
-            </div>
-            
             <div>
                 <label for="login-username" class="ui-label">
                     Username
