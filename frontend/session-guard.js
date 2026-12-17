@@ -36,13 +36,12 @@ function sessionGuardReason(value) {
     return SESSION_GUARD_REASONS.includes(value) ? value : '';
 }
 
-function sessionGuardLoginPath(reason, here, sessionWasOpen = false) {
+function sessionGuardLoginPath(reason, here) {
     const params = [];
     const known = sessionGuardReason(reason);
-    if (known) params.push(`reason=${known}`);
-    else if (sessionWasOpen) params.push('signed_out=1');
+    params.push(known ? `reason=${known}` : 'signed_out=1');
     if (here && here !== '/') params.push(`next=${encodeURIComponent(here)}`);
-    return params.length ? `/login?${params.join('&')}` : '/login';
+    return `/login?${params.join('&')}`;
 }
 
 function sessionGuardSessionOf(body) {
@@ -261,7 +260,7 @@ function sessionGuardLeave(reason) {
     state.leaving = true;
     sessionGuardStop();
     if (typeof uiUnsavedClear === 'function') uiUnsavedClear();
-    window.location.replace(sessionGuardLoginPath(reason, window.location.pathname + window.location.search, true));
+    window.location.replace(sessionGuardLoginPath(reason, window.location.pathname + window.location.search));
 }
 
 function sessionGuardStop() {

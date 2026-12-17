@@ -95,9 +95,9 @@ On when `OAUTH2_ENABLED=true`; see the [OAuth2 Configuration Guide](OAuth2_Confi
 
 Always public. Serves the login page with the Basic form, the OAuth2 button, or both.
 
-**Query parameters:** `next`, the local page to open after sign-in. Only a path on this site is accepted; anything else, and any path under `/login`, `/api/` or `/static/`, becomes `/`. `reason`, set when a limit ended the session (`session_idle` or `session_expired`), makes the page say why; other values are ignored.
+**Query parameters:** `next`, the local page to open after sign-in. Only a path on this site is accepted; anything else, and any path under `/login`, `/api/` or `/static/`, becomes `/`. `reason`, set when a limit ended the session (`session_idle` or `session_expired`), makes the page say why; other values are ignored. `error` carries a failed OAuth2 sign-in, and `signed_out=1` marks a sign-out.
 
-With authentication off, or a valid session already present, it redirects (302) to `next`.
+With authentication off, or a valid session already present, it redirects (302) to `next`. When OAuth2 is the only sign-in method and none of `error`, `reason` or `signed_out` is set, it redirects (302) to `GET /api/auth/login`, passing `next` on.
 
 ---
 
