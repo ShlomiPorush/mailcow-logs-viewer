@@ -57,7 +57,8 @@ let dmarcConfiguration = null;
 function redirectToLogin(reason) {
     if (typeof uiUnsavedClear === 'function') uiUnsavedClear();
     const here = window.location.pathname + window.location.search;
-    window.location.replace(sessionGuardLoginPath(reason, here));
+    window.location.replace(typeof sessionGuardLoginPath === 'function' ? sessionGuardLoginPath(reason, here)
+        : here === '/' ? '/login' : `/login?next=${encodeURIComponent(here)}`);
 }
 
 async function loginReasonOf(response) {
