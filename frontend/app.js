@@ -5072,10 +5072,10 @@ function messagesChosenValues(value) {
     return String(value || '').split(',').filter(Boolean);
 }
 
-function setMessagesFacet(kind, value) {
+function setMessagesFacet(kind, value, addToChoice = false) {
     const field = document.getElementById(kind === 'status' ? 'messages-filter-status' : 'messages-filter-direction');
     if (!field) return;
-    if (kind === 'status' && value) {
+    if (kind === 'status' && value && addToChoice) {
         const chosen = messagesChosenValues(field.value);
         const next = chosen.includes(value) ? chosen.filter(v => v !== value) : [...chosen, value];
         field.value = MESSAGE_STATUS_FACETS.map(([v]) => v).filter(v => v && next.includes(v)).join(',');
@@ -5092,7 +5092,8 @@ function renderFacetList(kind, entries, counts, chosen, asOptions = false) {
         const tone = kind === 'status' && value ? (UI_STATUS_TONE[value] || '') : '';
         const on = String(value ? chosen.includes(value) : !chosen.length);
         const state = asOptions ? `role="option" tabindex="-1" aria-selected="${on}"` : `aria-pressed="${on}"`;
-        return `<button type="button" class="ui-fct" ${state} data-value="${value}" onclick="setMessagesFacet('${kind}', '${value}')">
+        const addToChoice = asOptions ? 'true' : 'event.ctrlKey || event.metaKey';
+        return `<button type="button" class="ui-fct" ${state} data-value="${value}" onclick="setMessagesFacet('${kind}', '${value}', ${addToChoice})">
             ${kind === 'status' && value ? `<i class="ui-fct-dot${tone ? ` ui-fct-${tone}` : ''}"></i>` : ''}${kind === 'direction' && value ? `<i class="ui-fct-dot ui-dir-${value}"></i>` : ''}<span>${escapeHtml(label)}</span>
             <small>${count === undefined ? '' : escapeHtml(String(count))}</small></button>`;
     }).join('');

@@ -7,7 +7,7 @@ The app builds messages from imported Postfix, Rspamd and Dovecot logs. See [How
 
 ## Filters
 
-You can pick several outcomes, such as **Deferred** and **Bounced**, to see messages with any of them; pick an outcome again to remove it, or **All messages** to clear them. Filter counts apply the other groups' choices, so each count shows what changing that filter would return. **Spam** includes both messages with a final spam status and those Rspamd classed as spam, whatever happened afterwards.
+To see messages with any of several outcomes, such as **Deferred** and **Bounced**, hold Ctrl (Cmd on a Mac) and click each one; Ctrl-click an outcome again to remove it. On a narrow screen, the Outcome list adds each outcome you tap. **All messages** clears the choice. Filter counts apply the other groups' choices, so each count shows what changing that filter would return. **Spam** includes both messages with a final spam status and those Rspamd classed as spam, whatever happened afterwards.
 
 **Today** starts at midnight; the day-count presets count back from now. Each preset ends when you pick it. Custom ranges include both whole days. Days are days in the [app's time zone](../Using_the_App.md#time-zone).
 

@@ -140,6 +140,29 @@ test('the auto refresh counts them again, and a failed count keeps the last one'
     assert.equal(p.$('#messages-noid').textContent, '+ 1 unlinked message');
 });
 
+test('a click on an outcome shows only it; a Ctrl or Cmd click adds it or takes it away', async () => {
+    const p = page();
+    await p.w.loadMessages();
+    await p.settle(); await p.settle();
+    const pick = async (value, keys = {}) => {
+        p.asked().length = 0;
+        p.$(`#messages-facet-status [data-value="${value}"]`).dispatchEvent(new p.w.MouseEvent('click', { bubbles: true, ...keys }));
+        await p.settle(); await p.settle();
+        const list = p.asked().filter(url => url.startsWith('/api/messages?'));
+        return params(list[list.length - 1]).get('status');
+    };
+    const pressed = () => [...p.w.document.querySelectorAll('#messages-facet-status [aria-pressed="true"]')].map(b => b.dataset.value);
+    assert.equal(await pick('deferred'), 'deferred');
+    assert.equal(await pick('rejected', { ctrlKey: true }), 'deferred,rejected');
+    assert.equal(await pick('bounced', { metaKey: true }), 'deferred,bounced,rejected');
+    assert.deepEqual(pressed(), ['deferred', 'bounced', 'rejected']);
+    assert.equal(await pick('deferred', { ctrlKey: true }), 'bounced,rejected');
+    assert.equal(await pick('spam'), 'spam');
+    assert.deepEqual(pressed(), ['spam']);
+    assert.equal(await pick('', { ctrlKey: true }), null);
+    assert.deepEqual(pressed(), ['']);
+});
+
 test('the summary line with the link has no accessibility violations', async () => {
     const p = page();
     await p.w.loadMessages();
