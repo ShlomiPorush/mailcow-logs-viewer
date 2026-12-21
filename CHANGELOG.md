@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Several outcomes at once in Messages** - Ctrl-click (Cmd-click on a Mac) more than one outcome, such as Deferred, Bounced and Rejected, to see them together in one list. [#618](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/618). Thanks to [@wralb](https://github.com/wralb).
 - **Limited users** - A user can be limited to a list of addresses and domains. They see only mail to or from them in Messages, Quarantine, Mailbox Stats and Devices, and can release or delete their own quarantined messages. The OAuth2 default **Own mail only** limits each person to the address they signed in with. [#656](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/656)
 - **App icon in AI agents** - AI agents that connect over MCP show the app's icon next to the connection, also agents that do not display SVG images.
 - **Remove old containers from Status** - A container that mailcow no longer reports, such as one taken out of the stack, can be removed from the Status list. [#677](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/677). Thanks to [@skeelkat](https://github.com/skeelkat).

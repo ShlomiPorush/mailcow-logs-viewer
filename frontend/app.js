@@ -5068,19 +5068,33 @@ function messagesFilterParams(filters) {
     return params;
 }
 
-function setMessagesFacet(kind, value) {
-    const select = document.getElementById(kind === 'status' ? 'messages-filter-status' : 'messages-filter-direction');
-    if (select) select.value = value;
-    toggleMessagesPicker(null, false);
+function messagesChosenValues(value) {
+    return String(value || '').split(',').filter(Boolean);
+}
+
+function setMessagesFacet(kind, value, addToChoice = false) {
+    const field = document.getElementById(kind === 'status' ? 'messages-filter-status' : 'messages-filter-direction');
+    if (!field) return;
+    if (kind === 'status' && value && addToChoice) {
+        const chosen = messagesChosenValues(field.value);
+        const next = chosen.includes(value) ? chosen.filter(v => v !== value) : [...chosen, value];
+        field.value = MESSAGE_STATUS_FACETS.map(([v]) => v).filter(v => v && next.includes(v)).join(',');
+    } else {
+        field.value = value;
+        toggleMessagesPicker(null, false);
+    }
     applyMessagesFilters();
 }
 
-function renderFacetList(kind, entries, counts, current, asOptions = false) {
+function renderFacetList(kind, entries, counts, chosen, asOptions = false) {
     return entries.map(([value, label]) => {
         const count = counts ? counts[value || 'all'] : undefined;
         const tone = kind === 'status' && value ? (UI_STATUS_TONE[value] || '') : '';
-        const state = asOptions ? `role="option" tabindex="-1" aria-selected="${String(current === value)}"` : `aria-pressed="${String(current === value)}"`;
-        return `<button type="button" class="ui-fct" ${state} onclick="setMessagesFacet('${kind}', '${value}')">
+        const on = String(value ? chosen.includes(value) : !chosen.length);
+        const state = asOptions ? `role="option" tabindex="-1" aria-selected="${on}"` : `aria-pressed="${on}"`;
+        const addToChoice = asOptions ? 'true' : 'event.ctrlKey || event.metaKey';
+        const hint = kind === 'status' && value && !asOptions ? ` title="${i18n.th('Hold Ctrl (Cmd on a Mac) and click to pick more than one.')}"` : '';
+        return `<button type="button" class="ui-fct" ${state}${hint} data-value="${value}" onclick="setMessagesFacet('${kind}', '${value}', ${addToChoice})">
             ${kind === 'status' && value ? `<i class="ui-fct-dot${tone ? ` ui-fct-${tone}` : ''}"></i>` : ''}${kind === 'direction' && value ? `<i class="ui-fct-dot ui-dir-${value}"></i>` : ''}<span>${escapeHtml(label)}</span>
             <small>${count === undefined ? '' : escapeHtml(String(count))}</small></button>`;
     }).join('');
@@ -5099,27 +5113,28 @@ async function loadMessageFacets(filters, gen = messagesGen) {
         if (e.name !== 'AbortError') console.warn('Failed to load message facets:', e);
     }
     if (gen !== messagesGen) return;
-    const status = filters.status || '';
-    const direction = filters.direction || '';
-    if (statusList) statusList.innerHTML = renderFacetList('status', MESSAGE_STATUS_FACETS, data && data.status, status);
-    if (directionList) directionList.innerHTML = renderFacetList('direction', MESSAGE_DIRECTION_FACETS, data && data.direction, direction);
+    const statuses = messagesChosenValues(filters.status);
+    const directions = messagesChosenValues(filters.direction);
+    if (statusList) uiKeepFocus(statusList, 'data-value', () => { statusList.innerHTML = renderFacetList('status', MESSAGE_STATUS_FACETS, data && data.status, statuses); });
+    if (directionList) uiKeepFocus(directionList, 'data-value', () => { directionList.innerHTML = renderFacetList('direction', MESSAGE_DIRECTION_FACETS, data && data.direction, directions); });
     document.querySelectorAll('.messages-date-preset-btn').forEach(btn => {
         const count = data && data.time ? data.time[btn.dataset.preset || 'all'] : undefined;
         let small = btn.querySelector('small');
         if (!small) { small = document.createElement('small'); btn.appendChild(small); }
         small.textContent = count === undefined ? '' : String(count);
     });
-    const pick = (kind, entries, counts, current, anyLabel) => {
+    const pick = (kind, entries, counts, chosen, anyLabel) => {
         const options = document.getElementById(`messages-${kind}-options`);
-        if (options) options.innerHTML = renderFacetList(kind, entries, counts, current, true);
+        if (options) uiKeepFocus(options, 'data-value', () => { options.innerHTML = renderFacetList(kind, entries, counts, chosen, true); });
         const button = document.getElementById(`messages-${kind}-pick`);
         const valueLabel = document.getElementById(`messages-${kind}-value`);
-        const chosen = entries.find(([value]) => value === current);
-        if (valueLabel) valueLabel.textContent = current && chosen ? chosen[1] : anyLabel;
-        if (button) button.classList.toggle('is-set', !!current);
+        const labels = entries.filter(([value]) => value && chosen.includes(value)).map(([, label]) => label);
+        if (valueLabel) valueLabel.textContent = !labels.length ? anyLabel
+            : labels.length === 1 ? labels[0] : `${labels[0]} \u2066+${labels.length - 1}\u2069`;
+        if (button) button.classList.toggle('is-set', labels.length > 0);
     };
-    pick('status', MESSAGE_STATUS_FACETS, data && data.status, status, i18n.t('All'));
-    pick('direction', MESSAGE_DIRECTION_FACETS, data && data.direction, direction, i18n.t('Any'));
+    pick('status', MESSAGE_STATUS_FACETS, data && data.status, statuses, i18n.t('All'));
+    pick('direction', MESSAGE_DIRECTION_FACETS, data && data.direction, directions, i18n.t('Any'));
     uiPickerRefocus();
     const timeButton = document.getElementById('messages-time-pick');
     if (timeButton) timeButton.classList.toggle('is-set', !!(filters.start_date || filters.end_date));

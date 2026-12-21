@@ -127,6 +127,31 @@ def test_spam_counts_scanned_spam_and_the_spam_status(client):
     assert listed(user=login) == 1
 
 
+def test_several_outcomes_show_messages_with_any_of_them(client):
+    _add('delivered', 'inbound')
+    _add('deferred', 'outbound')
+    _add('bounced', 'outbound')
+    _add('rejected', 'inbound')
+    _add('delivered', 'inbound', scan={'is_spam': True})
+    chosen = {'sender': MARKER, 'status': 'bounced,deferred'}
+
+    def listed(status):
+        return client.get('/api/messages', params={'sender': MARKER, 'status': status}).json()['total']
+    assert listed('bounced,deferred') == 2
+    assert listed(' bounced, deferred,,bounced') == 2
+    assert listed('rejected,spam') == 2
+    assert listed('bounced') == 1
+    assert listed(',') == 5
+
+    facets = client.get('/api/messages/facets', params=chosen).json()
+    assert facets['direction']['all'] == 2 and facets['direction']['outbound'] == 2
+    assert facets['status']['all'] == 5 and facets['status']['delivered'] == 2
+
+    assert client.get('/api/messages/new', params={**chosen, 'after_id': 0}).json()['count'] == 2
+    rows = client.get('/api/export/messages/csv', params=chosen).text.strip().splitlines()
+    assert len(rows) == 3
+
+
 def test_facets_read_the_messages_once(client):
     from sqlalchemy import event
     from app.database import engine

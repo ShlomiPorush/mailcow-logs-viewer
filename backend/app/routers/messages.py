@@ -132,6 +132,8 @@ EXACT_IP_DESCRIPTION = ("Match ip whole (in any spelling of the address) while t
                         "as the entity card opens Messages. Off by default")
 DOMAIN_DESCRIPTION = ("Messages from or to an address on this domain: the part after the last @ is the domain, "
                       "so a subdomain is not included")
+STATUS_DESCRIPTION = ("Messages with this outcome: delivered, deferred, bounced, rejected, spam, discarded or expired. "
+                      "Separate several with commas, such as bounced,deferred, for messages with any of them")
 
 
 def address_equals(column, value: str):
@@ -247,6 +249,11 @@ def _filtered_messages_query(db, search=None, sender=None, recipient=None, direc
 
 
 def _status_is(status: str):
+    chosen = dict.fromkeys(part.strip() for part in status.split(',') if part.strip())
+    return or_(*(_one_status_is(value) for value in chosen)) if chosen else true()
+
+
+def _one_status_is(status: str):
     if status == 'spam':
         spam_scanned = select(RspamdLog.id).where(RspamdLog.is_spam.is_(True))
         return or_(MessageCorrelation.final_status == 'spam', MessageCorrelation.rspamd_log_id.in_(spam_scanned))
@@ -309,7 +316,7 @@ def get_message_facets(
     sender: Optional[str] = Query(None),
     recipient: Optional[str] = Query(None),
     direction: Optional[str] = Query(None),
-    status: Optional[str] = Query(None),
+    status: Optional[str] = Query(None, description=STATUS_DESCRIPTION),
     user: Optional[str] = Query(None),
     ip: Optional[str] = Query(None),
     start_date: Optional[RangeStart] = Query(None),
@@ -375,7 +382,7 @@ def count_new_messages(
     sender: Optional[str] = Query(None),
     recipient: Optional[str] = Query(None),
     direction: Optional[str] = Query(None),
-    status: Optional[str] = Query(None),
+    status: Optional[str] = Query(None, description=STATUS_DESCRIPTION),
     user: Optional[str] = Query(None),
     ip: Optional[str] = Query(None),
     start_date: Optional[RangeStart] = Query(None),
@@ -426,7 +433,7 @@ def get_unified_messages(
     sender: Optional[str] = Query(None, description="Filter by sender"),
     recipient: Optional[str] = Query(None, description="Filter by recipient"),
     direction: Optional[str] = Query(None, description="Filter by direction"),
-    status: Optional[str] = Query(None, description="Filter by status"),
+    status: Optional[str] = Query(None, description=STATUS_DESCRIPTION),
     user: Optional[str] = Query(None, description="Filter by authenticated user"),
     ip: Optional[str] = Query(None, description="Filter by source IP"),
     start_date: Optional[RangeStart] = Query(None, description="Start date"),

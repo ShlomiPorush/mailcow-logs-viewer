@@ -31,6 +31,7 @@ function page() {
     const w = dom.window;
     w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
     w.Element.prototype.getClientRects = function () { return this.isConnected ? [{}] : []; };
+    if (!w.document.scrollingElement) Object.defineProperty(w.document, 'scrollingElement', { value: w.document.documentElement });
     const run = source => {
         const script = w.document.createElement('script');
         script.textContent = source;
@@ -138,6 +139,66 @@ test('the auto refresh counts them again, and a failed count keeps the last one'
     await p.w.smartRefreshMessages();
     await p.settle(); await p.settle();
     assert.equal(p.$('#messages-noid').textContent, '+ 1 unlinked message');
+});
+
+test('a click on an outcome shows only it; a Ctrl or Cmd click adds it or takes it away', async () => {
+    const p = page();
+    await p.w.loadMessages();
+    await p.settle(); await p.settle();
+    const pick = async (value, keys = {}) => {
+        p.asked().length = 0;
+        p.$(`#messages-facet-status [data-value="${value}"]`).dispatchEvent(new p.w.MouseEvent('click', { bubbles: true, ...keys }));
+        await p.settle(); await p.settle();
+        const list = p.asked().filter(url => url.startsWith('/api/messages?'));
+        return params(list[list.length - 1]).get('status');
+    };
+    const pressed = () => [...p.w.document.querySelectorAll('#messages-facet-status [aria-pressed="true"]')].map(b => b.dataset.value);
+    assert.equal(p.$('#messages-facet-status [data-value="deferred"]').title, 'Hold Ctrl (Cmd on a Mac) and click to pick more than one.');
+    assert.equal(p.$('#messages-facet-status [data-value=""]').title, '', 'All messages has nothing to add to');
+    assert.equal(await pick('deferred'), 'deferred');
+    assert.equal(await pick('rejected', { ctrlKey: true }), 'deferred,rejected');
+    assert.equal(await pick('bounced', { metaKey: true }), 'deferred,bounced,rejected');
+    assert.deepEqual(pressed(), ['deferred', 'bounced', 'rejected']);
+    assert.equal(await pick('deferred', { ctrlKey: true }), 'bounced,rejected');
+    assert.equal(await pick('spam'), 'spam');
+    assert.deepEqual(pressed(), ['spam']);
+    assert.equal(await pick('', { ctrlKey: true }), null);
+    assert.deepEqual(pressed(), ['']);
+});
+
+test('the narrow-screen Outcome list adds each outcome, stays open, and keeps the focus where it is while the counts come back', async () => {
+    const p = page();
+    p.w.setMessagesFacet('direction', 'outbound');
+    await p.settle(); await p.settle();
+    const panel = p.$('#messages-status-panel');
+    const option = value => p.$(`#messages-status-options [data-value="${value}"]`);
+    const status = () => p.$('#messages-filter-status').value;
+    assert.equal(panel.getAttribute('aria-multiselectable'), 'true');
+    p.$('#messages-status-pick').click();
+    assert.ok(!panel.classList.contains('hidden'));
+    option('deferred').focus();
+    option('deferred').click();
+    option('bounced').focus();
+    await p.settle(); await p.settle();
+    assert.equal(status(), 'deferred');
+    assert.equal(p.w.document.activeElement, option('bounced'), 'the focus stays where the arrow keys moved it');
+    p.w.document.activeElement.blur();
+    option('bounced').click();
+    await p.settle(); await p.settle();
+    assert.equal(status(), 'deferred,bounced');
+    assert.ok(!panel.classList.contains('hidden'), 'the list stays open');
+    assert.equal(p.w.document.activeElement, option('bounced'), 'the focus is on the outcome tapped, also where a tap does not focus it');
+    assert.equal(p.$('#messages-status-value').textContent, 'Deferred \u2066+1\u2069');
+    p.run(axeSource);
+    const result = await p.w.axe.run(panel, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } });
+    assert.deepEqual(Array.from(result.violations, v => `${v.id}: ${v.nodes.map(n => n.target).join(', ')}`), []);
+    option('').focus();
+    option('').click();
+    await p.settle(); await p.settle();
+    assert.equal(status(), '');
+    assert.ok(panel.classList.contains('hidden'), 'All messages clears the choice and closes the list');
+    p.$('#messages-direction-pick').click();
+    assert.equal(p.w.document.activeElement, p.$('#messages-direction-options [data-value="outbound"]'), 'the Direction list opens on its choice');
 });
 
 test('the summary line with the link has no accessibility violations', async () => {

@@ -716,7 +716,7 @@ Sets one limit on many mailboxes and domains (**Apply to filtered** on the page)
 | `sender` | string or null | Unset | Substring of the sender |
 | `recipient` | string or null | Unset | Substring of the recipient |
 | `direction` | string or null | Unset | Exact direction: `inbound`, `outbound` or `internal` |
-| `status` | string or null | Unset | Exact final status, such as `delivered`, `deferred`, `bounced`, `rejected` or `discarded`. `spam` also matches messages Rspamd marked as spam. |
+| `status` | string or null | Unset | Exact final status, such as `delivered`, `deferred`, `bounced`, `rejected` or `discarded`. `spam` also matches messages Rspamd marked as spam. Separate several with commas, such as `bounced,deferred`, for messages with any of them. |
 | `user` | string or null | Unset | Substring of the authenticated sender (Rspamd user) |
 | `ip` | string or null | Unset | Substring of the source IP (Rspamd) |
 | `start_date` | datetime or null | Unset | Earliest `first_seen` (ISO 8601) |
@@ -1680,7 +1680,7 @@ The filters of the Security **Events** list. Columns: Time, IP, Username, Auth M
 | `sender` | string or null | Unset | Substring of the sender |
 | `recipient` | string or null | Unset | Substring of the recipient |
 | `direction` | string or null | Unset | Exact direction |
-| `status` | string or null | Unset | Exact final status; `spam` also matches messages Rspamd classed as spam |
+| `status` | string or null | Unset | Exact final status; `spam` also matches messages Rspamd classed as spam. Several, separated by commas, match any of them |
 | `user` | string or null | Unset | Substring of the Rspamd user |
 | `ip` | string or null | Unset | Substring of the Rspamd client IP |
 | `start_date` | datetime or null | Unset | Earliest `first_seen` (ISO 8601) |
