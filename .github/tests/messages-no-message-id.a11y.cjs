@@ -31,6 +31,7 @@ function page() {
     const w = dom.window;
     w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
     w.Element.prototype.getClientRects = function () { return this.isConnected ? [{}] : []; };
+    if (!w.document.scrollingElement) Object.defineProperty(w.document, 'scrollingElement', { value: w.document.documentElement });
     const run = source => {
         const script = w.document.createElement('script');
         script.textContent = source;
@@ -163,6 +164,40 @@ test('a click on an outcome shows only it; a Ctrl or Cmd click adds it or takes 
     assert.deepEqual(pressed(), ['spam']);
     assert.equal(await pick('', { ctrlKey: true }), null);
     assert.deepEqual(pressed(), ['']);
+});
+
+test('the narrow-screen Outcome list adds each outcome, stays open, and keeps the focus where it is while the counts come back', async () => {
+    const p = page();
+    p.w.setMessagesFacet('direction', 'outbound');
+    await p.settle(); await p.settle();
+    const panel = p.$('#messages-status-panel');
+    const option = value => p.$(`#messages-status-options [data-value="${value}"]`);
+    const status = () => p.$('#messages-filter-status').value;
+    assert.equal(panel.getAttribute('aria-multiselectable'), 'true');
+    p.$('#messages-status-pick').click();
+    assert.ok(!panel.classList.contains('hidden'));
+    option('deferred').focus();
+    option('deferred').click();
+    option('bounced').focus();
+    await p.settle(); await p.settle();
+    assert.equal(status(), 'deferred');
+    assert.equal(p.w.document.activeElement, option('bounced'), 'the focus stays where the arrow keys moved it');
+    option('bounced').click();
+    await p.settle(); await p.settle();
+    assert.equal(status(), 'deferred,bounced');
+    assert.ok(!panel.classList.contains('hidden'), 'the list stays open');
+    assert.equal(p.w.document.activeElement, option('bounced'));
+    assert.equal(p.$('#messages-status-value').textContent, 'Deferred \u2066+1\u2069');
+    p.run(axeSource);
+    const result = await p.w.axe.run(panel, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } });
+    assert.deepEqual(Array.from(result.violations, v => `${v.id}: ${v.nodes.map(n => n.target).join(', ')}`), []);
+    option('').focus();
+    option('').click();
+    await p.settle(); await p.settle();
+    assert.equal(status(), '');
+    assert.ok(panel.classList.contains('hidden'), 'All messages clears the choice and closes the list');
+    p.$('#messages-direction-pick').click();
+    assert.equal(p.w.document.activeElement, p.$('#messages-direction-options [data-value="outbound"]'), 'the Direction list opens on its choice');
 });
 
 test('the summary line with the link has no accessibility violations', async () => {
