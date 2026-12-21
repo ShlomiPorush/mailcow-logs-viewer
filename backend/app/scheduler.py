@@ -870,6 +870,22 @@ def _trim_rspamd_cache():
             seen_rspamd.clear()
 
 
+_WEB_LOGIN_FAILURES = (
+    re.compile(r'^\S+ matched rule id \d+ \(mailcow UI: Invalid password for (.*?)(?: \(second factor\))? '
+               r'by [0-9a-f.:]+\)\Z', re.S),
+    re.compile(r"^\S+ matched rule id \d+ \((?:\[\d+\]: )?SOGo.*? Login from '[0-9a-f.:, ]+' for user '(.*)' "
+               r"might not have worked", re.S),
+)
+
+
+def _web_login_failure(message: str):
+    for pattern in _WEB_LOGIN_FAILURES:
+        match = pattern.match(message)
+        if match:
+            return match
+    return None
+
+
 def parse_netfilter_message(message: str, priority: Optional[str] = None) -> Dict[str, Any]:
 
     result = {}
@@ -887,6 +903,11 @@ def parse_netfilter_message(message: str, priority: Optional[str] = None) -> Dic
         if failure:
             if failure[0]:
                 result['username'] = failure[0]
+            return result
+        web_login = _web_login_failure(message)
+        if web_login:
+            if web_login.group(1):
+                result['username'] = web_login.group(1)
             return result
         username_match = re.search(r'sasl_username=([^\s,\)]+)', message)
         if username_match:

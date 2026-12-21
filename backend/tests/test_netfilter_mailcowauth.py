@@ -84,6 +84,32 @@ def test_the_earlier_lines_read_as_before():
     assert parse_netfilter_message('Unbanning 198.51.100.61/32', 'info')['action'] == 'unban'
 
 
+@pytest.mark.parametrize('line, user', [
+    (f'mailcow UI: Invalid password for admin by {CLIENT}', 'admin'),
+    (f'mailcow UI: Invalid password for admin (second factor) by {CLIENT}', 'admin'),
+    (f'mailcow UI: Invalid password for API_USER by {CLIENT}', 'API_USER'),
+    (f'mailcow UI: Invalid password for x by a by {CLIENT}', 'x by a'),
+    (f'mailcow UI: Invalid password for two\nlines by {CLIENT}', 'two\nlines'),
+    (f'mailcow UI: Invalid password for sasl_username=root by {CLIENT}', 'sasl_username=root'),
+    (f"[6714]: SOGoRootPage Login from '{CLIENT}' for user 'nobody@example.org' might not have worked - "
+     'password policy: 65535  grace: -1  expire: -1  bound: 0', 'nobody@example.org'),
+    (f"SOGo[1]: [x] Login from '10.0.0.1, {CLIENT}' for user 'a' might not have worked - password policy: 65535",
+     'a'),
+])
+def test_web_login_failures_give_the_username(line, user):
+    from app.scheduler import parse_netfilter_message
+    parsed = parse_netfilter_message(f'{CLIENT} matched rule id 1 ({line})', 'warn')
+    assert parsed == {'ip': CLIENT, 'rule_id': 1, 'action': 'warning', 'username': user}
+
+
+def test_a_web_login_failure_without_a_username_has_none():
+    from app.scheduler import parse_netfilter_message
+    parsed = parse_netfilter_message(f'{CLIENT} matched rule id 1 (mailcow UI: Invalid password for  by {CLIENT})', 'warn')
+    assert parsed == {'ip': CLIENT, 'rule_id': 1, 'action': 'warning'}
+    parsed = parse_netfilter_message(f'{CLIENT} matched rule id 2 (Rspamd UI: Invalid password by {CLIENT})', 'warn')
+    assert parsed == {'ip': CLIENT, 'rule_id': 2, 'action': 'warning'}
+
+
 @pytest.mark.parametrize('message', [
     f'{CLIENT}/32 is not banned, skipping unban',
     f'{CLIENT}/32 is not banned, removing it from the unban queue',
