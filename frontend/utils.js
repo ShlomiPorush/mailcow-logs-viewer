@@ -3005,7 +3005,10 @@ if (typeof document !== 'undefined' && document.addEventListener) {
             return;
         }
         const option = event.target.closest('.ui-picker [role="option"]');
-        if (option && option.closest('[aria-multiselectable="true"]')) return;
+        if (option && option.closest('[aria-multiselectable="true"]')) {
+            if (uiPickers.open) option.focus({ preventScroll: true });
+            return;
+        }
         if (option) {
             const id = option.closest('.ui-picker').dataset.picker;
             uiPickerClose(id);

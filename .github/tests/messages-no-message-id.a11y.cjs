@@ -182,11 +182,12 @@ test('the narrow-screen Outcome list adds each outcome, stays open, and keeps th
     await p.settle(); await p.settle();
     assert.equal(status(), 'deferred');
     assert.equal(p.w.document.activeElement, option('bounced'), 'the focus stays where the arrow keys moved it');
+    p.w.document.activeElement.blur();
     option('bounced').click();
     await p.settle(); await p.settle();
     assert.equal(status(), 'deferred,bounced');
     assert.ok(!panel.classList.contains('hidden'), 'the list stays open');
-    assert.equal(p.w.document.activeElement, option('bounced'));
+    assert.equal(p.w.document.activeElement, option('bounced'), 'the focus is on the outcome tapped, also where a tap does not focus it');
     assert.equal(p.$('#messages-status-value').textContent, 'Deferred \u2066+1\u2069');
     p.run(axeSource);
     const result = await p.w.axe.run(panel, { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } });

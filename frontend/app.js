@@ -5100,13 +5100,6 @@ function renderFacetList(kind, entries, counts, chosen, asOptions = false) {
     }).join('');
 }
 
-function redrawMessagesFacets(list, html) {
-    if (!list) return;
-    const focused = list.contains(document.activeElement) ? document.activeElement.dataset.value : undefined;
-    list.innerHTML = html;
-    if (focused !== undefined) list.querySelector(`[data-value="${focused}"]`)?.focus({ preventScroll: true });
-}
-
 async function loadMessageFacets(filters, gen = messagesGen) {
     const statusList = document.getElementById('messages-facet-status');
     const directionList = document.getElementById('messages-facet-direction');
@@ -5122,8 +5115,8 @@ async function loadMessageFacets(filters, gen = messagesGen) {
     if (gen !== messagesGen) return;
     const statuses = messagesChosenValues(filters.status);
     const directions = messagesChosenValues(filters.direction);
-    redrawMessagesFacets(statusList, renderFacetList('status', MESSAGE_STATUS_FACETS, data && data.status, statuses));
-    redrawMessagesFacets(directionList, renderFacetList('direction', MESSAGE_DIRECTION_FACETS, data && data.direction, directions));
+    if (statusList) uiKeepFocus(statusList, 'data-value', () => { statusList.innerHTML = renderFacetList('status', MESSAGE_STATUS_FACETS, data && data.status, statuses); });
+    if (directionList) uiKeepFocus(directionList, 'data-value', () => { directionList.innerHTML = renderFacetList('direction', MESSAGE_DIRECTION_FACETS, data && data.direction, directions); });
     document.querySelectorAll('.messages-date-preset-btn').forEach(btn => {
         const count = data && data.time ? data.time[btn.dataset.preset || 'all'] : undefined;
         let small = btn.querySelector('small');
@@ -5132,7 +5125,7 @@ async function loadMessageFacets(filters, gen = messagesGen) {
     });
     const pick = (kind, entries, counts, chosen, anyLabel) => {
         const options = document.getElementById(`messages-${kind}-options`);
-        redrawMessagesFacets(options, renderFacetList(kind, entries, counts, chosen, true));
+        if (options) uiKeepFocus(options, 'data-value', () => { options.innerHTML = renderFacetList(kind, entries, counts, chosen, true); });
         const button = document.getElementById(`messages-${kind}-pick`);
         const valueLabel = document.getElementById(`messages-${kind}-value`);
         const labels = entries.filter(([value]) => value && chosen.includes(value)).map(([, label]) => label);
