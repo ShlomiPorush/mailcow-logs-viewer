@@ -12,7 +12,7 @@ from ..config import settings
 from ..correlation import rspamd_marks_spam
 from ..utils import internal_error, RangeStart, RangeEnd
 from .messages import (ADDRESS_DESCRIPTION, DOMAIN_DESCRIPTION, EXACT_DESCRIPTION, EXACT_IP_DESCRIPTION,
-                       _filtered_messages_query,
+                       STATUS_DESCRIPTION, _filtered_messages_query,
                        address_equals, message_sort_time, on_domain)
 from . import limited
 from ..services.entity_values import spellings_of_typed_ip
@@ -304,7 +304,7 @@ def export_messages_csv(
     sender: Optional[str] = Query(None),
     recipient: Optional[str] = Query(None),
     direction: Optional[str] = Query(None),
-    status: Optional[str] = Query(None),
+    status: Optional[str] = Query(None, description=STATUS_DESCRIPTION),
     user: Optional[str] = Query(None),
     ip: Optional[str] = Query(None),
     start_date: Optional[RangeStart] = Query(None),

@@ -2934,7 +2934,8 @@ function uiPickerFocusInside(panel) {
     if (search && !uiTouchOnly()) { show(search); return; }
     if (search || panel.getAttribute('role') === 'listbox') {
         const items = uiPickerItems(panel);
-        const target = items.find(o => o.getAttribute('aria-selected') === 'true') || items[0];
+        const target = items.find(o => uiPickers.lastPicked !== undefined && o.dataset.value === uiPickers.lastPicked)
+            || items.find(o => o.getAttribute('aria-selected') === 'true') || items[0];
         if (target) show(target);
         return;
     }
@@ -2958,6 +2959,7 @@ function uiPickerFilter(panel, query) {
 
 function uiPickerClose(id, { returnFocus = false } = {}) {
     if (uiPickers.open === id) uiPickers.open = null;
+    delete uiPickers.lastPicked;
     const { button, panel } = uiPickerParts(id);
     if (panel) {
         panel.classList.add('hidden');
@@ -3005,6 +3007,10 @@ if (typeof document !== 'undefined' && document.addEventListener) {
             return;
         }
         const option = event.target.closest('.ui-picker [role="option"]');
+        if (option && option.closest('[aria-multiselectable="true"]')) {
+            uiPickers.lastPicked = option.dataset.value;
+            return;
+        }
         if (option) {
             const id = option.closest('.ui-picker').dataset.picker;
             uiPickerClose(id);

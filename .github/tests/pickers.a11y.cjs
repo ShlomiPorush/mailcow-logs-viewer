@@ -160,6 +160,37 @@ test('the Messages pickers in index.html pass the same checks', async () => {
     }
 });
 
+test('the Outcome list takes several picks: it stays open and keeps the focus on the option picked', async () => {
+    const block = indexHtml.match(/<div id="messages-pickers"[\s\S]*?\n {28}<\/div>/);
+    const w = page(`<main><h1>Messages</h1>${block[0]}</main>`);
+    const list = w.document.getElementById('messages-status-options');
+    const chosen = new Set();
+    const render = () => {
+        list.innerHTML = ['', 'delivered', 'bounced'].map(value =>
+            `<button type="button" class="ui-fct" role="option" tabindex="-1" data-value="${value}" ` +
+            `aria-selected="${value ? chosen.has(value) : !chosen.size}" onclick="setMessagesFacet('status', '${value}')">${value || 'All messages'}</button>`).join('');
+    };
+    w.setMessagesFacet = (kind, value) => {
+        if (chosen.has(value)) chosen.delete(value); else chosen.add(value);
+        setTimeout(() => { render(); w.uiPickerRefocus(); });
+    };
+    render();
+    const button = w.document.getElementById('messages-status-pick');
+    const panel = w.document.getElementById('messages-status-panel');
+    assert.equal(panel.getAttribute('aria-multiselectable'), 'true');
+    button.click();
+    list.querySelector('[data-value="bounced"]').click();
+    list.querySelector('[data-value="delivered"]').click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.ok(!panel.classList.contains('hidden'), 'the list stays open after a pick');
+    assert.equal(w.document.activeElement, list.querySelector('[data-value="delivered"]'), 'the focus stays on the option picked');
+    assert.deepEqual([...list.querySelectorAll('[aria-selected="true"]')].map(o => o.dataset.value), ['delivered', 'bounced']);
+    await noViolations(w, 'the Outcome list with several picks');
+    key(w, w.document.activeElement, 'Escape');
+    assert.ok(panel.classList.contains('hidden'));
+    assert.equal(w.document.activeElement, button);
+});
+
 test('a select shown as a picker picks through the select and passes the same checks', async () => {
     const w = page(`<main><h1>Bar</h1>
         <section class="ui-filters ui-fbar"><div class="ui-fbar-pickers">

@@ -664,15 +664,7 @@
                                 <option value="outbound">Outbound</option>
                                 <option value="internal">Internal</option>
                                 </select>
-                                <select id="messages-filter-status" class="ui-select" aria-label="Status">
-                                <option value="">All Statuses</option>
-                                <option value="delivered">Delivered</option>
-                                <option value="deferred">Deferred</option>
-                                <option value="bounced">Bounced</option>
-                                <option value="rejected">Rejected</option>
-                                <option value="spam">Spam</option>
-                                <option value="discarded">Discarded (Sieve)</option>
-                                </select>
+                                <input type="hidden" id="messages-filter-status">
                                 </div>
                                 <div class="ui-filters-actions">
                                     <button onclick="applyMessagesFilters()" class="ui-btn ui-btn-primary ui-btn-sm">Apply</button>
@@ -682,7 +674,7 @@
                             <div id="messages-pickers" class="ui-msg-pickers">
                                 <span class="ui-popover-host ui-msg-range-host ui-picker" id="messages-status-host" data-picker="messages-status" data-noid-hide>
                                     <button type="button" id="messages-status-pick" class="ui-msg-range ui-picker-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="messages-status-panel"><span class="ui-picker-name">Outcome:</span> <span id="messages-status-value">All</span></button>
-                                    <span id="messages-status-panel" class="ui-popover ui-msg-time-panel ui-picker-panel hidden" role="listbox" aria-label="Outcome">
+                                    <span id="messages-status-panel" class="ui-popover ui-msg-time-panel ui-picker-panel hidden" role="listbox" aria-multiselectable="true" aria-label="Outcome">
                                         <span class="ui-label" aria-hidden="true">Outcome</span>
                                         <span id="messages-status-options" class="ui-fct-list"></span>
                                     </span>
