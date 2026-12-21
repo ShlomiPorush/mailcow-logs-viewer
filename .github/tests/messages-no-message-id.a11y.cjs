@@ -152,6 +152,8 @@ test('a click on an outcome shows only it; a Ctrl or Cmd click adds it or takes 
         return params(list[list.length - 1]).get('status');
     };
     const pressed = () => [...p.w.document.querySelectorAll('#messages-facet-status [aria-pressed="true"]')].map(b => b.dataset.value);
+    assert.equal(p.$('#messages-facet-status [data-value="deferred"]').title, 'Hold Ctrl (Cmd on a Mac) and click to pick more than one.');
+    assert.equal(p.$('#messages-facet-status [data-value=""]').title, '', 'All messages has nothing to add to');
     assert.equal(await pick('deferred'), 'deferred');
     assert.equal(await pick('rejected', { ctrlKey: true }), 'deferred,rejected');
     assert.equal(await pick('bounced', { metaKey: true }), 'deferred,bounced,rejected');

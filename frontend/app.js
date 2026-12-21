@@ -5093,7 +5093,8 @@ function renderFacetList(kind, entries, counts, chosen, asOptions = false) {
         const on = String(value ? chosen.includes(value) : !chosen.length);
         const state = asOptions ? `role="option" tabindex="-1" aria-selected="${on}"` : `aria-pressed="${on}"`;
         const addToChoice = asOptions ? 'true' : 'event.ctrlKey || event.metaKey';
-        return `<button type="button" class="ui-fct" ${state} data-value="${value}" onclick="setMessagesFacet('${kind}', '${value}', ${addToChoice})">
+        const hint = kind === 'status' && value && !asOptions ? ` title="${i18n.th('Hold Ctrl (Cmd on a Mac) and click to pick more than one.')}"` : '';
+        return `<button type="button" class="ui-fct" ${state}${hint} data-value="${value}" onclick="setMessagesFacet('${kind}', '${value}', ${addToChoice})">
             ${kind === 'status' && value ? `<i class="ui-fct-dot${tone ? ` ui-fct-${tone}` : ''}"></i>` : ''}${kind === 'direction' && value ? `<i class="ui-fct-dot ui-dir-${value}"></i>` : ''}<span>${escapeHtml(label)}</span>
             <small>${count === undefined ? '' : escapeHtml(String(count))}</small></button>`;
     }).join('');
