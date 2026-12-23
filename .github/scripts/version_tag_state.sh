@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [ $# -lt 2 ]; then
+  echo "usage: version_tag_state.sh <tag> <image>... (image: ghcr.io/owner/name or docker.io/owner/name)" >&2
+  exit 2
+fi
+
 TAG=$1
-CONTROL=latest
+shift
 ACCEPT='application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json'
 
 manifest_status() {
@@ -10,13 +15,22 @@ manifest_status() {
 }
 
 tag_state() {
-  local image=$1 token_url=$2 registry_repo=$3 token
+  local image=$1 repo=${1#*/} token_url registry_repo token
+  case "$image" in
+    ghcr.io/*)
+      token_url="https://ghcr.io/token?scope=repository:$repo:pull"
+      registry_repo="https://ghcr.io/v2/$repo" ;;
+    docker.io/*)
+      token_url="https://auth.docker.io/token?service=registry.docker.io&scope=repository:$repo:pull"
+      registry_repo="https://registry-1.docker.io/v2/$repo" ;;
+    *) echo "::error::Unsupported registry in $image" >&2; exit 1 ;;
+  esac
   if ! token=$(curl -fsS "$token_url" | jq -er .token); then
     echo "::error::Could not get a read token for $image" >&2
     exit 1
   fi
-  if [ "$(manifest_status "$token" "$registry_repo" "$CONTROL")" != 200 ]; then
-    echo "::error::Could not read $image:$CONTROL, so whether $image:$TAG exists is unknown" >&2
+  if [ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$registry_repo/tags/list?n=1")" != 200 ]; then
+    echo "::error::Could not list the tags of $image, so whether $image:$TAG exists is unknown" >&2
     exit 1
   fi
   case "$(manifest_status "$token" "$registry_repo" "$TAG")" in
@@ -26,19 +40,18 @@ tag_state() {
   esac
 }
 
-GHCR_REPO="${GITHUB_REPOSITORY,,}"
-ghcr=$(tag_state "ghcr.io/$GHCR_REPO" \
-  "https://ghcr.io/token?scope=repository:$GHCR_REPO:pull" \
-  "https://ghcr.io/v2/$GHCR_REPO")
-hub=$(tag_state "docker.io/$DOCKER_HUB_REPO" \
-  "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$DOCKER_HUB_REPO:pull" \
-  "https://registry-1.docker.io/v2/$DOCKER_HUB_REPO")
+present=()
+absent=()
+for image in "$@"; do
+  state=$(tag_state "$image")
+  if [ "$state" = present ]; then present+=("$image"); else absent+=("$image"); fi
+done
 
-case "$ghcr/$hub" in
-  absent/absent) echo build ;;
-  present/present) echo skip ;;
-  *)
-    echo "::error::$TAG is on one registry only (GHCR: $ghcr, Docker Hub: $hub). Copy it to the other by hand, see documentation/Deployment.md; a rebuild would publish another image under the same tag." >&2
-    exit 1
-    ;;
-esac
+if [ ${#present[@]} -eq 0 ]; then
+  echo build
+elif [ ${#absent[@]} -eq 0 ]; then
+  echo skip
+else
+  echo "::error::$TAG is on ${present[*]} but not on ${absent[*]}. Copy it to the others by hand, see documentation/Deployment.md; a rebuild would publish another image under the same tag." >&2
+  exit 1
+fi
