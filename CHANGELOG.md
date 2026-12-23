@@ -7,30 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-23
+
+Version 3.1 opens the app to more people: in their own language, and with access to just their own mail.
+
+Most of what is new here started as your ideas and reports. Thank you, and keep them coming!
+
 ### Added
 
-- **Several outcomes at once in Messages** - Ctrl-click (Cmd-click on a Mac) more than one outcome, such as Deferred, Bounced and Rejected, to see them together in one list. [#618](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/618). Thanks to [@wralb](https://github.com/wralb).
-- **Limited users** - A user can be limited to a list of addresses and domains. They see only mail to or from them in Messages, Quarantine, Mailbox Stats and Devices, and can release or delete their own quarantined messages. The OAuth2 default **Own mail only** limits each person to the address they signed in with. [#656](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/656)
-- **App icon in AI agents** - AI agents that connect over MCP show the app's icon next to the connection, also agents that do not display SVG images.
-- **Remove old containers from Status** - A container that mailcow no longer reports, such as one taken out of the stack, can be removed from the Status list. [#677](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/677). Thanks to [@skeelkat](https://github.com/skeelkat).
-- **Exclude a sender from DMARC** - A sending address or range that you cannot fix, such as a recipient's mail filter that forwards your mail, can be excluded from DMARC pass rates, failing senders and the to-do list. It stays listed, tagged Excluded. [#685](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/685). Thanks to [@q16marvin](https://github.com/q16marvin).
-
-### Security
-
-- **Every dependency pinned and checked** - The image installs each Python package, including the ones they pull in, from a lock file that records its SHA-256 hash, and only as a ready-built wheel. The base image is pinned by digest, the build actions by commit, and the libraries the pages load by hash. A new release is taken only once it is a week old. [#616](https://github.com/ShlomiPorush/mailcow-logs-viewer/pull/616). Thanks to [@DEV-F0x](https://github.com/DEV-F0x).
+- **Translations** - The whole app, including its notifications, can now be translated. Russian is the first language, thanks to [@alienkeep](https://github.com/alienkeep). Want to see yours next? [Here is how to add it](https://shlomiporush.github.io/mailcow-logs-viewer/Translating/). [#651](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/651).
+- **Limited users** - Limit a user to the addresses and domains you choose, and the app shows them only that mail. With OAuth login, you can let everyone in your organization sign in and see only their own mailbox, without adding them one by one. [#656](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/656). Thanks to [@spanguel](https://github.com/spanguel).
+- **Country allowlist** - If your users sign in from only a few countries, list those, and the Countries rule can ban failed logins from everywhere else. [#661](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/661). Thanks to [@itsaw](https://github.com/itsaw).
+- **DNS change details** - When the app detects a DNS change, its alert now shows you exactly what changed: the record before and after.
+- **Quarantine search** - Quarantine now has a search box and a domain filter, so you no longer scroll through the whole list to find one message. [#678](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/678). Thanks to [@skeelkat](https://github.com/skeelkat).
+- **Multiple outcomes in Messages** - Pick several outcomes at once in Messages, such as Deferred, Bounced and Rejected, to see everything that did not get through. On a computer, hold Ctrl or Cmd while you click. [#618](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/618). Thanks to [@wralb](https://github.com/wralb).
+- **DMARC sender exclusions** - Exclude senders you cannot fix, such as a recipient's mail filter that forwards your mail, so they no longer drag down your pass rates. [#685](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/685). Thanks to [@q16marvin](https://github.com/q16marvin).
+- **Remove old containers from Status** - Removed a container from your mailcow? You can now clear it from the Status page too. [#677](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/677). Thanks to [@skeelkat](https://github.com/skeelkat).
+- **App icon in AI agents** - AI agents that connect to the app can now show its icon next to the connection.
 
 ### Changed
 
-- **Straight to OAuth2 sign-in** - When OAuth2 is the only sign-in method, opening the app goes straight to the provider's sign-in, without the extra click on the login page. The login page still shows after a sign-out or a sign-in error, and sign-in errors from the provider are now shown there.
-- **Queue search finds queue IDs** - The search on the mail queue also matches the queue ID, which replaces the separate Queue ID filter.
-- **Current libraries** - FastAPI 0.165, SQLAlchemy 2.1, cryptography 50 and the other Python packages, and Chart.js 4.6.2, marked 18.3.0, DOMPurify 3.5.0 and the Scalar API reference 1.84.0 in the pages.
-- **Python 3.14** - The image runs on Python 3.14 instead of 3.11.
-- **Username of failed web logins** - A failed login to the mailcow UI or SOGo now shows the username that was tried, as IMAP and SMTP logins already do. This applies to logins logged after the upgrade. [#695](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/695). Thanks to [@kskarlatos](https://github.com/kskarlatos).
+- **Account menu** - Theme, language, documentation and sign-out now sit together in one menu at the bottom of the sidebar. The theme can also follow your device's light or dark mode.
+- **Direct OAuth login** - If OAuth is your only login method, the app takes you straight to your provider.
+- **Username of failed web logins** - Failed logins to the mailcow UI and SOGo now show the username that was tried. Applies to logins recorded after the upgrade. [#695](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/695). Thanks to [@kskarlatos](https://github.com/kskarlatos).
 
 ### Fixed
 
-- **DNS change alert details** - A DNS change alert in Needs attention and the bell opens a window with each changed record's value before and now, instead of only a link to Domains.
-- **DNS records reported missing by mistake** - A domain's DKIM, SPF or DMARC record is no longer reported as missing, with a DNS change alert, when one public DNS resolver fails to find it. The check now asks the next resolver first. [#649](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/649). Thanks to [@mjisoton](https://github.com/mjisoton).
+- **False DNS alerts** - One DNS server that fails to find your record no longer sets off an alert. The app now double-checks with another one first. [#649](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/649). Thanks to [@mjisoton](https://github.com/mjisoton).
+- **Repeated bans by the Countries rule** - The Countries rule no longer bans an address again just because Fail2ban lifted its ban.
+- **Full dates in the YYYY-MM-DD format** - Short dates now include the year: 2026-12-10 instead of 12-10. [#674](https://github.com/ShlomiPorush/mailcow-logs-viewer/issues/674). Thanks to [@kskarlatos](https://github.com/kskarlatos).
+
+### Security
+
+- **Verified Python packages** - Every Python package in the image is now checked against a known fingerprint when the image is built, so a tampered package cannot slip in. [#616](https://github.com/ShlomiPorush/mailcow-logs-viewer/pull/616). Thanks to [@DEV-F0x](https://github.com/DEV-F0x).
 
 ## [3.0.0] - 2026-11-30
 
