@@ -9,15 +9,9 @@ let mailboxStatsCache = {
 
 let mailboxStatsView = 'statistics';
 
-const MAILBOX_STATS_VIEW_HEADINGS = {
-    'statistics': {
-        title: i18n.t('Mailbox Statistics'),
-        subtitle: i18n.t('View message statistics per mailbox and aliases')
-    },
-    'rate-limits': {
-        title: i18n.t('Rate Limits'),
-        subtitle: i18n.t("Who is running into mailcow's sending limits, and what each mailbox and domain is allowed to send")
-    }
+const MAILBOX_STATS_VIEW_TITLES = {
+    'statistics': i18n.t('Mailbox Statistics'),
+    'rate-limits': i18n.t('Rate Limits')
 };
 
 
@@ -52,11 +46,8 @@ function mailboxStatsSwitchView(view) {
         activeBtn.setAttribute('aria-selected', 'true');
     }
 
-    const headings = MAILBOX_STATS_VIEW_HEADINGS[view] || MAILBOX_STATS_VIEW_HEADINGS['statistics'];
     const title = document.getElementById('mailbox-stats-page-title');
-    if (title) title.textContent = headings.title;
-    const subtitle = document.getElementById('mailbox-stats-page-subtitle');
-    if (subtitle) subtitle.textContent = headings.subtitle;
+    if (title) title.textContent = MAILBOX_STATS_VIEW_TITLES[view] || MAILBOX_STATS_VIEW_TITLES['statistics'];
 
     const helpBtn = document.getElementById('mailbox-stats-help-btn');
     if (helpBtn) {

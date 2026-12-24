@@ -238,7 +238,6 @@
 
 .ui-page:not(.hidden) { display: grid; gap: var(--ui-gap); color: var(--ui-ink); font-size: var(--ui-fs); }
 .ui-page-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 4px; }
-.ui-page-head p { margin: 6px 0 0; }
 .ui-dash-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr); gap: var(--ui-gap); align-items: start; }
 .ui-col { display: grid; gap: var(--ui-gap); min-width: 0; }
 

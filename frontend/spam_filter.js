@@ -690,13 +690,6 @@ async function loadSuppressionStats() {
         if (!response.ok) return;
 
         const stats = await response.json();
-        const summary = document.getElementById('suppression-summary');
-        if (summary) {
-            const n = Number(stats.active) || 0;
-            summary.textContent = stats.sync_on === false ? i18n.t('Suppressions are not synced with Rspamd.')
-                : n ? i18n.tn(n, '{0} recipient blocked.', '{0} recipients blocked.', n.toLocaleString()) : i18n.t('No recipients blocked.');
-        }
-
         container.innerHTML = `
             <div class="ui-kpi"><b>${escapeHtml(String(stats.active))}</b>${i18n.th('Active')}</div>
             <div class="ui-kpi"><b class="${stats.hard_bounce ? 'ui-fail' : ''}">${escapeHtml(String(stats.hard_bounce))}</b>${i18n.th('Hard Bounces')}</div>
