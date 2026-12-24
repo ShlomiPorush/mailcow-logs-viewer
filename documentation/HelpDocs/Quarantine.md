@@ -24,7 +24,11 @@ All actions are carried out by mailcow and need the read-write API key:
 
 ### Actions on several messages
 
-Selected messages support release, deletion and spam learning with the same effects. **Release All** and **Delete All** act on every message in the list.
+Selected messages support release, deletion and spam learning with the same effects. **Release All** acts on every held message in the list, **Delete All** on every message.
+
+Release and spam learning send one message at a time and show the result of each. **Stop** finishes the current message and leaves the rest in quarantine. If mailcow stops answering, the run ends: the message it was working on may have gone through, so check the list first.
+
+mailcow can also keep a copy of a message that was already delivered, usually to Junk. Its **Why** is `add header` or `rewrite subject`. Releasing a copy sends the message a second time, so the app asks before it releases one, and **Release All** leaves copies out.
 
 ### Message details
 

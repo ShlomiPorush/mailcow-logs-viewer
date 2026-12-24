@@ -1064,7 +1064,7 @@ The MaxMind location of an address: `{ "available": false }` without the City da
 
 ## Queue & Quarantine
 
-The reads come live from mailcow. The write endpoints take `{ "items": [...] }` and need a read-write key. They answer HTTP 200 with `status` (`success` or `error`) and `msg` from mailcow's first result, plus `raw` when mailcow does not answer with a list, so check `status`. Missing `items` returns 400; a missing or refused key, or no answer from mailcow, returns 502.
+The reads come live from mailcow. The write endpoints take `{ "items": [...] }` and need a read-write key. They answer HTTP 200 with `status` (`success` or `error`) and `msg` from mailcow's first result, plus `raw` when mailcow does not answer with a list, so check `status`. The quarantine endpoints check mailcow's result for every message: `success` means that all of them were handled, and an `error` after only some of them says how many were. When mailcow's answer names no result, the outcome is unknown and they return 502. Missing `items` returns 400; a missing or refused key, or no answer from mailcow, returns 502.
 
 ### GET /queue
 
@@ -1120,13 +1120,13 @@ Deletes the messages for good; they cannot be recovered (mailcow `delete/qitem`)
 
 ### POST /quarantine/learnham
 
-Releases the messages and teaches Rspamd they are not spam (mailcow `edit/qitem`, action `learnham`).
+Releases the messages and teaches Rspamd they are not spam (mailcow `edit/qitem`, action `learnham`). When Rspamd did not learn, the answer is `error` and says that the message was released.
 
 ---
 
 ### POST /quarantine/learnspam
 
-Deletes the messages and teaches Rspamd they are spam (mailcow `edit/qitem`, action `learnspam`).
+Deletes the messages and teaches Rspamd they are spam (mailcow `edit/qitem`, action `learnspam`). When Rspamd did not learn, the answer is `error` and says that the message was deleted.
 
 ---
 

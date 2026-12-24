@@ -2769,38 +2769,29 @@ async function showGeoIPSetupModal(reloadPage = false) {
     const { backdrop: overlay, dialog } = uiDialog({
         id: 'geoip-setup-overlay', title: i18n.t('GeoIP database setup'), size: 'sm',
         close: closeWhenDone, backdropClose: closeWhenDone,
-        bodyId: 'geoip-setup-steps', bodyClass: 'ui-geo-steps',
+        bodyId: 'geoip-setup-steps', bodyClass: 'ui-run-steps',
         body: `
-                <div id="geoip-step-1" class="ui-geo-step">
-                    <div id="geoip-step-1-icon" class="ui-geo-icon">
-                        <svg class="w-5 h-5 ui-text-info animate-spin" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                        </svg>
-                    </div>
+                <div id="geoip-step-1" class="ui-run-step">
+                    <div id="geoip-step-1-icon" class="ui-run-icon">${UI_RUN_ICONS.running}</div>
                     <div>
-                        <p class="ui-geo-title">${i18n.th('Checking credentials')}</p>
+                        <p class="ui-run-title">${i18n.th('Checking credentials')}</p>
                         <p id="geoip-step-1-detail" class="ui-set-desc">${i18n.th('Checking MaxMind credentials')}</p>
                     </div>
                 </div>
-                <div id="geoip-step-2" class="ui-geo-step opacity-40">
-                    <div id="geoip-step-2-icon" class="ui-geo-icon">
-                        <div class="ui-geo-pending"></div>
-                    </div>
+                <div id="geoip-step-2" class="ui-run-step opacity-40">
+                    <div id="geoip-step-2-icon" class="ui-run-icon">${UI_RUN_ICONS.waiting}</div>
                     <div>
-                        <p class="ui-geo-title">${i18n.th('Download databases')}</p>
+                        <p class="ui-run-title">${i18n.th('Download databases')}</p>
                         <p id="geoip-step-2-detail" class="ui-set-desc">${i18n.th('Waiting...')}</p>
-                        <div id="geoip-progress-bar" class="hidden ui-meter ui-meter-info ui-geo-bar">
+                        <div id="geoip-progress-bar" class="hidden ui-meter ui-meter-info ui-run-bar">
                             <i id="geoip-progress-fill" style="width: 0%"></i>
                         </div>
                     </div>
                 </div>
-                <div id="geoip-step-3" class="ui-geo-step opacity-40">
-                    <div id="geoip-step-3-icon" class="ui-geo-icon">
-                        <div class="ui-geo-pending"></div>
-                    </div>
+                <div id="geoip-step-3" class="ui-run-step opacity-40">
+                    <div id="geoip-step-3-icon" class="ui-run-icon">${UI_RUN_ICONS.waiting}</div>
                     <div>
-                        <p class="ui-geo-title">${i18n.th('Check the databases')}</p>
+                        <p class="ui-run-title">${i18n.th('Check the databases')}</p>
                         <p id="geoip-step-3-detail" class="ui-set-desc">${i18n.th('Waiting...')}</p>
                     </div>
                 </div>`,
@@ -2832,15 +2823,7 @@ async function showGeoIPSetupModal(reloadPage = false) {
         stepEl.classList.remove('opacity-40');
         if (detail) detailEl.textContent = detail;
         
-        if (status === 'running') {
-            iconEl.innerHTML = '<svg class="w-5 h-5 ui-text-info animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>';
-        } else if (status === 'success') {
-            iconEl.innerHTML = '<svg class="w-5 h-5 ui-text-ok" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>';
-        } else if (status === 'error') {
-            iconEl.innerHTML = '<svg class="w-5 h-5 ui-text-fail" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path></svg>';
-        } else if (status === 'skipped') {
-            iconEl.innerHTML = '<svg class="w-5 h-5 ui-muted" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v3.586L7.707 9.293a1 1 0 00-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 10.586V7z" clip-rule="evenodd"></path></svg>';
-        }
+        iconEl.innerHTML = UI_RUN_ICONS[status];
     };
     
     try {
