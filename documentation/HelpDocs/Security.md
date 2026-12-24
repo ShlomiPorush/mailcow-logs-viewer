@@ -37,7 +37,7 @@ The list and both charts count the selected period. "Since" beside the period me
 - **Unban** lifts Fail2ban's ban. If Fail2ban banned a network, it lifts the whole network, named on the button. Further failures can cause another ban. Denylisted addresses must be removed from the denylist instead.
 - **Unban all**, at the top of **Banned**, lifts every ban Fail2ban made. Bans by the protection rules and the denylist stay. It needs the read-write key.
 - When Fail2ban bans a whole network around an attacker (**IPv4 ban prefix length** and **IPv6 ban prefix length** under **Settings** on this page), **Banned** shows the network as a row of its own, such as `198.51.96.0/20` tagged **Whole network** with its number of addresses, and the addresses from it on the list as **Banned through** that network. The network's row offers only **Unban**.
-- **Undo** cancels a pending rule ban or removes the denylist entry the app added. **Dismiss** closes a watched catch without changing mailcow. Both pause that rule for this address for 7 days.
+- **Undo** cancels a pending rule ban or removes the denylist entry the app added. **Dismiss** closes a watched catch without changing mailcow. Both pause that rule for this address for 7 days; a [possible stolen password](#possible-stolen-password) alert is paused only for its mailbox.
 - Removing an allowlist or denylist entry removes the covering entry, which may be a network.
 
 Address details include the accounts tried and the 40 newest netfilter lines. The failed-login count covers the selected period; if none occurred in that period, it falls back to the last 24 hours from the newest log lines.
@@ -91,7 +91,7 @@ The app's six rules are off on installation. They run after each log fetch (ever
 
 Five rules catch attacking addresses. **Watch first**, the default mode, records them for review. **Ban** writes them to mailcow's denylist and needs a read-write API key. A watched address that attacks again after switching to **Ban** can then be banned.
 
-Switching back to **Watch first** cancels unwritten automatic bans. Written bans finish normally, and manually requested bans stay. Expiry removes only entries the app added. **Undo** and **Dismiss** pause the rule for that address for 7 days; watched catches with no activity for 7 days move to **History**.
+Switching back to **Watch first** cancels unwritten automatic bans. Written bans finish normally, and manually requested bans stay. Expiry removes only entries the app added. Watched catches with no activity for 7 days move to **History**.
 
 Rules exclude allowlisted addresses, private, loopback and link-local networks, the mailcow server's IP and literal IPs checked by the [blocklist monitor](IP_Blacklist_Monitor.md). Allowlisting an address cancels its pending ban.
 
@@ -134,6 +134,10 @@ An empty list catches nothing. When you switch between the two, you choose wheth
 #### Possible stolen password
 
 Alerts on a successful SMTP or IMAP login after failures from the same address. Default: 3 failures within 60 minutes. Allowed: 1 to 50 failures, 5 to 1440 minutes.
+
+A mailbox that already logged in from that address before the failures does not raise this alert, so typing mistakes in an office behind one address stay quiet. The app looks back up to 30 days, as far as its stored logs reach.
+
+Each mailbox gets its own alert, also when several log in from one address. **Dismiss** silences the rule for a week for that mailbox at that address only.
 
 The country check, on by default, also alerts on a login from a country absent from that account's SMTP logins in the last 30 days. It requires MaxMind GeoIP and skips accounts with no other SMTP login in that period.
 

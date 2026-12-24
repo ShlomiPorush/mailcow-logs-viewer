@@ -14,12 +14,7 @@ _MAILCOWAUTH_FAILURE = re.compile(
     r'with service ([a-z0-9]*) from IP [0-9a-f.:]+\)\Z', re.S)
 
 
-def netfilter_address(message: Optional[str]) -> Optional[str]:
-    message = message or ''
-    match = _RULE_MATCH.match(message) or _OWN_LINES.match(message)
-    if not match:
-        return None
-    token = next(group for group in match.groups() if group).split('/', 1)[0]
+def plain_address(token: str) -> Optional[str]:
     try:
         address = ipaddress.ip_address(token)
     except ValueError:
@@ -27,6 +22,14 @@ def netfilter_address(message: Optional[str]) -> Optional[str]:
     if address.version == 6 and address.ipv4_mapped:
         address = address.ipv4_mapped
     return str(address)
+
+
+def netfilter_address(message: Optional[str]) -> Optional[str]:
+    message = message or ''
+    match = _RULE_MATCH.match(message) or _OWN_LINES.match(message)
+    if not match:
+        return None
+    return plain_address(next(group for group in match.groups() if group).split('/', 1)[0])
 
 
 def mailcowauth_failure(message: Optional[str]) -> Optional[Tuple[str, str]]:

@@ -4,7 +4,7 @@ import ipaddress
 import json
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
@@ -12,7 +12,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .alias_domains import aliases_of_domain, expand_addresses, get_alias_domain_map
-from .netfilter_address import netfilter_address
+from .netfilter_address import netfilter_address, plain_address
 from .. import stored_texts
 from ..mailcow_api import mailcow_reply
 from ..models import AliasStatistics, MailboxStatistics, NetfilterLog, PostfixLog, ProtectionHit, RawServiceLog, SystemSetting
@@ -231,12 +231,14 @@ def postfix_login(program: Optional[str], message: Optional[str]) -> Optional[Tu
     if not (program or "").endswith("/smtpd"):
         return None
     match = _POSTFIX_LOGIN_RE.match(message or "")
-    return (match.group(1), match.group(2).lower()) if match else None
+    address = plain_address(match.group(1)) if match else None
+    return (address, match.group(2).lower()) if address else None
 
 
 def _dovecot_login(message: Optional[str]) -> Optional[Tuple[str, str]]:
     match = _DOVECOT_LOGIN_RE.match(message or "")
-    return (match.group(2), match.group(1).lower()) if match else None
+    address = plain_address(match.group(2)) if match else None
+    return (address, match.group(1).lower()) if address else None
 
 
 def _same_ip(a: str, b: str) -> bool:
@@ -352,25 +354,34 @@ def _traps_in(reason: Optional[str]) -> Set[str]:
     return {n.strip() for n in match.group(1).split(",")} if match else set()
 
 
-def _left_alone(db: Session, target: str, rule: str, now: datetime) -> bool:
+def _same_catch(target: str, rule: str, names: List[str]) -> list:
+    same = [ProtectionHit.ip == target, ProtectionHit.rule == rule]
+    return same + [ProtectionHit.usernames == names] if rule == "breach" else same
+
+
+def _open_catch(db: Session, target: str, rule: str, names: List[str]) -> Optional[ProtectionHit]:
+    return db.query(ProtectionHit).filter(
+        *_same_catch(target, rule, names), ProtectionHit.status.in_(OPEN_STATUSES)
+    ).first()
+
+
+def _left_alone(db: Session, target: str, rule: str, names: List[str], now: datetime) -> bool:
     return db.query(ProtectionHit.id).filter(
-        ProtectionHit.ip == target, ProtectionHit.rule == rule,
+        *_same_catch(target, rule, names),
         ProtectionHit.status.in_(("dismissed", "undone")), ProtectionHit.ended_at >= now - LEAVE_ALONE,
     ).first() is not None
 
 
 def _upsert(db: Session, target: str, rule: str, reason: str, lines: list, rules: dict,
             now: datetime, times: Optional[List[datetime]] = None) -> Tuple[Optional[ProtectionHit], bool]:
-    hit = db.query(ProtectionHit).filter(
-        ProtectionHit.ip == target, ProtectionHit.rule == rule, ProtectionHit.status.in_(OPEN_STATUSES)
-    ).first()
     names = sorted({l.username for l in lines if getattr(l, "username", None)})
+    hit = _open_catch(db, target, rule, names)
     ids = [l.id for l in lines]
     stamps = times or [l.time for l in lines]
     first, last = min(stamps), max(stamps)
     geo = next((l for l in lines if getattr(l, "country_code", None)), None)
     if hit is None:
-        if _left_alone(db, target, rule, now):
+        if _left_alone(db, target, rule, names, now):
             return None, False
         config = rules.get(rule, {})
         banning = rule in BAN_RULES and config.get("mode") == "enforce"
@@ -380,6 +391,7 @@ def _upsert(db: Session, target: str, rule: str, reason: str, lines: list, rules
                             first_seen=first, last_seen=last, ban_hours=config.get("ban_hours"),
                             country_code=geo.country_code if geo else None, country_name=geo.country_name if geo else None)
         db.add(hit)
+        db.flush()
         return hit, True
     seen = set(hit.log_ids or [])
     fresh = [i for i in ids if i not in seen]
@@ -620,6 +632,13 @@ def _country_is_new(db: Session, login: _Login, context: ProtectionContext, coun
     return other_country
 
 
+def _used_address_before(db: Session, login: _Login, context: ProtectionContext, window_minutes: int) -> bool:
+    if _open_catch(db, login.ip, "breach", [login.username]):
+        return False
+    before_failures = replace(login, time=login.time - timedelta(minutes=window_minutes))
+    return any(ip == login.ip for ip in _earlier_login_ips(db, before_failures, context))
+
+
 def _failed_logins_before(db: Session, login: _Login, window_minutes: int) -> int:
     from .security_addresses import netfilter_service
     return sum(1 for line in db.query(NetfilterLog.ip, NetfilterLog.message).filter(
@@ -642,7 +661,7 @@ def _evaluate_breach(db: Session, context: ProtectionContext, rules: dict, now: 
         reason = None
         geo = geoip_service.lookup_ip(login.ip) if context.geoip else {}
         failures = _failed_logins_before(db, login, br["window_minutes"])
-        if failures >= br["failures"]:
+        if failures >= br["failures"] and not _used_address_before(db, login, context, br["window_minutes"]):
             reason = _stored("protection.breach_after_failures", login.username, failures)
         elif br["new_country"] and geo.get("country_code") and _country_is_new(db, login, context, geo["country_code"]):
             reason = _stored("protection.breach_new_country", login.username, geo['country_code'])

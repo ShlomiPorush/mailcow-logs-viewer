@@ -267,3 +267,100 @@ def test_an_smtp_login_line_is_read_only_in_the_shape_smtpd_writes_it(program, m
 def test_an_imap_login_line_is_read_only_in_the_shape_dovecot_writes_it(message, expected):
     from app.services.protection_rules import _dovecot_login
     assert _dovecot_login(message) == expected
+
+
+BREACH = {'enabled': True, 'failures': 3, 'window_minutes': 60, 'new_country': False}
+
+
+def _login_as(session, ip, name, minutes_ago=0):
+    _postfix(session, f'4Fq2Lk7Xz: client=unknown[{ip}]:52814, sasl_method=PLAIN, sasl_username={name}@{DOMAIN}',
+             program='postfix/submission/smtpd', minutes_ago=minutes_ago)
+
+
+def _breached(session):
+    return sorted((tuple(h.usernames), h.status) for h in _hits(session) if h.rule == 'breach')
+
+
+@pytest.fixture()
+def guessed(db):
+    from app.services import protection_rules
+    _rules(db, breach=BREACH)
+    protection_rules.evaluate(db, _context())
+    for name in ('info', 'sales', 'office'):
+        _fail(db, SPRAY_IP, f'{name}@{DOMAIN}', minutes_ago=10)
+    return db
+
+
+def _evaluate(session):
+    from app.services import protection_rules
+    session.commit()
+    return protection_rules.evaluate(session, _context())
+
+
+def test_every_mailbox_that_logs_in_from_a_guessing_address_gets_its_own_alert(guessed):
+    _login_as(guessed, SPRAY_IP, 'info')
+    assert [h.usernames for h in _evaluate(guessed)] == [[f'info@{DOMAIN}']]
+    _login_as(guessed, SPRAY_IP, 'sales')
+    assert [h.usernames for h in _evaluate(guessed)] == [[f'sales@{DOMAIN}']]
+    assert _breached(guessed) == [((f'info@{DOMAIN}',), 'alert'), ((f'sales@{DOMAIN}',), 'alert')]
+
+
+def test_two_logins_of_one_mailbox_in_one_run_are_one_alert(guessed):
+    _login_as(guessed, SPRAY_IP, 'info')
+    _login_as(guessed, SPRAY_IP, 'info')
+    assert len(_evaluate(guessed)) == 1
+    assert [h.attempts for h in _hits(guessed)] == [2]
+
+
+def test_dismissing_one_mailbox_does_not_silence_another_at_the_same_address(guessed):
+    _login_as(guessed, SPRAY_IP, 'info')
+    hit, = _evaluate(guessed)
+    hit.status, hit.ended_at = 'dismissed', datetime.utcnow()
+    guessed.commit()
+    _login_as(guessed, SPRAY_IP, 'info')
+    _login_as(guessed, SPRAY_IP, 'sales')
+    assert [h.usernames for h in _evaluate(guessed)] == [[f'sales@{DOMAIN}']]
+
+
+def test_an_older_catch_that_holds_two_mailboxes_does_not_hide_a_new_login(guessed):
+    from app.models import ProtectionHit
+    now = datetime.utcnow()
+    guessed.add(ProtectionHit(ip=SPRAY_IP, rule='breach', status='alert', reason='x', attempts=2, log_ids=[],
+                              usernames=[f'info@{DOMAIN}', f'office@{DOMAIN}'], first_seen=now, last_seen=now))
+    guessed.commit()
+    _login_as(guessed, SPRAY_IP, 'info')
+    assert [h.usernames for h in _evaluate(guessed)] == [[f'info@{DOMAIN}']]
+
+
+def test_a_mailbox_that_used_the_address_before_the_failures_raises_no_alert(guessed):
+    _login_as(guessed, SPRAY_IP, 'info', minutes_ago=24 * 60)
+    _evaluate(guessed)
+    _login_as(guessed, SPRAY_IP, 'info')
+    _login_as(guessed, SPRAY_IP, 'sales')
+    assert [h.usernames for h in _evaluate(guessed)] == [[f'sales@{DOMAIN}']]
+
+
+def test_a_login_during_the_failures_does_not_make_the_address_a_known_one(guessed):
+    _login_as(guessed, SPRAY_IP, 'info', minutes_ago=30)
+    _login_as(guessed, SPRAY_IP, 'info')
+    assert [h.usernames for h in _evaluate(guessed)] == [[f'info@{DOMAIN}']]
+
+
+def test_an_open_alert_keeps_counting_logins_after_the_window_passed(guessed):
+    _login_as(guessed, SPRAY_IP, 'info', minutes_ago=90)
+    for _ in range(3):
+        _fail(guessed, SPRAY_IP, f'info@{DOMAIN}', minutes_ago=95)
+    assert len(_evaluate(guessed)) == 1
+    _login_as(guessed, SPRAY_IP, 'info')
+    assert _evaluate(guessed) == []
+    hit, = _hits(guessed)
+    assert hit.attempts == 2 and hit.last_seen > datetime.utcnow() - timedelta(minutes=5)
+
+
+@pytest.mark.parametrize('written,plain', [('2001:DB8:0:0:0:0:0:7', '2001:db8::7'), ('::ffff:192.0.2.7', '192.0.2.7')])
+def test_a_login_address_is_written_the_way_failed_logins_write_it(written, plain):
+    from app.services.protection_rules import _dovecot_login, postfix_login
+    assert postfix_login('postfix/smtpd', f'ABC123DEF: client=unknown[{written}], sasl_method=PLAIN, '
+                                          'sasl_username=a@example.com') == (plain, 'a@example.com')
+    assert _dovecot_login(f'imap-login: Login: user=<a@example.com>, method=PLAIN, rip={written}, '
+                          'lip=172.22.1.250, TLS') == (plain, 'a@example.com')

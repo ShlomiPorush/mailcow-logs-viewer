@@ -1150,9 +1150,9 @@ function securityRuleSentence(key, edit) {
         case 'breach': {
             const failures = num('failures', 1, 50, i18n.t('Number of failed tries'), 3);
             const minutes = num('window_minutes', 5, 1440, i18n.t('Minutes'), 4);
-            const sentence = edit ? i18n.th('Alert when a mailbox logs in after {0} failed tries from the same address within {1} minutes. Never bans.', failures, minutes)
-                : r.new_country && caps.geoip ? i18n.th('Alerts when a mailbox logs in after {0} failed tries from the same address within {1} minutes, or from a country it did not use in 30 days. Never bans.', failures, minutes)
-                : i18n.th('Alerts when a mailbox logs in after {0} failed tries from the same address within {1} minutes. Never bans.', failures, minutes);
+            const sentence = edit ? i18n.th('Alert when a mailbox logs in from an address it did not use before, after {0} failed tries from that address within {1} minutes. Never bans.', failures, minutes)
+                : r.new_country && caps.geoip ? i18n.th('Alerts when a mailbox logs in from an address it did not use before, after {0} failed tries from that address within {1} minutes, or from a country it did not use in 30 days. Never bans.', failures, minutes)
+                : i18n.th('Alerts when a mailbox logs in from an address it did not use before, after {0} failed tries from that address within {1} minutes. Never bans.', failures, minutes);
             return `${sentence}${mail ? ` ${i18n.th('You get a notification.')}` : ''}`;
         }
         default: return '';
