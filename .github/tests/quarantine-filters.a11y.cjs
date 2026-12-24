@@ -159,7 +159,7 @@ const scanLink = `https://www.virustotal.com/file/${'a'.repeat(64)}/analysis/`;
 
 async function attachmentsOf(attachments) {
     const p = await page();
-    p.w.eval(`answer = async () => ({ ok: true, json: async () => (${JSON.stringify({ subject: 'Held 1', attachments })}) });`);
+    p.w.answer = async () => ({ ok: true, json: async () => ({ subject: 'Held 1', attachments }) });
     await p.w.showQuarantineDetails(1);
     const heading = [...p.w.document.querySelectorAll('#quarantine-detail-content h4')].find(h => h.textContent === 'Attachments');
     return { p, rows: heading ? [...heading.parentElement.querySelectorAll('tbody tr')] : null };
