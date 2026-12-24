@@ -254,6 +254,8 @@ def quarantine_details(item):
     ]
     if virus:
         symbols.insert(0, {"name": "CLAM_VIRUS", "group": "antivirus", "score": 8.0, "options": ["Demo.Test.Signature"]})
+    files = [("Invoice_2291.zip", "application/zip", 48213), ("scan.pdf.exe", "application/x-msdownload", 913408)] \
+        if virus else [("statement.pdf", "application/pdf", 184320)]
     return {
         "subject": item["subject"],
         "header_from": f"\"{item['sender'].split('@', 1)[0].title()}\" <{item['sender']}>",
@@ -268,6 +270,8 @@ def quarantine_details(item):
         ),
         "text_html": f"<p>This is a demo message.</p><p>{item['subject']}</p>",
         "fuzzy_hashes": [],
+        "attachments": [[name, mime, size, f"https://www.virustotal.com/file/{'0' * 64}/analysis/"]
+                        for name, mime, size in files],
     }
 
 

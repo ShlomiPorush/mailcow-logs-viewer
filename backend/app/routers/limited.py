@@ -241,6 +241,7 @@ async def quarantine_details(principal, item_id: str, items: List[dict]) -> dict
                     for symbol in symbols if isinstance(symbol, dict)],
         "fuzzy_hashes": details.get("fuzzy_hashes"),
         "text_plain": details.get("text_plain"), "text_html": details.get("text_html"),
+        "attachments": details.get("attachments"),
     }
 
 

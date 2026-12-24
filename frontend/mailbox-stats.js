@@ -119,15 +119,18 @@ async function loadMailboxStats() {
     } catch (error) {
         console.error('Error loading mailbox stats:', error);
         if (loading) {
-            loading.innerHTML = `
-                <div class="ui-empty">
-                    <p class="ui-text-fail">${i18n.th('Failed to load mailbox statistics')}</p>
-                    <p>${escapeHtml(uiErrorText(error))}</p>
-                    <button type="button" onclick="loadMailboxStats()" class="ui-btn ui-btn-sm">${i18n.th('Try again')}</button>
-                </div>
-            `;
+            loading.innerHTML = mailboxStatsFailed(error);
         }
     }
+}
+
+function mailboxStatsFailed(error) {
+    return `
+        <div class="ui-empty">
+            <p class="ui-text-fail">${i18n.th('Failed to load mailbox statistics')}</p>
+            <p>${escapeHtml(uiErrorText(error))}</p>
+            <button type="button" onclick="loadMailboxStats()" class="ui-btn ui-btn-sm">${i18n.th('Try again')}</button>
+        </div>`;
 }
 
 function mailboxStatsRefreshEvery() {
@@ -296,7 +299,6 @@ async function loadMailboxStatsList(page = 1) {
     if (page > 1 && (mailboxStatsLoading || page > mailboxStatsTotalPages)) return;
     const seq = ++mailboxStatsSeq;
     mailboxStatsLoading = true;
-    mailboxStatsPage = page;
     const url = mailboxStatsListUrl(page);
 
     try {
@@ -313,6 +315,7 @@ async function loadMailboxStatsList(page = 1) {
         } else {
             mailboxStatsCache.mailboxes = loaded;
         }
+        mailboxStatsPage = page;
         mailboxStatsTotalPages = data.total_pages || 1;
         mailboxStatsCache.activityUnit = data.activity_unit || 'day';
         mailboxStatsCache.activityBuckets = data.activity_buckets || [];
@@ -324,6 +327,17 @@ async function loadMailboxStatsList(page = 1) {
 
     } catch (error) {
         console.error('Error loading mailbox list:', error);
+        if (seq !== mailboxStatsSeq) return;
+        if (page > 1) {
+            document.getElementById('mailbox-stats-next-page').innerHTML = `${i18n.th('Could not load more.')} <button type="button" class="ui-link-row ui-link" onclick="loadMailboxStatsList(${page})">${i18n.th('Try again')}</button>`;
+            return;
+        }
+        mailboxStatsCache.mailboxes = [];
+        mailboxStatsPage = 1;
+        mailboxStatsTotalPages = null;
+        mailboxStatsWatchMore(false);
+        document.getElementById('mailbox-stats-count').textContent = '';
+        document.getElementById('mailbox-stats-list').innerHTML = mailboxStatsFailed(error);
     } finally {
         if (seq === mailboxStatsSeq) mailboxStatsLoading = false;
     }
@@ -332,7 +346,7 @@ async function loadMailboxStatsList(page = 1) {
 function mailboxStatsWatchMore(more) {
     if (mailboxStatsMoreObserver) mailboxStatsMoreObserver.disconnect();
     mailboxStatsMoreObserver = null;
-    const sentinel = document.getElementById('mailbox-stats-more');
+    const sentinel = document.getElementById('mailbox-stats-next-page');
     if (!more || !sentinel || typeof IntersectionObserver === 'undefined') return;
     mailboxStatsMoreObserver = new IntersectionObserver(entries => {
         if (!entries.some(e => e.isIntersecting)) return;
@@ -689,7 +703,7 @@ function renderMailboxStatsAccordion(mailboxes, page = 1, totalPages = 1, total 
     }).join('')}
         </div>`;
 
-    if (page < totalPages) html += `<p id="mailbox-stats-more" class="ui-msg-more" aria-live="polite">${i18n.th('Loading more...')}</p>`;
+    if (page < totalPages) html += `<p id="mailbox-stats-next-page" class="ui-msg-more" aria-live="polite">${i18n.th('Loading more...')}</p>`;
     else if (totalPages > 1) html += `<p class="ui-msg-more">${i18n.th('All {0} shown', mailboxCountLabel(total || mailboxes.length))}</p>`;
 
     container.innerHTML = html;

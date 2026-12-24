@@ -787,6 +787,7 @@ def _quarantine(monkeypatch, details=None):
                 "recipients": [{"address": item["rcpt"].lower(), "type": "smtp"}, {"address": ZED, "type": "to"},
                                {"address": BEN, "type": "bcc"}],
                 "text_plain": "body", "text_html": "<p>body</p>",
+                "attachments": [["offer.pdf", "application/pdf", 2048, "https://www.virustotal.com/file/abc/analysis/"]],
                 "symbols": [{"name": "FORGED_RECIPIENTS", "score": 2.0, "options": [BEN]}]}
 
     async def act(ids):
@@ -821,7 +822,8 @@ def test_quarantine_details_need_the_users_own_recipient(people, monkeypatch):
         "rcpt": "Ann@Alpha.Example", "created": "2025-12-08T13:20:00Z",
         "recipients": [{"type": "smtp", "address": ANN}, {"type": "to", "address": ZED}],
         "score": 15.2, "action": "reject", "symbols": [{"name": "FORGED_RECIPIENTS", "score": 2.0}],
-        "fuzzy_hashes": [], "text_plain": "body", "text_html": "<p>body</p>"}
+        "fuzzy_hashes": [], "text_plain": "body", "text_html": "<p>body</p>",
+        "attachments": [["offer.pdf", "application/pdf", 2048, "https://www.virustotal.com/file/abc/analysis/"]]}
     assert client.get("/api/quarantine/12/details").status_code == 404
     assert client.get("/api/quarantine/99/details").status_code == 404
 
