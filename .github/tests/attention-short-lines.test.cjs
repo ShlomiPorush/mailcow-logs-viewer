@@ -184,3 +184,23 @@ test('an older DNS change alert without values says so and keeps its line', () =
     assert.match(body, /did not keep the record values/);
     assert.doesNotMatch(body, /ui-dns-card/);
 });
+
+test('mail storage needs attention only above 90%, and an unknown figure is not read as fine', () => {
+    const c = load();
+    const storage = used_percent => ({ storage: { used_percent, used: '182G', total: '200G', known: true } });
+    assert.deepEqual([...c.attentionCheckItems('storage', storage('90%'))], []);
+    const [item] = c.attentionCheckItems('storage', storage('91%'));
+    assert.deepEqual([item.tone, item.title, item.detail], ['fail', 'Mail storage is 91% full', '182G of 200G used.']);
+    assert.equal(c.serverCheckFound('storage', { storage: { used_percent: '0%', known: false } }), null);
+});
+
+test('almost full mailboxes are one row that opens the filtered list', () => {
+    const c = load();
+    const items = (...mailboxes) => c.attentionCheckItems('mailboxes', { mailboxes });
+    const one = { username: 'user@example.com', percent_in_use: 97 };
+    assert.equal(items().length, 0);
+    assert.deepEqual([items(one)[0].title, items(one)[0].detail], ['user@example.com is almost full', '97% of its storage is used.']);
+    const many = items(one, { username: 'other@example.com', percent_in_use: 95 });
+    assert.equal(many.length, 1);
+    assert.deepEqual([many[0].title, many[0].onclick], ['2 mailboxes are almost full', 'openAlmostFullMailboxes()']);
+});

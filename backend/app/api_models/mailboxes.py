@@ -114,6 +114,16 @@ class MailboxSummaryFailed(Fixed):
     total_mailboxes: int = Field(description="0")
 
 
+class AlmostFullMailbox(Fixed):
+    username: str
+    percent_in_use: float
+
+
+class AlmostFullMailboxes(Fixed):
+    """Active mailboxes at 95% of their quota or more, the fullest first."""
+    mailboxes: List[AlmostFullMailbox]
+
+
 class MailboxDomain(Fixed):
     domain: str
     mailbox_count: int

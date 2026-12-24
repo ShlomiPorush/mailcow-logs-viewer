@@ -81,3 +81,12 @@ test('the global search treats a failed mailbox read as a failure', async () => 
     context.gsJson = async () => ({ ...FAILED, total: 0, mailboxes: [] });
     await assert.rejects(context.gsSearchMailboxes('user'), /Unable to load/);
 });
+
+test('the used share of the quota is amber from 80%, red from 95%, and absent without a quota', () => {
+    const { context } = load(good());
+    const shown = (percent_in_use, quota = 100) => context.mailboxUsedPercent({ percent_in_use, quota });
+    assert.equal(shown(79), '<span class="ui-muted">79%</span>');
+    assert.equal(shown(80), '<span class="ui-text-warn">80%</span>');
+    assert.equal(shown(95), '<span class="ui-text-fail">95%</span>');
+    assert.equal(shown(0, 0), '');
+});

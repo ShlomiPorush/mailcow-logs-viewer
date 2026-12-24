@@ -892,6 +892,19 @@ def test_mailbox_stats_show_only_the_users_mailboxes_and_aliases(mail):
                                                                             "mailbox_count": 1}]}
 
 
+def test_almost_full_filters_the_users_own_mailboxes(mail):
+    from app.database import get_db_context
+    from app.models import MailboxStatistics
+    _mailboxes(mail)
+    client = _viewer(("alpha.example",))
+    ask = {"almost_full": True, "date_range": "7days"}
+    assert client.get("/api/mailbox-stats/all", params=ask).json()["mailboxes"] == []
+    with get_db_context() as db:
+        db.query(MailboxStatistics).filter(MailboxStatistics.username.in_((ANN, ZED))).update({"percent_in_use": 85})
+    assert [m["address"] for m in client.get("/api/mailbox-stats/all", params=ask).json()["mailboxes"]] == [ANN]
+    assert client.get("/api/mailbox-stats/almost-full").status_code == 403
+
+
 @pytest.mark.parametrize("stored, scanned", [
     ("dana@xn--bcher-kva.example", "dana@bücher.example"),
     ("dana@bücher.example", "dana@xn--bcher-kva.example"),

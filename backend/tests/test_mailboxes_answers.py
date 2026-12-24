@@ -96,6 +96,36 @@ def test_mailbox_statistics(client, rows):
     assert client.get('/api/mailbox-stats/all?page=0').status_code == 422
 
 
+@pytest.fixture
+def filling(rows):
+    from app.models import MailboxStatistics
+    with database.get_db_context() as db:
+        for name, percent, active in (('f79', 79, True), ('f80', 80, True), ('f95', 95, True), ('f102', 102, True),
+                                      ('gone', 99, False)):
+            db.add(MailboxStatistics(username=f'{name}@{DOMAIN}', domain=DOMAIN, quota=100, quota_used=percent,
+                                     percent_in_use=percent, active=active))
+        db.add(MailboxStatistics(username=f'unlimited@{DOMAIN}', domain=DOMAIN, quota=0, quota_used=10 ** 12,
+                                 percent_in_use=0, active=True))
+        db.commit()
+
+
+def test_almost_full_shows_mailboxes_from_80_percent(client, filling):
+    page = client.get(f'/api/mailbox-stats/all?domain={DOMAIN}&almost_full=true&sort_by=username&sort_order=asc').json()
+    assert [mb['username'].split('@')[0] for mb in page['mailboxes']] == ['f102', 'f80', 'f95']
+    assert client.get(f'/api/mailbox-stats/all?domain={DOMAIN}').json()['total'] == 6
+
+
+def test_mailboxes_that_need_attention_are_active_and_from_95_percent(client, filling):
+    listed = client.get('/api/mailbox-stats/almost-full').json()['mailboxes']
+    assert [mb for mb in listed if mb['username'].endswith(DOMAIN)] == [
+        {'username': f'f102@{DOMAIN}', 'percent_in_use': 102.0}, {'username': f'f95@{DOMAIN}', 'percent_in_use': 95.0}]
+
+
+def test_almost_full_mailboxes_that_cannot_be_read_are_an_error(client):
+    app.dependency_overrides[get_db] = _broken_session
+    assert client.get('/api/mailbox-stats/almost-full').status_code == 500
+
+
 def test_mailbox_statistics_that_cannot_be_read_still_answer(client):
     app.dependency_overrides[get_db] = _broken_session
     for path in ('/api/mailbox-stats/all', '/api/mailbox-stats/summary', '/api/mailbox-stats/domains',

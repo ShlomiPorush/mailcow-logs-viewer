@@ -1821,7 +1821,7 @@ button.ui-st-card { cursor: pointer; }
 .ui-ms-range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ui-ms-range label { display: grid; gap: 4px; color: var(--ui-muted); font-size: 12px; }
 #date-range-arrow { transition: transform .15s; }
-.ui-ms-table { --ui-cols: minmax(240px, 2.4fr) 112px repeat(4, 90px) 70px 90px; --ui-table-min: 940px; }
+.ui-ms-table { --ui-cols: minmax(240px, 2.4fr) 112px repeat(4, 90px) 70px 124px; --ui-table-min: 974px; }
 .ui-ms-svcs { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; }
 .ui-ms-svc { display: inline-flex; align-items: center; gap: 4px; color: var(--ui-muted); font-size: 11.5px; font-weight: 600; text-decoration: line-through; }
 .ui-ms-svc i { width: 6px; height: 6px; border-radius: 50%; background: var(--ui-line); }

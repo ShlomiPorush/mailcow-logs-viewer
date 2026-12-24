@@ -805,6 +805,8 @@ function setNavCount(page, count, isFail, title) {
 
 const READ_FAILED = { failed: true };
 
+const MAIL_STORAGE_FULL = 90;
+
 function serverCheckFound(key, data) {
     if (data === READ_FAILED) return null;
     if (!data) return [];
@@ -814,6 +816,12 @@ function serverCheckFound(key, data) {
         if (data.containers_known === false) return null;
         return data.containers && data.containers.stopped > 0 ? [data.containers] : [];
     }
+    if (key === 'storage') {
+        const storage = data.storage || {};
+        if (storage.known === false) return null;
+        return parseInt(storage.used_percent) > MAIL_STORAGE_FULL ? [storage] : [];
+    }
+    if (key === 'mailboxes') return data.mailboxes || [];
     if (key === 'suppressions') return data.sync_on === false && data.total > 0 ? [data] : [];
     if (key === 'dmarc') {
         return (data.insights || []).filter(i =>
@@ -2250,7 +2258,7 @@ async function loadDashboard() {
 
 const ATTENTION_ALERTS_EVERY = 30000;
 const ATTENTION_CHECKS_EVERY = 5 * 60 * 1000;
-const ATTENTION_CHECKS = ['connection', 'blocklist', 'containers', 'fail2ban', 'suppressions', 'dmarc', 'appVersion', 'mailcowVersion'];
+const ATTENTION_CHECKS = ['connection', 'blocklist', 'containers', 'storage', 'mailboxes', 'fail2ban', 'suppressions', 'dmarc', 'appVersion', 'mailcowVersion'];
 const attention = {
     ready: false,
     timeout: 20000,
@@ -2615,6 +2623,15 @@ function attentionCheckItems(key, data) {
         return [{ tone: 'fail', title: containers.stopped === 1 ? i18n.t('A mailcow container is stopped') : i18n.t('{0} mailcow containers are stopped', containers.stopped),
             detail: i18n.t('{0} of {1} containers are running.', containers.running || 0, containers.total || 0), action: i18n.t('Open status'), onclick: "navigateTo('status')", go: ['status'] }];
     }
+    if (key === 'storage') {
+        return [{ tone: 'fail', title: i18n.t('Mail storage is {0} full', found[0].used_percent), detail: i18n.t('{0} of {1} used.', found[0].used, found[0].total),
+            action: i18n.t('Open status'), onclick: "navigateTo('status')", go: ['status'] }];
+    }
+    if (key === 'mailboxes') {
+        return [{ tone: 'warn', title: found.length === 1 ? i18n.t('{0} is almost full', found[0].username) : i18n.t('{0} mailboxes are almost full', found.length),
+            detail: found.length === 1 ? i18n.t('{0}% of its storage is used.', found[0].percent_in_use) : i18n.t('At least 95% of their storage is used.'),
+            action: i18n.t('Open mailboxes'), onclick: 'openAlmostFullMailboxes()' }];
+    }
     if (key === 'fail2ban') {
         const legacy = data.legacy_entries || [];
         if (!legacy.length) return [];
@@ -2658,7 +2675,7 @@ function loadDashboardAttention({ force = true } = {}) {
     return attentionLoad(s, force, async () => {
         const off = (feature, area) => (window.disabledFeatures || []).includes(feature) || !userCan(area);
         const get = attentionRead;
-        const [blocklist, containers, dmarc, appVersion, mailcowVersion, connection, fail2ban, suppressions] = await Promise.all([
+        const [blocklist, containers, dmarc, appVersion, mailcowVersion, connection, fail2ban, suppressions, mailboxes] = await Promise.all([
             off('blacklist', 'status') ? null : get('/api/blacklist/summary'),
             off('', 'status') ? null : get('/api/status/summary'),
             off('dmarc', 'dmarc') ? null : get('/api/dmarc/insights'),
@@ -2667,8 +2684,9 @@ function loadDashboardAttention({ force = true } = {}) {
             off('', 'status') ? null : get('/api/status/mailcow-connection'),
             off('netfilter', 'security') ? null : get('/api/fail2ban'),
             off('suppressions', 'outbound') ? null : get('/api/suppressions/stats'),
+            off('mailbox-stats', 'mailboxes') || userIsLimited() ? null : get('/api/mailbox-stats/almost-full'),
         ]);
-        const read = { connection, blocklist, containers, fail2ban, suppressions, dmarc, appVersion, mailcowVersion };
+        const read = { connection, blocklist, containers, storage: containers, mailboxes, fail2ban, suppressions, dmarc, appVersion, mailcowVersion };
         return () => {
             for (const key of ATTENTION_CHECKS) {
                 if (!serverCheckFound(key, read[key])) { s.ok[key] = false; continue; }
@@ -3460,7 +3478,7 @@ async function loadDashboardStatusSummary() {
 
         const storage = data.storage || {};
         const usedPercent = parseInt(storage.used_percent) || 0;
-        const storageLevel = usedPercent > 90 ? 'fail' : usedPercent > 75 ? 'warn' : '';
+        const storageLevel = usedPercent > MAIL_STORAGE_FULL ? 'fail' : usedPercent > 75 ? 'warn' : '';
         if (storage.known === false) dashKpiUnknown('dash-kpi-storage');
         else setDashKpi('dash-kpi-storage', i18n.t('{0} used', storage.used_percent || '0%'), storageLevel, i18n.t('{0} of {1}', storage.used || '0', storage.total || '0'));
 
@@ -5658,7 +5676,7 @@ async function loadStatusStorage() {
         console.log('Storage info data:', data);
 
         const usedPercent = parseInt(data.used_percent) || 0;
-        const level = usedPercent > 90 ? 'fail' : usedPercent > 75 ? 'warn' : 'ok';
+        const level = usedPercent > MAIL_STORAGE_FULL ? 'fail' : usedPercent > 75 ? 'warn' : 'ok';
         setStatusKpi('status-kpi-storage', i18n.t('{0} used', data.used_percent || `${usedPercent}%`), level === 'ok' ? '' : level);
         const storageNote = document.getElementById('status-kpi-storage-note');
         if (storageNote) storageNote.textContent = [data.used && data.total ? i18n.t('{0} of {1}', data.used, data.total) : '', data.disk || ''].filter(Boolean).join(', ');

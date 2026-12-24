@@ -29,7 +29,7 @@ MAILBOXES = [
     ("dave", "example.com", "Dave Okafor", 5, 820, 2210, None),
     ("erin", "example.com", "Erin Lindqvist", 5, 2290, 8640, None),
     ("frank", "example.com", "Frank Rossi", 5, 150, 640, None),
-    ("billing", "example.com", "Billing", 2, 530, 3100, 500),
+    ("billing", "example.com", "Billing", 2, 1980, 3100, 500),
     ("noreply", "example.com", "No Reply", 1, 12, 40, 1000),
     ("grace", "example.org", "Grace Haddad", 10, 5020, 16400, None),
     ("heidi", "example.org", "Heidi Novak", 5, 740, 2980, None),
