@@ -55,8 +55,9 @@ jobs:
         id: state
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          app=$(bash .github/scripts/version_tag_state.sh "$VERSION")
-          demo=$(bash .github/scripts/version_tag_state.sh "$VERSION-demo")
+          GHCR_IMAGE="${GH_REGISTRY}/${GITHUB_REPOSITORY,,}"
+          app=$(bash .github/scripts/version_tag_state.sh "$VERSION" "$GHCR_IMAGE" "docker.io/$DOCKER_HUB_REPO")
+          demo=$(bash .github/scripts/version_tag_state.sh "$VERSION" "$GHCR_IMAGE-demo")
           echo "app=$app" >> "$GITHUB_OUTPUT"
           echo "demo=$demo" >> "$GITHUB_OUTPUT"
 
@@ -93,21 +94,14 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-      # The public demo image of the same release: a moving `demo` tag and an
-      # immutable `X.Y.Z-demo` tag. It never takes `latest`.
       - name: Extract metadata for the demo image
         id: meta-demo
         if: steps.state.outputs.demo == 'build'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: |
-            ${{ env.GH_REGISTRY }}/${{ github.repository }}
-            ${{ env.DOCKER_HUB_REPO }}
-          tags: |
-            type=semver,pattern={{version}},suffix=-demo
-            type=raw,value=demo
-          flavor: |
-            latest=false
+          images: ${{ env.GH_REGISTRY }}/${{ github.repository }}-demo
+          tags: type=semver,pattern={{version}}
+          flavor: latest=false
           labels: |
             mailcow-demo.rollout-from=0.0.0
 
@@ -121,32 +115,6 @@ jobs:
           target: demo
           tags: ${{ steps.meta-demo.outputs.tags }}
           labels: ${{ steps.meta-demo.outputs.labels }}
-
-  # The demo image under a plain version tag in a package of its own, for
-  # rollout tools that deploy only `image:X.Y.Z`. A copy of `X.Y.Z-demo`, which
-  # never moves, so a re-run copies the same image again.
-  publish-demo-package:
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Log in to GHCR
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ${{ env.GH_REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Copy the demo image to its own package
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          IMAGE="${GH_REGISTRY}/${GITHUB_REPOSITORY,,}"
-          docker buildx imagetools create -t "${IMAGE}-demo:${VERSION}" "${IMAGE}:${VERSION}-demo"
 
   # The release notes are the changelog section for this version, so a release
   # can never describe something the changelog does not. Runs after the image is

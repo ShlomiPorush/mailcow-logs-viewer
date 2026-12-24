@@ -48,7 +48,7 @@ LABEL docker-rollout.pre-stop-hook="touch /tmp/drain && sleep 40"
 
 ENTRYPOINT ["./entrypoint.sh"]
 
-# Public demo image (tag `demo`): the same application plus the demo package,
+# Public demo image: the same application plus the demo package,
 # which cuts every outbound connection and serves fictional data. Only this
 # stage copies backend/demo, so the regular image never contains it.
 FROM base AS demo

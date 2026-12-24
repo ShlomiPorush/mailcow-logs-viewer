@@ -14,16 +14,16 @@ The image is `ghcr.io/shlomiporush/mailcow-logs-viewer`, also published as
 |---|---|
 | `X.Y.Z` | One release. Pushed only when the git tag `vX.Y.Z` is pushed and every CI check passed on that commit. It never moves to another image. |
 | `latest` | The newest release. It moves with every release. |
-| `X.Y.Z-demo`, `demo` | The public demo of a release. Not for a real mail server. |
-| `ghcr.io/shlomiporush/mailcow-logs-viewer-demo:X.Y.Z` | The same demo image under a plain version tag, in a package of its own. |
+| `ghcr.io/shlomiporush/mailcow-logs-viewer-demo:X.Y.Z` | The public demo of a release, in a package of its own on GHCR only. Not for a real mail server. |
 | `dev`, `dev-<sha>` | Preview builds of unreleased work. Never use them in production. |
 
 Pin a host to `X.Y.Z`, not to `latest`.
 
-The release workflow pushes a version tag once. A re-run builds only the images
-that neither GitHub Container Registry nor Docker Hub has, and skips the ones
-both have. When a push stopped half way and a tag is on one registry only, the
-run stops. Finish that release by hand instead: copy the tag to the registry
+The release workflow pushes a version tag once. A re-run builds only what is
+missing: the app image when neither GitHub Container Registry nor Docker Hub
+has the tag, and the demo image when its GHCR package does not. It skips what
+is already there. When a push stopped half way and the app tag is on one
+registry only, the run stops. Finish that release by hand instead: copy the tag to the registry
 that misses it, and copy `latest` the same way when the release is the newest
 one, for example from GHCR to Docker Hub:
 
@@ -32,9 +32,10 @@ docker buildx imagetools create -t shlomip/mailcow-logs-viewer:X.Y.Z ghcr.io/shl
 ```
 
 After a run that failed while pushing, also check that `latest` points to the
-same image on both registries, and copy it when it does not. Then publish the
-GitHub release and close the shipped issues by hand, as the last two jobs of
-the release workflow do. To protect the tags on Docker Hub as
+same image on both registries, and copy it when it does not. Then re-run the
+release workflow: it skips the app image, builds the demo image when its
+package misses the version, publishes the GitHub release and closes the
+shipped issues. To protect the tags on Docker Hub as
 well, turn on its immutable tags setting for the repository.
 
 ## Image labels
