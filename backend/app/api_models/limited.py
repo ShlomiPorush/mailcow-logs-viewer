@@ -49,6 +49,7 @@ class LimitedQuarantineDetails(Limited):
     fuzzy_hashes: Any = Field(description="As mailcow reports it")
     text_plain: Optional[str]
     text_html: Optional[str]
+    attachments: Any = Field(description="As mailcow reports it")
 
 
 class LimitedActivity(Limited):

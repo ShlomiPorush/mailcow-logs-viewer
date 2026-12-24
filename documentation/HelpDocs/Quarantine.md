@@ -37,6 +37,8 @@ mailcow can also keep a copy of a message that was already delivered, usually to
 
 Detail scores are green below 6, amber from 6 and red from 15. Rspamd symbols are sorted by their positive or negative effect on the score; zero-score symbols are folded away. See [How Rspamd decides](#how-rspamd-decides).
 
+**Attachments** cannot be opened or downloaded here. **VirusTotal** looks the file up by its SHA-256 hash; the file itself is not sent. No result there does not mean the file is safe.
+
 If the message has no plain-text part, its HTML part is displayed as text. Fuzzy hashes appear only when mailcow returns them.
 
 ## Auto-Rules

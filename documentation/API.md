@@ -1132,7 +1132,7 @@ Deletes the messages and teaches Rspamd they are spam (mailcow `edit/qitem`, act
 
 ### GET /quarantine/{item_id}/details
 
-One quarantined message with its headers, Rspamd symbols, body and fuzzy hashes, from mailcow's `/inc/ajax/qitem_details.php?id={item_id}` (the first element of its answer). A mailcow failure returns 502.
+One quarantined message with its headers, Rspamd symbols, body, attachments and fuzzy hashes, from mailcow's `/inc/ajax/qitem_details.php?id={item_id}` (the first element of its answer). A mailcow failure returns 502.
 
 ```json
 {
@@ -1145,11 +1145,12 @@ One quarantined message with its headers, Rspamd symbols, body and fuzzy hashes,
   "subject": "Test email",
   "text_plain": "Email body content...",
   "text_html": null,
-  "fuzzy_hashes": [{"type": "text", "hash": "abc123..."}]
+  "fuzzy_hashes": [{"type": "text", "hash": "abc123..."}],
+  "attachments": [["invoice.pdf", "application/pdf", 184320, "https://www.virustotal.com/file/<sha256>/analysis/"]]
 }
 ```
 
-`header_from` is the header sender, `env_from` the envelope sender.
+`header_from` is the header sender, `env_from` the envelope sender. Each attachment has its name, MIME type, size in bytes (`false` when mailcow could not read it) and VirusTotal link; `attachments` is missing or null when there are none.
 
 ---
 

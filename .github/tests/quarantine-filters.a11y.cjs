@@ -154,3 +154,35 @@ test('no match offers Clear filters, which brings every message back', async () 
     assert.ok(p.$('.ui-clear-filters').classList.contains('hidden'));
     assert.equal(p.$('#quarantine-count').textContent, '3 messages');
 });
+
+const scanLink = `https://www.virustotal.com/file/${'a'.repeat(64)}/analysis/`;
+
+async function attachmentsOf(attachments) {
+    const p = await page();
+    p.w.eval(`answer = async () => ({ ok: true, json: async () => (${JSON.stringify({ subject: 'Held 1', attachments })}) });`);
+    await p.w.showQuarantineDetails(1);
+    const heading = [...p.w.document.querySelectorAll('#quarantine-detail-content h4')].find(h => h.textContent === 'Attachments');
+    return { p, rows: heading ? [...heading.parentElement.querySelectorAll('tbody tr')] : null };
+}
+
+test('the details list each attached file with its type, size and VirusTotal link', async () => {
+    const { rows } = await attachmentsOf([['offer.pdf', 'application/pdf', 2048, scanLink], ['a.txt', 'text/plain', false]]);
+    assert.deepEqual(rows.map(r => [r.querySelector('bdi'), r.querySelector('small'), r.cells[1], r.cells[2]].map(el => el.textContent)),
+        [['offer.pdf', 'application/pdf', '2 KB', 'VirusTotal'], ['a.txt', 'text/plain', '-', '']]);
+    const link = rows[0].querySelector('a');
+    assert.equal(link.href, scanLink);
+    assert.equal(link.rel, 'noopener noreferrer');
+});
+
+test('a message without attachments has no attachments section', async () => {
+    assert.equal((await attachmentsOf(undefined)).rows, null);
+    assert.equal((await attachmentsOf([])).rows, null);
+});
+
+test('a file name cannot add markup or hide its real ending, and only a VirusTotal link is shown', async () => {
+    const { p, rows } = await attachmentsOf([['<img src=x>.pdf', '<b>x</b>', 1, 'javascript:alert(1)'],
+        ['invoice\u202Efdp.exe', 'application/pdf', 1, 'https://www.virustotal.com.evil.test/file/' + 'a'.repeat(64) + '/']]);
+    assert.equal(rows[0].querySelector('bdi').textContent, '<img src=x>.pdf');
+    assert.equal(rows[1].querySelector('bdi').textContent, 'invoicefdp.exe');
+    assert.equal(p.$('#quarantine-detail-content img, #quarantine-detail-content tbody b, #quarantine-detail-content a[target]'), null);
+});
