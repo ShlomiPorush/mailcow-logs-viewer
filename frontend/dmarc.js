@@ -1025,6 +1025,15 @@ function dmarcRateTag(label, pct, count) {
     return count ? dmarcTag(dmarcTone(pct), `${label} ${dmarcPct(pct)}`) : '';
 }
 
+function dmarcFailedOutcome(details) {
+    if (!details.every(Boolean)) return '';
+    const facts = [['failed_refused', i18n.th('Rejected')], ['failed_quarantined', i18n.th('Treated as spam')], ['failed_let_through', i18n.th('No DMARC action')]]
+        .map(([key, label]) => [details.reduce((sum, d) => sum + (Number((d.totals || {})[key]) || 0), 0), label])
+        .filter(([count]) => count);
+    return facts.length ? `<div class="ui-dm-card"><header>${i18n.th('What receivers did with messages that failed DMARC')}</header><div class="ui-dm-strip ui-dm-strip-facts">
+                ${facts.map(([count, label]) => `<div><small>${label}</small><b class="is-big">${dmarcNum(count)}</b></div>`).join('')}</div></div>` : '';
+}
+
 async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = false) {
     const seq = ++dmarcLoadSeq;
     const read = dmarcQuietRead(quiet);
@@ -1053,26 +1062,24 @@ async function loadSourceDetails(domain, sourceIp, updateUrl = true, quiet = fal
         const policy = x.record.record ? String(x.record.policy || (x.record.settings || {}).policy || '').toLowerCase() : '';
         const rows = details.flatMap((d, i) => ((d || {}).envelope_from_groups || []).map(e => ({ ...e, ip: ips[i].source_ip })));
         const place = [first.city, first.country_name].filter(Boolean).join(', ');
-        const these = policy === 'reject' ? i18n.tn(sum.total, 'Receivers refused these {0} message.', 'Receivers refused these {0} messages.', dmarcNum(sum.total))
-            : policy === 'quarantine' ? i18n.tn(sum.total, 'Receivers sent to spam these {0} message.', 'Receivers sent to spam these {0} messages.', dmarcNum(sum.total))
-                : x.record.record ? i18n.tn(sum.total, 'Receivers still delivered these {0} message.', 'Receivers still delivered these {0} messages.', dmarcNum(sum.total))
-                    : i18n.tn(sum.total, 'Receivers still delivered these {0} message, because there is no DMARC record.', 'Receivers still delivered these {0} messages, because there is no DMARC record.', dmarcNum(sum.total));
-        const spoofed = policy === 'reject' ? i18n.th('If you do not, someone is sending as you: your policy already stops it.')
-            : x.record.record ? i18n.th('If you do not, someone is sending as you: a stricter policy stops it.')
-                : i18n.th('If you do not, someone is sending as you: a DMARC record lets receivers refuse it.');
+        const failing = !exclusion && sum.passPct < 50;
+        const policyAdvice = policy === 'reject' ? i18n.th('Your DMARC policy already asks receivers to reject these messages.')
+            : x.record.record ? i18n.th('A stricter DMARC policy can help block these messages.')
+                : i18n.th('Add a DMARC record for {0}.', domain);
         dmarcShow(`
             <div class="ui-dm-ttl"><div><small>${i18n.th('Sender')}</small><h2>${escapeHtml(name)}</h2><p class="ui-muted">${escapeHtml([place, first.asn].filter(Boolean).join(' · ') || i18n.t('No location or network known'))}</p></div>
                 <div class="ui-dm-ttl-acts">${exclusion ? `${dmarcStopExcludingButton(exclusion)}${dmarcExcludedTag(exclusion)}`
                     : `<button type="button" class="ui-btn ui-btn-sm" data-acts="dmarc" onclick="openDmarcExclude('${escapeJsArg(domain)}', '${escapeJsArg(sourceIp)}')">${i18n.th('Exclude')}</button>${sum.passPct < 50 ? dmarcTag('fail', i18n.t('Fails DMARC'), true) : sum.spfPct < 50 ? dmarcTag('warn', i18n.t('Passes on DKIM only')) : dmarcTag('ok', i18n.t('Passes'))}`}</div></div>
-            ${!exclusion && sum.passPct < 50 ? `<div class="ui-dm-card ui-dm-alert"><div class="ui-dm-body"><b class="ui-text-fail">${i18n.th('Not set up to send as {0}.', domain)}</b>
-                <p>${escapeHtml(these)}
-                ${i18n.th('If you know this sender (a CRM, a newsletter tool, a scanner), set up SPF or DKIM for it.')} ${spoofed}</p></div></div>` : ''}
+            ${failing ? `<div class="ui-dm-card ui-dm-alert"><div class="ui-dm-body"><b class="ui-text-fail">${i18n.th('Should this sender be sending mail for {0}?', domain)}</b>
+                <p>${i18n.th('If so, set up SPF or DKIM for this sender.')}</p>
+                <p>${i18n.th('If not, someone may be impersonating your domain.')} ${policyAdvice}</p></div></div>` : ''}
             <div class="ui-dm-card"><header>${i18n.th('Last 30 days')}</header><div class="ui-dm-strip ui-dm-strip-facts">
                 <div><small>${i18n.th('Messages')}</small><b class="is-big">${dmarcNum(sum.total)}</b></div>
                 <div><small>${i18n.th('Passed DMARC')}</small><b class="is-big">${dmarcRate(sum.passPct, sum.total)}</b></div>
                 <div><small>${i18n.th('SPF aligned')}</small><b class="is-big">${dmarcRate(sum.spfPct, sum.total)}</b></div>
                 <div><small>${i18n.th('DKIM aligned')}</small><b class="is-big">${dmarcRate(sum.dkimPct, sum.total)}</b></div>
                 <div><small>${i18n.th('Addresses')}</small><b class="is-big">${ips.length}</b></div></div></div>
+            ${failing ? dmarcFailedOutcome(details) : ''}
             <div class="ui-dm-card"><header>${i18n.th('What receivers saw')} <span class="ui-count">${rows.length}</span></header>
             ${rows.length ? `<div class="ui-dm-mlist">${rows.map(e => dmarcMRow({
                 title: `<b class="ui-mono">${uiEntity('ip', e.ip, { mono: true, plain: true })}</b>`,

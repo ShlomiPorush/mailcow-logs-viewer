@@ -1887,7 +1887,7 @@ A malformed date returns 400; a day without reports 404.
 | --- | --- | --- | --- |
 | `days` | integer | `30` | How many days back to read, by report start date |
 
-One sending address for one domain over the period: `domain`, `source_ip`, `source_name`, location and ASN fields, `totals` (message and pass counts, percentages, `unique_envelopes`, `reporters`), `excluded_range` and `envelope_from_groups`. Each group is one envelope-from and reporter, largest volume first, with `envelope_from`, `header_from`, `reporter`, `volume`, `dmarc_pass`, `dmarc_fail`, `spf_aligned`, `dkim_aligned`, `spf_result` and `dkim_result`. No daily breakdown. An address without records in the period returns 404.
+One sending address for one domain over the period: `domain`, `source_ip`, `source_name`, location and ASN fields, `totals` (message and pass counts, percentages, what receivers reported doing with messages that failed DMARC in `failed_refused`, `failed_quarantined` and `failed_let_through`, `unique_envelopes`, `reporters`), `excluded_range` and `envelope_from_groups`. Each group is one envelope-from and reporter, largest volume first, with `envelope_from`, `header_from`, `reporter`, `volume`, `dmarc_pass`, `dmarc_fail`, `spf_aligned`, `dkim_aligned`, `spf_result` and `dkim_result`. No daily breakdown. An address without records in the period returns 404.
 
 ---
 
