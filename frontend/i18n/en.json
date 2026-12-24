@@ -751,6 +751,7 @@
   "Could not load more IPs. Reload this page to try again. Details: {0}": "Could not load more IPs. Reload this page to try again. Details: {0}",
   "Could not load more messages.": "Could not load more messages.",
   "Could not load more suppressions.": "Could not load more suppressions.",
+  "Could not load more.": "Could not load more.",
   "Could not load outgoing spam protection: {0}": "Could not load outgoing spam protection: {0}",
   "Could not load protection rules. Reload this page to try again. Details: {0}": "Could not load protection rules. Reload this page to try again. Details: {0}",
   "Could not load settings.": "Could not load settings.",
