@@ -97,17 +97,6 @@ function renderDomainsHead(data) {
         }
     }
 
-    const summary = document.getElementById('domains-summary');
-    if (summary) {
-        const total = data.total || domains.length;
-        const inactive = (data.total || 0) - (data.active || 0);
-        const issues = domains.filter(domainHasIssues).length;
-        const counted = inactive > 0
-            ? i18n.tn(total, '{0} domain, {1} inactive.', '{0} domains, {1} inactive.', total, inactive)
-            : i18n.tn(total, '{0} domain.', '{0} domains.', total);
-        const dnsState = issues ? i18n.tn(issues, '{0} needs a DNS change.', '{0} need a DNS change.', issues) : i18n.t('DNS looks right.');
-        summary.textContent = `${counted} ${dnsState}`;
-    }
 }
 
 function renderDomains(container, data) {

@@ -1161,10 +1161,7 @@ registerPageRefresh('netfilter', 30000, async () => {
 });
 registerPageRefresh('outbound', 30000, async () => {
     if (!isFeatureDisabled('queue')) await smartRefreshQueue();
-    if (!isFeatureDisabled('suppressions')) {
-        if (outboundTab === 'suppressions') await smartRefreshSuppressions();
-        else await loadSuppressionStats();
-    }
+    if (outboundTab === 'suppressions' && !isFeatureDisabled('suppressions')) await smartRefreshSuppressions();
 });
 registerPageRefresh('quarantine', 30000, async () => {
     await smartRefreshQuarantine();
@@ -1986,7 +1983,6 @@ async function smartRefreshQueue() {
         console.log('[REFRESH] Queue data changed, updating UI');
         lastDataCache.queue = data;
         allQueueData = data.data || [];
-        updateQueueSummary();
         applyQueueFilters();
     }
 }
@@ -3671,7 +3667,6 @@ async function loadQueue() {
         queueLoading = false;
         queueSuppressOn = listKept;
         allQueueData = data.data || [];
-        updateQueueSummary();
         applyQueueFilters();
     } catch (error) {
         if (!queueTakeTurn(id)) return;
@@ -3681,23 +3676,6 @@ async function loadQueue() {
         const countEl = document.getElementById('queue-count');
         if (countEl) countEl.textContent = '';
     }
-}
-
-function updateQueueSummary() {
-    const el = document.getElementById('queue-summary');
-    if (!el) return;
-    if (!allQueueData.length) {
-        el.textContent = i18n.t('The queue is empty.');
-        return;
-    }
-    const count = name => allQueueData.filter(i => (i.queue_name || '').toLowerCase() === name).length;
-    const parts = [];
-    if (count('deferred')) parts.push(i18n.t('{0} waiting to retry', count('deferred')));
-    if (count('hold')) parts.push(i18n.t('{0} on hold', count('hold')));
-    if (count('active')) parts.push(i18n.t('{0} being delivered', count('active')));
-    const other = allQueueData.length - count('deferred') - count('hold') - count('active');
-    if (other) parts.push(i18n.t('{0} other', other));
-    el.textContent = i18n.tn(allQueueData.length, '{0} message: {1}. Postfix retries deferred mail on its own.', '{0} messages: {1}. Postfix retries deferred mail on its own.', allQueueData.length, parts.join(', '));
 }
 
 function keepCheckedRows(selector, draw, update) {
@@ -4059,15 +4037,8 @@ function drawQuarantineRows(data) {
     const domain = document.getElementById('quarantine-filter-domain')?.value || '';
     const filtering = !!(search || domain);
     const items = filtering ? all.filter(item => quarantineMatches(item, search, domain)) : all;
-    const summary = document.getElementById('quarantine-summary');
     const countEl = document.getElementById('quarantine-count');
     if (countEl) countEl.textContent = uiCountLabel(filtering ? items.length : data.total || all.length, 'message', 'messages');
-    if (summary) {
-        const total = data.total || (data.data || []).length;
-        summary.textContent = total
-            ? i18n.tn(total, '{0} message held as likely spam. Releasing one delivers it to the recipient.', '{0} messages held as likely spam. Releasing one delivers it to the recipient.', total.toLocaleString())
-            : i18n.t('Nothing is held right now.');
-    }
 
     if (items.length === 0) {
         container.innerHTML = all.length ? `
@@ -4450,15 +4421,9 @@ function outboundShowTab(tab, load = true) {
 
 function loadOutbound() {
     applyTabFeatures('outbound');
-    const queueOn = !isFeatureDisabled('queue'), suppressionsOn = !isFeatureDisabled('suppressions');
-    const queueSummary = document.getElementById('queue-summary');
-    const suppressionSummary = document.getElementById('suppression-summary');
-    if (queueSummary && !queueOn) queueSummary.textContent = '';
-    if (suppressionSummary && !suppressionsOn) suppressionSummary.textContent = '';
-    if (queueOn) loadQueue();
+    if (!isFeatureDisabled('queue')) loadQueue();
     outboundShowTab(outboundTab, false);
     if (outboundTab === 'suppressions') loadSuppressionsTab();
-    else if (suppressionsOn) loadSuppressionStats();
 }
 
 async function loadQuarantineRules({ quiet = false } = {}) {

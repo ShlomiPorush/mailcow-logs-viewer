@@ -28,7 +28,7 @@ const ITEMS = [
 
 async function page(items = ITEMS) {
     const dom = new JSDOM(`<!doctype html><html lang="en"><head><title>t</title></head><body>
-        <section id="content-quarantine"><p id="quarantine-summary"></p>${quarantineSection()}</section></body></html>`,
+        <section id="content-quarantine">${quarantineSection()}</section></body></html>`,
     { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/quarantine' });
     const w = dom.window;
     w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });

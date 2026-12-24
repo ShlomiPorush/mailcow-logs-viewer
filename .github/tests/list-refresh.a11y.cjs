@@ -10,10 +10,10 @@ const frontend = path.join(__dirname, '../../frontend');
 const read = name => fs.readFileSync(path.join(frontend, name), 'utf8');
 
 const BODY = `
-    <section id="content-outbound"><p id="queue-summary"></p><span id="queue-count"></span>
+    <section id="content-outbound"><span id="queue-count"></span>
         <input id="queue-filter-search" value="">
         <div id="queue-logs"></div></section>
-    <section id="content-quarantine"><p id="quarantine-summary"></p><span id="quarantine-count"></span>
+    <section id="content-quarantine"><span id="quarantine-count"></span>
         <div id="quarantine-logs"></div></section>`;
 
 const item = id => ({ queue_id: id, queue_name: 'deferred', sender: 's@example.com', arrival_time: 1760000000, message_size: 100, recipients: [`${id.toLowerCase()}@example.org`] });

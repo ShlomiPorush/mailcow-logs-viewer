@@ -337,7 +337,6 @@
   "App title": "App title",
   "Appearance": "Appearance",
   "Application": "Application",
-  "Application configuration": "Application configuration",
   "Application token": "Application token",
   "Applied to": "Applied to",
   "Applies at once, also to people who are signed in now.": "Applies at once, also to people who are signed in now.",
@@ -674,7 +673,6 @@
   "Container monitoring logs": "Container monitoring logs",
   "Container port": "Container port",
   "Containers": "Containers",
-  "Containers, blocklists, background jobs and data": "Containers, blocklists, background jobs and data",
   "Contains - matches if value appears anywhere": "Contains - matches if value appears anywhere",
   "Content Rules": "Content Rules",
   "Continue": "Continue",
@@ -922,7 +920,6 @@
     "other": "DNS issues on {0} domains"
   },
   "DNS issues:": "DNS issues:",
-  "DNS looks right.": "DNS looks right.",
   "DNS lookup failed for this domain": "DNS lookup failed for this domain",
   "DNS query timeout": "DNS query timeout",
   "DNS record changes": "DNS record changes",
@@ -1164,7 +1161,6 @@
   "Domain owner has changed": "Domain owner has changed",
   "Domain: {0}": "Domain: {0}",
   "Domains": "Domains",
-  "Domains and their DNS records": "Domains and their DNS records",
   "Domains on this mail server, their saved DNS check results, and DNS change alerts": "Domains on this mail server, their saved DNS check results, and DNS change alerts",
   "Domains to ignore": "Domains to ignore",
   "Domains with reports": "Domains with reports",
@@ -1678,7 +1674,6 @@
   "Invalid settings for: {0}": "Invalid settings for: {0}",
   "Invalid settings. Check the submitted values.": "Invalid settings. Check the submitted values.",
   "Invalid username or password": "Invalid username or password",
-  "Is everything this app relies on working, and which version is running": "Is everything this app relies on working, and which version is running",
   "Issue": "Issue",
   "Issuer URL": "Issuer URL",
   "It cannot sign in, because the built-in admin has the same name.": "It cannot sign in, because the built-in admin has the same name.",
@@ -1811,7 +1806,6 @@
   "Live": "Live",
   "Live Log Viewer is Disabled": "Live Log Viewer is Disabled",
   "Live Logs": "Live Logs",
-  "Live and past log lines of each mailcow service": "Live and past log lines of each mailcow service",
   "Live mode - show latest logs": "Live mode - show latest logs",
   "Load": "Load",
   "Loaded": "Loaded",
@@ -2056,7 +2050,6 @@
   "Messages Sent": "Messages Sent",
   "Messages and delivery details, Postfix and Rspamd logs, and CSV exports": "Messages and delivery details, Postfix and Rspamd logs, and CSV exports",
   "Messages does not keep or show its mail.": "Messages does not keep or show its mail.",
-  "Messages held by the spam filter, and the rules that handle them": "Messages held by the spam filter, and the rules that handle them",
   "Messages in Mailbox": "Messages in Mailbox",
   "Messages is turned off.": "Messages is turned off.",
   "Messages per day": "Messages per day",
@@ -2065,7 +2058,6 @@
   "Messages reported": "Messages reported",
   "Messages sent per hour": "Messages sent per hour",
   "Messages that mailcow holds as likely spam show up here.": "Messages that mailcow holds as likely spam show up here.",
-  "Messages waiting in the Postfix queue": "Messages waiting in the Postfix queue",
   "Messages without a usable Message-ID could not be linked to their spam scan and are not in this list. Show them": "Messages without a usable Message-ID could not be linked to their spam scan and are not in this list. Show them",
   "Method: {0}": "Method: {0}",
   "Migrate": "Migrate",
@@ -2249,7 +2241,6 @@
   "No rate limit hits have been collected": "No rate limit hits have been collected",
   "No reason was given": "No reason was given",
   "No recipient matches": "No recipient matches",
-  "No recipients blocked.": "No recipients blocked.",
   "No record": "No record",
   "No record at _dmarc": "No record at _dmarc",
   "No record at _smtp._tls": "No record at _smtp._tls",
@@ -2349,7 +2340,6 @@
   "Nothing found in the sources that could be read. Not included: {0}": "Nothing found in the sources that could be read. Not included: {0}",
   "Nothing found in {0} in the sources that could be read. Not included, because they are turned off or could not be read: {1}.": "Nothing found in {0} in the sources that could be read. Not included, because they are turned off or could not be read: {1}.",
   "Nothing is banned by Fail2ban now": "Nothing is banned by Fail2ban now",
-  "Nothing is held right now.": "Nothing is held right now.",
   "Nothing is limited yet": "Nothing is limited yet",
   "Nothing matches the current filter": "Nothing matches the current filter",
   "Nothing needs attention right now.": "Nothing needs attention right now.",
@@ -2534,7 +2524,6 @@
   "Permanently delete {0} message(s) from the queue? This cannot be undone.": "Permanently delete {0} message(s) from the queue? This cannot be undone.",
   "Permanently delete {0} quarantined message(s)? This cannot be undone.": "Permanently delete {0} quarantined message(s)? This cannot be undone.",
   "Permanently deletes imported emails from the mailbox.": "Permanently deletes imported emails from the mailbox.",
-  "Phones and tablets that sync mail, calendars and contacts over ActiveSync": "Phones and tablets that sync mail, calendars and contacts over ActiveSync",
   "Please change your password and revoke any app passwords you no longer use, then contact {0} to restore sending.": "Please change your password and revoke any app passwords you no longer use, then contact {0} to restore sending.",
   "Please enter your credentials to continue": "Please enter your credentials to continue",
   "Please select both start and end dates": "Please select both start and end dates",
@@ -2850,7 +2839,6 @@
   "Review blocked mailboxes and recent sending. Blocked mailboxes still receive mail and allow IMAP access.": "Review blocked mailboxes and recent sending. Blocked mailboxes still receive mail and allow IMAP access.",
   "Review blocked mailboxes and recent sending. Blocked mailboxes still receive mail, but mail apps using revoked app passwords lose access.": "Review blocked mailboxes and recent sending. Blocked mailboxes still receive mail, but mail apps using revoked app passwords lose access.",
   "Review devices that sync through ActiveSync.": "Review devices that sync through ActiveSync.",
-  "Review login attempts and manage protection rules.": "Review login attempts and manage protection rules.",
   "Review login attempts, bans, and protection rules.": "Review login attempts, bans, and protection rules.",
   "Review mail identity checks and protection settings.": "Review mail identity checks and protection settings.",
   "Review quarantined messages and manage Auto-Rules.": "Review quarantined messages and manage Auto-Rules.",
@@ -3335,7 +3323,6 @@
   "Suppression updated": "Suppression updated",
   "Suppressions": "Suppressions",
   "Suppressions are kept here, but sending them to Rspamd so it rejects the mail requires a {0}. Add it in Settings > mailcow > Connection.": "Suppressions are kept here, but sending them to Rspamd so it rejects the mail requires a {0}. Add it in Settings > mailcow > Connection.",
-  "Suppressions are not synced with Rspamd.": "Suppressions are not synced with Rspamd.",
   "Suppressions are off in Settings > Features.": "Suppressions are off in Settings > Features.",
   "Suppressions are off.": "Suppressions are off.",
   "Suppressions are on, but {0} change waits: a read-write API key is missing. Add it in Settings > mailcow > Connection.|Suppressions are on, but {0} changes wait: a read-write API key is missing. Add it in Settings > mailcow > Connection.": {
@@ -3586,7 +3573,6 @@
   "The protection rules could not ban {0}.": "The protection rules could not ban {0}.",
   "The provider did not verify this address.": "The provider did not verify this address.",
   "The ptr mechanism is discouraged (RFC 7208): it is slow and unreliable. This check does not evaluate it": "The ptr mechanism is discouraged (RFC 7208): it is slow and unreliable. This check does not evaluate it",
-  "The queue is empty.": "The queue is empty.",
   "The range can be {0} days at most.": "The range can be {0} days at most.",
   "The range must be after from and at most 62 days long": "The range must be after from and at most 62 days long",
   "The redirect URI points to {0}, but this page is open at {1}. Open the app at the redirect URI's address, or fix the redirect URI.": "The redirect URI points to {0}, but this page is open at {1}. Open the app at the redirect URI's address, or fix the redirect URI.",
@@ -3900,7 +3886,6 @@
   "View and manage all DMARC and TLS reports": "View and manage all DMARC and TLS reports",
   "View common mail problems": "View common mail problems",
   "View details": "View details",
-  "View message statistics per mailbox and aliases": "View message statistics per mailbox and aliases",
   "View only. Add a read-write key to ban, release and edit from here.": "View only. Add a read-write key to ban, release and edit from here.",
   "View release notes": "View release notes",
   "View these messages": "View these messages",
@@ -3961,9 +3946,7 @@
   "Which countries the rule catches": "Which countries the rule catches",
   "Which protections are on": "Which protections are on",
   "Who is asking": "Who is asking",
-  "Who is running into mailcow's sending limits, and what each mailbox and domain is allowed to send": "Who is running into mailcow's sending limits, and what each mailbox and domain is allowed to send",
   "Who reported": "Who reported",
-  "Who sends mail in your domains' name, and whether mail to them is encrypted": "Who sends mail in your domains' name, and whether mail to them is encrypted",
   "Who sent that day": "Who sent that day",
   "Whole network": "Whole network",
   "Whole network, {0} addresses": "Whole network, {0} addresses",
@@ -4442,7 +4425,6 @@
     "other": "{0} bans by Fail2ban."
   },
   "{0} banned by Fail2ban": "{0} banned by Fail2ban",
-  "{0} being delivered": "{0} being delivered",
   "{0} blacklist|{0} blacklists": {
     "one": "{0} blacklist",
     "other": "{0} blacklists"
@@ -4480,14 +4462,6 @@
   "{0} delivered": "{0} delivered",
   "{0} deliveries": "{0} deliveries",
   "{0} dismissed": "{0} dismissed",
-  "{0} domain, {1} inactive.|{0} domains, {1} inactive.": {
-    "one": "{0} domain, {1} inactive.",
-    "other": "{0} domains, {1} inactive."
-  },
-  "{0} domain.|{0} domains.": {
-    "one": "{0} domain.",
-    "other": "{0} domains."
-  },
   "{0} domain|{0} domains": {
     "one": "{0} domain",
     "other": "{0} domains"
@@ -4636,10 +4610,6 @@
     "one": "{0} message from this address in {1}",
     "other": "{0} messages from this address in {1}"
   },
-  "{0} message held as likely spam. Releasing one delivers it to the recipient.|{0} messages held as likely spam. Releasing one delivers it to the recipient.": {
-    "one": "{0} message held as likely spam. Releasing one delivers it to the recipient.",
-    "other": "{0} messages held as likely spam. Releasing one delivers it to the recipient."
-  },
   "{0} message in 30 days, and receivers have no policy to refuse fakes.|{0} messages in 30 days, and receivers have no policy to refuse fakes.": {
     "one": "{0} message in 30 days, and receivers have no policy to refuse fakes.",
     "other": "{0} messages in 30 days, and receivers have no policy to refuse fakes."
@@ -4651,10 +4621,6 @@
   "{0} message: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, your policy refuses it.|{0} messages: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, your policy refuses it.": {
     "one": "{0} message: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, your policy refuses it.",
     "other": "{0} messages: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, your policy refuses it."
-  },
-  "{0} message: {1}. Postfix retries deferred mail on its own.|{0} messages: {1}. Postfix retries deferred mail on its own.": {
-    "one": "{0} message: {1}. Postfix retries deferred mail on its own.",
-    "other": "{0} messages: {1}. Postfix retries deferred mail on its own."
   },
   "{0} messages": "{0} messages",
   "{0} messages from this address in {1} for {2} domain|{0} messages from this address in {1} for {2} domains": {
@@ -4677,10 +4643,6 @@
     "other": "{0} months"
   },
   "{0} must be a whole number, such as 42": "{0} must be a whole number, such as 42",
-  "{0} needs a DNS change.|{0} need a DNS change.": {
-    "one": "{0} needs a DNS change.",
-    "other": "{0} need a DNS change."
-  },
   "{0} new line|{0} new lines": {
     "one": "{0} new line",
     "other": "{0} new lines"
@@ -4712,9 +4674,7 @@
   "{0} off": "{0} off",
   "{0} off because a feature or setting is off": "{0} off because a feature or setting is off",
   "{0} off with their feature": "{0} off with their feature",
-  "{0} on hold": "{0} on hold",
   "{0} on {1} of {2}": "{0} on {1} of {2}",
-  "{0} other": "{0} other",
   "{0} other lists": "{0} other lists",
   "{0} overlaps {1}, which is already excluded.": "{0} overlaps {1}, which is already excluded.",
   "{0} page": "{0} page",
@@ -4725,10 +4685,6 @@
   "{0} per request": "{0} per request",
   "{0} quarantined messages": "{0} quarantined messages",
   "{0} queued for unbanning": "{0} queued for unbanning",
-  "{0} recipient blocked.|{0} recipients blocked.": {
-    "one": "{0} recipient blocked.",
-    "other": "{0} recipients blocked."
-  },
   "{0} recipient with no delivery logged yet|{0} recipients with no delivery logged yet": {
     "one": "{0} recipient with no delivery logged yet",
     "other": "{0} recipients with no delivery logged yet"
@@ -4791,7 +4747,6 @@
     "other": "{0} unsaved changes"
   },
   "{0} used": "{0} used",
-  "{0} waiting to retry": "{0} waiting to retry",
   "{0} with subfolders": "{0} with subfolders",
   "{0} {1}": "{0} {1}",
   "{0} · Allowed {1} by {2} · expires {3} · last used {4}": "{0} · Allowed {1} by {2} · expires {3} · last used {4}",
