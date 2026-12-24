@@ -13,7 +13,7 @@ from .. import i18n
 from ..database import get_db
 from ..models import PostfixLog, RspamdLog, NetfilterLog, MessageCorrelation
 from ..correlation import shown_postfix_lines, split_queue_occurrences
-from ..mailcow_api import MailcowShownError, mailcow_api, mailcow_reply
+from ..mailcow_api import MailcowShownError, MailcowWriteUnknownError, mailcow_api, mailcow_handled_items, mailcow_reply
 from ..config import settings
 from ..services import entity_values, excluded_addresses, geoip_service, protection_rules, security_addresses, written_recipients
 from .messages import address_equals, on_domain
@@ -1281,6 +1281,45 @@ async def get_quarantine(request: Request = None):
 
 
 
+_LEARN_ERRORS = ("ham_learn_error", "spam_learn_error", "fuzzy_learn_error")
+
+
+def _reason(entry) -> str:
+    msg = entry.get("msg")
+    said = [part for part in (msg if isinstance(msg, list) else [msg]) if isinstance(part, str)]
+    return said[-1].rstrip(".") if said else ""
+
+
+def _quarantine_answer(result, items, code, not_learned=None) -> dict:
+    total = len(set(items))
+    handled = len(mailcow_handled_items(result, items, code))
+    entries = mailcow_reply(result)
+    if handled == total:
+        return {"status": "success", "msg": next(entry["msg"] for entry in entries if entry.get("msg") and entry["msg"][0] == code)}
+
+    problems = [(entry["msg"][0] if isinstance(entry.get("msg"), list) and entry["msg"] else None, _reason(entry))
+                for entry in entries if entry.get("type") not in ("success", None)]
+    unlearned = [reason for said, reason in problems if said and said == not_learned]
+    refused = [reason for said, reason in problems if said not in _LEARN_ERRORS]
+    moved = handled + len(unlearned)
+    if not moved and not refused:
+        raise MailcowWriteUnknownError("no result for the messages")
+
+    sentences = []
+    if unlearned:
+        count = len(unlearned)
+        sentences.append(
+            i18n.tn(count, "{0} message was released, but Rspamd did not learn from it: {1}.",
+                    "{0} messages were released, but Rspamd did not learn from them: {1}.", count, unlearned[0])
+            if not_learned == "ham_learn_error" else
+            i18n.tn(count, "{0} message was deleted, but Rspamd did not learn from it: {1}.",
+                    "{0} messages were deleted, but Rspamd did not learn from them: {1}.", count, unlearned[0]))
+    if moved and moved < total:
+        sentences.append(i18n.t("mailcow handled {0} of {1} messages.", moved, total))
+        if refused:
+            sentences.append(i18n.t("The first problem: {0}.", refused[0]))
+    return {"status": "error", "msg": " ".join(sentences) or refused[0]}
+
 
 @router.post("/quarantine/release", responses=documented(m.ActionResult, errors=MAILCOW_ITEMS))
 async def release_quarantine(request: Request):
@@ -1300,16 +1339,8 @@ async def release_quarantine(request: Request):
             await limited.check_quarantine_items(viewer, items)
 
         result = await mailcow_api.release_quarantine(items)
-        
-        if isinstance(result, list) and len(result) > 0:
-            first = result[0]
-            if first.get("type") == "success":
-                return {"status": "success", "msg": first.get("msg", i18n.tn(len(items), "Message(s) released", "Message(s) released"))}
-            else:
-                return {"status": "error", "msg": first.get("msg", i18n.t("Release failed"))}
-        
-        return {"status": "success", "msg": i18n.tn(len(items), "Message(s) released", "Message(s) released"), "raw": result}
-        
+        return _quarantine_answer(result, items, "item_released")
+
     except HTTPException:
         raise
     except Exception as e:
@@ -1335,16 +1366,8 @@ async def delete_quarantine(request: Request):
             await limited.check_quarantine_items(viewer, items)
 
         result = await mailcow_api.delete_quarantine(items)
-        
-        if isinstance(result, list) and len(result) > 0:
-            first = result[0]
-            if first.get("type") == "success":
-                return {"status": "success", "msg": first.get("msg", i18n.tn(len(items), "Message(s) deleted", "Message(s) deleted"))}
-            else:
-                return {"status": "error", "msg": first.get("msg", i18n.t("Delete failed"))}
-        
-        return {"status": "success", "msg": i18n.tn(len(items), "Message(s) deleted", "Message(s) deleted"), "raw": result}
-        
+        return _quarantine_answer(result, items, "item_deleted")
+
     except HTTPException:
         raise
     except Exception as e:
@@ -1367,16 +1390,8 @@ async def learnham_quarantine(request: Request):
         items = [str(item) for item in items]
         
         result = await mailcow_api.learnham_quarantine(items)
-        
-        if isinstance(result, list) and len(result) > 0:
-            first = result[0]
-            if first.get("type") == "success":
-                return {"status": "success", "msg": first.get("msg", i18n.tn(len(items), "Message(s) released and learned as ham", "Message(s) released and learned as ham"))}
-            else:
-                return {"status": "error", "msg": first.get("msg", i18n.t("Learn ham failed"))}
-        
-        return {"status": "success", "msg": i18n.tn(len(items), "Message(s) released and learned as ham", "Message(s) released and learned as ham"), "raw": result}
-        
+        return _quarantine_answer(result, items, "learned_ham", not_learned="ham_learn_error")
+
     except HTTPException:
         raise
     except Exception as e:
@@ -1399,16 +1414,8 @@ async def learnspam_quarantine(request: Request):
         items = [str(item) for item in items]
         
         result = await mailcow_api.learnspam_quarantine(items)
-        
-        if isinstance(result, list) and len(result) > 0:
-            first = result[0]
-            if first.get("type") == "success":
-                return {"status": "success", "msg": first.get("msg", i18n.tn(len(items), "Message(s) deleted and learned as spam", "Message(s) deleted and learned as spam"))}
-            else:
-                return {"status": "error", "msg": first.get("msg", i18n.t("Learn spam failed"))}
-        
-        return {"status": "success", "msg": i18n.tn(len(items), "Message(s) deleted and learned as spam", "Message(s) deleted and learned as spam"), "raw": result}
-        
+        return _quarantine_answer(result, items, "qlearn_spam", not_learned="spam_learn_error")
+
     except HTTPException:
         raise
     except Exception as e:

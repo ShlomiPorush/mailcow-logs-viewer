@@ -3932,6 +3932,10 @@ async function queueDeleteRequest(itemIds) {
     }
 }
 
+function quarantineIsCopy(item) {
+    return ['add header', 'rewrite subject'].includes(String(item.action || '').toLowerCase());
+}
+
 function quarantineActionTone(action) {
     return ['reject', 'discard'].includes(String(action || '').toLowerCase()) ? 'fail' : 'warn';
 }
@@ -4072,7 +4076,7 @@ function drawQuarantineRows(data) {
                 <button onclick="quarantineBulkLearnSpam()" id="quarantine-bulk-learnspam-btn" class="hidden ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Learn Spam')}</button>` : ''}
                 <span id="quarantine-selection-count" class="hidden ui-muted"></span>
                 <span class="ui-toolbar-gap"></span>
-                ${filtering ? '' : `<button onclick="quarantineReleaseAll()" id="quarantine-release-all-btn" class="ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Release All')}</button>
+                ${filtering ? '' : `${items.every(quarantineIsCopy) ? '' : `<button onclick="quarantineReleaseAll()" id="quarantine-release-all-btn" class="ui-btn ui-btn-sm ui-btn-primary">${i18n.th('Release All')}</button>`}
                 <button onclick="quarantineDeleteAll()" id="quarantine-delete-all-btn" class="ui-btn ui-btn-sm ui-btn-danger-solid">${i18n.th('Delete All')}</button>`}
             </div>
         `}
@@ -4143,7 +4147,19 @@ function quarantineGetSelectedIds() {
     return Array.from(document.querySelectorAll('.quarantine-checkbox:checked')).map(cb => cb.value);
 }
 
+function quarantineItems(ids) {
+    const known = new Map((lastDataCache.quarantine?.data || []).map(item => [String(item.id), item]));
+    return ids.map(id => known.get(id) || { id });
+}
+
+function quarantineArrivesTwice(items) {
+    const copies = items.filter(quarantineIsCopy).length;
+    return copies ? '\n' + i18n.tn(copies, '{0} was already delivered and will be sent again.', '{0} were already delivered and will be sent again.', copies) : '';
+}
+
 async function quarantineRelease(itemId) {
+    if (quarantineItems([String(itemId)]).some(quarantineIsCopy)
+        && !await showConfirmModal({ title: i18n.t('Send another copy?'), message: i18n.t('This message was already delivered, possibly to Junk.'), confirmText: i18n.t('Release') })) return;
     await quarantineAction('release', [String(itemId)]);
 }
 
@@ -4153,7 +4169,8 @@ async function quarantineDelete(itemId) {
 }
 
 async function quarantineLearnHam(itemId) {
-    if (!await showConfirmModal({ title: i18n.t('Not spam'), message: i18n.t('Release this message and train Rspamd that it is not spam?'), confirmText: i18n.t('Not spam') })) return;
+    const delivered = quarantineItems([String(itemId)]).some(quarantineIsCopy) ? '\n' + i18n.t('This message was already delivered, possibly to Junk.') : '';
+    if (!await showConfirmModal({ title: i18n.t('Not spam'), message: i18n.t('Release this message and train Rspamd that it is not spam?') + delivered, confirmText: i18n.t('Not spam') })) return;
     await quarantineAction('learnham', [String(itemId)]);
 }
 
@@ -4165,8 +4182,9 @@ async function quarantineLearnSpam(itemId) {
 async function quarantineBulkRelease() {
     const ids = quarantineGetSelectedIds();
     if (ids.length === 0) return;
-    if (!await showConfirmModal({ title: i18n.t('Release messages'), message: i18n.t('Release {0} quarantined message(s)?', ids.length), confirmText: i18n.t('Release') })) return;
-    await quarantineAction('release', ids);
+    const items = quarantineItems(ids);
+    if (!await showConfirmModal({ title: i18n.t('Release messages'), message: i18n.tn(ids.length, 'Release {0} message?', 'Release {0} messages?', ids.length) + quarantineArrivesTwice(items), confirmText: i18n.t('Release') })) return;
+    await quarantineRun('release', i18n.t('Release messages'), items);
 }
 
 async function quarantineBulkDelete() {
@@ -4179,22 +4197,28 @@ async function quarantineBulkDelete() {
 async function quarantineBulkLearnHam() {
     const ids = quarantineGetSelectedIds();
     if (ids.length === 0) return;
-    if (!await showConfirmModal({ title: i18n.t('Not spam'), message: i18n.t('Release {0} message(s) and train Rspamd as not spam?', ids.length), confirmText: i18n.t('Not spam') })) return;
-    await quarantineAction('learnham', ids);
+    const items = quarantineItems(ids);
+    if (!await showConfirmModal({ title: i18n.t('Not spam'), message: i18n.tn(ids.length, "Release {0} message and teach Rspamd it's not spam?", "Release {0} messages and teach Rspamd they're not spam?", ids.length) + quarantineArrivesTwice(items), confirmText: i18n.t('Not spam') })) return;
+    await quarantineRun('learnham', i18n.t('Not spam'), items);
 }
 
 async function quarantineBulkLearnSpam() {
     const ids = quarantineGetSelectedIds();
     if (ids.length === 0) return;
+    const items = quarantineItems(ids);
     if (!await showConfirmModal({ title: i18n.t('Mark as spam'), message: i18n.t('Delete {0} message(s) and train Rspamd as spam? This cannot be undone.', ids.length), confirmText: i18n.t('Mark as spam'), isDangerous: true })) return;
-    await quarantineAction('learnspam', ids);
+    await quarantineRun('learnspam', i18n.t('Mark as spam'), items);
 }
 
 async function quarantineReleaseAll() {
-    const allIds = Array.from(document.querySelectorAll('.quarantine-checkbox')).map(cb => cb.value).filter(Boolean);
-    if (allIds.length === 0) return;
-    if (!await showConfirmModal({ title: i18n.t('Release all'), message: i18n.t('Release ALL {0} quarantined message(s)?', allIds.length), confirmText: i18n.t('Release all') })) return;
-    await quarantineAction('release', allIds);
+    const all = quarantineItems(Array.from(document.querySelectorAll('.quarantine-checkbox')).map(cb => cb.value).filter(Boolean));
+    const items = all.filter(item => !quarantineIsCopy(item));
+    if (items.length === 0) return;
+    const copies = all.length - items.length;
+    const leftOut = copies ? '\n' + i18n.tn(copies, '{0} other message was already delivered and will stay in Quarantine.',
+        '{0} other messages were already delivered and will stay in Quarantine.', copies) : '';
+    if (!await showConfirmModal({ title: i18n.t('Release all'), message: i18n.tn(items.length, 'Release the {0} undelivered message?', 'Release all {0} undelivered messages?', items.length) + leftOut, confirmText: i18n.t('Release all') })) return;
+    await quarantineRun('release', i18n.t('Release all'), items);
 }
 
 async function quarantineDeleteAll() {
@@ -4204,44 +4228,143 @@ async function quarantineDeleteAll() {
     await quarantineAction('delete', allIds);
 }
 
-async function quarantineAction(action, itemIds) {
-    if (!uiMayAct('quarantine')) return;
-    const allBtns = '.quarantine-action-btn, .quarantine-checkbox, #quarantine-bulk-release-btn, #quarantine-bulk-delete-btn, #quarantine-bulk-learnham-btn, #quarantine-bulk-learnspam-btn, #quarantine-select-all-btn, #quarantine-release-all-btn, #quarantine-delete-all-btn';
-    document.querySelectorAll(allBtns).forEach(el => { el.disabled = true; el.style.opacity = '0.5'; });
+const QUARANTINE_BUTTONS = '.quarantine-action-btn, .quarantine-checkbox, #quarantine-bulk-release-btn, #quarantine-bulk-delete-btn, #quarantine-bulk-learnham-btn, #quarantine-bulk-learnspam-btn, #quarantine-select-all-btn, #quarantine-release-all-btn, #quarantine-delete-all-btn';
+
+async function quarantineSend(action, itemIds) {
+    if (!uiMayAct('quarantine')) return { res: { ok: false, status: 403 }, result: { detail: i18n.t(UI_NOT_PERMITTED) } };
+    const endpoints = {
+        'release': '/api/quarantine/release',
+        'delete': '/api/quarantine/delete',
+        'learnham': '/api/quarantine/learnham',
+        'learnspam': '/api/quarantine/learnspam'
+    };
+    const endpoint = endpoints[action] || '/api/quarantine/' + action;
+    const res = await authenticatedFetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: itemIds })
+    });
+    return { res, result: await uiReadJson(res) };
+}
+
+async function quarantineWhileActing(work) {
+    document.querySelectorAll(QUARANTINE_BUTTONS).forEach(el => { el.disabled = true; el.style.opacity = '0.5'; });
     quarantineActing++;
-
     try {
-        const endpoints = {
-            'release': '/api/quarantine/release',
-            'delete': '/api/quarantine/delete',
-            'learnham': '/api/quarantine/learnham',
-            'learnspam': '/api/quarantine/learnspam'
-        };
-        const endpoint = endpoints[action] || '/api/quarantine/' + action;
-        const res = await authenticatedFetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ items: itemIds })
-        });
-
-        const result = await uiReadJson(res);
-        const actionDone = {
-            release: i18n.t('Message(s) released successfully'), delete: i18n.t('Message(s) deleted successfully'),
-            learnham: i18n.t('Message(s) released & marked as not spam successfully'), learnspam: i18n.t('Message(s) deleted & marked as spam successfully'),
-        };
-        if (res.ok && result && result.status === 'success') {
-            showToast(mailcowWords(result.msg) || actionDone[action] || i18n.t('Message(s) {0} successfully', action), 'success');
-            await loadQuarantine();
-        } else {
-            showToast(i18n.t('Failed to {0} message(s): {1}', action, actionErrorText(res, result)), 'error');
-        }
-    } catch (err) {
-        showToast(i18n.t('Failed to {0} message(s): {1}', action, uiErrorText(err)), 'error');
+        await work();
+        await loadQuarantine();
     } finally {
         quarantineActing--;
-        document.querySelectorAll(allBtns).forEach(el => { el.disabled = false; el.style.opacity = ''; });
+        document.querySelectorAll(QUARANTINE_BUTTONS).forEach(el => { el.disabled = false; el.style.opacity = ''; });
         applyQuarantineFilters();
     }
+}
+
+async function quarantineRun(action, title, items) {
+    if (!uiMayAct('quarantine')) return;
+    const doneText = { release: i18n.t('Released'), learnham: i18n.t('Released and learned as not spam'), learnspam: i18n.t('Deleted and learned as spam') }[action];
+    let running = true;
+    let stopped = false;
+    const closeWhenDone = () => { if (!running) overlay.remove(); };
+    const { backdrop: overlay, dialog, body } = uiDialog({
+        id: 'quarantine-run-modal', title, size: 'sm', close: closeWhenDone, backdropClose: closeWhenDone,
+        bodyClass: 'ui-run-steps',
+        body: `
+            <div class="ui-run-head">
+                <p id="quarantine-run-count" class="ui-run-title" role="status">${i18n.th('{0} of {1}', 0, items.length)}</p>
+                <div id="quarantine-run-bar" class="ui-meter ui-meter-info ui-run-bar"><i style="width: 0%"></i></div>
+            </div>
+            ${items.map(item => `
+            <div class="ui-run-step opacity-40">
+                <div class="ui-run-icon">${UI_RUN_ICONS.waiting}</div>
+                <div>
+                    <p class="ui-run-title" dir="auto">${escapeHtml(item.subject || i18n.t('No subject'))}</p>
+                    ${item.rcpt ? `<p class="ui-set-desc" dir="auto">${escapeHtml(item.rcpt)}</p>` : ''}
+                    <p class="ui-set-desc" data-run-detail>${i18n.th('Waiting...')}</p>
+                </div>
+            </div>`).join('')}`,
+        foot: `<button type="button" id="quarantine-run-btn" class="ui-btn">${i18n.th('Stop')}</button>`,
+    });
+    const closeX = dialog.querySelector('[data-dialog-x]');
+    const button = document.getElementById('quarantine-run-btn');
+    closeX.disabled = true;
+    button.addEventListener('click', () => {
+        if (!running) return closeWhenDone();
+        stopped = true;
+        button.disabled = true;
+    });
+    const rows = [...body.querySelectorAll('.ui-run-step')];
+    const show = (row, status, detail) => {
+        row.classList.toggle('opacity-40', status === 'skipped');
+        row.querySelector('.ui-run-icon').innerHTML = UI_RUN_ICONS[status];
+        row.querySelector('[data-run-detail]').textContent = detail;
+    };
+    const inView = row => row.getBoundingClientRect().bottom > body.getBoundingClientRect().top
+        && row.getBoundingClientRect().top < body.getBoundingClientRect().bottom;
+    const bar = document.getElementById('quarantine-run-bar');
+    const count = document.getElementById('quarantine-run-count');
+    let done = 0;
+    let failed = 0;
+    let firstFailed = -1;
+
+    await quarantineWhileActing(async () => {
+        for (const [index, item] of items.entries()) {
+            if (stopped || !overlay.isConnected) break;
+            show(rows[index], 'running', i18n.t('Working'));
+            if (!index || inView(rows[index - 1])) rows[index].scrollIntoView?.({ block: 'nearest' });
+            const problem = await quarantineRunOne(action, String(item.id));
+            if (problem && !failed) firstFailed = index;
+            if (problem) failed++; else done++;
+            show(rows[index], problem ? 'error' : 'success', problem ? uiSentence(problem.text) : doneText);
+            count.textContent = i18n.t('{0} of {1}', done + failed, items.length);
+            bar.firstElementChild.style.width = `${Math.round((done + failed) / items.length * 100)}%`;
+            if (problem?.ends) break;
+        }
+        rows.slice(done + failed).forEach(row => show(row, 'skipped', i18n.t('Not tried')));
+        if (done < items.length) {
+            count.textContent = i18n.t('{0} of {1} done', done, items.length);
+            bar.classList.remove('ui-meter-info');
+            bar.classList.add(failed ? 'ui-fail' : 'ui-warn');
+            bar.firstElementChild.style.width = '100%';
+            if (inView(rows[done + failed - 1])) rows[firstFailed]?.scrollIntoView?.({ block: 'center' });
+        }
+        running = false;
+        closeX.disabled = false;
+        button.disabled = false;
+        button.textContent = i18n.t('Close');
+    });
+}
+
+async function quarantineRunOne(action, itemId) {
+    const noAnswer = { ends: true, text: i18n.t('No answer. It may have gone through, so check the list before you try again') };
+    try {
+        const { res, result } = await quarantineSend(action, [itemId]);
+        if (res.ok && result?.status === 'success') return null;
+        if (res.ok ? !result : res.status >= 500 && !uiApiErrorText(result, '')) return noAnswer;
+        return { ends: res.status >= 500 || res.status === 429, text: actionErrorText(res, result) };
+    } catch (err) {
+        return noAnswer;
+    }
+}
+
+async function quarantineAction(action, itemIds) {
+    if (!uiMayAct('quarantine')) return;
+    await quarantineWhileActing(async () => {
+        try {
+            const { res, result } = await quarantineSend(action, itemIds);
+            const actionDone = {
+                release: i18n.t('Message(s) released successfully'), delete: i18n.t('Message(s) deleted successfully'),
+                learnham: i18n.t('Message(s) released & marked as not spam successfully'), learnspam: i18n.t('Message(s) deleted & marked as spam successfully'),
+            };
+            if (res.ok && result && result.status === 'success') {
+                showToast(mailcowWords(result.msg) || actionDone[action] || i18n.t('Message(s) {0} successfully', action), 'success');
+            } else {
+                showToast(i18n.t('Failed to {0} message(s): {1}', action, actionErrorText(res, result)), 'error');
+            }
+        } catch (err) {
+            showToast(i18n.t('Failed to {0} message(s): {1}', action, uiErrorText(err)), 'error');
+        }
+    });
 }
 
 async function showQuarantineDetails(itemId) {

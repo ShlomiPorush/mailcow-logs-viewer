@@ -4,6 +4,7 @@ import smtplib
 from email.mime.image import MIMEImage
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.utils import make_msgid, parseaddr
 from datetime import datetime
 from typing import List, Optional
 
@@ -35,6 +36,10 @@ def parse_recipients(value: Optional[str]) -> List[str]:
     return recipients
 
 
+def _message_id(sender: str) -> str:
+    return make_msgid(domain=parseaddr(sender or '')[1].partition('@')[2] or None)
+
+
 def build_message(sender: str, recipient: str, subject: str, text_content: str,
                   html_content: Optional[str] = None) -> MIMEMultipart:
     from .email_layout import APP_ICON_CID, app_icon
@@ -43,6 +48,8 @@ def build_message(sender: str, recipient: str, subject: str, text_content: str,
     msg['Subject'] = subject
     msg['From'] = sender
     msg['To'] = recipient
+    msg['Message-ID'] = _message_id(sender)
+    msg['Auto-Submitted'] = 'auto-generated'
 
     msg.attach(MIMEText(text_content, 'plain', 'utf-8'))
     if html_content:

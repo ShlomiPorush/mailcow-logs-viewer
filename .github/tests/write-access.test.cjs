@@ -17,7 +17,7 @@ const WRITES = {
     'app.js undoAlertDismissal': 'alerts',
     'app.js queueAction': 'outbound',
     'app.js queueDeleteRequest': 'outbound',
-    'app.js quarantineAction': 'quarantine',
+    'app.js quarantineSend': 'quarantine',
     'app.js _submitQuarantineRule': 'quarantine',
     'app.js deleteQuarantineRule': 'quarantine',
     'app.js toggleQuarantineRule': 'quarantine',
@@ -60,7 +60,7 @@ const WRITES = {
 };
 
 const DYNAMIC = {
-    'app.js quarantineAction': ['POST /api/quarantine/release', 'POST /api/quarantine/delete',
+    'app.js quarantineSend': ['POST /api/quarantine/release', 'POST /api/quarantine/delete',
         'POST /api/quarantine/learnham', 'POST /api/quarantine/learnspam'],
     'app.js _submitQuarantineRule': ['POST /api/quarantine/rules', 'PUT /api/quarantine/rules/{rule_id}'],
     'rate-limits.js submitRateLimit': ['POST /api/rate-limits/mailbox', 'POST /api/rate-limits/domain'],

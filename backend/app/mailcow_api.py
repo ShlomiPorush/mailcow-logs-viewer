@@ -29,14 +29,14 @@ def mailcow_reply(response) -> list:
     return [entry for entry in entries if isinstance(entry, dict)]
 
 
-def mailcow_handled_items(response, item_ids) -> set:
+def mailcow_handled_items(response, item_ids, code=None) -> set:
     entries = mailcow_reply(response)
     wanted = {str(i) for i in item_ids}
-    named = {str(part) for entry in entries
-             if entry.get("type") == "success" and isinstance(entry.get("msg"), list)
-             for part in entry["msg"][1:]} & wanted
-    if named:
-        return named
+    named = [(entry["msg"][0], {str(part) for part in entry["msg"][1:]} & wanted) for entry in entries
+             if entry.get("type") == "success" and isinstance(entry.get("msg"), list) and entry["msg"]]
+    confirmed = {item for said, items in named if code in (None, said) for item in items}
+    if confirmed or code:
+        return confirmed
     if entries and all(entry.get("type") == "success" for entry in entries):
         return wanted
     return set()

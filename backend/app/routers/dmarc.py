@@ -1335,6 +1335,7 @@ def get_source_details(
         dmarc_pass_count = 0
         spf_pass_count = 0
         dkim_pass_count = 0
+        failed_by_disposition = {'reject': 0, 'quarantine': 0, 'none': 0}
         reporters = set()
         
         for record, report in records:
@@ -1365,6 +1366,9 @@ def get_source_details(
                 dmarc_pass_count += record.count
             else:
                 envelope_from_groups[key]['dmarc_fail'] += record.count
+                disposition = (record.disposition or '').strip().lower()
+                if disposition in failed_by_disposition:
+                    failed_by_disposition[disposition] += record.count
             
             if record.spf_result == 'pass':
                 envelope_from_groups[key]['spf_aligned'] += record.count
@@ -1394,6 +1398,9 @@ def get_source_details(
                 'spf_pass_pct': round((spf_pass_count / total_messages * 100) if total_messages > 0 else 0, 2),
                 'dkim_pass': dkim_pass_count,
                 'dkim_pass_pct': round((dkim_pass_count / total_messages * 100) if total_messages > 0 else 0, 2),
+                'failed_refused': failed_by_disposition['reject'],
+                'failed_quarantined': failed_by_disposition['quarantine'],
+                'failed_let_through': failed_by_disposition['none'],
                 'unique_envelopes': len(envelope_list),
                 'reporters': list(reporters)
             },

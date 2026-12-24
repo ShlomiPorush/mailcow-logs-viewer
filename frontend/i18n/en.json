@@ -94,6 +94,7 @@
   "A sender passes on under 95%: fix it first.": "A sender passes on under 95%: fix it first.",
   "A session cannot last longer than the limit in effect when the user signed in. To use a longer limit, the user must sign in again.": "A session cannot last longer than the limit in effect when the user signed in. To use a longer limit, the user must sign in again.",
   "A shared mailbox: people open it from their own mailbox, it has no login of its own": "A shared mailbox: people open it from their own mailbox, it has no login of its own",
+  "A stricter DMARC policy can help block these messages.": "A stricter DMARC policy can help block these messages.",
   "A stricter policy can be suggested at or above this rate. A higher rate gives more cautious advice.": "A stricter policy can be suggested at or above this rate. A higher rate gives more cautious advice.",
   "A symbol": "A symbol",
   "A to Z": "A to Z",
@@ -149,6 +150,7 @@
   "Add Quarantine Rule": "Add Quarantine Rule",
   "Add Rule": "Add Rule",
   "Add Suppression": "Add Suppression",
+  "Add a DMARC record for {0}.": "Add a DMARC record for {0}.",
   "Add a DMARC record with at least \"quarantine\" policy": "Add a DMARC record with at least \"quarantine\" policy",
   "Add a MaxMind account ID and license key first": "Add a MaxMind account ID and license key first",
   "Add a MaxMind account ID and license key in Settings > MaxMind before downloading.": "Add a MaxMind account ID and license key in Settings > MaxMind before downloading.",
@@ -229,12 +231,12 @@
   "Alert on DNS changes": "Alert on DNS changes",
   "Alert only: nothing was banned.": "Alert only: nothing was banned.",
   "Alert types": "Alert types",
-  "Alert when a mailbox logs in after {0} failed tries from the same address within {1} minutes. Never bans.": "Alert when a mailbox logs in after {0} failed tries from the same address within {1} minutes. Never bans.",
+  "Alert when a mailbox logs in from an address it did not use before, after {0} failed tries from that address within {1} minutes. Never bans.": "Alert when a mailbox logs in from an address it did not use before, after {0} failed tries from that address within {1} minutes. Never bans.",
   "Alert {0}": "Alert {0}",
   "Alerts": "Alerts",
   "Alerts and the weekly summary are sent through {0}.": "Alerts and the weekly summary are sent through {0}.",
-  "Alerts when a mailbox logs in after {0} failed tries from the same address within {1} minutes, or from a country it did not use in 30 days. Never bans.": "Alerts when a mailbox logs in after {0} failed tries from the same address within {1} minutes, or from a country it did not use in 30 days. Never bans.",
-  "Alerts when a mailbox logs in after {0} failed tries from the same address within {1} minutes. Never bans.": "Alerts when a mailbox logs in after {0} failed tries from the same address within {1} minutes. Never bans.",
+  "Alerts when a mailbox logs in from an address it did not use before, after {0} failed tries from that address within {1} minutes, or from a country it did not use in 30 days. Never bans.": "Alerts when a mailbox logs in from an address it did not use before, after {0} failed tries from that address within {1} minutes, or from a country it did not use in 30 days. Never bans.",
+  "Alerts when a mailbox logs in from an address it did not use before, after {0} failed tries from that address within {1} minutes. Never bans.": "Alerts when a mailbox logs in from an address it did not use before, after {0} failed tries from that address within {1} minutes. Never bans.",
   "Alerts when one username collects this many failed logins in the check period, which usually means password guessing.": "Alerts when one username collects this many failed logins in the check period, which usually means password guessing.",
   "Alias": "Alias",
   "Alias Statistics": "Alias Statistics",
@@ -1015,6 +1017,7 @@
   "Delete {0}? They are signed out at once and can no longer sign in.": "Delete {0}? They are signed out at once and can no longer sign in.",
   "Delete {0}? They can no longer sign in, because users who are not on the list have no access.": "Delete {0}? They can no longer sign in, because users who are not on the list have no access.",
   "Delete {0}? They can still sign in with {1} and then get the access for everyone else ({2}). To block them, edit them and turn on Disable sign-in.": "Delete {0}? They can still sign in with {1} and then get the access for everyone else ({2}). To block them, edit them and turn on Disable sign-in.",
+  "Deleted and learned as spam": "Deleted and learned as spam",
   "Deleted mail is gone for good. The app does not tell the person who sent it.": "Deleted mail is gone for good. The app does not tell the person who sent it.",
   "Deleted {0} and {1} for {2}": "Deleted {0} and {1} for {2}",
   "Deletes deferred mail after {0} minutes in the queue": "Deletes deferred mail after {0} minutes in the queue",
@@ -1603,14 +1606,12 @@
   "Identifiers": "Identifiers",
   "If a host is not allowed by a domain's SPF record, that domain shows an SPF error on the Domains page. Separate hosts with commas.": "If a host is not allowed by a domain's SPF record, that domain shows an SPF error on the Domains page. Separate hosts with commas.",
   "If a message also goes to one of these domains, the whole message stays.": "If a message also goes to one of these domains, the whole message stays.",
+  "If not, someone may be impersonating your domain.": "If not, someone may be impersonating your domain.",
   "If one is a valid report, you can upload it by hand on the DMARC & TLS page.": "If one is a valid report, you can upload it by hand on the DMARC & TLS page.",
+  "If so, set up SPF or DKIM for this sender.": "If so, set up SPF or DKIM for this sender.",
   "If the server cannot remove single emails, they are marked as deleted and left for your mail client to remove.": "If the server cannot remove single emails, they are marked as deleted and left for your mail client to remove.",
   "If you choose deletion, the app deletes other mail to the failed address that is still waiting to be sent.": "If you choose deletion, the app deletes other mail to the failed address that is still waiting to be sent.",
   "If you did not expect this, check the domain at your DNS provider. If mailcow generated new values (for example a new DKIM key), update the records at your registrar so mail keeps authenticating.": "If you did not expect this, check the domain at your DNS provider. If mailcow generated new values (for example a new DKIM key), update the records at your registrar so mail keeps authenticating.",
-  "If you do not, someone is sending as you: a DMARC record lets receivers refuse it.": "If you do not, someone is sending as you: a DMARC record lets receivers refuse it.",
-  "If you do not, someone is sending as you: a stricter policy stops it.": "If you do not, someone is sending as you: a stricter policy stops it.",
-  "If you do not, someone is sending as you: your policy already stops it.": "If you do not, someone is sending as you: your policy already stops it.",
-  "If you know this sender (a CRM, a newsletter tool, a scanner), set up SPF or DKIM for it.": "If you know this sender (a CRM, a newsletter tool, a scanner), set up SPF or DKIM for it.",
   "If you received this, SMTP is working correctly.": "If you received this, SMTP is working correctly.",
   "Ignore": "Ignore",
   "Ignore common mail problems": "Ignore common mail problems",
@@ -1757,8 +1758,6 @@
   "Later": "Later",
   "Latest Version": "Latest Version",
   "Learn Spam": "Learn Spam",
-  "Learn ham failed": "Learn ham failed",
-  "Learn spam failed": "Learn spam failed",
   "Learn usual sending over (days)": "Learn usual sending over (days)",
   "Leave": "Leave",
   "Leave empty for most setups.": "Leave empty for most setups.",
@@ -2023,25 +2022,9 @@
   "Message too large for its priority": "Message too large for its priority",
   "Message too large for the mail server": "Message too large for the mail server",
   "Message(s) deleted & marked as spam successfully": "Message(s) deleted & marked as spam successfully",
-  "Message(s) deleted and learned as spam|Message(s) deleted and learned as spam": {
-    "one": "Message(s) deleted and learned as spam",
-    "other": "Message(s) deleted and learned as spam"
-  },
   "Message(s) deleted successfully": "Message(s) deleted successfully",
-  "Message(s) deleted|Message(s) deleted": {
-    "one": "Message(s) deleted",
-    "other": "Message(s) deleted"
-  },
   "Message(s) released & marked as not spam successfully": "Message(s) released & marked as not spam successfully",
-  "Message(s) released and learned as ham|Message(s) released and learned as ham": {
-    "one": "Message(s) released and learned as ham",
-    "other": "Message(s) released and learned as ham"
-  },
   "Message(s) released successfully": "Message(s) released successfully",
-  "Message(s) released|Message(s) released": {
-    "one": "Message(s) released",
-    "other": "Message(s) released"
-  },
   "Message(s) {0} successfully": "Message(s) {0} successfully",
   "Message-ID": "Message-ID",
   "Message-ID: {0}": "Message-ID: {0}",
@@ -2137,6 +2120,7 @@
   "No": "No",
   "No ActiveSync devices yet": "No ActiveSync devices yet",
   "No DANE/TLSA records published for {0}": "No DANE/TLSA records published for {0}",
+  "No DMARC action": "No DMARC action",
   "No DMARC record at _dmarc.{0}.": "No DMARC record at _dmarc.{0}.",
   "No DMARC record configured": "No DMARC record configured",
   "No DMARC report names this address in {0}": "No DMARC report names this address in {0}",
@@ -2166,6 +2150,7 @@
   "No agents connected yet.": "No agents connected yet.",
   "No answer": "No answer",
   "No answer within 60 seconds. It may still be running.": "No answer within 60 seconds. It may still be running.",
+  "No answer. It may have gone through, so check the list before you try again": "No answer. It may have gone through, so check the list before you try again",
   "No banned IPs match this period and these filters.": "No banned IPs match this period and these filters.",
   "No block details saved.": "No block details saved.",
   "No blocked sends in this window": "No blocked sends in this window",
@@ -2320,11 +2305,11 @@
   "Not set": "Not set",
   "Not set (UTC)": "Not set (UTC)",
   "Not set up": "Not set up",
-  "Not set up to send as {0}.": "Not set up to send as {0}.",
   "Not shown": "Not shown",
   "Not spam": "Not spam",
   "Not synced with Rspamd": "Not synced with Rspamd",
   "Not synced: syncing to Rspamd needs the Read-Write API key": "Not synced: syncing to Rspamd needs the Read-Write API key",
+  "Not tried": "Not tried",
   "Not updated yet": "Not updated yet",
   "Not used yet": "Not used yet",
   "Not yet.": "Not yet.",
@@ -2651,24 +2636,8 @@
   "Received from {0}": "Received from {0}",
   "Received: {0}": "Received: {0}",
   "Receivers have no policy to refuse mail that pretends to be you.": "Receivers have no policy to refuse mail that pretends to be you.",
-  "Receivers refused these {0} message.|Receivers refused these {0} messages.": {
-    "one": "Receivers refused these {0} message.",
-    "other": "Receivers refused these {0} messages."
-  },
   "Receivers report encryption": "Receivers report encryption",
   "Receivers reporting": "Receivers reporting",
-  "Receivers sent to spam these {0} message.|Receivers sent to spam these {0} messages.": {
-    "one": "Receivers sent to spam these {0} message.",
-    "other": "Receivers sent to spam these {0} messages."
-  },
-  "Receivers still delivered these {0} message, because there is no DMARC record.|Receivers still delivered these {0} messages, because there is no DMARC record.": {
-    "one": "Receivers still delivered these {0} message, because there is no DMARC record.",
-    "other": "Receivers still delivered these {0} messages, because there is no DMARC record."
-  },
-  "Receivers still delivered these {0} message.|Receivers still delivered these {0} messages.": {
-    "one": "Receivers still delivered these {0} message.",
-    "other": "Receivers still delivered these {0} messages."
-  },
   "Receivers then tell you when mail to you could not be encrypted.": "Receivers then tell you when mail to you could not be encrypted.",
   "Receives system alerts and summaries. Separate addresses with commas.": "Receives system alerts and summaries. Separate addresses with commas.",
   "Receives: all alerts": "Receives: all alerts",
@@ -2724,22 +2693,32 @@
   "Relayhost IPs": "Relayhost IPs",
   "Release": "Release",
   "Release & train as Not Spam": "Release & train as Not Spam",
-  "Release ALL {0} quarantined message(s)?": "Release ALL {0} quarantined message(s)?",
   "Release All": "Release All",
   "Release Selected": "Release Selected",
   "Release all": "Release all",
   "Release and delete need a {0}, which an administrator adds in Settings.": "Release and delete need a {0}, which an administrator adds in Settings.",
   "Release and train as not spam": "Release and train as not spam",
-  "Release failed": "Release failed",
   "Release from hold": "Release from hold",
   "Release message": "Release message",
   "Release messages": "Release messages",
   "Release or delete quarantined messages, train the spam filter with them, and create, change or delete quarantine rules": "Release or delete quarantined messages, train the spam filter with them, and create, change or delete quarantine rules",
+  "Release the {0} undelivered message?|Release all {0} undelivered messages?": {
+    "one": "Release the {0} undelivered message?",
+    "other": "Release all {0} undelivered messages?"
+  },
   "Release this message and train Rspamd that it is not spam?": "Release this message and train Rspamd that it is not spam?",
-  "Release {0} message(s) and train Rspamd as not spam?": "Release {0} message(s) and train Rspamd as not spam?",
-  "Release {0} quarantined message(s)?": "Release {0} quarantined message(s)?",
+  "Release {0} message and teach Rspamd it's not spam?|Release {0} messages and teach Rspamd they're not spam?": {
+    "one": "Release {0} message and teach Rspamd it's not spam?",
+    "other": "Release {0} messages and teach Rspamd they're not spam?"
+  },
+  "Release {0} message?|Release {0} messages?": {
+    "one": "Release {0} message?",
+    "other": "Release {0} messages?"
+  },
   "Release, delete and spam learning requires a {0}. Add it in Settings > mailcow > Connection.": "Release, delete and spam learning requires a {0}. Add it in Settings > mailcow > Connection.",
   "Release, delete, spam learning and the auto-rules requires a {0}. Add it in Settings > mailcow > Connection.": "Release, delete, spam learning and the auto-rules requires a {0}. Add it in Settings > mailcow > Connection.",
+  "Released": "Released",
+  "Released and learned as not spam": "Released and learned as not spam",
   "Releases and deletes their own quarantined messages": "Releases and deletes their own quarantined messages",
   "Reload": "Reload",
   "Remove": "Remove",
@@ -3017,6 +2996,7 @@
   "Select message": "Select message",
   "Select {0}": "Select {0}",
   "Selecting none also sends all alert types.": "Selecting none also sends all alert types.",
+  "Send another copy?": "Send another copy?",
   "Send notifications about bans": "Send notifications about bans",
   "Send notifications for every alert": "Send notifications for every alert",
   "Send test": "Send test",
@@ -3165,6 +3145,7 @@
   "Shared mailbox, login disabled": "Shared mailbox, login disabled",
   "Shared mailbox, no login of its own": "Shared mailbox, no login of its own",
   "Shared report ID": "Shared report ID",
+  "Should this sender be sending mail for {0}?": "Should this sender be sending mail for {0}?",
   "Show": "Show",
   "Show activity": "Show activity",
   "Show all": "Show all",
@@ -3285,6 +3266,7 @@
   "Still listed": "Still listed",
   "Still listed: {0}": "Still listed: {0}",
   "Still searching…": "Still searching…",
+  "Stop": "Stop",
   "Stop a mailbox from sending when it sends more than {0} messages within {1} minutes.": "Stop a mailbox from sending when it sends more than {0} messages within {1} minutes.",
   "Stop counting and alerting on {0}": "Stop counting and alerting on {0}",
   "Stop excluding": "Stop excluding",
@@ -3527,6 +3509,7 @@
   "The feature this job belongs to is turned off": "The feature this job belongs to is turned off",
   "The feature this job belongs to is turned off in Settings": "The feature this job belongs to is turned off in Settings",
   "The file is not UTF-8 text. Save it as CSV UTF-8 and import it again.": "The file is not UTF-8 text. Save it as CSV UTF-8 and import it again.",
+  "The first problem: {0}.": "The first problem: {0}.",
   "The first {0} of {1}": "The first {0} of {1}",
   "The folders could not be listed: {0}.": "The folders could not be listed: {0}.",
   "The folders could not be loaded. Try again in a moment.": "The folders could not be loaded. Try again in a moment.",
@@ -3672,6 +3655,7 @@
   "This match is no longer banned. Refresh Security to see its current status.": "This match is no longer banned. Refresh Security to see its current status.",
   "This match is no longer being watched. Refresh Security to see its current status.": "This match is no longer being watched. Refresh Security to see its current status.",
   "This message passed through the server {0} times: {1}.": "This message passed through the server {0} times: {1}.",
+  "This message was already delivered, possibly to Junk.": "This message was already delivered, possibly to Junk.",
   "This message was sent to you automatically by your mail server.": "This message was sent to you automatically by your mail server.",
   "This password is too common. Choose another one.": "This password is too common. Choose another one.",
   "This pattern repeats a group that itself repeats (nested repetition, like (a+)+). It can freeze the app on some messages - rewrite it without the nested repetition.": "This pattern repeats a group that itself repeats (nested repetition, like (a+)+). It can freeze the app on some messages - rewrite it without the nested repetition.",
@@ -3728,6 +3712,7 @@
   "Trap account name": "Trap account name",
   "Trap accounts": "Trap accounts",
   "Trap names": "Trap names",
+  "Treated as spam": "Treated as spam",
   "Trend": "Trend",
   "Trend Samples": "Trend Samples",
   "Tried the trap account {0}|Tried the trap accounts {0}": {
@@ -3928,6 +3913,7 @@
   "What happened": "What happened",
   "What happened before and around this alert": "What happened before and around this alert",
   "What it may do": "What it may do",
+  "What receivers did with messages that failed DMARC": "What receivers did with messages that failed DMARC",
   "What receivers saw": "What receivers saw",
   "What the app relies on": "What the app relies on",
   "What the rule does": "What the rule does",
@@ -4004,6 +3990,7 @@
     "other": "You will be signed out in {0} seconds because there was no activity."
   },
   "You would get: {0}.": "You would get: {0}.",
+  "Your DMARC policy already asks receivers to reject these messages.": "Your DMARC policy already asks receivers to reject these messages.",
   "Your access changed.": "Your access changed.",
   "Your access changed. Sign in again.": "Your access changed. Sign in again.",
   "Your access could not be checked right now. Try again in a moment.": "Your access could not be checked right now. Try again in a moment.",
@@ -4202,6 +4189,7 @@
   "mailcow did not take the unbans. Try again.": "mailcow did not take the unbans. Try again.",
   "mailcow does not let it sign in. Mail is still delivered to it.": "mailcow does not let it sign in. Mail is still delivered to it.",
   "mailcow does not let it sign in. Mail is still delivered.": "mailcow does not let it sign in. Mail is still delivered.",
+  "mailcow handled {0} of {1} messages.": "mailcow handled {0} of {1} messages.",
   "mailcow is not reachable": "mailcow is not reachable",
   "mailcow public IP": "mailcow public IP",
   "mailcow refused it ({0})": "mailcow refused it ({0})",
@@ -4614,6 +4602,14 @@
     "one": "{0} message in 30 days, and receivers have no policy to refuse fakes.",
     "other": "{0} messages in 30 days, and receivers have no policy to refuse fakes."
   },
+  "{0} message was deleted, but Rspamd did not learn from it: {1}.|{0} messages were deleted, but Rspamd did not learn from them: {1}.": {
+    "one": "{0} message was deleted, but Rspamd did not learn from it: {1}.",
+    "other": "{0} messages were deleted, but Rspamd did not learn from them: {1}."
+  },
+  "{0} message was released, but Rspamd did not learn from it: {1}.|{0} messages were released, but Rspamd did not learn from them: {1}.": {
+    "one": "{0} message was released, but Rspamd did not learn from it: {1}.",
+    "other": "{0} messages were released, but Rspamd did not learn from them: {1}."
+  },
   "{0} message: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, a stricter policy stops it.|{0} messages: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, a stricter policy stops it.": {
     "one": "{0} message: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, a stricter policy stops it.",
     "other": "{0} messages: SPF {1}, DKIM {2}. If it is yours, set up SPF or DKIM for it; if not, a stricter policy stops it."
@@ -4664,6 +4660,7 @@
   "{0} of {1} complete, {2} incomplete, {3} expired": "{0} of {1} complete, {2} incomplete, {3} expired",
   "{0} of {1} complete, {2} waiting": "{0} of {1} complete, {2} waiting",
   "{0} of {1} containers are running.": "{0} of {1} containers are running.",
+  "{0} of {1} done": "{0} of {1} done",
   "{0} of {1} entries": "{0} of {1} entries",
   "{0} of {1} healthy": "{0} of {1} healthy",
   "{0} of {1} listed": "{0} of {1} listed",
@@ -4676,6 +4673,10 @@
   "{0} off with their feature": "{0} off with their feature",
   "{0} on {1} of {2}": "{0} on {1} of {2}",
   "{0} other lists": "{0} other lists",
+  "{0} other message was already delivered and will stay in Quarantine.|{0} other messages were already delivered and will stay in Quarantine.": {
+    "one": "{0} other message was already delivered and will stay in Quarantine.",
+    "other": "{0} other messages were already delivered and will stay in Quarantine."
+  },
   "{0} overlaps {1}, which is already excluded.": "{0} overlaps {1}, which is already excluded.",
   "{0} page": "{0} page",
   "{0} pass rate is {1}% (need ≥{2}% to recommend p={3}). Keep monitoring.": "{0} pass rate is {1}% (need ≥{2}% to recommend p={3}). Keep monitoring.",
@@ -4747,6 +4748,10 @@
     "other": "{0} unsaved changes"
   },
   "{0} used": "{0} used",
+  "{0} was already delivered and will be sent again.|{0} were already delivered and will be sent again.": {
+    "one": "{0} was already delivered and will be sent again.",
+    "other": "{0} were already delivered and will be sent again."
+  },
   "{0} with subfolders": "{0} with subfolders",
   "{0} {1}": "{0} {1}",
   "{0} · Allowed {1} by {2} · expires {3} · last used {4}": "{0} · Allowed {1} by {2} · expires {3} · last used {4}",

@@ -438,3 +438,18 @@ def test_tls_rpt_record_when_the_session_cannot_close(client, monkeypatch):
 
     monkeypatch.setattr(dmarc_router, 'SessionLocal', Session)
     assert client.get('/api/dmarc/domains/example.com/tls-rpt-record').status_code == 500
+
+
+def test_a_sender_shows_what_receivers_reported_doing_with_its_failed_mail(client, rows):
+    from app.models import DMARCRecord, DMARCReport
+    with database.get_db_context() as db:
+        report = db.query(DMARCReport).filter(DMARCReport.domain == DOMAIN).order_by(DMARCReport.id).first()
+        for disposition, count, spf in (('reject', 40, 'fail'), ('quarantine', 5, 'fail'), (None, 7, 'fail'),
+                                        ('reject', 100, 'pass')):
+            db.add(DMARCRecord(dmarc_report_id=report.id, source_ip=FAILING_IP, count=count, disposition=disposition,
+                               dkim_result='fail', spf_result=spf, header_from=DOMAIN,
+                               envelope_from=f'{disposition}-{spf}.example'))
+        db.commit()
+    totals = client.get(f'/api/dmarc/domains/{DOMAIN}/sources/{FAILING_IP}/details').json()['totals']
+    assert (totals['failed_refused'], totals['failed_quarantined'], totals['failed_let_through']) == (40, 5, 3)
+    assert totals['total_messages'] == 155
