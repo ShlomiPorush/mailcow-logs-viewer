@@ -4431,6 +4431,13 @@ function renderQuarantineDetailContent(data, itemId) {
         <th>${i18n.th('Symbol')}</th><th>${i18n.th('Group')}</th><th class="ui-td-end">${i18n.th('Score')}</th><th>${i18n.th('Details')}</th>
     </tr></thead><tbody>${rows}</tbody></table></div>`;
 
+    const attachments = data.attachments || [];
+    const attachmentRows = attachments.map(([name, type, size, scan]) => `<tr>
+            <td class="ui-dtable-wrap"><bdi dir="ltr">${escapeHtml(String(name || '-').replace(/[\p{Cc}\p{Cf}]/gu, ''))}</bdi><small class="ui-dm-sub">${escapeHtml(type || '-')}</small></td>
+            <td class="ui-td-end ui-nowrap">${Number.isFinite(size) ? formatBytes(size) : '-'}</td>
+            <td class="ui-td-end">${/^https:\/\/www\.virustotal\.com\/file\/[0-9a-f]{64}\//.test(scan) ? lookupLink({ info_url: scan, name: 'VirusTotal' }, 'VirusTotal') : ''}</td>
+        </tr>`).join('');
+
     const plainText = (data.text_plain || '').trim();
     const textContent = (plainText && plainText !== '-') ? data.text_plain : (data.text_html || '');
     const mayAct = userCan('quarantine', 'write');
@@ -4453,6 +4460,14 @@ function renderQuarantineDetailContent(data, itemId) {
                 <div class="ui-md-fact"><span>${i18n.th('Action')}</span><div>${uiTag(data.action || '-', quarantineActionTone(data.action))}</div></div>
                 ${data.created ? `<div class="ui-md-fact"><span>${i18n.th('Held')}</span><div>${escapeHtml(formatTime(data.created))}</div></div>` : ''}
             </div>
+
+            ${attachments.length > 0 ? `
+            <div>
+                <h4 class="ui-md-h">${i18n.th('Attachments')}</h4>
+                <div class="ui-dtable-scroll"><table class="ui-dtable"><thead><tr>
+                    <th>${i18n.th('File')}</th><th class="ui-td-end">${i18n.th('Size')}</th><th></th>
+                </tr></thead><tbody>${attachmentRows}</tbody></table></div>
+            </div>` : ''}
 
             <div>
                 <h4 class="ui-md-h">${i18n.th('Rspamd Symbols')}</h4>
@@ -5380,7 +5395,7 @@ function statusJobFilter(filter) {
     });
 }
 
-function blocklistLookupLink(r, label) {
+function lookupLink(r, label) {
     if (!/^https:\/\//.test(r.info_url || '')) return '';
     return `<a href="${escapeHtml(r.info_url)}" target="_blank" rel="noopener noreferrer" class="ui-btn ui-btn-sm" title="${i18n.th('Look up on {0}', r.name)}">${label}</a>`;
 }
@@ -5400,7 +5415,7 @@ function renderStatusAttention() {
         for (const r of (host.results || []).filter(x => x.listed && !x.ignored)) {
             items.push({ tone: 'fail', title: i18n.t('{0} is on {1}', host.hostname, r.name),
                 detail: i18n.t('{0}, listed on {1} of {2} lists. Mail to some providers may bounce.', host.source || 'system', host.listed_count || 1, host.total_blacklists || '?'),
-                actions: `${blocklistLookupLink(r, i18n.th('Look up'))}<button type="button" class="ui-btn ui-btn-sm" onclick="setBlocklistIgnored('${escapeJsArg(r.zone)}', true)" title="${i18n.th('Keep checking {0} but never count or alert on it', r.name)}" data-acts="status">${i18n.th('Ignore this list')}</button>` });
+                actions: `${lookupLink(r, i18n.th('Look up'))}<button type="button" class="ui-btn ui-btn-sm" onclick="setBlocklistIgnored('${escapeJsArg(r.zone)}', true)" title="${i18n.th('Keep checking {0} but never count or alert on it', r.name)}" data-acts="status">${i18n.th('Ignore this list')}</button>` });
         }
     }
     for (const job of statusState.jobs || []) {
@@ -5927,7 +5942,7 @@ function renderBlacklistStatus(data) {
                 ${listedOn.map(r => `
                 <div class="ui-st-listing">
                     <div><b>${escapeHtml(r.name)}</b><small>${escapeHtml(r.response ? i18n.t('Answer {0}', r.response) : i18n.t('Listed'))}</small></div>
-                    <span class="ui-st-acts">${blocklistLookupLink(r, i18n.th('Look up'))}<button type="button" class="ui-btn ui-btn-sm" onclick="setBlocklistIgnored('${escapeJsArg(r.zone)}', true)" data-acts="status">${i18n.th('Ignore list')}</button></span>
+                    <span class="ui-st-acts">${lookupLink(r, i18n.th('Look up'))}<button type="button" class="ui-btn ui-btn-sm" onclick="setBlocklistIgnored('${escapeJsArg(r.zone)}', true)" data-acts="status">${i18n.th('Ignore list')}</button></span>
                 </div>`).join('')}
                 ${host.has_data && others.length ? `
                 <details id="${hostId}" class="ui-bl-all"${openStates[hostId] ? ' open' : ''}>
