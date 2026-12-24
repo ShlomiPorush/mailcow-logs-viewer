@@ -412,6 +412,9 @@ class EnvelopeGroup(Fixed):
 
 
 class SourceDetailsTotals(_Totals):
+    failed_refused: int = Field(description="Messages that failed DMARC and receivers reported as reject")
+    failed_quarantined: int = Field(description="Messages that failed DMARC and receivers reported as quarantine")
+    failed_let_through: int = Field(description="Messages that failed DMARC and receivers reported as none")
     unique_envelopes: int
 
 
