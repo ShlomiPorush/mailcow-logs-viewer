@@ -735,3 +735,17 @@ test('a mailbox that comes after the period, the filters or the view changed ope
     await settle(w);
     assert.ok($(w, '#mailbox-activity-modal').classList.contains('hidden'), 'not over Rate Limits');
 });
+
+test('the almost full mailboxes open in Mailbox Stats with only that filter on', async () => {
+    const w = page();
+    $(w, '#mailbox-stats-search').value = 'old';
+    await w.openAlmostFullMailboxes();
+    assert.deepEqual(nav(w), ['mailbox-stats', { sub: 'statistics' }]);
+    const list = params(w.mailboxStatsListUrl(1));
+    assert.deepEqual(['search', 'domain', 'active_only', 'hide_zero', 'almost_full'].map(k => list.get(k)), [null, null, 'true', null, 'true']);
+    w.openMailboxFor('j.doe@example.net', { preset: '7days' });
+    assert.equal(params(w.mailboxStatsListUrl(1)).get('almost_full'), null);
+    await w.openAlmostFullMailboxes();
+    w.gsOpenMailbox('', 'doe');
+    assert.equal(params(w.mailboxStatsListUrl(1)).get('almost_full'), null);
+});

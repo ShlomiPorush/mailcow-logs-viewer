@@ -13,11 +13,11 @@ Days, for **Today** and for custom dates, are days in the [app's time zone](../U
 
 The search finds mailbox addresses, display names and alias addresses. In **Domain**, an alias domain shows as "alias of" its target and lists the target's mailboxes.
 
-**Active Only** hides mailboxes that are inactive or deleted in mailcow. A mailbox whose login is disabled in mailcow still gets its mail, so it is shown, tagged **Login disabled**. A shared mailbox is tagged **Shared**: nobody signs in to it, so it shows no last login. **Hide Zero Activity** hides mailboxes, and aliases inside a mailbox, with no messages in the period. Both start checked.
+**Active Only** hides mailboxes that are inactive or deleted in mailcow. A mailbox whose login is disabled in mailcow still gets its mail, so it is shown, tagged **Login disabled**. A shared mailbox is tagged **Shared**: nobody signs in to it, so it shows no last login. **Hide Zero Activity** hides mailboxes, and aliases inside a mailbox, with no messages in the period. Both start checked. **Almost Full (80%+)** shows only mailboxes that use 80% of their quota or more.
 
 ## Mailbox details
 
-A service tag under the address (**IMAP**, **POP3**, **SMTP**, **Sieve**) is lit when the service is on; **TLS** is lit when TLS is enforced. Hover **IMAP**, **POP3** or **SMTP** for the last login. The counts in the row include the mailbox's aliases. **Failed** is the share of sent mail that bounced or was rejected, amber from 5% and red from 10%.
+A service tag under the address (**IMAP**, **POP3**, **SMTP**, **Sieve**) is lit when the service is on; **TLS** is lit when TLS is enforced. Hover **IMAP**, **POP3** or **SMTP** for the last login. The counts in the row include the mailbox's aliases. **Failed** is the share of sent mail that bounced or was rejected, amber from 5% and red from 10%. The percentage in **Storage** is the used part of the quota, amber from 80% and red from 95%; a mailbox without a quota has none.
 
 In an open row, **First seen** and **Last synced** are when this app first recorded the mailbox and last read it from mailcow. **Message Statistics** counts the mailbox and its aliases together; click a count to open [Messages](Messages.md) searched for the mailbox address, with that direction or status. The **Aliases** table gives the same counts per alias; **domain alias** marks an address on a mailcow alias domain.
 

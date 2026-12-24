@@ -737,6 +737,8 @@ async function gsOpenDomain(name) {
 async function gsOpenMailbox(username, text) {
     const field = gsEl('mailbox-stats-search');
     if (field) field.value = username || text;
+    const almostFull = gsEl('mailbox-stats-almost-full');
+    if (almostFull) almostFull.checked = false;
     const already = gsPageOpen('mailbox-stats') && mailboxStatsView === 'statistics';
     if (!(await navigateTo('mailbox-stats', { sub: 'statistics' }))) return;
     if (already) applyMailboxStatsFilters();

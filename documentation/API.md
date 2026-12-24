@@ -505,6 +505,7 @@ For both traffic endpoints, `today` and custom date-only boundaries are days in 
 | `domain` | string or null | Unset | Only mailboxes of this domain. An alias domain shows the mailboxes of its target domain. |
 | `active_only` | boolean | `true` | Only active mailboxes |
 | `hide_zero` | boolean | `false` | Leave out mailboxes with no activity in the period |
+| `almost_full` | boolean | `false` | Only mailboxes at 80% of their quota or more |
 | `search` | string or null | Unset | Substring match on the address, the name, or any of the mailbox's aliases |
 | `date_range` | string | `30days` | `today`, `7days`, `30days`, `90days` or `custom` |
 | `start_date` | string or null | Unset | Start date (`YYYY-MM-DD`), used when `date_range` is `custom` |
@@ -551,6 +552,16 @@ Rows also have `id`, `domain`, `created`, `modified`, `last_imap_login`, `last_p
 The response also has `activity_unit` and `activity_buckets`, and each mailbox an `activity` series.
 
 A read failure returns HTTP 200 with `error`, `total: 0` and `mailboxes: []`, rather than a normal page.
+
+---
+
+### GET /api/mailbox-stats/almost-full
+
+Active mailboxes at 95% of their quota or more, the fullest first. Mailboxes without a quota are never listed.
+
+```json
+{"mailboxes": [{"username": "user@example.com", "percent_in_use": 97.0}]}
+```
 
 ---
 

@@ -9,7 +9,7 @@ from ..app_time import app_tz, as_utc, day_bounds, local_today, to_local, utc_na
 from ..database import get_db
 from ..models import MailboxStatistics, AliasStatistics, MessageCorrelation
 
-from ..utils import format_datetime_for_api as format_datetime_utc
+from ..utils import format_datetime_for_api as format_datetime_utc, internal_error
 from ..api_models import Invalid, documented
 from ..api_models import mailboxes as m
 from ..api_models.limited import LimitedMailboxPage, LimitedMailboxSummary
@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 from app.services.alias_domains import get_alias_domain_map, expand_address
 from app.services import entity_values
 
+NEEDS_ATTENTION_PERCENT = 95
 router = APIRouter()
 
 
@@ -337,6 +338,7 @@ def get_all_mailbox_stats(
     domain: Optional[str] = None,
     active_only: bool = True,
     hide_zero: bool = False,
+    almost_full: bool = False,
     search: Optional[str] = None,
     username: Optional[str] = Query(None, max_length=320, description="Only this mailbox: its address, whole, in any case and in either form of an IDN domain (the entity card's Open mailbox). Off by default"),
     date_range: str = Query("30days", description="Date range: today, 7days, 30days, 90days, custom"),
@@ -358,7 +360,7 @@ def get_all_mailbox_stats(
     viewer = limited_viewer(request)
     if viewer is not None:
         parsed_start, parsed_end = parse_date_range(date_range, start_date, end_date)
-        return limited.mailbox_stats(db, viewer, domain, active_only, hide_zero, search, username, date_range,
+        return limited.mailbox_stats(db, viewer, domain, active_only, hide_zero, almost_full, search, username, date_range,
                                      parsed_start, parsed_end, sort_by, sort_order, page, page_size)
     try:
         parsed_start, parsed_end = parse_date_range(date_range, start_date, end_date)
@@ -371,6 +373,9 @@ def get_all_mailbox_stats(
         
         if active_only:
             query = query.filter(MailboxStatistics.active == True)
+
+        if almost_full:
+            query = query.filter(MailboxStatistics.percent_in_use >= limited.ALMOST_FULL_PERCENT)
         
         if search:
             mailbox_search_term = f"%{search}%"
@@ -550,6 +555,22 @@ def get_all_mailbox_stats(
     except Exception as e:
         logger.error(f"Error fetching all mailbox stats: {e}")
         return {"error": "Unable to load mailbox statistics. Check the application logs.", "total": 0, "mailboxes": []}
+
+
+@router.get("/mailbox-stats/almost-full", responses=documented(m.AlmostFullMailboxes, errors={500: None}))
+def get_almost_full_mailboxes(db: Session = Depends(get_db)):
+    """
+    Active mailboxes at 95% of their quota or more, the fullest first
+    """
+    try:
+        rows = db.query(MailboxStatistics.username, MailboxStatistics.percent_in_use).filter(
+            MailboxStatistics.active.is_(True),
+            MailboxStatistics.percent_in_use >= NEEDS_ATTENTION_PERCENT,
+        ).order_by(MailboxStatistics.percent_in_use.desc(), MailboxStatistics.username).all()
+        return {"mailboxes": [{"username": username, "percent_in_use": round(percent, 1)} for username, percent in rows]}
+    except Exception as e:
+        logger.error(f"Error fetching almost full mailboxes: {e}")
+        raise internal_error(e)
 
 
 @router.get("/mailbox-stats/domains", responses=documented(m.MailboxDomainsResponse))

@@ -328,10 +328,11 @@ def _with_counts(entries: List[dict], counts: dict) -> None:
         entry["total"] = entry["sent"] + entry["received"]
 
 
+ALMOST_FULL_PERCENT = 80
 _SORTS = {"sent_total": "sent", "received_total": "received", "username": "address", "quota_used": "quota_used"}
 
 
-def mailbox_stats(db, principal, domain, active_only, hide_zero, search, username, date_range, start, end,
+def mailbox_stats(db, principal, domain, active_only, hide_zero, almost_full, search, username, date_range, start, end,
                   sort_by, sort_order, page, page_size) -> dict:
     from .mailbox_stats import _activity_buckets
     without_jit(db)
@@ -344,6 +345,8 @@ def mailbox_stats(db, principal, domain, active_only, hide_zero, search, usernam
                  reverse=sort_order.lower() == "desc")
     if hide_zero:
         entries = [e for e in entries if e["total"] > 0]
+    if almost_full:
+        entries = [e for e in entries if (e["percent_in_use"] or 0) >= ALMOST_FULL_PERCENT]
     shown = entries[(page - 1) * page_size:page * page_size]
     index = {bucket: i for i, bucket in enumerate(buckets)}
     for entry in shown:
