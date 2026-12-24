@@ -791,7 +791,7 @@ def _quarantine(monkeypatch, details=None):
 
     async def act(ids):
         calls.append(ids)
-        return [{"type": "success", "msg": "ok"}]
+        return [{"type": "success", "msg": [code, item]} for item in ids for code in ("item_released", "item_deleted")]
 
     monkeypatch.setattr(mailcow_api, "get_quarantine", get_quarantine)
     monkeypatch.setattr(mailcow_api, "get_quarantine_details", get_details)

@@ -95,7 +95,8 @@ test('Release All and Delete All leave while a filter is on, so they never act o
 test('typing during a release keeps the rows locked, and the filter applies when it ends', async () => {
     const p = await page();
     let finish;
-    p.w.answer = () => new Promise(resolve => { finish = resolve; });
+    p.w.answer = url => url === '/api/quarantine/release' ? new Promise(resolve => { finish = resolve; })
+        : { ok: true, json: async () => ({ data: ITEMS, total: ITEMS.length }) };
     const acting = p.w.quarantineAction('release', ['2']);
     p.type('invoice');
     assert.deepEqual(p.shown(), ['1', '2', '3']);

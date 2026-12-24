@@ -175,17 +175,21 @@ class FakeMailcow:
         body = self._body(request) or {}
         items = {str(i) for i in body.get("items", [])}
         action = (body.get("attr") or {}).get("action")
-        messages = {"release": "Released", "learnham": "Learned as ham and released",
-                    "learnspam": "Learned as spam and deleted"}
-        if action not in messages:
+        codes = {"release": ["item_released"], "learnham": ["item_released", "learned_ham"],
+                 "learnspam": ["qlearn_spam"]}
+        if action not in codes:
             return _json([{"type": "danger", "msg": f"unknown action {action}"}])
-        self.quarantine = [q for q in self.quarantine if str(q["id"]) not in items]
-        return _success(messages[action])
+        return self._handle_qitems(items, codes[action])
 
     def _delete_qitem(self, request):
-        items = {str(i) for i in (self._body(request) or [])}
+        return self._handle_qitems({str(i) for i in (self._body(request) or [])}, ["item_deleted"])
+
+    def _handle_qitems(self, items, codes):
+        held = {str(q["id"]) for q in self.quarantine}
         self.quarantine = [q for q in self.quarantine if str(q["id"]) not in items]
-        return _success("Deleted")
+        return _json([{"type": "success", "log": [], "msg": [code, item]} if item in held
+                      else {"type": "danger", "log": [], "msg": "access_denied"}
+                      for item in sorted(items) for code in (codes if item in held else codes[:1])])
 
     def _route_not_found(self, request):
         return _json({"type": "error", "msg": "route not found"}, status=404)

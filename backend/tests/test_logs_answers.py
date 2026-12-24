@@ -23,8 +23,9 @@ BAD_PARAMS = ['/api/logs/postfix?page=0', '/api/logs/rspamd?limit=0', '/api/logs
               '/api/stats/timeline?hours=x', '/api/stats/top-spam-triggers?limit=0',
               '/api/stats/top-blocked-ips?limit=0', '/api/stats/recent-activity?limit=0',
               '/api/stats/trends?names=nope', '/api/stats/flow', '/api/stats/flow?period=1y']
-ITEM_ACTIONS = ['/api/queue/action', '/api/queue/delete', '/api/quarantine/release', '/api/quarantine/delete',
-                '/api/quarantine/learnham', '/api/quarantine/learnspam']
+ITEM_ACTIONS = {'/api/queue/action': 'x', '/api/queue/delete': 'x', '/api/quarantine/release': 'item_released',
+                '/api/quarantine/delete': 'item_deleted', '/api/quarantine/learnham': 'learned_ham',
+                '/api/quarantine/learnspam': 'qlearn_spam'}
 LIST_CHANGES = [('/api/fail2ban/ban', {'ip': '203.0.113.5'}), ('/api/fail2ban/allow', {'ip': '198.51.100.9'}),
                 ('/api/fail2ban/remove', {'ip': '198.51.100.9', 'list': 'blacklist'}),
                 ('/api/fail2ban/repair', {'entry': '2001:db8::9/32', 'list': 'whitelist'}),
@@ -245,16 +246,69 @@ def test_quarantine_details_mailcow_does_not_give(client, monkeypatch):
 @pytest.mark.parametrize('path', ITEM_ACTIONS)
 def test_item_actions(client, mailcow, path):
     body = {'items': ['ABC'], 'action': 'hold'}
+    mailcow['answer'] = [{'type': 'success', 'msg': [ITEM_ACTIONS[path], 'ABC']}]
     assert client.post(path, json=body).json()['status'] == 'success'
     mailcow['answer'] = [{'type': 'danger', 'msg': ['access_denied']}]
     assert client.post(path, json=body).json()['status'] == 'error'
     mailcow['answer'] = {'unexpected': True}
-    assert 'raw' in client.post(path, json=body).json()
+    answer = client.post(path, json=body)
+    assert answer.status_code == 502 if 'quarantine' in path else 'raw' in answer.json()
     assert client.post(path, json={}).status_code == 400
     mailcow['answer'] = MailcowAPIError('down')
     assert client.post(path, json=body).status_code == 502
     mailcow['answer'] = RuntimeError('broken')
     assert client.post(path, json=body).status_code == 500
+
+
+def OK(code, item):
+    return {'type': 'success', 'msg': [code, item]}
+
+
+REFUSED = {'type': 'danger', 'msg': 'access_denied'}
+NOT_HAM = {'type': 'danger', 'msg': ['ham_learn_error', 'Curl: Timeout was reached']}
+NOT_SPAM = {'type': 'danger', 'msg': ['spam_learn_error', 'unknown']}
+HOST = {'type': 'warning', 'msg': ['release_send_failed', 'Cannot determine Postfix host']}
+FUZZY = {'type': 'warning', 'msg': ['fuzzy_learn_error', 'x']}
+
+
+@pytest.mark.parametrize('action, items, answer, status, msg', [
+    ('release', 2, [OK('item_released', '1'), OK('item_released', '2')], 'success', ['item_released', '1']),
+    ('release', 3, [OK('item_released', '1'), REFUSED, OK('item_released', '3')], 'error',
+     'mailcow handled 2 of 3 messages. The first problem: access_denied.'),
+    ('release', 2, [REFUSED, OK('item_released', '2')], 'error',
+     'mailcow handled 1 of 2 messages. The first problem: access_denied.'),
+    ('release', 3, [OK('item_released', '1')], 'error', 'mailcow handled 1 of 3 messages.'),
+    ('release', 2, [REFUSED, REFUSED], 'error', 'access_denied'),
+    ('delete', 2, [OK('item_deleted', '1'), REFUSED], 'error',
+     'mailcow handled 1 of 2 messages. The first problem: access_denied.'),
+    ('release', 1, [HOST], 'error', 'Cannot determine Postfix host'),
+    ('release', 2, [OK('item_released', '1'), {'type': 'danger', 'msg': ['redis_error', {}]}], 'error',
+     'mailcow handled 1 of 2 messages. The first problem: redis_error.'),
+    ('delete', 1, {'type': 'error', 'msg': 'Cannot delete item'}, 'error', 'Cannot delete item'),
+    ('learnham', 1, [OK('item_released', '1'), OK('learned_ham', '1')], 'success', ['learned_ham', '1']),
+    ('learnham', 1, [OK('item_released', '1'), FUZZY, OK('learned_ham', '1')], 'success', ['learned_ham', '1']),
+    ('learnham', 1, [OK('item_released', '1'), NOT_HAM], 'error',
+     '1 message was released, but Rspamd did not learn from it: Curl: Timeout was reached.'),
+    ('learnham', 3, [OK('item_released', '1'), OK('learned_ham', '1'), OK('item_released', '2'), NOT_HAM, REFUSED], 'error',
+     '1 message was released, but Rspamd did not learn from it: Curl: Timeout was reached. '
+     'mailcow handled 2 of 3 messages. The first problem: access_denied.'),
+    ('learnham', 2, [OK('item_released', '1'), FUZZY, OK('learned_ham', '1'), REFUSED], 'error',
+     'mailcow handled 1 of 2 messages. The first problem: access_denied.'),
+    ('learnspam', 1, [OK('qlearn_spam', '1')], 'success', ['qlearn_spam', '1']),
+    ('learnspam', 2, [NOT_SPAM, NOT_SPAM], 'error',
+     '2 messages were deleted, but Rspamd did not learn from them: unknown.'),
+])
+def test_quarantine_actions_answer_for_every_message(client, mailcow, action, items, answer, status, msg):
+    mailcow['answer'] = answer
+    reply = client.post(f'/api/quarantine/{action}', json={'items': list(range(1, items + 1))}).json()
+    assert (reply['status'], reply['msg']) == (status, msg)
+
+
+@pytest.mark.parametrize('answer', [None, [], '', {'type': 'success', 'msg': 'Task completed'}, [OK('item_deleted', '88')]])
+def test_a_quarantine_answer_that_names_no_result_is_an_unknown_outcome(client, mailcow, answer):
+    mailcow['answer'] = answer
+    reply = client.post('/api/quarantine/delete', json={'items': ['1', '2']})
+    assert reply.status_code == 502 and 'Check the result' in reply.json()['detail']
 
 
 @pytest.mark.parametrize('path, body', LIST_CHANGES)

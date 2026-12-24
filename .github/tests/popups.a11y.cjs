@@ -114,6 +114,7 @@ const DIALOGS = [
       open: w => { w.showEditSuppressionModal(SUPPRESSION); }, change: w => { $(w, '#edit-suppression-notes').value = 'changed'; } },
     { name: 'Block details', id: 'block-details-modal', kind: 'read', open: w => { w.showBlockDetails(7); } },
     { name: 'Quarantine item details', id: 'quarantine-detail-modal', kind: 'read', open: w => { w.showQuarantineDetails('q1'); } },
+    { name: 'Quarantine run', id: 'quarantine-run-modal', kind: 'busy', open: w => { w.quarantineRun('release', 'Release messages', [{ id: 1, subject: 'Hello' }]); } },
     { name: 'Quarantine rule', id: 'quarantine-rule-modal-overlay', kind: 'typed', guarded: true,
       open: w => { w.showAddQuarantineRuleModal(); }, change: w => { $(w, '#qrule-name').value = 'Rule'; } },
     { name: 'Rule test results', id: 'qrule-test-modal', kind: 'read',
