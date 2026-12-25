@@ -441,6 +441,7 @@ test('a domain shows DMARC only when it has reports, hosted or not', async () =>
 
 test('an open protection catch keeps the Security tab its row opens, and Check now shows the overview its result lands in', async () => {
     const w = page();
+    w.eval('ENTITY_RBL_POLL.max = 0');
     await openCard(w, 'address', 'ann@example.org', addressCard('ann@example.org', {
         mailbox: ok({ local: false, mailbox: null, alias: null }),
         protection: ok({ count: 1, open: 1, items: [] }),
