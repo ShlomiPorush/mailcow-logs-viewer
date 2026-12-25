@@ -42,7 +42,7 @@ const SUBPAGES = {
         select: t => outboundShowTab(t, false), show: t => outboundShowTab(t) },
     status: { tabs: ['server', 'blocklists', 'jobs'], current: () => statusTab,
         select: t => statusShowTab(t), show: t => statusShowTab(t) },
-    'mailbox-stats': { tabs: ['statistics', 'rate-limits'], current: () => mailboxStatsView,
+    'mailbox-stats': { tabs: ['statistics', 'rate-limits', 'forwarding'], current: () => mailboxStatsView,
         select: t => { mailboxStatsView = t; }, show: t => mailboxStatsSwitchView(t) },
     settings: { tabs: null, get first() { return settingsFirstTab || 'features'; }, current: () => settingsTab,
         select: t => { settingsTab = t; }, show: t => { settingsTab = t; if (window.settingsShowTab) window.settingsShowTab(t); } }

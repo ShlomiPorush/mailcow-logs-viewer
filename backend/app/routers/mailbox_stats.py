@@ -1,13 +1,17 @@
+import asyncio
 import logging
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import func, case, and_, or_
 from datetime import datetime, timezone, timedelta
-from typing import Optional, List, Union
+from typing import Dict, Iterable, List, Optional, Set, Union
 
+from .. import i18n
 from ..app_time import app_tz, as_utc, day_bounds, local_today, to_local, utc_naive
-from ..database import get_db
-from ..models import MailboxStatistics, AliasStatistics, MessageCorrelation
+from ..config import settings
+from ..database import SessionLocal, get_db
+from ..mailcow_api import mailcow_api
+from ..models import MailboxStatistics, AliasStatistics, MessageCorrelation, RawServiceLog
 
 from ..utils import format_datetime_for_api as format_datetime_utc, internal_error
 from ..api_models import Invalid, documented
@@ -19,9 +23,11 @@ from . import limited
 logger = logging.getLogger(__name__)
 
 from app.services.alias_domains import get_alias_domain_map, expand_address
-from app.services import entity_values
+from app.services import entity_values, excluded_addresses
+from app.services.dovecot_parser import parse_dovecot_forward
 
 NEEDS_ATTENTION_PERCENT = 95
+INTERNAL_TARGETS = frozenset({"null@localhost", "spam@localhost", "ham@localhost"})
 router = APIRouter()
 
 
@@ -393,11 +399,7 @@ def get_all_mailbox_stats(
             )
         
         if isinstance(username, str) and username.strip():
-            try:
-                forms = entity_values.address_forms(entity_values.normalize_address(username)[0])
-            except entity_values.InvalidValue:
-                forms = [username.strip().lower()]
-            query = query.filter(func.lower(MailboxStatistics.username).in_(forms))
+            query = query.filter(func.lower(MailboxStatistics.username).in_(_address_forms(username)))
 
         mailboxes = query.all()
         
@@ -570,6 +572,94 @@ def get_almost_full_mailboxes(db: Session = Depends(get_db)):
         return {"mailboxes": [{"username": username, "percent_in_use": round(percent, 1)} for username, percent in rows]}
     except Exception as e:
         logger.error(f"Error fetching almost full mailboxes: {e}")
+        raise internal_error(e)
+
+
+def _domain_forms(domain: str) -> List[str]:
+    try:
+        return entity_values.domain_forms(entity_values.normalize_domain(domain))
+    except entity_values.InvalidValue:
+        return [domain.strip().lower()]
+
+
+def _address_forms(address: str) -> List[str]:
+    if address.startswith("@"):
+        return [f"@{form}" for form in _domain_forms(address[1:])]
+    try:
+        return entity_values.address_forms(entity_values.normalize_address(address)[0])
+    except entity_values.InvalidValue:
+        return [address.strip().lower()]
+
+
+def _outside_targets(source: str, targets: Iterable[str], hosted: Set[str]) -> Dict[str, str]:
+    if excluded_addresses.any_listed(*_address_forms(source)):
+        return {}
+    outside = {}
+    for target in sorted(targets):
+        forms = _address_forms(target)
+        if ("@" in target and forms[0] not in INTERNAL_TARGETS
+                and _domain_forms(target.rpartition("@")[2])[0] not in hosted
+                and not excluded_addresses.any_listed(*forms)):
+            outside.setdefault(forms[0], target)
+    return outside
+
+
+def _load_rule_forwards() -> Dict[str, Dict[str, datetime]]:
+    message = RawServiceLog.raw_data["message"].astext
+    with SessionLocal() as db:
+        rows = db.query(message, RawServiceLog.time).filter(
+            RawServiceLog.service == "dovecot",
+            RawServiceLog.time >= datetime.utcnow() - timedelta(days=settings.raw_logs_retention_days),
+            message.like("%forwarded to %"),
+        ).all()
+    latest = {}
+    for text, time in rows:
+        forward = parse_dovecot_forward(text)
+        if forward:
+            times = latest.setdefault(forward[0].lower(), {})
+            times[forward[1]] = max(time, times.get(forward[1], time))
+    return latest
+
+
+def _forwards_worker(aliases: List[dict], hosted: Set[str]) -> List[dict]:
+    forwards = []
+    for alias in aliases:
+        if alias["active"] != 1:
+            continue
+        outside = _outside_targets(alias["address"], [t.strip() for t in alias["goto"].split(",")], hosted)
+        if outside:
+            forwards.append({"source": alias["address"], "type": "alias", "targets": list(outside.values()),
+                             "last_forwarded": None})
+    for mailbox, times in _load_rule_forwards().items():
+        outside = _outside_targets(mailbox, times, hosted)
+        if outside:
+            last = max(time for target, time in times.items() if _address_forms(target)[0] in outside)
+            forwards.append({"source": mailbox, "type": "rule", "targets": list(outside.values()),
+                             "last_forwarded": format_datetime_utc(last)})
+    return sorted(forwards, key=lambda forward: (forward["source"].lower(), forward["type"]))
+
+
+@router.get("/mailbox-stats/forwarding", responses=documented(m.Forwards, errors={403: None, 500: None, 502: None}))
+async def get_forwarding():
+    """
+    Aliases and mailbox rules that send mail outside the server
+
+    Aliases, domains and alias domains are read live from mailcow. A mailbox rule is listed by what it forwarded in
+    the kept Dovecot log.
+    """
+    if not settings.is_feature_enabled('mailbox-stats'):
+        raise HTTPException(status_code=403, detail=i18n.t("Mailbox Stats is off in Settings > Features."))
+    try:
+        aliases, domains, alias_domains = await asyncio.gather(
+            mailcow_api.get_aliases(strict=True),
+            mailcow_api.get_domains(strict=True),
+            mailcow_api.get_alias_domains(strict=True)
+        )
+        names = [d["domain_name"] for d in domains] + [d["alias_domain"] for d in alias_domains]
+        hosted = {_domain_forms(name)[0] for name in names}
+        return {"forwards": await asyncio.to_thread(_forwards_worker, aliases, hosted)}
+    except Exception as e:
+        logger.error(f"Error fetching forwards: {e}")
         raise internal_error(e)
 
 

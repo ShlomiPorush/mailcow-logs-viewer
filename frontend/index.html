@@ -1120,6 +1120,7 @@
                 <div id="mailbox-stats-views" class="ui-tabs ui-page-tabs" role="tablist">
                     <button onclick="mailboxStatsSwitchView('statistics')" id="mailbox-stats-view-statistics" class="modal-tab active" role="tab" aria-selected="true">Statistics</button>
                     <button onclick="mailboxStatsSwitchView('rate-limits')" id="mailbox-stats-view-rate-limits" class="modal-tab" role="tab" aria-selected="false">Rate Limits</button>
+                    <button onclick="mailboxStatsSwitchView('forwarding')" id="mailbox-stats-view-forwarding" class="modal-tab" role="tab" aria-selected="false">Forwarding</button>
                 </div>
 
                 <div id="mailbox-stats-statistics-view" class="ui-sec-block ui-scroll">
@@ -1188,6 +1189,12 @@
                             <div id="rate-limits-senders-card"></div>
                             <div id="rate-limits-config-card"></div>
                         </div>
+                    </div>
+                </div>
+                <div id="mailbox-stats-forwarding-view" class="hidden ui-scroll">
+                    <div class="ui-panel ui-table-card">
+                        <div id="forwarding-loading" class="ui-loading" role="status"><div class="loading"></div><p>Loading...</p></div>
+                        <div id="forwarding-content" class="hidden"></div>
                     </div>
                 </div>
             </div>

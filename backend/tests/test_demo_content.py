@@ -9,7 +9,7 @@ import pytest
 from app.correlation import detect_direction, parse_postfix_message
 from app.scheduler import parse_netfilter_message
 from app.services.dmarc_parser import parse_dmarc_file
-from app.services.dovecot_parser import parse_dovecot_message
+from app.services.dovecot_parser import parse_dovecot_forward, parse_dovecot_message
 from app.services.tls_rpt_parser import parse_tls_rpt_file
 from demo import reports, seed, world
 from demo.traffic import Traffic
@@ -54,6 +54,15 @@ def test_dovecot_lines_parse_and_match_messages(week):
     parsed = [parse_dovecot_message(e["message"]) for e in week["dovecot"]]
     assert parsed and all(p for p in parsed)
     assert {p["message_id"] for p in parsed} <= rspamd_ids
+
+
+def test_a_mailbox_rule_and_an_alias_forward_mail_outside(week):
+    forwards = {parse_dovecot_forward(e["message"]) for e in week["dovecot"]} - {None}
+    assert forwards == {world.FORWARD_RULE}
+    hosted = {d["domain"] for d in world.DOMAINS} | {d["alias_domain"] for d in world.ALIAS_DOMAINS}
+    outside = [a["address"] for a in world.build_aliases()
+               if any(t.split("@")[1] not in hosted for t in a["goto"].split(","))]
+    assert outside == ["press@example.com"]
 
 
 def test_netfilter_lines_parse_and_include_a_live_attack(week):
