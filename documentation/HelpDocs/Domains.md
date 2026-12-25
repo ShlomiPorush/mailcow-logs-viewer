@@ -115,7 +115,7 @@ The same checks also read the TLS-RPT record at `_smtp._tls.<domain>`. It has no
 
 ## DNS change alerts
 
-Each check compares the records with the previous results. A change sends an alert with the old and new values to **Admin email** and to the destinations that receive **DNS record changes**, for example `DNS records changed for example.com: SPF, DKIM`. An alert is sent when:
+Each check compares the records with the last ones it could read. A change sends an alert with the old and new values to **Admin email** and to the destinations that receive **DNS record changes**, for example `DNS records changed for example.com: SPF, DKIM`. An alert is sent when:
 
 - An SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record has a new value, appeared, or verifiably disappeared.
 - DNSSEC stops validating for a domain that validated before.

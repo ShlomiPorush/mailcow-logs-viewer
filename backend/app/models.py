@@ -220,6 +220,7 @@ class DomainDNSCheck(Base):
     tlsa_check = Column(JSONB)
     mta_sts_check = Column(JSONB)
     tls_rpt_check = Column(JSONB)
+    last_known_records = Column(JSONB)
     
     checked_at = Column(DateTime, nullable=False)
     is_full_check = Column(Boolean, default=False)
