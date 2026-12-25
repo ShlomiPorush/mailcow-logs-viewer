@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timezone
 
 import httpx
 import pytest
@@ -8,12 +9,12 @@ from app import stored_texts
 from app.routers import domains
 from app.routers import settings as settings_router
 from app.services import (blacklist_service, connection_test, dane, dmarc_imap_service, dns_resolver,
-                          geoip_downloader, geoip_service, notification_channels, smtp_service)
+                          geoip_downloader, geoip_service, notification_channels, server_identity, smtp_service)
 from demo import fake_internet, fake_mailcow, world
 
 _PATCHED = [
     (dns_resolver, "resolve"), (dns_resolver, "resolve_for_blacklist"), (dns_resolver, "resolve_dnssec"),
-    (dane, "fetch_smtp_certificate"), (httpx, "AsyncClient"),
+    (dane, "fetch_smtp_certificate"), (server_identity, "check_server_identity"), (httpx, "AsyncClient"),
     (smtp_service.SmtpService, "send_email"), (connection_test, "test_smtp_connection"),
     (connection_test, "test_imap_connection"), (settings_router, "test_smtp_connection"),
     (settings_router, "test_imap_connection"), (dmarc_imap_service.DMARCImapService, "sync_reports"),
@@ -57,6 +58,16 @@ def test_domains_show_good_warning_and_error_states(internet):
     assert "~all" in org["spf"]["message"]
     assert statuses(shop)["dmarc"] == "error"
     assert statuses(net)["dkim"] == "success"
+
+
+def test_the_server_check_stores_a_healthy_server(internet, monkeypatch):
+    stored = []
+    monkeypatch.setattr(server_identity, "store_server_identity", lambda *a: stored.append(a))
+    asyncio.run(server_identity.check_server_identity())
+    [(_, certificate, reverse_dns)] = stored
+    now = datetime.now(timezone.utc)
+    assert server_identity._certificate_state(certificate, now)["status"] == "ok"
+    assert [(r["address"], r["status"]) for r in reverse_dns] == [(world.SERVER_IPV4, "ok"), (world.SERVER_IPV6, "ok")]
 
 
 def test_answers_are_stable_so_no_dns_change_alert_fires(internet):

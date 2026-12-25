@@ -429,10 +429,12 @@ async def get_status_summary():
 
 async def _status_summary():
     from ..services.figures import storage_figure
-    containers_data, storage_data, mailcow_info = await asyncio.gather(
+    from ..services.server_identity import load_server_identity
+    containers_data, storage_data, mailcow_info, server_identity = await asyncio.gather(
         _get_containers_status_internal(),
         storage_figure(),
         get_mailcow_info(),
+        asyncio.to_thread(load_server_identity),
         return_exceptions=True
     )
 
@@ -445,6 +447,9 @@ async def _status_summary():
     system_known = not isinstance(mailcow_info, Exception)
     if not system_known:
         mailcow_info = {"domains": {"total": 0}, "mailboxes": {"total": 0}, "aliases": {"total": 0}}
+    if isinstance(server_identity, Exception):
+        logger.error(f"Error reading the server's certificate and reverse DNS: {server_identity}")
+        server_identity = {"certificate": None, "reverse_dns": None}
 
     return {
         "containers": containers_data.get("summary", {}),
@@ -460,7 +465,9 @@ async def _status_summary():
             "mailboxes": mailcow_info.get("mailboxes", {}).get("total", 0),
             "aliases": mailcow_info.get("aliases", {}).get("total", 0),
             "known": system_known,
-        }
+        },
+        "certificate": server_identity["certificate"],
+        "reverse_dns": server_identity["reverse_dns"],
     }
 
 

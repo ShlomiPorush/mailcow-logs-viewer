@@ -46,7 +46,7 @@ from .routers.domains import check_domain_dns, store_dns_check_worker, init_serv
 from .routers.suppressions import auto_suppression_address, AUTOMATIC_SOURCES, RSPAMD_SOURCE
 from .services.dmarc_imap_service import sync_dmarc_reports_from_imap
 from .services.dmarc_notifications import send_dmarc_error_notification
-from .services import geoip_service, correlation_jobs, excluded_addresses, written_recipients
+from .services import geoip_service, correlation_jobs, excluded_addresses, server_identity, written_recipients
 from .services.job_status import job_status, update_job_status
 
 from .services.geoip_downloader import is_license_configured
@@ -2141,6 +2141,11 @@ async def check_all_domains_dns_background():
     logger.info("Starting background DNS check...")
     update_job_status('dns_check', 'running')
     try:
+        try:
+            await server_identity.check_server_identity()
+        except Exception as e:
+            logger.error(f"[SERVER] Could not check the server's certificate and reverse DNS: {e}")
+
         domains = await mailcow_api.get_domains()
         
         if not domains:

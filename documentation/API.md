@@ -375,7 +375,7 @@ Times of day are in the app's time zone (`TZ`), never the container's clock.
 | **Cleanup DMARC Reports** | Daily at 2:15 AM | Removes DMARC and TLS reports older than `DMARC_RETENTION_DAYS`. DMARC feature only. |
 | **Check App Version** | Every 6 hours, first run at startup | Checks GitHub for application updates |
 | **Credential Checks** | Every 6 hours, and 30 seconds after startup | Checks that mailcow accepts the Read-Write API key and Rspamd the password, as **Validate** does; changes nothing. Off when neither is set. A rejected or unreachable one fails the job. |
-| **DNS Check** | Every 6 hours, and 60 seconds after startup | Checks SPF, DKIM, DMARC, DNSSEC, TLSA, MTA-STS and TLS-RPT for all active domains. Domains feature only. |
+| **DNS Check** | Every 6 hours, and 60 seconds after startup | Checks SPF, DKIM, DMARC, DNSSEC, TLSA, MTA-STS and TLS-RPT for all active domains, and the mail server's TLS certificate and reverse DNS. Domains feature only. |
 | **Sync Local Domains** | Every 6 hours, first run at startup | Refreshes the active domain list from mailcow |
 | **Update GeoIP** | Weekly (Sunday 3 AM), and 60 seconds after startup | Downloads the MaxMind GeoLite2 City and ASN databases when a file is missing or 7 or more days old. Runs only when the MaxMind Account ID and License Key are set. |
 | **DMARC IMAP Sync** | Every `DMARC_IMAP_INTERVAL` seconds (default 3600), and 30 seconds after startup when `DMARC_IMAP_RUN_ON_STARTUP` is on | Imports DMARC and TLS reports from IMAP. Needs the DMARC feature and IMAP import on. |
@@ -1331,6 +1331,17 @@ Total and active counts from mailcow: `{ "domains": {"total": 5, "active": 5}, "
 ### GET /status/summary
 
 Containers, storage and mailcow counts in one call, for the dashboard: `containers` (the summary of `GET /status/containers`), `containers_known` (false when mailcow did not answer, or nothing is running, so the counts come from containers seen before and are not a reading), `storage` (`used_percent`, `used`, `total`, and `known`: false when mailcow did not tell it, so the zeros are not a reading) and `system` (`domains`, `mailboxes`, `aliases` totals, and `known`: false when mailcow did not answer, so the zeros are not a reading). A part that cannot be read falls back to zeros.
+
+`certificate` is the mail server's TLS certificate and `reverse_dns` the server's public addresses, both from the last **DNS Check**:
+
+```json
+{
+  "certificate": {"status": "ok", "expires_at": "2027-03-05T10:00:00Z", "days_left": 70},
+  "reverse_dns": [{"address": "192.0.2.10", "status": "ok", "name": "mail.example.com"}]
+}
+```
+
+The certificate's `status` is `ok`, `expiring`, `expired` or `unknown`. An address's `status` is `ok`, `missing`, `mismatch` (no name points back to it) or `unknown` (a lookup failed). Both are null before the first check and while the Domains feature is off; `reverse_dns` is also null while `DOMAIN_SPF_SOURCE_SERVER_IP` is off.
 
 ---
 
