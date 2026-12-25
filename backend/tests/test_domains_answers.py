@@ -379,6 +379,7 @@ def test_check_one_domain_in_every_branch(client, world, stored, n):
     assert body['status'] == 'success'
     data = body['data']
     assert data['domain'] == domain
+    assert set(data) == {'domain', 'checked_at', *stored_texts.CHECK_KEYS}
     for check, message in expected.items():
         assert data[check]['message'].startswith(message), (check, data[check]['message'])
 

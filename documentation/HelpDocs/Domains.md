@@ -17,7 +17,7 @@ Only SPF, DKIM and DMARC warnings or errors count toward **needs a DNS change** 
 
 A `-` in the list means the check has not run yet or could not reach a result. Point at a result to see its message. A card with **Not checked** says why.
 
-The app reads MX records only as part of the DANE and MTA-STS checks.
+MX records have no card here. The app reads them for the DANE and MTA-STS checks and the [DNS change alerts](#dns-change-alerts).
 
 ![An open domain](../../images/docs/domains-open-light.webp#gh-light-mode-only)
 ![An open domain](../../images/docs/domains-open-dark.webp#gh-dark-mode-only)
@@ -117,7 +117,7 @@ The same checks also read the TLS-RPT record at `_smtp._tls.<domain>`. It has no
 
 Each check compares the records with the last ones it could read. A change sends an alert with the old and new values to **Admin email** and to the destinations that receive **DNS record changes**, for example `DNS records changed for example.com: SPF, DKIM`. An alert is sent when:
 
-- An SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record has a new value, appeared, or verifiably disappeared.
+- An MX, SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record has a new value, appeared, or verifiably disappeared.
 - DNSSEC stops validating for a domain that validated before.
 - A DNSSEC-validated TLSA record stops matching the certificate of an MX host.
 
