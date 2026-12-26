@@ -189,7 +189,7 @@ POLICY: Dict[Tuple[str, str], Rule] = {
     **_r("POST /api/domains/check-all-dns", area="domains", kind=WRITE),
 
     **_r("GET /api/mailbox-stats/summary", "GET /api/mailbox-stats/all", "GET /api/mailbox-stats/domains",
-         "GET /api/mailbox-stats/almost-full", "GET /api/mailbox-stats/refresh", "GET /api/devices", "GET /api/rate-limits/events",
+         "GET /api/mailbox-stats/almost-full", "GET /api/mailbox-stats/forwarding", "GET /api/mailbox-stats/refresh", "GET /api/devices", "GET /api/rate-limits/events",
          "GET /api/rate-limits/sender-events", "GET /api/rate-limits/limits",
          area="mailboxes", kind=READ),
     **_r("POST /api/rate-limits/mailbox", "POST /api/rate-limits/domain", "POST /api/rate-limits/bulk",

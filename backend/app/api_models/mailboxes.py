@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Literal, Optional, Union
 
 from pydantic import Field
 
@@ -122,6 +122,18 @@ class AlmostFullMailbox(Fixed):
 class AlmostFullMailboxes(Fixed):
     """Active mailboxes at 95% of their quota or more, the fullest first."""
     mailboxes: List[AlmostFullMailbox]
+
+
+class Forward(Fixed):
+    source: str = Field(description="The alias, @domain for a catch-all, or the mailbox whose rule forwards")
+    type: Literal["alias", "rule"] = Field(description="alias: a mailcow alias; rule: a Sieve rule of a mailbox")
+    targets: List[str] = Field(description="The addresses outside the server")
+    last_forwarded: Optional[str] = Field(description="When a rule last forwarded a message, " + TIME + "; null for an alias")
+
+
+class Forwards(Fixed):
+    """Aliases and mailbox rules that send mail outside the server."""
+    forwards: List[Forward]
 
 
 class MailboxDomain(Fixed):

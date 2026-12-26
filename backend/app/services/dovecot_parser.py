@@ -10,10 +10,12 @@ _SESSION_RE = re.compile(r'<([^>]*)>')
 _ACTION_START_RE = re.compile(
     r"(?:[a-z]+ action:\s*)?"
     r"(?:stored mail into mailbox|saved mail to|discarded message|marked message to be discarded"
-    r"|rejected message|forwarded to|save failed to|failed to store into mailbox)",
+    r"|rejected message|forwarded to|failed to redirect message to|discarded duplicate forward to"
+    r"|save failed to|failed to store into mailbox)",
     re.IGNORECASE
 )
-_ACTION_PREFIX_RE = re.compile(r'[a-z]+ action:\s*', re.IGNORECASE)
+_ACTION_PREFIX_RE = re.compile(r'(?:[a-z]+ action:\s*)?', re.IGNORECASE)
+_NO_MESSAGE_ID_RE = re.compile(r'(?:sieve:\s*)?msgid=unspecified:\s+', re.IGNORECASE)
 
 _STORED_MAILBOX_RE = re.compile(r"stored mail into mailbox '([^']*)'", re.IGNORECASE)
 _SAVED_TO_RE = re.compile(r'saved mail to (\S+)', re.IGNORECASE)
@@ -74,9 +76,6 @@ def parse_dovecot_message(message: Optional[str]) -> Optional[Dict[str, Any]]:
         'detail': None,
     }
 
-    prefix = _ACTION_PREFIX_RE.match(action)
-    if prefix:
-        action = action[prefix.end():]
     lowered = action.lower()
 
     store_failed = _STORE_FAILED_RE.match(action)
@@ -130,7 +129,20 @@ def parse_dovecot_message(message: Optional[str]) -> Optional[Dict[str, Any]]:
     return None
 
 
+def parse_dovecot_forward(message: Optional[str]) -> Optional[Tuple[str, str]]:
+    prefix_match = _PREFIX_RE.match((message or '').strip())
+    split = _split_msgid_and_action(prefix_match.group('rest')) if prefix_match else None
+    if not split:
+        return None
+    user = _extract_user(prefix_match.group('user') or '')
+    target = _FORWARD_TARGET_RE.match(split[1])
+    return (user, target.group(1)) if user and target else None
+
+
 def _split_msgid_and_action(rest: str) -> Optional[Tuple[str, str]]:
+    no_message_id = _NO_MESSAGE_ID_RE.match(rest)
+    if no_message_id:
+        return '', _action_at(rest, no_message_id.end())
     start = rest.lower().find('msgid=<')
     if start < 0:
         return None
@@ -143,7 +155,11 @@ def _split_msgid_and_action(rest: str) -> Optional[Tuple[str, str]]:
         pos = body.find('>: ', pos + 1)
     if boundary is None:
         return None
-    return body[:boundary].strip(), body[boundary + 3:]
+    return body[:boundary].strip(), _action_at(body, boundary + 3)
+
+
+def _action_at(text: str, start: int) -> str:
+    return text[_ACTION_PREFIX_RE.match(text, start).end():]
 
 
 def resolve_session_verdicts(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

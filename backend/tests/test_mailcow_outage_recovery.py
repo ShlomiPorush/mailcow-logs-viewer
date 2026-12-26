@@ -42,6 +42,7 @@ def _restore_job_status():
 def features(monkeypatch):
     off = set()
     monkeypatch.setattr(type(settings._inner), "is_feature_enabled", lambda self, name: name not in off)
+    monkeypatch.setattr(scheduler.server_identity, "check_server_identity", AsyncMock())
     return off
 
 
