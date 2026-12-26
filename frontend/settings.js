@@ -1751,6 +1751,7 @@ function settingsGenerateSecret(btn) {
 }
 
 let settingsRawLogsRequired = {};
+let settingsRestoreColors = () => {};
 
 function settingsShowColor(field) {
     const swatch = field.parentElement && field.parentElement.querySelector('input[type="color"]');
@@ -1785,11 +1786,12 @@ function settingsPalettePicker(mode, label, config, lockedKeys, defaults) {
     const mini = values => '<span class="ui-set-palette-mini" aria-hidden="true" style="' + paint(values[keys[1]]) + ';border-color:' + escapeHtml(values[keys[3]]) + '">' +
         '<i style="' + paint(values[keys[0]]) + '"></i><b style="' + paint(values[keys[4]]) + '"></b><b style="' + paint(values[keys[5]]) + '"></b></span>';
     const card = (id, name, values) => '<div class="ui-set-choice-opt' + (id === picked ? ' is-picked' : '') + '" onclick="settingsPickCard(event, this)">' +
-        '<input type="radio" id="' + group + '-' + id + '" name="' + group + '" value="' + id + '" data-choice' + (id === picked ? ' checked' : '') + (locked ? ' disabled' : '') +
+        '<input type="radio" id="' + group + '-' + id + '" name="' + group + '" value="' + id + '" data-choice' + (id === picked ? ' checked data-search-focus' : '') + (locked ? ' disabled' : '') +
         (values ? ' data-colors="' + escapeHtml(JSON.stringify(values)) + '"' : '') + ' onchange="settingsPickPalette(this)">' +
         '<div class="ui-set-choice-text"><label for="' + group + '-' + id + '">' + escapeHtml(name) + '</label>' +
         (values ? mini(values) : '<span class="ui-set-palette-mini is-custom" aria-hidden="true"></span>') + '</div></div>';
-    return '<div class="ui-set-field ui-set-wide ui-set-palette" id="setting-' + group + '" data-palette="' + mode + '"' + (locked ? ' data-locked="1"' : '') + '>' +
+    return '<div class="ui-set-field ui-set-wide ui-set-palette" data-palette="' + mode + '"' + (locked ? ' data-locked="1"' : '') + '>' +
+        '<input type="hidden" id="setting-' + group + '">' +
         '<div class="ui-set-choice-list ui-set-palettes" role="radiogroup" aria-label="' + escapeHtml(label) + '">' +
         palettes.map(palette => card(palette.id, palette.name, palette.values)).join('') + card('custom', i18n.t('Custom')) + '</div></div>';
 }
@@ -1874,7 +1876,7 @@ function settingsSearchIndex() {
         if (settingsTabOff(tab.id)) return;
         (tab.groups || []).forEach(function (group) {
             group.keys.forEach(function (key) {
-                items.push({ key: group.palette ? 'palette-' + group.palette : key, label: settingsFieldLabel(key), tab: tab.id, tabLabel: tab.label, group: group.label });
+                items.push({ key: key, target: group.palette ? 'palette-' + group.palette : undefined, label: settingsFieldLabel(key), tab: tab.id, tabLabel: tab.label, group: group.label });
             });
         });
     });
@@ -2516,7 +2518,7 @@ function renderSettings(content, data) {
                 <div class="hidden" data-tab-extra="agents"><div id="agents-panel" class="ui-agent-sections"></div></div>
             </div>
         </div>
-        ${uiSaveBar('settings-savebar', { form: 'settings-edit-form', discard: 'loadSettings()' })}
+        ${uiSaveBar('settings-savebar', { form: 'settings-edit-form', discard: 'settingsRestoreColors(); loadSettings()' })}
         `;
         })() : ''}
 
@@ -2636,7 +2638,7 @@ function renderSettings(content, data) {
                     if (seg) seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-value') === el.value)));
                     if (key === 'tz') settingsShowZone(el);
                     if (key === 'dmarc_imap_folder') settingsShowFolders(el);
-                    if (SETTINGS_COLOR_KEYS.includes(key)) settingsShowColor(el);
+                    if (SETTINGS_COLOR_KEYS.includes(key)) el.dispatchEvent(new Event('input', { bubbles: true }));
                 }
                 const parent = el.closest('.ui-set-bool, .ui-set-field');
                 if (parent) parent.classList.remove('is-changed');
@@ -2690,15 +2692,15 @@ function renderSettings(content, data) {
                 return n;
             },
             keeps: target => target.route === 'settings' && !target.reload,
-            drop: () => settingsPreviewColors(key => initialValues.get(key), data.default_config || {}),
+            drop: () => settingsRestoreColors(),
         });
         if (form) {
-            const previewColors = () => settingsPreviewColors(key => form.elements[key] && form.elements[key].value, data.default_config || {});
+            settingsRestoreColors = () => settingsPreviewColors(key => initialValues.get(key), data.default_config || {});
+            const previewColors = () => settingsPreviewColors(key => form.elements[key] && form.elements[key].parentElement.querySelector('input[type="color"]').value, data.default_config || {});
             content.querySelectorAll('.ui-set-palette').forEach(settingsShowPaletteFields);
             previewColors();
             form.addEventListener('input', settingsFollowColor);
             form.addEventListener('input', previewColors);
-            content.querySelectorAll('.settings-clear-btn').forEach(btn => btn.addEventListener('click', () => setTimeout(previewColors)));
             form.addEventListener('input', updateDirty);
             form.addEventListener('change', updateDirty);
             const showChoices = () => content.querySelectorAll('.ui-set-choice').forEach(settingsShowChoice);

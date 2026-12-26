@@ -162,6 +162,15 @@ test('the preview replaces the saved colors on the page and an unfinished color 
     assert.equal(p.w.document.querySelectorAll('#theme-colors').length, 1);
 });
 
+test('search finds a color by its key and falls back to its palettes', () => {
+    const p = palettes();
+    const hit = p.w.settingsSearchIndex().find(item => item.key === 'color_dark_lines');
+    assert.equal(hit.target, 'palette-dark');
+    const target = p.form.querySelector('#setting-palette-dark');
+    assert.equal(target.type, 'hidden');
+    assert.equal(target.closest('.ui-set-field').querySelector('[data-search-focus]').id, 'palette-dark-black');
+});
+
 test('the palettes have no accessibility violations', async () => {
     const p = palettes();
     const result = await p.w.axe.run(p.form, { rules: { 'color-contrast': { enabled: false } } });
