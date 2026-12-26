@@ -114,7 +114,18 @@ test('picking a palette fills the six colors as an edit and keeps the fields hid
     assert.ok(!p.card('black').classList.contains('is-picked'));
     assert.deepEqual(p.values(), NAVY);
     assert.deepEqual(p.shown(), []);
-    assert.equal(edits, 1);
+    assert.equal(edits, 6);
+});
+
+test('a palette clears the error of a color that failed to save', () => {
+    const p = palettes();
+    p.card('custom').dispatchEvent(new p.w.MouseEvent('click', { bubbles: true }));
+    p.form.elements.color_dark_page.value = '#12';
+    assert.equal(p.w.settingsCheckFields(p.form, new Map(), el => el.value), false);
+    assert.equal(p.form.elements.color_dark_page.getAttribute('aria-invalid'), 'true');
+    p.card('navy').dispatchEvent(new p.w.MouseEvent('click', { bubbles: true }));
+    assert.equal(p.form.elements.color_dark_page.hasAttribute('aria-invalid'), false);
+    assert.equal(p.form.querySelector('.ui-set-invalid'), null);
 });
 
 test('Custom opens the fields with the colors already chosen', () => {
@@ -169,6 +180,8 @@ test('search finds a color by its key and falls back to its palettes', () => {
     const target = p.form.querySelector('#setting-palette-dark');
     assert.equal(target.type, 'hidden');
     assert.equal(target.closest('.ui-set-field').querySelector('[data-search-focus]').id, 'palette-dark-black');
+    p.card('navy').dispatchEvent(new p.w.MouseEvent('click', { bubbles: true }));
+    assert.deepEqual(Array.from(p.form.querySelectorAll('[data-search-focus]'), el => el.id), ['palette-dark-navy']);
 });
 
 test('the palettes have no accessibility violations', async () => {

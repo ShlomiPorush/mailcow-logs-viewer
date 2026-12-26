@@ -1806,15 +1806,17 @@ function settingsShowPaletteFields(box) {
 
 function settingsPickPalette(radio) {
     const box = radio.closest('.ui-set-palette');
-    box.querySelectorAll('.ui-set-choice-opt').forEach(opt => opt.classList.toggle('is-picked', opt.contains(radio)));
+    box.querySelectorAll('.ui-set-choice-opt').forEach(opt => {
+        opt.classList.toggle('is-picked', opt.contains(radio));
+        opt.querySelector('input').toggleAttribute('data-search-focus', opt.contains(radio));
+    });
     Object.entries(JSON.parse(radio.dataset.colors || '{}')).forEach(([key, value]) => {
         const field = document.getElementById('edit-' + key);
         if (!field || field.disabled) return;
         field.value = value;
-        settingsShowColor(field);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
     });
     settingsShowPaletteFields(box);
-    radio.form.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 function settingsThemeCss(valueOf, defaults) {
