@@ -10,6 +10,7 @@ import logging
 import threading
 
 from . import i18n
+from .theme_colors import THEME_COLOR_DEFAULTS, normalize_theme_color
 
 logger = logging.getLogger(__name__)
 
@@ -245,6 +246,18 @@ class Settings(BaseSettings):
     )
     app_title: str = Field(default="mailcow Logs Viewer", description="Application title")
     app_logo_url: str = Field(default="", description="Application logo URL (optional)")
+    color_light_page: str = Field(default=THEME_COLOR_DEFAULTS["color_light_page"], description="Light theme page background color, #RRGGBB (see theme_colors.py)")
+    color_light_content: str = Field(default=THEME_COLOR_DEFAULTS["color_light_content"], description="Light theme content background color, #RRGGBB (see theme_colors.py)")
+    color_light_panels: str = Field(default=THEME_COLOR_DEFAULTS["color_light_panels"], description="Light theme panels color, #RRGGBB (see theme_colors.py)")
+    color_light_lines: str = Field(default=THEME_COLOR_DEFAULTS["color_light_lines"], description="Light theme lines color, #RRGGBB (see theme_colors.py)")
+    color_light_text: str = Field(default=THEME_COLOR_DEFAULTS["color_light_text"], description="Light theme text color, #RRGGBB (see theme_colors.py)")
+    color_light_secondary_text: str = Field(default=THEME_COLOR_DEFAULTS["color_light_secondary_text"], description="Light theme secondary text color, #RRGGBB (see theme_colors.py)")
+    color_dark_page: str = Field(default=THEME_COLOR_DEFAULTS["color_dark_page"], description="Dark theme page background color, #RRGGBB (see theme_colors.py)")
+    color_dark_content: str = Field(default=THEME_COLOR_DEFAULTS["color_dark_content"], description="Dark theme content background color, #RRGGBB (see theme_colors.py)")
+    color_dark_panels: str = Field(default=THEME_COLOR_DEFAULTS["color_dark_panels"], description="Dark theme panels color, #RRGGBB (see theme_colors.py)")
+    color_dark_lines: str = Field(default=THEME_COLOR_DEFAULTS["color_dark_lines"], description="Dark theme lines color, #RRGGBB (see theme_colors.py)")
+    color_dark_text: str = Field(default=THEME_COLOR_DEFAULTS["color_dark_text"], description="Dark theme text color, #RRGGBB (see theme_colors.py)")
+    color_dark_secondary_text: str = Field(default=THEME_COLOR_DEFAULTS["color_dark_secondary_text"], description="Dark theme secondary text color, #RRGGBB (see theme_colors.py)")
     disabled_features: str = Field(
         default="",
         description="Comma-separated list of features to disable (hides page and stops related jobs). Valid: netfilter, queue, quarantine, suppressions, rspamd, domains, dmarc, mailbox-stats, rate-limits, logs, blacklist, devices (spam-filter: both suppressions and rspamd)"
@@ -952,6 +965,17 @@ class Settings(BaseSettings):
     def validate_time_format(cls, v):
         from .app_time import normalize_time_format
         return normalize_time_format(v)
+
+    @field_validator(*THEME_COLOR_DEFAULTS, mode='before')
+    @classmethod
+    def validate_theme_color(cls, v, info):
+        color = normalize_theme_color(v)
+        if color:
+            return color
+        default = THEME_COLOR_DEFAULTS[info.field_name]
+        if str(v if v is not None else "").strip():
+            logger.warning(f"Invalid color for {info.field_name}, using {default}")
+        return default
 
     @property
     def is_basic_auth_enabled(self) -> bool:

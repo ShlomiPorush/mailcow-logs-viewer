@@ -24,7 +24,7 @@ If you later turn `SETTINGS_EDIT_VIA_UI_ENABLED` off, the app ignores the saved 
 
 Passwords and keys are never shown. A stored one reads **Stored**, with **Replace** and **Remove**. If you change the server a password is sent to, such as the SMTP host or the mailcow URL, enter the password again in the same save; the app never sends a stored password to a new server.
 
-Most changes apply when you save. A change to the features, the app title or logo, sign-in or the mailcow URL reloads the page. A change to sign-in settings signs out every other session; you stay signed in.
+Most changes apply when you save. A change to the features, the app title, logo or colors, sign-in or the mailcow URL reloads the page. A change to sign-in settings signs out every other session; you stay signed in.
 
 ![Settings, mailcow](../../images/docs/settings-mailcow-light.webp#gh-light-mode-only)
 ![Settings, mailcow](../../images/docs/settings-mailcow-dark.webp#gh-dark-mode-only)

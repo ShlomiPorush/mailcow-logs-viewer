@@ -1,6 +1,9 @@
 let settingsTab = null;
 let settingsFirstTab = null;
 
+const SETTINGS_COLOR_KEYS = ['light', 'dark'].flatMap(mode =>
+    ['page', 'content', 'panels', 'lines', 'text', 'secondary_text'].map(part => `color_${mode}_${part}`));
+
 const SETTINGS_LABEL_OVERRIDES = {
     mailcow_url: i18n.t('mailcow URL'),
     rspamd_url: i18n.t('Rspamd URL'),
@@ -22,6 +25,18 @@ const SETTINGS_LABEL_OVERRIDES = {
     app_port: i18n.t('Container port'),
     app_title: i18n.t('App title'),
     app_logo_url: i18n.t('Logo URL'),
+    color_light_page: i18n.t('Page background'),
+    color_light_content: i18n.t('Content background'),
+    color_light_panels: i18n.t('Panels'),
+    color_light_lines: i18n.t('Lines'),
+    color_light_text: i18n.t('Text'),
+    color_light_secondary_text: i18n.t('Secondary text'),
+    color_dark_page: i18n.t('Page background'),
+    color_dark_content: i18n.t('Content background'),
+    color_dark_panels: i18n.t('Panels'),
+    color_dark_lines: i18n.t('Lines'),
+    color_dark_text: i18n.t('Text'),
+    color_dark_secondary_text: i18n.t('Secondary text'),
     log_level: i18n.t('Log level'),
     date_format: i18n.t('Date format'),
     app_language: i18n.t('System language'),
@@ -1520,6 +1535,8 @@ var SETTINGS_EDIT_TABS = [
     {
         id: 'application', label: i18n.t('Application'), description: i18n.t('Set the app appearance, time display, and search limits.'), groups: [
             { label: i18n.t('Appearance'), keys: ['app_port', 'app_title', 'app_logo_url'] },
+            { label: i18n.t('Light colors'), keys: SETTINGS_COLOR_KEYS.filter(key => key.startsWith('color_light_')) },
+            { label: i18n.t('Dark colors'), keys: SETTINGS_COLOR_KEYS.filter(key => key.startsWith('color_dark_')) },
             { label: i18n.t('Time'), keys: ['tz', 'date_format', 'time_format'] },
             { label: i18n.t('Language'), keys: ['app_language'] },
             { label: i18n.t('Logging'), keys: ['log_level', 'debug'] },
@@ -1713,6 +1730,22 @@ function settingsGenerateSecret(btn) {
 }
 
 let settingsRawLogsRequired = {};
+
+function settingsShowColor(field) {
+    const swatch = field.parentElement && field.parentElement.querySelector('input[type="color"]');
+    if (swatch && /^#[0-9A-Fa-f]{6}$/.test(field.value)) swatch.value = field.value.toLowerCase();
+}
+
+function settingsFollowColor(event) {
+    const target = event.target;
+    if (target && target.dataset && target.dataset.colorFor) {
+        const field = target.parentElement.querySelector('input[name]');
+        field.value = target.value.toUpperCase();
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+    } else if (target && SETTINGS_COLOR_KEYS.includes(target.name)) {
+        settingsShowColor(target);
+    }
+}
 
 function settingsFieldLabel(key) {
     if (SETTINGS_LABEL_OVERRIDES[key]) return SETTINGS_LABEL_OVERRIDES[key];
@@ -1965,6 +1998,15 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
             descHtml +
             '<select id="edit-' + keyAttr + '" name="' + keyAttr + '" ' + disabledAttr + ' class="ui-select' + changed + '">' +
             optionsHtml + '</select>' +
+            clearBtnHtml +
+            envLockedHtml + '</div>';
+    }
+
+    if (SETTINGS_COLOR_KEYS.includes(key)) {
+        return '<div class="ui-set-field' + (envLocked ? ' is-locked' : '') + '">' + fieldName('<label for="edit-' + keyAttr + '" class="ui-label">' + escapeHtml(label) + labelLockIcon + changedPill + '</label>') +
+            descHtml +
+            '<div class="ui-set-color"><input type="color" value="' + escapeHtml(displayVal.toLowerCase()) + '" data-color-for="' + keyAttr + '" aria-label="' + i18n.th('Pick a color') + '" ' + disabledAttr + '>' +
+            '<input type="text" id="edit-' + keyAttr + '" name="' + keyAttr + '" value="' + escapeHtml(displayVal) + '" required pattern="#[0-9A-Fa-f]{6}" maxlength="7" spellcheck="false" autocomplete="off" ' + disabledAttr + ' class="ui-input' + changed + '"></div>' +
             clearBtnHtml +
             envLockedHtml + '</div>';
     }
@@ -2499,6 +2541,7 @@ function renderSettings(content, data) {
                     if (seg) seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-value') === el.value)));
                     if (key === 'tz') settingsShowZone(el);
                     if (key === 'dmarc_imap_folder') settingsShowFolders(el);
+                    if (SETTINGS_COLOR_KEYS.includes(key)) settingsShowColor(el);
                 }
                 const parent = el.closest('.ui-set-bool, .ui-set-field');
                 if (parent) parent.classList.remove('is-changed');
@@ -2554,6 +2597,7 @@ function renderSettings(content, data) {
             keeps: target => target.route === 'settings' && !target.reload,
         });
         if (form) {
+            form.addEventListener('input', settingsFollowColor);
             form.addEventListener('input', updateDirty);
             form.addEventListener('change', updateDirty);
             const showChoices = () => content.querySelectorAll('.ui-set-choice').forEach(settingsShowChoice);
@@ -3130,7 +3174,7 @@ async function validateCredential(name, toastNow) {
     return toast;
 }
 
-const SETTINGS_READ_AT_PAGE_LOAD = ['app_title', 'app_logo_url', 'basic_auth_enabled', 'oauth2_enabled', 'mailcow_url', 'tz', 'date_format', 'time_format', 'app_language'];
+const SETTINGS_READ_AT_PAGE_LOAD = ['app_title', 'app_logo_url', 'basic_auth_enabled', 'oauth2_enabled', 'mailcow_url', 'tz', 'date_format', 'time_format', 'app_language', ...SETTINGS_COLOR_KEYS];
 
 function settingsLanguageName(code) {
     const found = i18n.languages().find(language => language.code === code);
