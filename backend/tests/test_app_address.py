@@ -171,6 +171,8 @@ def test_the_button_is_in_the_email_only_with_a_link():
     link = app_address.PageLink("Open Domains", HOST + "/domains?a=\"b\"")
     html = e.render(title="T", topic="DNS", link=link)
     assert 'href="https://logs.example.com/domains?a=&quot;b&quot;"' in html and "Open Domains" in html
+    button = html[html.index('<a href="https://logs.example.com/domains'):html.index("Open Domains</a>")]
+    assert f"font-family:{e.FONT}" in button
     assert "Open Domains" not in e.render(title="T", topic="DNS")
     assert "<a " not in e.render(title="T", topic="DNS").split("</style>")[-1]
 

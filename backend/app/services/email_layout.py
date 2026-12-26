@@ -372,9 +372,9 @@ def bar_chart(counts: Sequence[int], highlight: Iterable[int] = (), start=None, 
 
 def _button(label, url) -> str:
     return (f'<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
-            f'<td class="m-ink" style="border:1px solid #8A8A8A;border-radius:9px;color:{INK};mso-padding-alt:10px 18px;">'
-            f'<a href="{_attr(url)}" class="m-ink m-b" style="display:block;padding:10px 18px;color:{INK};font-size:15px;'
-            f'font-weight:700;line-height:20px;text-decoration:none !important;">{_attr(label)}</a></td></tr></table>')
+            f'<td class="m-ink" style="border:1px solid #8A8A8A;border-radius:7px;color:{INK};font-family:{FONT};mso-padding-alt:5px 12px;">'
+            f'<a href="{_attr(url)}" class="m-ink m-b" style="display:block;padding:5px 12px;color:{INK};font-family:{FONT};'
+            f'font-size:13px;font-weight:650;line-height:18px;text-decoration:none !important;">{_attr(label)}</a></td></tr></table>')
 
 
 APP_ICON_CID = 'app-icon'
