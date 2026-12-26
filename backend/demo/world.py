@@ -51,8 +51,10 @@ ALIASES = [
     ("info@example.org", "grace@example.org"),
     ("team@example.org", "grace@example.org,heidi@example.org,ivan@example.org"),
     ("hello@shop.test", "support@shop.test"),
+    ("press@example.com", "bob@example.com,press@news.test"),
 ]
 CATCH_ALL = ("@shop.test", "support@shop.test")
+FORWARD_RULE = ("heidi@example.org", "heidi.novak@university.test")
 
 REMOTE_DOMAINS = ["partner.test", "supplier.test", "customer-mail.test", "bank.test",
                   "travel.test", "news.test", "cloud-tools.test", "university.test"]

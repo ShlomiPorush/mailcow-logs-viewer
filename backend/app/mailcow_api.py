@@ -73,6 +73,13 @@ def _objects_only(data: list, what: str) -> list:
     return kept
 
 
+def _complete_items(data: list, what: str, **fields: type) -> list:
+    for item in data:
+        if not isinstance(item, dict) or not all(isinstance(item.get(name), kind) for name, kind in fields.items()):
+            raise MailcowAPIError(f"Unexpected {what} answer: {str(item)[:200]}")
+    return data
+
+
 class MailcowAPIError(Exception):
 
     def __init__(self, *args, transient: bool = False):
@@ -702,24 +709,27 @@ class MailcowAPI:
                 return []
             
             logger.info(f"Retrieved {len(data)} domains")
-            return data
+            return _complete_items(data, "domains", domain_name=str) if strict else data
             
         except MailcowAPIError as e:
             logger.error(f"Failed to fetch domains: {e}")
             raise
     
-    async def get_alias_domain_map(self, strict: bool = False) -> Dict[str, str]:
-        logger.info("Fetching alias domain map")
+    async def get_alias_domains(self, strict: bool = False) -> List[Dict[str, Any]]:
+        logger.info("Fetching alias domains")
         data = await self._make_request("/api/v1/get/alias-domain/all")
         if isinstance(data, dict) and data:
             raise MailcowAPIError(f"Unexpected alias domain answer: {str(data)[:200]}")
         if not isinstance(data, list):
             if strict and data != {}:
                 raise MailcowAPIError(f"Unexpected alias domain answer: {str(data)[:200]}")
-            return {}
+            return []
+        return _complete_items(data, "alias domain", alias_domain=str, target_domain=str) if strict else data
+
+    async def get_alias_domain_map(self, strict: bool = False) -> Dict[str, str]:
         return {
             item['alias_domain'].lower(): item['target_domain'].lower()
-            for item in data
+            for item in await self.get_alias_domains(strict)
             if item.get('active', 0) == 1
             and item.get('alias_domain') and item.get('target_domain')
         }
@@ -868,17 +878,21 @@ class MailcowAPI:
         logger.info(f"Rate limit release response for {rl_hash}: {data}")
         return data
 
-    async def get_aliases(self) -> List[Dict[str, Any]]:
+    async def get_aliases(self, strict: bool = False) -> List[Dict[str, Any]]:
         logger.info("Fetching aliases")
         try:
             data = await self._make_request("/api/v1/get/alias/all")
-            
+            if data == {}:
+                data = []
+
             if not isinstance(data, list):
+                if strict:
+                    raise MailcowAPIError(f"Unexpected aliases answer: {str(data)[:200]}")
                 logger.warning(f"Unexpected aliases response format: {type(data)}")
                 return []
             
             logger.info(f"Retrieved {len(data)} aliases")
-            return data
+            return _complete_items(data, "aliases", address=str, goto=str, active=int) if strict else data
             
         except MailcowAPIError as e:
             logger.error(f"Failed to fetch aliases: {e}")

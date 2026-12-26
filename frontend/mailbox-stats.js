@@ -11,7 +11,8 @@ let mailboxStatsView = 'statistics';
 
 const MAILBOX_STATS_VIEW_TITLES = {
     'statistics': i18n.t('Mailbox Statistics'),
-    'rate-limits': i18n.t('Rate Limits')
+    'rate-limits': i18n.t('Rate Limits'),
+    'forwarding': i18n.t('Forwarding')
 };
 
 
@@ -27,7 +28,7 @@ function mailboxStatsSwitchView(view) {
         return;
     }
     const requested = view;
-    if (view === 'rate-limits' && rateLimitsUnavailable()) {
+    if ((view === 'rate-limits' && rateLimitsUnavailable()) || (view === 'forwarding' && forwardingUnavailable())) {
         view = 'statistics';
     }
     if (view === 'statistics' && isFeatureDisabled('mailbox-stats') && !rateLimitsUnavailable()) {
@@ -59,18 +60,71 @@ function mailboxStatsSwitchView(view) {
     const headerInfo = document.getElementById('mailbox-stats-header-info');
     if (headerInfo) headerInfo.style.display = view === 'statistics' ? '' : 'none';
 
-    const statisticsView = document.getElementById('mailbox-stats-statistics-view');
-    const rateLimitsView = document.getElementById('mailbox-stats-rate-limits-view');
-
-    if (view === 'rate-limits') {
-        if (statisticsView) statisticsView.classList.add('hidden');
-        if (rateLimitsView) rateLimitsView.classList.remove('hidden');
-        loadRateLimits();
-    } else {
-        if (rateLimitsView) rateLimitsView.classList.add('hidden');
-        if (statisticsView) statisticsView.classList.remove('hidden');
-        loadMailboxStats();
+    for (const name of Object.keys(MAILBOX_STATS_VIEW_TITLES)) {
+        document.getElementById(`mailbox-stats-${name}-view`)?.classList.toggle('hidden', name !== view);
     }
+    if (view === 'rate-limits') loadRateLimits();
+    else if (view === 'forwarding') loadForwarding();
+    else loadMailboxStats();
+}
+
+
+let forwardingData = null;
+
+async function loadForwarding() {
+    const loading = document.getElementById('forwarding-loading');
+    const content = document.getElementById('forwarding-content');
+    uiLoadingShow(loading);
+    content.classList.add('hidden');
+    try {
+        const response = await authenticatedFetch('/api/mailbox-stats/forwarding');
+        if (!response.ok) throw await responseError(response);
+        forwardingData = await response.json();
+        renderForwarding();
+        loading.classList.add('hidden');
+        content.classList.remove('hidden');
+    } catch (error) {
+        console.error('Failed to load forwarding:', error);
+        loading.innerHTML = `
+            <div class="ui-empty">
+                <p class="ui-text-fail">${i18n.th('Failed to load forwarding')}</p>
+                <p>${escapeHtml(uiErrorText(error))}</p>
+                <button type="button" onclick="loadForwarding()" class="ui-btn ui-btn-sm">${i18n.th('Try again')}</button>
+            </div>`;
+    }
+}
+
+async function refreshForwarding() {
+    const content = document.getElementById('forwarding-content');
+    if (content.classList.contains('hidden') || !forwardingData) return loadForwarding();
+    if (uiTextHeld(content)) return;
+    try {
+        const response = await authenticatedFetch('/api/mailbox-stats/forwarding', { timeout: PAGE_REFRESH_TIMEOUT });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (JSON.stringify(data) === JSON.stringify(forwardingData) || uiTextHeld(content)) return;
+        forwardingData = data;
+        uiKeepFocus(content, 'data-forward', renderForwarding);
+    } catch (error) {
+        console.error('Forwarding refresh failed:', error);
+    }
+}
+
+function renderForwarding() {
+    const forwards = forwardingData.forwards;
+    const content = document.getElementById('forwarding-content');
+    content.innerHTML = forwards.length ? `
+        <div class="ui-table ui-stack" data-nosort style="--ui-cols: minmax(200px, 1.4fr) 120px minmax(200px, 1.6fr) 130px; --ui-table-min: 700px">
+            <div class="ui-tr ui-tr-head"><span>${i18n.th('From')}</span><span>${i18n.th('Type')}</span><span>${i18n.th('To')}</span><span>${i18n.th('Last forwarded')}</span></div>
+            ${forwards.map(forward => `
+            <div class="ui-tr" data-forward="${escapeHtml(`${forward.type} ${forward.source}`)}">
+                <div class="ui-td ui-td-wrap">${uiEntity('address', forward.source)} ${forward.source.startsWith('@') ? uiTag(i18n.t('catch-all'), 'warn') : ''}</div>
+                <span class="ui-td">${uiTag(forward.type === 'alias' ? i18n.t('Alias') : i18n.t('Mailbox rule'), '')}</span>
+                <div class="ui-td ui-td-wrap">${forward.targets.map(target => `<div>${copyableText(target)}</div>`).join('')}</div>
+                <span class="ui-td"><small class="ui-sec-unit">${i18n.th('Last forwarded')} </small>${forward.last_forwarded ? uiTime(forward.last_forwarded, '') : '-'}</span>
+            </div>`).join('')}
+        </div>` : `<p class="ui-empty ui-panel">${i18n.th('No mail is forwarded outside the server.')}</p>`;
+    content.querySelectorAll('time').forEach(el => uiAgo(el, el.dateTime));
 }
 
 
@@ -138,7 +192,8 @@ function mailboxStatsRefreshEvery() {
 }
 
 function refreshMailboxStatsPage() {
-    return mailboxStatsView === 'rate-limits' ? refreshRateLimits() : refreshMailboxStats();
+    if (mailboxStatsView === 'rate-limits') return refreshRateLimits();
+    return mailboxStatsView === 'forwarding' ? refreshForwarding() : refreshMailboxStats();
 }
 
 async function refreshMailboxStats() {

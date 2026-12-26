@@ -753,3 +753,26 @@ def test_a_strict_alias_read_refuses_what_is_not_a_list(monkeypatch, answer):
         run(mod.mailcow_api.get_alias_domain_map(strict=True))
     assert raised.value.transient is False
     assert run(mod.mailcow_api.get_alias_domain_map()) == {}
+
+
+@pytest.mark.parametrize("answer", [None, {"type": "error"}, "aliases", [{"address": "info@example.com", "goto": "bob@example.com"}]],
+                         ids=["null", "error-object", "string", "without-active"])
+def test_a_strict_alias_list_read_refuses_what_is_not_an_alias_list(monkeypatch, answer):
+    monkeypatch.setattr(mod.mailcow_api, "_make_request", AsyncMock(return_value=answer))
+    with pytest.raises(MailcowAPIError):
+        run(mod.mailcow_api.get_aliases(strict=True))
+
+
+def test_a_strict_alias_list_read_takes_mailcows_empty_answer(monkeypatch):
+    monkeypatch.setattr(mod.mailcow_api, "_make_request", AsyncMock(return_value={}))
+    assert run(mod.mailcow_api.get_aliases(strict=True)) == []
+
+
+@pytest.mark.parametrize("read, answer", [
+    ("get_domains", [{"active": 1}]),
+    ("get_alias_domains", [{"alias_domain": "example.net"}]),
+], ids=["domain", "alias-domain"])
+def test_a_strict_read_refuses_a_list_with_an_incomplete_item(monkeypatch, read, answer):
+    monkeypatch.setattr(mod.mailcow_api, "_make_request", AsyncMock(return_value=answer))
+    with pytest.raises(MailcowAPIError):
+        run(getattr(mod.mailcow_api, read)(strict=True))

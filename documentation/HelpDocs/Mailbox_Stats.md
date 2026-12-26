@@ -28,6 +28,10 @@ Click the small chart in **Activity** to see the mailbox's sent and received mes
 ![Activity window](../../images/docs/mailbox-stats-activity-light.webp#gh-light-mode-only)
 ![Activity window](../../images/docs/mailbox-stats-activity-dark.webp#gh-dark-mode-only)
 
+## Forwarding
+
+The mail that leaves for addresses outside the server's domains. **Alias** is an active mailcow alias. **Mailbox rule** is a forwarding rule (Sieve) of a mailbox, listed after it forwarded mail within the kept logs, which **Keep service logs (days)** under **Settings** > **Logs** sets.
+
 ## Settings that change this page
 
 The counts come from the message history, which **Keep mail logs (days)** under **Settings** > **Fetch** keeps for 7 days by default. A longer period cannot show more than that. Mailbox and alias details sync from mailcow every 5 minutes, and the list can be up to 5 minutes old.

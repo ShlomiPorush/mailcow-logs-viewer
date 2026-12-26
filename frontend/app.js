@@ -255,20 +255,24 @@ function userCanView(page) {
     return !area || userCan(area);
 }
 
-const LIMITED_CLOSED_SUBPAGES = { quarantine: { sub: 'rules', bar: 'quarantine-tabs', tab: 'quarantine-tab-btn-rules' },
-    'mailbox-stats': { sub: 'rate-limits', bar: 'mailbox-stats-views', tab: 'mailbox-stats-view-rate-limits' } };
+const LIMITED_CLOSED_SUBPAGES = { quarantine: { subs: ['rules'], bar: 'quarantine-tabs', tab: 'quarantine-tab-btn-' },
+    'mailbox-stats': { subs: ['rate-limits', 'forwarding'], bar: 'mailbox-stats-views', tab: 'mailbox-stats-view-' } };
 
 function subpageClosed(page, sub) {
-    return userIsLimited() && LIMITED_CLOSED_SUBPAGES[page]?.sub === sub;
+    return userIsLimited() && Boolean(LIMITED_CLOSED_SUBPAGES[page]?.subs.includes(sub));
 }
 
 function rateLimitsUnavailable() {
     return isFeatureDisabled('rate-limits') || subpageClosed('mailbox-stats', 'rate-limits');
 }
 
+function forwardingUnavailable() {
+    return isFeatureDisabled('mailbox-stats') || subpageClosed('mailbox-stats', 'forwarding');
+}
+
 function applyClosedSubpages() {
     for (const [page, closed] of Object.entries(LIMITED_CLOSED_SUBPAGES)) {
-        for (const id of [closed.bar, closed.tab]) document.getElementById(id)?.classList.toggle('hidden', userIsLimited());
+        for (const id of [closed.bar, ...closed.subs.map(sub => closed.tab + sub)]) document.getElementById(id)?.classList.toggle('hidden', userIsLimited());
         document.getElementById(`tab-${page}`)?.classList.toggle('has-sub', navSubpageTabs(page).length > 1);
     }
 }
@@ -394,12 +398,19 @@ function applyFeatureToggles() {
         if (rateLimitsViewBtn) rateLimitsViewBtn.style.display = '';
     }
 
+    const forwardingOff = forwardingUnavailable();
+    const forwardingViewBtn = document.getElementById('mailbox-stats-view-forwarding');
+    if (forwardingViewBtn) forwardingViewBtn.style.display = forwardingOff ? 'none' : '';
+    if (forwardingOff && typeof mailboxStatsView !== 'undefined' && mailboxStatsView === 'forwarding' && !mailboxStatsOff) {
+        mailboxStatsSwitchView('statistics');
+    }
+
     const statsViewBtn = document.getElementById('mailbox-stats-view-statistics');
     const viewSwitcher = document.getElementById('mailbox-stats-views');
     if (mailboxStatsOff && !rateLimitsOff) {
         if (statsViewBtn) statsViewBtn.style.display = 'none';
         if (viewSwitcher) viewSwitcher.style.display = 'none';
-        if (typeof mailboxStatsView !== 'undefined' && mailboxStatsView === 'statistics') {
+        if (typeof mailboxStatsView !== 'undefined' && mailboxStatsView !== 'rate-limits') {
             if (currentTab === 'mailbox-stats') {
                 mailboxStatsSwitchView('rate-limits');
             } else {

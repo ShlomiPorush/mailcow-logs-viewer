@@ -903,6 +903,7 @@ def test_almost_full_filters_the_users_own_mailboxes(mail):
         db.query(MailboxStatistics).filter(MailboxStatistics.username.in_((ANN, ZED))).update({"percent_in_use": 85})
     assert [m["address"] for m in client.get("/api/mailbox-stats/all", params=ask).json()["mailboxes"]] == [ANN]
     assert client.get("/api/mailbox-stats/almost-full").status_code == 403
+    assert client.get("/api/mailbox-stats/forwarding").status_code == 403
 
 
 @pytest.mark.parametrize("stored, scanned", [
