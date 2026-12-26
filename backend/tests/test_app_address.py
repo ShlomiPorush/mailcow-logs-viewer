@@ -13,6 +13,7 @@ from app.database import get_db_context
 from app.services import app_address
 from app.services import email_layout as e
 from app.services.settings_store import has_config_overrides_in_db
+from test_i18n_notify_security import _smtp_test_email, english  # noqa: F401
 from test_users import PASSWORD as LOCAL_PASSWORD
 from test_users import _add, _admin, _callback, _client, _store_default, oauth2, people, provider  # noqa: F401
 
@@ -305,8 +306,7 @@ def test_the_blocklist_messages_link_to_the_blocklists(no_address, sent, monkeyp
         assert f'href="{HOST}/status/blocklists"' in html
 
 
-def test_the_smtp_test_links_to_the_dashboard(no_address, monkeypatch):
-    from test_i18n_notify_security import _smtp_test_email
+def test_the_smtp_test_links_to_the_dashboard(no_address, english, monkeypatch):  # noqa: F811
     monkeypatch.setattr(settings._inner, "app_url", HOST)
     _, body, html = _smtp_test_email(monkeypatch)
     assert body.split("\n")[1].strip() == HOST + "/" and f'href="{HOST}/"' in html
