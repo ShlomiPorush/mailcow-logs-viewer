@@ -183,14 +183,15 @@ def _summary_window(traffic: Dict[str, Any], now: datetime) -> Tuple[datetime, d
         return moment - timedelta(days=7), moment
 
 
-def build_summary_email(data: Dict[str, Any], now: datetime = None) -> Tuple[str, str, str]:
+def build_summary_email(data: Dict[str, Any], now: datetime = None, link=None) -> Tuple[str, str, str]:
     with i18n.speaking(i18n.system_language()):
-        message = _summary_email(data, now)
+        message = _summary_email(data, now, link)
     return message
 
 
-def _summary_email(data: Dict[str, Any], now: Optional[datetime]) -> Tuple[str, str, str]:
+def _summary_email(data: Dict[str, Any], now: Optional[datetime], link) -> Tuple[str, str, str]:
     from ..services import email_layout as e
+    from ..services.app_address import with_link
 
     now = now or e.local_now()
     system = data['system']
@@ -262,7 +263,7 @@ def _summary_email(data: Dict[str, Any], now: Optional[datetime]) -> Tuple[str, 
     title = i18n.t('Your server this week')
     html_content = e.render(
         title=title, topic=i18n.t('Weekly summary'), tone='info', intro=intro, blocks=blocks,
-        footer=footer, when=now)
+        link=link, footer=footer, when=now)
 
     lines = [title, intro, '',
              i18n.t('Sent: {0}', _n(traffic.get('total_sent', 0))),
@@ -288,12 +289,14 @@ def _summary_email(data: Dict[str, Any], now: Optional[datetime]) -> Tuple[str, 
     lines += ['', footer]
 
     subject = i18n.t('Weekly summary: {0}', period)
-    return subject, '\n'.join(lines), html_content
+    return subject, with_link('\n'.join(lines), link), html_content
 
 
 async def generate_and_send_email():
+    from ..services.app_address import page_link
     data = await get_system_summary_data()
-    subject, text_content, html_content = build_summary_email(data)
+    link = await asyncio.to_thread(page_link, 'dashboard')
+    subject, text_content, html_content = build_summary_email(data, link=link)
     if not settings.admin_email:
         logger.warning("Weekly summary enabled but no ADMIN_EMAIL configured.")
         return

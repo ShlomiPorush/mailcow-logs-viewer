@@ -236,6 +236,8 @@ class SettingsInfo(Fixed):
                                                              "secret")
     settings_migrated: bool = Field(None, description="While UI editing is on: settings are stored in the "
                                                       "database")
+    learned_app_url: str = Field(None, description="While UI editing is on: the address of the first admin "
+                                                   "sign-in, used while app_url is empty; empty when not known")
 
 
 class SettingsInfoFailed(Fixed):
@@ -258,6 +260,8 @@ class EditableSettings(Fixed):
     configuration: Dict[str, Any] = Field(description=SETTINGS)
     default_config: Dict[str, Any] = Field(description="The defaults, by the same keys; null for a required "
                                                        "setting, empty for a secret")
+    learned_app_url: str = Field(description="The address of the first admin sign-in, used while app_url is "
+                                             "empty; empty when not known")
     env_locked_keys: List[str] = Field(description="Settings an environment variable sets; it wins over the "
                                                    "stored value. Empty while UI editing is off")
     legacy_auth_enabled: bool = Field(description="The old AUTH_ENABLED turns Basic Auth on")

@@ -59,6 +59,7 @@ def test_smtp_connection() -> Dict:
             logs.append("Relay mode - skipping authentication")
         
         from . import email_layout as e
+        from .app_address import page_link, with_link
         from .smtp_service import build_message, invalid_addresses, parse_recipients
         sender = settings.smtp_from or settings.smtp_user
         address_setting = settings.admin_email or settings.smtp_user
@@ -72,6 +73,7 @@ def test_smtp_connection() -> Dict:
             return {"success": False, "logs": logs}
         recipient = ", ".join(recipients)
         logs.append(f"Sending test email to {recipient}...")
+        link = page_link('dashboard')
         with i18n.speaking(i18n.system_language()):
             subject = i18n.t('SMTP Test - mailcow Logs Viewer')
             body = "\n\n".join([i18n.t("This is a test email from mailcow Logs Viewer."),
@@ -84,8 +86,8 @@ def test_smtp_connection() -> Dict:
                     (i18n.t('From'), sender),
                     (i18n.t('To'), recipient),
                 ]))],
-                footer=i18n.t('The Test SMTP button sent this email.'))
-        msg = build_message(sender, recipient, subject, body, html)
+                link=link, footer=i18n.t('The Test SMTP button sent this email.'))
+        msg = build_message(sender, recipient, subject, with_link(body, link), html)
         
         server.send_message(msg)
         logs.append("SMTP server accepted the test email")

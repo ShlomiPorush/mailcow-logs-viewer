@@ -41,6 +41,7 @@ def store(monkeypatch):
     monkeypatch.setattr(settings_router.users_store, "lock", lambda db: None)
     monkeypatch.setattr(settings_router.users_store, "check_admin_name", lambda db, before, after: None)
     monkeypatch.setattr(settings_router, "has_config_overrides_in_db", lambda db: bool(data))
+    monkeypatch.setattr(settings_router.app_address, "learned", lambda db: "")
     monkeypatch.setattr(settings_router, "cleanup_disabled_feature_data", lambda db: None)
     monkeypatch.setattr(settings_router, "reschedule_interval_jobs", lambda: None)
     monkeypatch.setattr(settings_router.mailcow_api, "reload_config", lambda: None)

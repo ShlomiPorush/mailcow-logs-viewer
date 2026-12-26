@@ -16,14 +16,14 @@ from urllib.parse import urlsplit
 from ..database import get_db, get_db_context
 from ..models import PostfixLog, RspamdLog, NetfilterLog, MessageCorrelation
 from ..services.bounce_policy import cleanup_blocks
-from ..services import excluded_addresses, written_recipients
+from ..services import app_address, excluded_addresses, written_recipients
 from ..agent_access.scopes import READ
 from ..agent_access.store import SIGN_IN_KEYS as _SESSION_BOUND_SETTING_KEYS
 from ..user_access import DEFAULT_ACCESS_KEY, DEFAULT_VERSION_KEY, caller_may, job_error
 from ..services import users_store
 from ..config import settings, EDITABLE_SETTING_KEYS, FEATURE_IDS, reload_settings, Settings
 from ..config import basic_admin_can_sign_in, normalize_disabled_features, sign_in_problem
-from ..config import _get_field_annotations, build_settings, get_env_locked_keys, settings_reload_lock
+from ..config import _get_field_annotations, build_settings, get_env_locked_keys, normalize_origin, settings_reload_lock
 from ..app_time import app_tz, configured_zone_name, is_valid_zone, DATE_FORMATS, TIME_FORMATS
 from ..theme_colors import THEME_COLOR_DEFAULTS, normalize_theme_color
 from ..scheduler import last_fetch_run_time, get_job_status, update_job_status, JOB_SKIPPED, JOB_STATUS_SET, reschedule_interval_jobs, clock_schedule, clock_parts, CLOCK_JOBS, dovecot_correlation_available, cleanup_disabled_feature_data, run_feature_data_sweep_soon, _mailbox_sync_needed
@@ -265,6 +265,17 @@ def _validate_agent_access(allowed: Dict[str, Any], current: Optional[Settings] 
     if agents_without_sign_in(True) and not agents_without_sign_in(False):
         raise HTTPException(status_code=400, detail=i18n.t(
             "Agent access needs Basic Auth or OAuth2 sign-in. Turn on sign-in, or turn off agent access."))
+
+
+def _normalize_app_url(allowed: Dict[str, Any]) -> None:
+    if "app_url" not in allowed:
+        return
+    value = str(allowed["app_url"] or "").strip()
+    origin = normalize_origin(value) if value else ""
+    if origin is None:
+        raise HTTPException(status_code=400, detail=i18n.t(
+            "Enter the app URL without a path, such as https://logs.example.com."))
+    allowed["app_url"] = origin
 
 
 def _whole_number(value: Any) -> int:
@@ -842,6 +853,7 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
             result["editable_config"] = _effective_config_for_editable(settings)
             result["default_config"] = _get_field_defaults()
             result["settings_migrated"] = has_config_overrides_in_db(db)
+            result["learned_app_url"] = app_address.learned(db)
             result["legacy_auth_enabled"] = bool(settings.auth_enabled)
         return result
         
@@ -873,6 +885,7 @@ def get_editable_settings(db: Session = Depends(get_db)):
         "settings_migrated": has_config_overrides_in_db(db),
         "configuration": _effective_config_for_editable(settings),
         "default_config": _get_field_defaults(),
+        "learned_app_url": app_address.learned(db),
         "env_locked_keys": env_locked,
         "legacy_auth_enabled": bool(settings.auth_enabled),
     }
@@ -908,6 +921,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     _validate_bounce_actions(allowed)
     _normalize_bounce_codes(allowed)
     _validate_agent_access(allowed)
+    _normalize_app_url(allowed)
     _validate_session_limits(allowed)
     for sk in _SENSITIVE_SETTING_KEYS:
         if sk in allowed and isinstance(allowed[sk], str) and allowed[sk] == MASK_PLACEHOLDER:

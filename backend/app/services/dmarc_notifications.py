@@ -5,6 +5,7 @@ from .. import i18n, stored_texts
 from ..config import settings
 from . import email_layout as e
 from . import stored_alerts
+from .app_address import page_link, with_link
 from .smtp_service import get_notification_email
 from .notification_service import notify, any_channel_configured
 
@@ -24,10 +25,11 @@ def send_dmarc_error_notification(failed_emails: List[Dict], sync_id: int) -> bo
         logger.warning("No notification channel configured (DMARC_ERROR_EMAIL/ADMIN_EMAIL or webhook)")
         return False
 
+    link = page_link('dmarc')
     with i18n.speaking(i18n.system_language()):
         subject = i18n.t("DMARC & TLS: {0}", _title(failed_emails))
-        text_content = _create_text_content(failed_emails, sync_id)
-        html_content = _create_html_content(failed_emails, sync_id)
+        text_content = with_link(_create_text_content(failed_emails, sync_id), link)
+        html_content = _create_html_content(failed_emails, sync_id, link)
 
     results = notify(subject, text_content, html_content, email_recipient=recipient,
                      alert_type="dmarc_errors")
@@ -67,7 +69,7 @@ def _create_text_content(failed_emails: List[Dict], sync_id: int) -> str:
     return "\n".join(lines)
 
 
-def _create_html_content(failed_emails: List[Dict], sync_id: int) -> str:
+def _create_html_content(failed_emails: List[Dict], sync_id: int, link=None) -> str:
     unknown = i18n.t("unknown")
     blocks = [
         e.panel(
@@ -86,4 +88,4 @@ def _create_html_content(failed_emails: List[Dict], sync_id: int) -> str:
     blocks.append(e.paragraph(advice, muted=True))
     return e.render(
         title=_title(failed_emails), topic='DMARC & TLS', tone='fail',
-        intro=_intro(sync_id), blocks=blocks, footer=i18n.t(_FOOTER))
+        intro=_intro(sync_id), blocks=blocks, link=link, footer=i18n.t(_FOOTER))

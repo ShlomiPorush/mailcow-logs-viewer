@@ -1407,7 +1407,7 @@ Configuration, import state, correlation state and background job state, for the
 ```
 
 - `configuration` also holds the effective fetch, retention, correlation, title, log level, blacklist, export, scheduler and sign-in values.
-- `editable_config`, `default_config` and `settings_migrated` are present only while UI editing is on.
+- `editable_config`, `default_config`, `learned_app_url` and `settings_migrated` are present only while UI editing is on.
 - `recent_incomplete_correlations` leaves out excluded addresses (`BLACKLIST_EMAILS`), and is empty for an AI agent without View for Messages.
 - `auth_username` is null unless Basic is on; `oauth2_provider_name` is null unless OAuth2 is on.
 - `mailcow_rw_key_status` and `rspamd_password_status` are `{"configured": false, "valid": false, "error": null}` without that credential, and null when it has not been checked since it or its address last changed.
@@ -1440,11 +1440,12 @@ The editable settings, for the Settings page. Readable while UI editing is off; 
   "settings_migrated": true,
   "configuration": {"mailcow_url": "https://mail.example.com", "mailcow_api_key": "********", "fetch_interval": 60, "smtp_port": 587, "...": "..."},
   "default_config": { "...": "..." },
+  "learned_app_url": "https://logs.example.com",
   "env_locked_keys": ["mailcow_url", "mailcow_api_key"]
 }
 ```
 
-`configuration` has one key per editable setting, named like its variable in lower case. `default_config` holds the defaults. `env_locked_keys` lists the settings an environment variable sets; the variable always wins over the saved value. It is empty while UI editing is off. The PostgreSQL settings, `SETTINGS_EDIT_VIA_UI_ENABLED`, `AUTH_ENABLED`, `TZ`, `APP_PORT`, `CORS_ALLOWED_ORIGINS` and the legacy `WEBHOOK_*` settings are not included.
+`configuration` has one key per editable setting, named like its variable in lower case. `default_config` holds the defaults. `learned_app_url` is the address of the first admin sign-in, which links in messages use while `app_url` is empty; it is empty until one is known. `env_locked_keys` lists the settings an environment variable sets; the variable always wins over the saved value. It is empty while UI editing is off. The PostgreSQL settings, `SETTINGS_EDIT_VIA_UI_ENABLED`, `AUTH_ENABLED`, `TZ`, `APP_PORT`, `CORS_ALLOWED_ORIGINS` and the legacy `WEBHOOK_*` settings are not included.
 
 ---
 

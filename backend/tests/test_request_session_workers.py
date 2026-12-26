@@ -100,6 +100,7 @@ def test_summary_session_lifecycle_stays_in_worker(monkeypatch):
 
     monkeypatch.setattr(database, "SessionLocal", lambda: OwnedSession(sessions, close_delay))
     monkeypatch.setattr(reporting.settings, "admin_email", "")
+    monkeypatch.setattr(reporting.settings._inner, "app_url", "https://logs.example.com")
 
     def traffic(**kwargs):
         db = kwargs["db"]

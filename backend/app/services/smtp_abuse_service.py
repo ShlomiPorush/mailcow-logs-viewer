@@ -253,9 +253,12 @@ def _ensure_mailcow_success(email: str, response, action: str) -> None:
 
 
 async def _notify_operator_blocked(email: str, count: int, revoked: int) -> None:
+    from .app_address import page_link, with_link
     from .notification_service import notify
     from . import email_layout as e
 
+    link = await asyncio.to_thread(
+        page_link, 'security_settings' if settings.is_feature_enabled('netfilter') else 'dashboard')
     window = settings.smtp_abuse_window_minutes
     limit = settings.smtp_abuse_threshold
     with i18n.speaking(i18n.system_language()):
@@ -288,8 +291,8 @@ async def _notify_operator_blocked(email: str, count: int, revoked: int) -> None
                          + (i18n.t("Its app passwords were revoked, so mail apps that used one need a new one.")
                             if revoked else i18n.t("Receiving mail (IMAP) still works."))),
             ],
-            footer=i18n.t("Outgoing spam protection is on in Settings, Outgoing spam."))
-    await asyncio.to_thread(notify, subject, text, html, None, "security")
+            link=link, footer=i18n.t("Outgoing spam protection is on in Settings, Outgoing spam."))
+    await asyncio.to_thread(notify, subject, with_link(text, link), html, None, "security")
 
 
 async def block_mailbox(email: str, count: int, automatic: bool = False,

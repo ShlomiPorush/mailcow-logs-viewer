@@ -33,6 +33,10 @@ Protection rule messages follow each rule's **Send notifications about bans** bo
 
 DNS record changes, report import errors, a possible stolen password and failed bans also appear in **Needs attention** on the [Dashboard](HelpDocs/Dashboard.md#alerts), even with no address or destination set up. **Alert on DNS changes** and the rules' notification boxes keep them out of it when off.
 
+## Links to the app
+
+Every message to an administrator links to the page it is about, by email and in destinations. The address is **App URL** in [Settings](HelpDocs/Settings.md#application). The notice to the owner of a blocked mailbox has no link.
+
 ## Email addresses
 
 Each address field takes several addresses separated by commas; they all get one message and see each other in `To`. Settings refuses an entry that is not an email address, and an invalid address from the environment is skipped and logged.
@@ -79,7 +83,7 @@ A **Custom webhook (JSON)** destination gets a POST like this:
 ```json
 {
   "title": "Test notification",
-  "message": "This is a test notification from mailcow Logs Viewer. If you can read this, the channel is working.",
+  "message": "This is a test notification from mailcow Logs Viewer. If you can read this, the channel is working.\nhttps://logs.example.com/",
   "source": "mailcow-logs-viewer",
   "timestamp": "2026-10-16T09:00:00+00:00"
 }

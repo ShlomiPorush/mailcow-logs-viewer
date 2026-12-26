@@ -34,8 +34,9 @@ from ..session import (
 )
 from ..services.oauth2_client import oauth2_client, OAuth2ClientError
 from ..services import oauth2_sign_in_test as sign_in_tests
-from ..services import mail_scope, users_store
+from ..services import app_address, mail_scope, users_store
 from .. import i18n, user_access
+from ..origin_guard import names_this_app
 from ..agent_access.scopes import all_scopes
 from ..api_models import documented
 from ..api_models import auth as m
@@ -311,6 +312,14 @@ def _sign_in_unavailable() -> HTTPException:
                          headers={"Retry-After": "5"})
 
 
+def _learn_app_address(principal: dict, url: Optional[str]) -> None:
+    try:
+        if user_access.still_resolves(principal).is_admin:
+            app_address.learn(url)
+    except Exception as e:
+        logger.warning(f"Could not keep the app's address from this sign-in: {e}")
+
+
 def _new_session(request: Request, user_info: dict, principal: dict) -> JSONResponse:
     try:
         session_id = create_session(user_info, generation=_admitted_generation(request), principal=principal)
@@ -323,6 +332,9 @@ def _new_session(request: Request, user_info: dict, principal: dict) -> JSONResp
         )
     response = JSONResponse(content={"authenticated": True, "auth_type": "basic"})
     set_session_cookie(response, session_id, request)
+    origin = request.headers.get("origin") or ""
+    if names_this_app(origin, request.headers):
+        _learn_app_address(principal, origin)
     logger.info("Basic Auth session created")
     return response
 
@@ -465,6 +477,7 @@ async def oauth2_callback(
         response = _oauth_redirect(return_to, state, request)
         
         set_session_cookie(response, session_id, request)
+        await run_in_threadpool(_learn_app_address, principal, settings.oauth2_redirect_uri)
         
         logger.info(f"OAuth2 login successful for user: {user_info.get('email', 'unknown')}")
         return response

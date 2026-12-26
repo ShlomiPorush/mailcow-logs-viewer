@@ -44,6 +44,7 @@ const SETTINGS_LABEL_OVERRIDES = {
     max_correlation_age_minutes: i18n.t('Stop linking after (minutes)'),
     correlation_check_interval: i18n.t('Check for links every (seconds)'),
     app_port: i18n.t('Container port'),
+    app_url: i18n.t('App URL'),
     app_title: i18n.t('App title'),
     app_logo_url: i18n.t('Logo URL'),
     color_light_page: i18n.t('Page background'),
@@ -435,6 +436,7 @@ var SETTINGS_FIELD_DESCRIPTIONS = {
     retention_days: i18n.t('Older mail logs are deleted automatically.'),
     blacklist_emails: i18n.t('Separate addresses with commas.'),
 
+    app_url: i18n.t('Used for links in emails and alerts. If empty, the address of the first admin sign-in is used.'),
     app_title: i18n.t('Shown in the browser tab.'),
     app_logo_url: i18n.t('Leave empty to use the project icon.'),
     scheduler_workers: i18n.t('More jobs at once can speed up updates but use more database connections.'),
@@ -1451,6 +1453,11 @@ function settingsSuggestAgentUrl(root, fill) {
     }
 }
 
+function settingsShowLearnedUrl(root, learned) {
+    const field = root.querySelector('#edit-app_url');
+    if (field && !field.disabled) field.placeholder = learned || '';
+}
+
 function settingsLockAgentAccess(root, signInChanged, signInElsewhere) {
     const toggle = root && root.querySelector('#edit-agent_access_enabled');
     const row = toggle && toggle.closest('.ui-set-bool');
@@ -1555,7 +1562,7 @@ var SETTINGS_EDIT_TABS = [
     },
     {
         id: 'application', label: i18n.t('Application'), description: i18n.t('Set the app appearance, time display, and search limits.'), groups: [
-            { label: i18n.t('Appearance'), keys: ['app_port', 'app_title', 'app_logo_url'] },
+            { label: i18n.t('Appearance'), keys: ['app_port', 'app_url', 'app_title', 'app_logo_url'] },
             { label: i18n.t('Light colors'), palette: 'light', keys: ['color_light_page', 'color_light_content', 'color_light_panels', 'color_light_lines', 'color_light_text', 'color_light_secondary_text'] },
             { label: i18n.t('Dark colors'), palette: 'dark', keys: ['color_dark_page', 'color_dark_content', 'color_dark_panels', 'color_dark_lines', 'color_dark_text', 'color_dark_secondary_text'] },
             { label: i18n.t('Time'), keys: ['tz', 'date_format', 'time_format'] },
@@ -1980,7 +1987,7 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
         'dmarc_imap_enabled', 'dmarc_imap_host', 'dmarc_imap_port',
         'dmarc_imap_user', 'dmarc_imap_password', 'dmarc_imap_folder',
         'maxmind_account_id', 'maxmind_license_key',
-        'app_title', 'app_logo_url', 'blacklist_emails', 'local_domains',
+        'app_url', 'app_title', 'app_logo_url', 'blacklist_emails', 'local_domains',
         'enable_weekly_summary', 'agent_access_enabled', 'agent_access_url'
     ]);
     const isUserSpecific = USER_SPECIFIC_KEYS.has(key);
@@ -2231,6 +2238,7 @@ async function loadSettings() {
                 if (data.settings_edit_via_ui_enabled === undefined) data.settings_edit_via_ui_enabled = editableData.settings_edit_via_ui_enabled;
                 if (data.settings_edit_via_ui_enabled && !data.editable_config) data.editable_config = editableData.configuration || {};
                 if (editableData.default_config) data.default_config = editableData.default_config;
+                if (editableData.learned_app_url) data.learned_app_url = editableData.learned_app_url;
                 if (editableData.settings_migrated !== undefined) data.settings_migrated = editableData.settings_migrated;
                 if (editableData.env_locked_keys) data.env_locked_keys = editableData.env_locked_keys;
                 data.legacy_auth_enabled = data.legacy_auth_enabled === true || editableData.legacy_auth_enabled === true;
@@ -2722,6 +2730,7 @@ function renderSettings(content, data) {
             settingsLockPasswordRemove(content, data.legacy_auth_enabled);
             settingsApplySync(false);
             settingsSuggestAgentUrl(content, true);
+            settingsShowLearnedUrl(content, data.learned_app_url);
             settingsLockAgentAccess(content, false, data.legacy_auth_enabled);
             form.addEventListener('change', event => {
                 if (event.target && event.target.id === 'edit-suppression_rspamd_sync') settingsApplySync(true);

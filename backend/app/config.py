@@ -21,6 +21,9 @@ _cached_hosted_domains: set = set()
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
+_HOST_CHARACTERS = re.compile(r"[\w.:-]+")
+
+
 def normalize_origin(value: str) -> Optional[str]:
     value = (value or "").strip()
     if value.endswith("/"):
@@ -35,11 +38,23 @@ def normalize_origin(value: str) -> Optional[str]:
             or parts.path or parts.query or parts.fragment):
         return None
     host = parts.hostname.lower()
+    if not _HOST_CHARACTERS.fullmatch(host):
+        return None
     if ":" in host:
         host = f"[{host}]"
     if port and port != _DEFAULT_PORTS[scheme]:
         host = f"{host}:{port}"
     return f"{scheme}://{host}"
+
+
+@lru_cache(maxsize=8)
+def _known_app_url(raw: str) -> str:
+    if not raw.strip():
+        return ""
+    origin = normalize_origin(raw)
+    if origin is None:
+        logger.warning("Ignoring APP_URL: use an address without a path, such as https://logs.example.com")
+    return origin or ""
 
 
 @lru_cache(maxsize=8)
@@ -244,6 +259,16 @@ class Settings(BaseSettings):
         default="en",
         description="The system language: notifications and the interface for anyone without a language of their own (see i18n.py)"
     )
+    app_url: str = Field(
+        default="",
+        description="The app's address, such as https://logs.example.com, for the links in emails and alerts"
+    )
+
+    @field_validator('app_url', mode='after')
+    @classmethod
+    def ignore_an_unusable_app_url(cls, v: str) -> str:
+        return _known_app_url(v)
+
     app_title: str = Field(default="mailcow Logs Viewer", description="Application title")
     app_logo_url: str = Field(default="", description="Application logo URL (optional)")
     color_light_page: str = Field(default=THEME_COLOR_DEFAULTS["color_light_page"], description="Light theme page background color, #RRGGBB (see theme_colors.py)")

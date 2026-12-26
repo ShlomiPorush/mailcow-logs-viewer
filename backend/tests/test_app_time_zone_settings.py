@@ -22,6 +22,7 @@ def store(monkeypatch):
     monkeypatch.setattr(rs, "get_config_overrides_from_db", overrides)
     monkeypatch.setattr(rs, "save_config_overrides_to_db", lambda db, ov: data.update(ov))
     monkeypatch.setattr(rs, "has_config_overrides_in_db", lambda db: bool(data))
+    monkeypatch.setattr(rs.app_address, "learned", lambda db: "")
     monkeypatch.setattr(rs, "cleanup_disabled_feature_data", lambda db: None)
     rescheduled = []
     monkeypatch.setattr(rs, "reschedule_interval_jobs", lambda: rescheduled.append(cfg.settings.tz))

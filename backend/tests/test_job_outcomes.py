@@ -129,7 +129,7 @@ def summary(monkeypatch):
     monkeypatch.setattr(settings._inner, 'admin_email', 'admin@example.com')
     monkeypatch.setattr(type(settings._inner), 'notification_smtp_configured', property(lambda self: True))
     monkeypatch.setattr(reporting, 'get_system_summary_data', AsyncMock(return_value={}))
-    monkeypatch.setattr(reporting, 'build_summary_email', lambda data: ('subject', 'text', 'html'))
+    monkeypatch.setattr(reporting, 'build_summary_email', lambda data, link=None: ('subject', 'text', 'html'))
 
 
 def _summary_job(monkeypatch, sent=True):
