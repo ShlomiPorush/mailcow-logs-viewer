@@ -28,7 +28,7 @@ class NotificationServiceType(Fixed):
 
 
 class NotificationAlertType(Fixed):
-    id: str = Field(description="security, blacklist, dns_changes or dmarc_errors")
+    id: str = Field(description="security, blacklist, dns_changes, dmarc_errors or mailcow_status")
     label: str
     description: str = Field(description="Which alerts it covers")
 

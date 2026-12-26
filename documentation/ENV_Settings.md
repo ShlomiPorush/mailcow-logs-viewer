@@ -182,6 +182,7 @@ See [Sign-in configuration](OAuth2_Configuration.md) for provider recipes and [A
 | `DMARC_ERROR_EMAIL` | Unset | DMARC and TLS report import errors. Empty uses `ADMIN_EMAIL`. |
 | `ENABLE_WEEKLY_SUMMARY` | `true` | Summary email every Monday at 09:00. Needs SMTP and `ADMIN_EMAIL`. |
 | `DNS_CHANGE_ALERTS_ENABLED` | `true` | Alert when a domain's MX, SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record changes, DNSSEC stops validating or a TLSA record stops matching the certificate. A failed lookup is not a change. |
+| `MAILCOW_DOWN_ALERTS_ENABLED` | `false` | Alert when mailcow does not answer, or one of its containers is stopped, for 5 minutes, and again when it is over. Stopped containers need mailcow 2026-03 or later. |
 
 Destinations such as Slack or Telegram are set on the Settings page only; see [Notifications](Notifications.md).
 

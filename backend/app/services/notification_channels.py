@@ -49,6 +49,11 @@ ALERT_TYPES: List[Dict] = [
         "label": i18n.mark("Report import errors"),
         "description": i18n.mark("DMARC or TLS reports that could not be imported."),
     },
+    {
+        "id": "mailcow_status",
+        "label": i18n.mark("mailcow status"),
+        "description": i18n.mark("mailcow does not answer, or one of its containers is stopped."),
+    },
 ]
 
 ALERT_TYPE_IDS = {t["id"] for t in ALERT_TYPES}
