@@ -25,7 +25,7 @@ def test_persistence_keeps_loop_responsive(monkeypatch, state):
     started, release, finished = threading.Event(), threading.Event(), threading.Event()
     threads = []
     db = Mock()
-    db.query.return_value.filter.return_value.first.return_value = None
+    db.query.return_value.filter.return_value.with_for_update.return_value.first.return_value = None
     db.commit.side_effect = lambda: threads.append(threading.get_ident())
 
     @contextmanager
@@ -61,7 +61,7 @@ def test_persistence_keeps_loop_responsive(monkeypatch, state):
 def test_notification_follows_commit(monkeypatch, state):
     monkeypatch.setattr(settings._inner, "dns_change_alerts_enabled", True)
     db = Mock()
-    db.query.return_value.filter.return_value.first.return_value = None
+    db.query.return_value.filter.return_value.with_for_update.return_value.first.return_value = None
     events = []
     db.commit.side_effect = lambda: events.append("commit")
     monkeypatch.setattr(domains, "detect_dns_changes", lambda previous, data: [{"type":"spf"}])
@@ -82,7 +82,7 @@ def test_notification_follows_commit(monkeypatch, state):
 def test_failed_save_rolls_back_and_continues_to_alias(monkeypatch, state):
     monkeypatch.setattr(scheduler.mailcow_api, "get_alias_domain_map", AsyncMock(return_value={"alias.test":"example.com"}))
     db = Mock()
-    db.query.return_value.filter.return_value.first.return_value = None
+    db.query.return_value.filter.return_value.with_for_update.return_value.first.return_value = None
     db.commit.side_effect = [RuntimeError("Database unavailable"), None]
 
     @contextmanager

@@ -1824,39 +1824,58 @@ def _stored_change(change: Dict[str, str]) -> Dict[str, Any]:
     return {'type': change['type'], 'before': _stored_change_value(change['old']), 'now': now}
 
 
+_COMPARED_RECORDS = {
+    'spf': 'SPF',
+    'dkim': 'DKIM',
+    'dmarc': 'DMARC',
+    'tlsa': 'TLSA (DANE)',
+    'mta_sts': 'MTA-STS',
+    'tls_rpt': 'TLS-RPT',
+}
+_DNSSEC_VALIDATED = {'success': True, 'warning': False, 'error': False}
+
+
+def _some_hosts_unanswered(tlsa: Optional[Dict[str, Any]]) -> bool:
+    warnings = (tlsa.get('warnings') if isinstance(tlsa, dict) else None) or []
+    return any(isinstance(w, dict) and w.get('code') == 'tlsa.lookup_failed_some' for w in warnings)
+
+
+def _definite_records(checks: Dict[str, Any]) -> Dict[str, Any]:
+    records = {}
+    for key in _COMPARED_RECORDS:
+        if key == 'tlsa' and _some_hosts_unanswered(checks.get(key)):
+            continue
+        value = _record_value(checks.get(key))
+        if value or _definitely_absent(checks.get(key)):
+            records[key] = value
+    dnssec = checks.get('dnssec')
+    if isinstance(dnssec, dict) and dnssec.get('status') in _DNSSEC_VALIDATED:
+        records['dnssec'] = _DNSSEC_VALIDATED[dnssec['status']]
+    return records
+
+
+def _known_records(stored: Optional[DomainDNSCheck]) -> Dict[str, Any]:
+    checks = {key: getattr(stored, f'{key}_check', None) for key in (*_COMPARED_RECORDS, 'dnssec')}
+    return {**(getattr(stored, 'last_known_records', None) or {}), **_definite_records(checks)}
+
+
 def detect_dns_changes(previous: Optional[DomainDNSCheck],
                        dns_data: Dict[str, Any]) -> List[Dict[str, str]]:
     if not previous:
         return []
 
+    known = _known_records(previous)
+    found = _definite_records(dns_data)
     changes = []
-    for key, label, column in (
-        ('spf', 'SPF', 'spf_check'),
-        ('dkim', 'DKIM', 'dkim_check'),
-        ('dmarc', 'DMARC', 'dmarc_check'),
-        ('tlsa', 'TLSA (DANE)', 'tlsa_check'),
-        ('mta_sts', 'MTA-STS', 'mta_sts_check'),
-        ('tls_rpt', 'TLS-RPT', 'tls_rpt_check'),
-    ):
-        old_check = getattr(previous, column, None)
-        new_check = dns_data.get(key)
-        old_value = _record_value(old_check)
-        new_value = _record_value(new_check)
+    for key, label in _COMPARED_RECORDS.items():
+        if key in known and key in found and known[key] != found[key]:
+            changes.append({'type': label, 'old': known[key] or _NONE, 'new': found[key] or _REMOVED})
 
-        if old_value and new_value and old_value != new_value:
-            changes.append({'type': label, 'old': old_value, 'new': new_value})
-        elif old_value and new_value is None and _definitely_absent(new_check):
-            changes.append({'type': label, 'old': old_value, 'new': _REMOVED})
-        elif old_value is None and new_value and _definitely_absent(old_check):
-            changes.append({'type': label, 'old': _NONE, 'new': new_value})
-
-    old_dnssec = getattr(previous, 'dnssec_check', None)
-    new_dnssec = dns_data.get('dnssec')
-    if (isinstance(old_dnssec, dict) and isinstance(new_dnssec, dict)
-            and old_dnssec.get('status') == 'success'
-            and new_dnssec.get('status') in ('warning', 'error')):
-        changes.append({'type': 'DNSSEC', 'old': old_dnssec.get('message') or _VALIDATED,
-                        'new': new_dnssec.get('message') or _NOT_VALIDATED})
+    if known.get('dnssec') is True and found.get('dnssec') is False:
+        old_dnssec = getattr(previous, 'dnssec_check', None) or {}
+        old_message = old_dnssec.get('message') if old_dnssec.get('status') == 'success' else None
+        changes.append({'type': 'DNSSEC', 'old': old_message or _VALIDATED,
+                        'new': dns_data['dnssec'].get('message') or _NOT_VALIDATED})
 
     old_tlsa = getattr(previous, 'tlsa_check', None)
     new_tlsa = dns_data.get('tlsa')
@@ -1936,7 +1955,7 @@ def save_dns_check_to_db(db: Session, domain_name: str, dns_data: Dict[str, Any]
 
         existing = db.query(DomainDNSCheck).filter(
             DomainDNSCheck.domain_name == domain_name
-        ).first()
+        ).with_for_update().first()
 
         changes = []
         if settings.dns_change_alerts_enabled:
@@ -1944,6 +1963,7 @@ def save_dns_check_to_db(db: Session, domain_name: str, dns_data: Dict[str, Any]
                 changes = detect_dns_changes(existing, dns_data)
             except Exception as e:
                 logger.error(f"Could not compare DNS records for {domain_name}: {e}")
+        last_known_records = {**_known_records(existing), **_definite_records(dns_data)}
 
         if existing:
             existing.spf_check = dns_data.get('spf')
@@ -1953,6 +1973,7 @@ def save_dns_check_to_db(db: Session, domain_name: str, dns_data: Dict[str, Any]
             existing.tlsa_check = dns_data.get('tlsa')
             existing.mta_sts_check = dns_data.get('mta_sts')
             existing.tls_rpt_check = dns_data.get('tls_rpt')
+            existing.last_known_records = last_known_records
             existing.checked_at = checked_at
             existing.updated_at = checked_at
             existing.is_full_check = is_full_check
@@ -1966,6 +1987,7 @@ def save_dns_check_to_db(db: Session, domain_name: str, dns_data: Dict[str, Any]
                 tlsa_check=dns_data.get('tlsa'),
                 mta_sts_check=dns_data.get('mta_sts'),
                 tls_rpt_check=dns_data.get('tls_rpt'),
+                last_known_records=last_known_records,
                 checked_at=checked_at,
                 is_full_check=is_full_check
             )
