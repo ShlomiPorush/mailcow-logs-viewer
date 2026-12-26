@@ -565,6 +565,27 @@ Active mailboxes at 95% of their quota or more, the fullest first. Mailboxes wit
 
 ---
 
+### GET /api/mailbox-stats/forwarding
+
+Aliases and mailbox rules that send mail outside the server, sorted by `source`.
+
+```json
+{
+  "forwards": [
+    {"source": "press@example.com", "type": "alias", "targets": ["press@news.example.org"], "last_forwarded": null},
+    {"source": "user@example.com", "type": "rule", "targets": ["user@home.example.org"], "last_forwarded": "2026-02-16T08:12:44Z"}
+  ]
+}
+```
+
+- `alias` is an active mailcow alias; a catch-all has the source `@example.com`. Aliases, domains and alias domains are read live from mailcow; when a read fails, the answer is 502.
+- `rule` is a Sieve rule of a mailbox, listed after it forwarded mail within the kept Dovecot log (`RAW_LOGS_RETENTION_DAYS`). `last_forwarded` is the last time.
+- `targets` holds only addresses outside the server's domains and alias domains. Excluded addresses (`BLACKLIST_EMAILS`) are left out, as a source and as a target.
+
+Returns 403 while Mailbox Stats is off, and for a user limited to their own mail.
+
+---
+
 ### GET /api/mailbox-stats/domains
 
 Domains with their mailbox counts, for the domain filter. An alias domain is listed with `alias_of` (its target domain) and the target's count; filtering by it shows the target's mailboxes.

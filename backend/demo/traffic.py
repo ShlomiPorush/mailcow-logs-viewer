@@ -131,9 +131,12 @@ class Traffic:
         session = "".join(self.rng.choice("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
                           for _ in range(22))
         pid = self.rng.randint(100000, 999999)
-        rest = verdict or f"stored mail into mailbox '{folder}'"
-        batch.add("dovecot", {"time": str(int(t)), "program": "dovecot", "priority": "info",
-                              "message": f"lmtp({rcpt})<{pid}><{session}>: sieve: msgid=<{mid}>: {rest}"})
+        actions = [verdict or f"stored mail into mailbox '{folder}'"]
+        if rcpt == world.FORWARD_RULE[0] and folder == "INBOX":
+            actions.insert(0, f"redirect action: forwarded to <{world.FORWARD_RULE[1]}>")
+        for action in actions:
+            batch.add("dovecot", {"time": str(int(t)), "program": "dovecot", "priority": "info",
+                                  "message": f"lmtp({rcpt})<{pid}><{session}>: sieve: msgid=<{mid}>: {action}"})
 
     def inbound(self, batch, t, kind="ham"):
         sender, sdomain, ip = self._remote()
