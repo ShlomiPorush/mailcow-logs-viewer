@@ -669,6 +669,11 @@ class Settings(BaseSettings):
         env='DNS_CHANGE_ALERTS_ENABLED',
         description='Alert when a domain MX, SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record changes, DNSSEC stops validating, or a TLSA record no longer matches the mail server certificate (sent to email and notification destinations)'
     )
+    mailcow_down_alerts_enabled: bool = Field(
+        default=False,
+        env='MAILCOW_DOWN_ALERTS_ENABLED',
+        description='Alert when mailcow does not answer, or one of its containers is stopped, for 5 minutes, and when it is over (sent to email and notification destinations)'
+    )
 
     blacklist_dns_servers: str = Field(
         default='',

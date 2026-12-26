@@ -109,6 +109,7 @@ const SETTINGS_LABEL_OVERRIDES = {
     blacklist_alert_email: i18n.t('Blocklist alert email'),
     enable_weekly_summary: i18n.t('Send weekly summary'),
     dns_change_alerts_enabled: i18n.t('Alert on DNS changes'),
+    mailcow_down_alerts_enabled: i18n.t('Alert when mailcow is down'),
     smtp_abuse_enabled: i18n.t('Block mailboxes over the limit'),
     smtp_abuse_threshold: i18n.t('Message limit'),
     smtp_abuse_window_minutes: i18n.t('Count messages over (minutes)'),
@@ -475,6 +476,7 @@ var SETTINGS_FIELD_DESCRIPTIONS = {
     blacklist_alert_email: i18n.t('Leave empty to use Admin email. Separate addresses with commas.'),
     enable_weekly_summary: i18n.t('Emails the weekly report to Admin email.'),
     dns_change_alerts_enabled: i18n.t("Sends an alert when a domain's DNS records change."),
+    mailcow_down_alerts_enabled: i18n.t('Sends an alert when mailcow does not answer, or one of its containers is stopped, for 5 minutes.'),
 
     smtp_abuse_enabled: i18n.t('Needs a read-write API key.'),
     smtp_abuse_threshold: i18n.t('Set this above your busiest normal sender.'),
@@ -591,6 +593,11 @@ var SETTINGS_FIELD_HELP = {
     dns_change_alerts_enabled: [
         i18n.t('Covers MX, SPF, DKIM, DMARC, TLSA, MTA-STS and TLS-RPT records, DNSSEC that stops validating, and a TLSA record that no longer matches the mail server certificate.'),
         i18n.t('The alert names the domain and shows the old and new value. A failed DNS lookup never counts as a change.'),
+    ],
+    mailcow_down_alerts_enabled: [
+        i18n.t('Email may be sent through mailcow itself. Add a destination such as Telegram or ntfy, so the alert reaches you while mailcow is down.'),
+        i18n.t('Another message is sent when the problem is over.'),
+        i18n.t('Finding a stopped container needs mailcow 2026-03 or later. Containers you ignore on the Status page are left out.'),
     ],
 
     smtp_abuse_enabled: i18n.t('Disables sending for a mailbox that goes over the limit. The mailbox can still receive mail. If SMTP is set up, the owner gets an email.'),
@@ -1618,7 +1625,7 @@ var SETTINGS_EDIT_TABS = [
     {
         id: 'notifications', label: i18n.t('Notifications'), description: i18n.t('Choose where to send alerts.'), groups: [
             { label: i18n.t('Email addresses'), keys: ['admin_email', 'blacklist_alert_email', 'dmarc_error_email', 'enable_weekly_summary'] },
-            { label: i18n.t('Alert types'), keys: ['dns_change_alerts_enabled'] }
+            { label: i18n.t('Alert types'), keys: ['dns_change_alerts_enabled', 'mailcow_down_alerts_enabled'] }
         ]
     },
     {

@@ -25,6 +25,7 @@ Each alert goes to its email recipients and to every enabled destination that ha
 | **Security** | Anomaly detection, protection rules and abuse protection blocks. | **Admin email** |
 | **Blocklists** | A host is listed, fewer hosts are listed, or all are clear again. | **Blocklist alert email**, else **Admin email** |
 | **DNS record changes** | A changed MX, SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record, DNSSEC that stopped validating, or a TLSA record that no longer matches the certificate. | **Admin email** |
+| **mailcow status** | mailcow does not answer, a container is stopped, or either is over. | **Admin email** |
 | **Report import errors** | DMARC or TLS report emails the IMAP import could not read. | **Report import error email**, else **Admin email** |
 
 Unticking all topics is the same as ticking all; to stop a destination, turn off **Enabled**.
@@ -68,11 +69,22 @@ A topic in the last column means the message goes to that topic's email recipien
 | `Blacklist: 1 host still listed (was {previous})` or `Blacklist: {count} hosts still listed (was {previous})` | Fewer hosts are listed than at the last check. | **Blocklists** |
 | `Blacklist: all hosts are clear` | No host is listed any more. | **Blocklists** |
 | `DMARC & TLS: 1 report email could not be imported` or `DMARC & TLS: {count} report emails could not be imported` | An IMAP import skipped report emails. | **Report import errors** |
+| `mailcow does not answer` | The app could not reach mailcow, or mailcow answered with a server error, for 5 minutes. | **mailcow status** |
+| `mailcow answers again` | The first answer after that alert. | **mailcow status** |
+| `A mailcow container is stopped` or `{count} mailcow containers are stopped` | mailcow listed a container as not running for 5 minutes. | **mailcow status** |
+| `A mailcow container is running again` or `{count} mailcow containers are running again` | A container from that alert runs again. | **mailcow status** |
 | `Weekly summary: {start date} to {end date}` | Monday at 09:00, or **Run**. | **Admin email**, by email only |
 
 Blocklist alerts come from the daily 05:00 check, the check at startup, **Check all now** on **Status** > **Blocklists** and **Run** on **IP Blacklist Check (All Hosts)**; a check of one host sends nothing. Ignored lists never count, and UCEPROTECT Level 2 and 3 do not count on their own. The previous count is kept in memory, so a restart resets it.
 
 The weekly summary is sent on Mondays at 09:00 in the app's time zone (`TZ`) and covers the seven days before it: mail, the current system figures, blocklists, DNS problems and the five mailboxes with the most failures. **Run** on **Weekly Summary Report** under **Status** > **Jobs** sends it at once, unless **Send weekly summary** is off. **Send weekly summary** and **Alert on DNS changes** are both on by default.
+
+The mailcow status alerts are off until you turn on **Alert when mailcow is down**. The app checks every minute and sends one message for each problem. A message that reaches nobody is tried again for an hour. Before you rely on them:
+
+- Email that goes through mailcow cannot leave while mailcow is down. Add a destination such as Telegram or ntfy.
+- An app on the same server as mailcow cannot report that the server itself is down.
+- mailcow lists stopped containers since version 2026-03. On an older version only **mailcow does not answer** works.
+- Containers you ignore on **Status** are left out. A container that keeps restarting within 5 minutes is not reported.
 
 What the owner of a blocked mailbox is told is in [Outgoing spam](HelpDocs/Abuse_Protection.md#what-happens-when-a-mailbox-is-stopped). Turning sending back on sends no email.
 

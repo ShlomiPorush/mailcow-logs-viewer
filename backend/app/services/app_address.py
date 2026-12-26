@@ -20,6 +20,7 @@ _PAGES = {
     "security_settings": ("/security/settings", i18n.mark("Open Security")),
     "blocklists": ("/status/blocklists", i18n.mark("Open Blocklists")),
     "domains": ("/domains", i18n.mark("Open Domains")),
+    "status": ("/status", i18n.mark("Open Status")),
     "dmarc": ("/dmarc", i18n.mark("Open DMARC & TLS")),
 }
 

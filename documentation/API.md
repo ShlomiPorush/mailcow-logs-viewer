@@ -2741,7 +2741,7 @@ Where alerts go. Each alert goes to the enabled destinations subscribed to its t
 
 ### GET /api/notifications/types
 
-The fields each service type needs (the form shows only these) and the alert types a destination can subscribe to. Types: `slack`, `discord`, `telegram`, `ntfy`, `gotify`, `webhook`. Alert types: `security`, `blacklist`, `dns_changes`, `dmarc_errors`.
+The fields each service type needs (the form shows only these) and the alert types a destination can subscribe to. Types: `slack`, `discord`, `telegram`, `ntfy`, `gotify`, `webhook`. Alert types: `security`, `blacklist`, `dns_changes`, `dmarc_errors`, `mailcow_status`.
 
 ```json
 {
@@ -2777,7 +2777,7 @@ An empty `alert_types` means every alert. `last_status` is `success`, `failed`, 
 | `name` | string | Required | 1 to 100 characters; leading and trailing spaces are removed |
 | `channel_type` | string | Required | `slack`, `discord`, `telegram`, `ntfy`, `gotify` or `webhook` |
 | `config` | object | `{}` | The type's fields from `GET /api/notifications/types`, by `key` |
-| `alert_types` | array of strings or null | Unset | Alert type IDs to subscribe to. Empty, unset or all four means every alert. |
+| `alert_types` | array of strings or null | Unset | Alert type IDs to subscribe to. Empty, unset or all of them means every alert. |
 | `enabled` | boolean | `true` | Disabled destinations receive no alerts |
 
 ```json

@@ -48,6 +48,7 @@ from .services.dmarc_imap_service import sync_dmarc_reports_from_imap
 from .services.dmarc_notifications import send_dmarc_error_notification
 from .services import geoip_service, correlation_jobs, excluded_addresses, server_identity, written_recipients
 from .services.job_status import job_status, update_job_status
+from .services.mailcow_watch import watch_mailcow
 
 from .services.geoip_downloader import is_license_configured
 from .services.dmarc_cache import clear_dmarc_cache
@@ -3427,6 +3428,7 @@ def _scheduled_jobs():
                      lambda: every(hours=6), first_run=timedelta(0)),
         ScheduledJob('retry_failed_jobs', 'Retry Failed Jobs', retry_failed_jobs,
                      lambda: every(minutes=RETRY_FAILED_MINUTES)),
+        ScheduledJob('watch_mailcow', 'Watch mailcow', watch_mailcow, lambda: every(minutes=1)),
         ScheduledJob('update_geoip', 'Update GeoIP', update_geoip_database,
                      lambda: clock_trigger('update_geoip'), is_license_configured),
         ScheduledJob('dmarc_imap_sync', 'DMARC IMAP Sync', dmarc_imap_sync_job,
