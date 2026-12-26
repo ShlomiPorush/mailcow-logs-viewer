@@ -60,7 +60,7 @@ connection for all of them. If a command answers `connection_ended` or `not_conn
 
    | Path | What it returns |
    |---|---|
-   | `status/summary` | Containers, storage and mailcow versions, in one answer. |
+   | `status/summary` | Containers, storage, mailcow counts, the TLS certificate and reverse DNS, in one answer. |
    | `messages?limit=20` | Recent messages with sender, recipients, status and delivery details. |
    | `queue` | Mail waiting in the Postfix queue. |
    | `quarantine` | Quarantined messages. |

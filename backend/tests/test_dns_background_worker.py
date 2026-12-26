@@ -19,6 +19,9 @@ def state(monkeypatch):
     monkeypatch.setattr(domains, "get_spf_source_ips", AsyncMock(return_value=[]))
     monkeypatch.setattr(scheduler, "check_domain_dns", AsyncMock(return_value={"spf":{"valid":True}}))
     monkeypatch.setattr(scheduler, "update_job_status", Mock())
+    server_check = AsyncMock()
+    monkeypatch.setattr(scheduler.server_identity, "check_server_identity", server_check)
+    return server_check
 
 
 def test_persistence_keeps_loop_responsive(monkeypatch, state):
@@ -56,6 +59,16 @@ def test_persistence_keeps_loop_responsive(monkeypatch, state):
         assert row.spf_check == {"valid":True}
 
     asyncio.run(run())
+
+
+def test_a_failed_server_check_leaves_the_domain_checks_alone(monkeypatch, state):
+    state.side_effect = RuntimeError("Database unavailable")
+    stored = Mock()
+    monkeypatch.setattr(scheduler, "store_dns_check_worker", stored)
+    assert asyncio.run(scheduler.check_all_domains_dns_background()) == scheduler.JOB_STATUS_SET
+    state.assert_awaited_once()
+    assert [c.args[0] for c in stored.call_args_list] == ["example.com"]
+    scheduler.update_job_status.assert_called_with("dns_check", "success")
 
 
 def test_notification_follows_commit(monkeypatch, state):

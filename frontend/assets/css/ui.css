@@ -1523,6 +1523,7 @@ body { font-family: var(--ui-font); background: var(--ui-bg); color: var(--ui-in
 .ui-list-head .ui-head-actions { margin-inline-start: auto; }
 .ui-st-allgood { margin: 0; padding: 12px var(--ui-pad-x) 14px; color: var(--ui-ok); font-weight: 600; }
 .ui-st-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: none; }
+.ui-st-acts:empty { display: none; }
 #status-attention .ui-alert { align-items: center; }
 .ui-st-panel { display: grid; gap: var(--ui-gap); }
 .ui-st-panel.hidden { display: none; }
@@ -1578,8 +1579,8 @@ button.ui-st-card { cursor: pointer; }
 .ui-srv-big { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .ui-srv-big .ui-tag { letter-spacing: 0; }
 .ui-srv-dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 2px 0 0; font-size: 13px; }
-.ui-srv-dl dt { color: var(--ui-muted); }
-.ui-srv-dl dd { margin: 0; font-weight: 650; text-align: end; font-variant-numeric: tabular-nums; }
+.ui-srv-dl dt { color: var(--ui-muted); white-space: nowrap; }
+.ui-srv-dl dd { margin: 0; font-weight: 650; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ui-srv-dl dd small { font-weight: 500; }
 
 .ui-ctrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; align-items: start; }

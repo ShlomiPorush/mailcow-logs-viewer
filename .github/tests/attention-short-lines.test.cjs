@@ -204,3 +204,25 @@ test('almost full mailboxes are one row that opens the filtered list', () => {
     assert.equal(many.length, 1);
     assert.deepEqual([many[0].title, many[0].onclick], ['2 mailboxes are almost full', 'openAlmostFullMailboxes()']);
 });
+
+test('the server certificate needs attention near its end and after it', () => {
+    const c = load();
+    const items = (status, days_left) => c.attentionCheckItems('certificate', { certificate: { status, days_left, expires_at: '2026-12-31T12:00:00Z' } });
+    const line = item => [item.tone, item.title, item.detail];
+    assert.deepEqual(line(items('expiring', 6)[0]), ['warn', 'The TLS certificate expires in 6 days', `It ends on ${c.formatDay('2026-12-31T12:00:00Z')}.`]);
+    assert.equal(items('expiring', 1)[0].title, 'The TLS certificate expires in 1 day');
+    assert.deepEqual(line(items('expired', 0)[0]), ['fail', 'The TLS certificate has expired', `It ended on ${c.formatDay('2026-12-31T12:00:00Z')}.`]);
+    for (const status of ['ok', 'unknown']) assert.equal(c.serverCheckFound('certificate', { certificate: { status } }).length, 0, status);
+    assert.equal(c.serverCheckFound('certificate', { certificate: null }).length, 0);
+});
+
+test('each address with bad reverse DNS is its own item, an unknown one is none and no failed check', () => {
+    const c = load();
+    const row = (address, status, name = null) => ({ address, status, name });
+    const items = c.attentionCheckItems('reverseDns', { reverse_dns: [row('192.0.2.1', 'missing'), row('2001:db8::1', 'mismatch', 'mail.example.com')] });
+    assert.deepEqual([...items].map(i => [i.tone, i.title, i.detail]), [
+        ['warn', '192.0.2.1 has no reverse DNS', 'Some providers may refuse its mail.'],
+        ['warn', 'The reverse DNS of 2001:db8::1 does not match', 'mail.example.com does not point back to this address.']]);
+    assert.equal(c.serverCheckFound('reverseDns', { reverse_dns: [row('192.0.2.1', 'ok', 'mail.example.com'), row('2001:db8::1', 'unknown')] }).length, 0);
+    assert.equal(c.serverCheckFound('reverseDns', { reverse_dns: null }).length, 0);
+});

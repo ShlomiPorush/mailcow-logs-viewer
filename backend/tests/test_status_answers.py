@@ -1,7 +1,7 @@
 import types
 import uuid
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -18,6 +18,7 @@ from app.mailcow_api import MailcowAPIError, mailcow_api  # noqa: E402
 from app.main import app  # noqa: E402
 from app.routers import status  # noqa: E402
 from app.services.ignore_lists import IGNORED_CONTAINERS_KEY  # noqa: E402
+from app.utils import format_datetime_for_api  # noqa: E402
 
 MARK = uuid.uuid4().hex[:8]
 RUNNING, EXITED = f'a{MARK}-mailcow', f'b{MARK}-mailcow'
@@ -183,6 +184,42 @@ def test_summary(client, rows):
         answers[endpoint] = DOWN
     body = c.get('/api/status/summary').json()
     assert body['storage']['known'] is False and body['system']['mailboxes'] == 0
+
+
+def test_summary_has_the_server_certificate_when_the_counts_fail(client, rows, monkeypatch):
+    from app.models import SystemSetting
+    from app.services import server_identity
+    c, answers, _ = client
+    answers['/api/v1/get/domain/all'] = DOWN
+    now = datetime.now(timezone.utc)
+    day = timedelta(days=1)
+    reverse_dns = [{'address': '192.0.2.10', 'status': 'missing', 'name': None}]
+    monkeypatch.setattr(settings._inner, 'domain_spf_source_server_ip', True)
+    monkeypatch.setattr(settings._inner, 'mailcow_url', 'https://mail.example.com')
+
+    def read():
+        body = c.get('/api/status/summary').json()
+        assert body['system']['known'] is False
+        return body['certificate'], body['reverse_dns']
+
+    try:
+        assert read() == (None, None)
+        server_identity.store_server_identity(
+            'https://mail.example.com', {'valid_from': format_datetime_for_api(now - 80 * day),
+                                         'expires_at': format_datetime_for_api(now + 10 * day)}, reverse_dns)
+        certificate, shown = read()
+        assert (certificate['status'], certificate['days_left'], shown) == ('expiring', 10, reverse_dns)
+        monkeypatch.setattr(settings._inner, 'domain_spf_source_server_ip', False)
+        assert read() == (certificate, None)
+        monkeypatch.setattr(settings._inner, 'mailcow_url', 'https://other.example.com')
+        assert read() == (None, None)
+        monkeypatch.setattr(settings._inner, 'mailcow_url', 'https://mail.example.com')
+        monkeypatch.setattr(type(settings._inner), 'is_feature_enabled', lambda self, name: name != 'domains')
+        assert read() == (None, None)
+    finally:
+        with database.get_db_context() as db:
+            db.query(SystemSetting).filter(SystemSetting.key == server_identity.SERVER_IDENTITY_KEY).delete()
+            db.commit()
 
 
 def test_mailcow_connection(client):
