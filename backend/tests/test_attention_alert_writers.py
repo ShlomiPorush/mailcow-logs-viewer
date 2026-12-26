@@ -164,7 +164,7 @@ def test_a_dns_check_that_could_not_be_saved_stores_no_alert(monkeypatch, record
     monkeypatch.setattr(domains.settings._inner, 'dns_change_alerts_enabled', True)
     monkeypatch.setattr(domains, 'detect_dns_changes', lambda previous, data: [{'type': 'SPF', 'old': 'a', 'new': 'b'}])
     db = Mock()
-    db.query.return_value.filter.return_value.first.return_value = None
+    db.query.return_value.filter.return_value.with_for_update.return_value.first.return_value = None
     db.commit.side_effect = RuntimeError('database is gone')
     with pytest.raises(RuntimeError):
         domains.save_dns_check_to_db(db, DOMAIN, {'spf': {'status': 'success', 'record': 'b'}})

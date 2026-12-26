@@ -490,6 +490,10 @@ def test_live_checks_are_shown_in_the_reader_language(client, monkeypatch):
                                         'check_tls_rpt_record'])
     _live_checks(monkeypatch, dmarc_router, ['check_dmarc_record', 'check_tls_rpt_record'])
 
+    async def mx(domain):
+        return {'record': '10 mx.example.test'}
+    monkeypatch.setattr(domains, 'check_mx_record', mx)
+
     for headers, assert_shown in (({}, _assert_english), (GERMAN_HEADER, _assert_german)):
         response = client.post(f'/api/domains/{LIVE_DOMAIN}/check-dns', headers=headers)
         assert response.status_code == 200, response.text

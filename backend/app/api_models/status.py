@@ -94,6 +94,19 @@ class SummarySystem(Fixed):
     known: bool = Field(description="false when mailcow did not answer: the zeros are not a reading")
 
 
+class SummaryCertificate(Fixed):
+    status: str = Field(description="ok, expiring, expired, or unknown when the mail server did not show it")
+    expires_at: Optional[str] = Field(description=TIME + "; null when unknown")
+    days_left: Optional[int] = Field(description="Counted up to a whole day, 0 once expired; null when unknown")
+
+
+class SummaryReverseDns(Fixed):
+    address: str = Field(description="IPv4 or IPv6, as mailcow reports it")
+    status: str = Field(description="ok, missing, mismatch when no name points back to the address, or unknown "
+                                    "when a lookup failed")
+    name: Optional[str] = Field(description="The name the address has in reverse DNS")
+
+
 class StatusSummary(Fixed):
     """Containers, storage and mailcow counts, for the dashboard. A part that cannot be read is zeros."""
     containers: SummaryContainers = Field(description="The summary of GET /api/status/containers")
@@ -101,6 +114,13 @@ class StatusSummary(Fixed):
                                                "are not a reading")
     storage: SummaryStorage
     system: SummarySystem = Field(description="Totals")
+    certificate: Optional[SummaryCertificate] = Field(
+        description="The mail server's TLS certificate at the last DNS check; null before the first check or while "
+                    "the Domains feature is off")
+    reverse_dns: Optional[List[SummaryReverseDns]] = Field(
+        description="The server's public addresses at the last DNS check, empty when mailcow did not tell them; null "
+                    "before the first check, while the Domains feature is off, or while the server's IP is not an SPF "
+                    "check source")
 
 
 class ContainerLogs(Fixed):

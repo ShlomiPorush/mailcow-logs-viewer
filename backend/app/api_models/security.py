@@ -9,7 +9,7 @@ TIME = "UTC, ISO 8601 with Z"
 
 
 class DnsRecordChange(Fixed):
-    type: str = Field(description="SPF, DKIM, DMARC, TLSA (DANE), MTA-STS, TLS-RPT, DNSSEC or DANE")
+    type: str = Field(description="MX, SPF, DKIM, DMARC, TLSA (DANE), MTA-STS, TLS-RPT, DNSSEC or DANE")
     before: str = Field(description="The value before the change")
     now: str = Field(description="The value now")
 

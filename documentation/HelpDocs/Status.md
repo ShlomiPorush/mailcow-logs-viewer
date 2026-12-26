@@ -13,6 +13,8 @@ The counters on the tabs show stopped containers on **Server**, listed addresses
 
 **Mail storage** turns amber above 75% and red above 90%.
 
+**TLS certificate** is the one the mail server shows on port 465. It turns amber in the last 15 days, or in the last sixth of its lifetime when that is shorter, and red once it has expired. **Reverse DNS** is the name of each public address mailcow reports. **Does not match** means no such name points back to the address. Both come from the **DNS Check** job, so they are hidden while **Domains** is off; **Reverse DNS** is also hidden while **mailcow public IP** under **Settings** > **Domains** > **SPF check sources** is off. **Unknown** means the last check got no answer.
+
 When a newer mailcow is out, **Update available** shows its release notes; it does not update mailcow.
 
 **Message linking** counts how many messages are fully linked. The app links each message's Postfix log lines to its Rspamd scan. Expired means the app stopped waiting for more log lines, not that the message expired in the queue.

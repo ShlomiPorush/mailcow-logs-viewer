@@ -1,3 +1,4 @@
+import asyncio
 import datetime
 import hashlib
 import logging
@@ -128,6 +129,18 @@ async def fetch_smtp_certificate(host):
     if _normalize(host) == world.MAIL_HOST:
         return MAIL_HOST_CERTIFICATE
     raise CertificateUnavailable("connection refused")
+
+
+async def check_server_identity():
+    from app.config import settings
+    from app.services.server_identity import store_server_identity
+    from app.utils import format_datetime_for_api
+    now = _now()
+    certificate = {"valid_from": format_datetime_for_api(now - datetime.timedelta(days=20)),
+                   "expires_at": format_datetime_for_api(now + datetime.timedelta(days=70))}
+    await asyncio.to_thread(store_server_identity, settings.mailcow_url, certificate, [
+        {"address": address, "status": "ok", "name": world.MAIL_HOST}
+        for address in (world.SERVER_IPV4, world.SERVER_IPV6)])
 
 
 async def resolve_for_blacklist(query, rdtype="A", timeout=10, **kwargs):
@@ -293,12 +306,13 @@ def _geoip_available():
 
 def install():
     from app.services import (connection_test, dane, dmarc_imap_service, dns_resolver,
-                              geoip_downloader, geoip_service, notification_channels, smtp_service)
+                              geoip_downloader, geoip_service, notification_channels, server_identity, smtp_service)
     from app.routers import settings as settings_router
 
     dns_resolver.resolve = resolve
     dns_resolver.resolve_dnssec = resolve_dnssec
     dane.fetch_smtp_certificate = fetch_smtp_certificate
+    server_identity.check_server_identity = check_server_identity
     dns_resolver.resolve_for_blacklist = resolve_for_blacklist
     httpx.AsyncClient = DemoAsyncClient
 
