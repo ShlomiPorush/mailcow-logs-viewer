@@ -919,6 +919,13 @@ class MailcowAPI:
                 raise
             return None
     
+    async def get_status_host_addresses(self) -> List[str]:
+        data = await self._make_request("/api/v1/get/status/host/ip")
+        entry = data[0] if isinstance(data, list) and data else data
+        if not isinstance(entry, dict):
+            return []
+        return [entry[key] for key in ('ipv4', 'ipv6') if isinstance(entry.get(key), str)]
+
     async def get_dkim(self, domain: str) -> Optional[Dict[str, Any]]:
         logger.info(f"Fetching DKIM configuration for {domain}")
         try:

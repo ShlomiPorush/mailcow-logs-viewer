@@ -118,3 +118,36 @@ test('a Fail2ban read that fails after another succeeded can be tried again', as
     assert.equal(w.eval('fail2banLoadError'), true);
     assert.equal(w.eval('fail2banSettingsLoaded'), false, 'Try again reads it again');
 });
+
+test('the Status card shows the certificate and reverse DNS, also when the mailcow counts fail', async () => {
+    const summary = { certificate: { status: 'expiring', expires_at: '2026-12-31T12:00:00Z', days_left: 6 },
+        reverse_dns: [{ address: '192.0.2.1', status: 'ok', name: '<b>mail</b>.example.com' }, { address: '2001:db8::1', status: 'missing', name: null }] };
+    const rows = w => [...w.document.querySelectorAll('#status-system dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent.replace(/\s+/g, ' ').trim()]);
+    const load = async (info, answer) => {
+        const w = page();
+        const asked = [];
+        w.reply = url => { asked.push(url); return url === '/api/status/summary' ? answer : url === '/api/status/mailcow-info' ? info : {}; };
+        await w.eval('loadStatusSystem()');
+        await w.eval('loadStatusSystem()');
+        assert.equal(asked.filter(url => url === '/api/status/summary').length, answer === FAIL ? 2 : 1);
+        return w;
+    };
+    const day = value => page().formatDay(value);
+    const end = day(summary.certificate.expires_at);
+    const server = [['TLS certificate', `${end} 6 days left`], ['Reverse DNS', '<b>mail</b>.example.com 192.0.2.1Missing 2001:db8::1']];
+
+    const w = await load({}, summary);
+    assert.deepEqual(rows(w).slice(3), server);
+    assert.equal(w.document.querySelector('#status-system dd.ui-text-warn').firstChild.textContent.trim(), end);
+    assert.deepEqual([...w.document.querySelectorAll('#status-attention b')].map(b => b.textContent),
+        ['The TLS certificate expires in 6 days', '2001:db8::1 has no reverse DNS']);
+    const failed = await load(FAIL, summary);
+    assert.deepEqual(rows(failed), server);
+    assert.ok(failed.document.querySelector('#status-system button[onclick^="uiRetrying"]'));
+
+    const unknown = await load({}, { certificate: { status: 'unknown', expires_at: null, days_left: null }, reverse_dns: [] });
+    assert.deepEqual(rows(unknown).slice(3), [['TLS certificate', 'Unknown'], ['Reverse DNS', 'Unknown']]);
+    const expired = await load({}, { certificate: { status: 'expired', expires_at: '2026-12-01T12:00:00Z', days_left: 0 }, reverse_dns: [{ address: '192.0.2.1', status: 'mismatch', name: 'a.example.com' }] });
+    assert.deepEqual(rows(expired).slice(3), [['TLS certificate', `${day('2026-12-01T12:00:00Z')} Expired`], ['Reverse DNS', 'Does not match']]);
+    for (const answer of [{ certificate: null, reverse_dns: null }, FAIL]) assert.equal(rows(await load({}, answer)).length, 3);
+});

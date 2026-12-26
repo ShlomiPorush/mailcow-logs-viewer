@@ -821,6 +821,8 @@ function serverCheckFound(key, data) {
         if (storage.known === false) return null;
         return parseInt(storage.used_percent) > MAIL_STORAGE_FULL ? [storage] : [];
     }
+    if (key === 'certificate') return data.certificate && ['expiring', 'expired'].includes(data.certificate.status) ? [data.certificate] : [];
+    if (key === 'reverseDns') return (data.reverse_dns || []).filter(r => r.status === 'missing' || r.status === 'mismatch');
     if (key === 'mailboxes') return data.mailboxes || [];
     if (key === 'suppressions') return data.sync_on === false && data.total > 0 ? [data] : [];
     if (key === 'dmarc') {
@@ -2258,7 +2260,7 @@ async function loadDashboard() {
 
 const ATTENTION_ALERTS_EVERY = 30000;
 const ATTENTION_CHECKS_EVERY = 5 * 60 * 1000;
-const ATTENTION_CHECKS = ['connection', 'blocklist', 'containers', 'storage', 'mailboxes', 'fail2ban', 'suppressions', 'dmarc', 'appVersion', 'mailcowVersion'];
+const ATTENTION_CHECKS = ['connection', 'blocklist', 'containers', 'storage', 'certificate', 'reverseDns', 'mailboxes', 'fail2ban', 'suppressions', 'dmarc', 'appVersion', 'mailcowVersion'];
 const attention = {
     ready: false,
     timeout: 20000,
@@ -2627,6 +2629,19 @@ function attentionCheckItems(key, data) {
         return [{ tone: 'fail', title: i18n.t('Mail storage is {0} full', found[0].used_percent), detail: i18n.t('{0} of {1} used.', found[0].used, found[0].total),
             action: i18n.t('Open status'), onclick: "navigateTo('status')", go: ['status'] }];
     }
+    if (key === 'certificate') {
+        const { status, days_left: days, expires_at: end } = found[0];
+        const item = status === 'expired'
+            ? { tone: 'fail', title: i18n.t('The TLS certificate has expired'), detail: i18n.t('It ended on {0}.', formatDay(end)) }
+            : { tone: 'warn', title: i18n.tn(days, 'The TLS certificate expires in {0} day', 'The TLS certificate expires in {0} days', days), detail: i18n.t('It ends on {0}.', formatDay(end)) };
+        return [{ ...item, action: i18n.t('Open status'), onclick: "navigateTo('status')", go: ['status'] }];
+    }
+    if (key === 'reverseDns') {
+        return found.map(r => ({ tone: 'warn',
+            title: r.status === 'missing' ? i18n.t('{0} has no reverse DNS', r.address) : i18n.t('The reverse DNS of {0} does not match', r.address),
+            detail: r.status === 'missing' ? i18n.t('Some providers may refuse its mail.') : i18n.t('{0} does not point back to this address.', r.name),
+            action: i18n.t('Open status'), onclick: "navigateTo('status')", go: ['status'] }));
+    }
     if (key === 'mailboxes') {
         return [{ tone: 'warn', title: found.length === 1 ? i18n.t('{0} is almost full', found[0].username) : i18n.t('{0} mailboxes are almost full', found.length),
             detail: found.length === 1 ? i18n.t('{0}% of its storage is used.', found[0].percent_in_use) : i18n.t('At least 95% of their storage is used.'),
@@ -2686,7 +2701,8 @@ function loadDashboardAttention({ force = true } = {}) {
             off('suppressions', 'outbound') ? null : get('/api/suppressions/stats'),
             off('mailbox-stats', 'mailboxes') || userIsLimited() ? null : get('/api/mailbox-stats/almost-full'),
         ]);
-        const read = { connection, blocklist, containers, storage: containers, mailboxes, fail2ban, suppressions, dmarc, appVersion, mailcowVersion };
+        if (containers && containers !== READ_FAILED) statusState.summary = containers;
+        const read = { connection, blocklist, containers, storage: containers, certificate: containers, reverseDns: containers, mailboxes, fail2ban, suppressions, dmarc, appVersion, mailcowVersion };
         return () => {
             for (const key of ATTENTION_CHECKS) {
                 if (!serverCheckFound(key, read[key])) { s.ok[key] = false; continue; }
@@ -5352,7 +5368,7 @@ async function loadMessages({ quiet = false, rows = 50, toEnd = false, applyIf =
     }
 }
 
-const statusState = { containers: null, blocklists: null, jobs: null };
+const statusState = { containers: null, blocklists: null, jobs: null, summary: null };
 let statusTab = 'server';
 
 function openStatusTab(tab) {
@@ -5435,6 +5451,9 @@ function renderStatusAttention() {
                 detail: i18n.t('{0}, listed on {1} of {2} lists. Mail to some providers may bounce.', host.source || 'system', host.listed_count || 1, host.total_blacklists || '?'),
                 actions: `${lookupLink(r, i18n.th('Look up'))}<button type="button" class="ui-btn ui-btn-sm" onclick="setBlocklistIgnored('${escapeJsArg(r.zone)}', true)" title="${i18n.th('Keep checking {0} but never count or alert on it', r.name)}" data-acts="status">${i18n.th('Ignore this list')}</button>` });
         }
+    }
+    for (const key of ['certificate', 'reverseDns']) {
+        items.push(...attentionCheckItems(key, statusState.summary).map(item => ({ ...item, actions: '' })));
     }
     for (const job of statusState.jobs || []) {
         if (!job.failed) continue;
@@ -5602,8 +5621,38 @@ async function loadStatusContainers() {
     }
 }
 
+async function statusServerRows() {
+    if (!statusState.summary) {
+        const read = await attentionRead('/api/status/summary');
+        if (read === READ_FAILED) return '';
+        statusState.summary = read;
+        renderStatusAttention();
+    }
+    const { certificate, reverse_dns: reverseDns } = statusState.summary;
+    let rows = '';
+    if (certificate) {
+        const { status, days_left: days, expires_at: end } = certificate;
+        const tone = { expiring: ' class="ui-text-warn"', expired: ' class="ui-text-fail"' }[status] || '';
+        const left = status === 'expired' ? i18n.t('Expired') : i18n.tn(days, '{0} day left', '{0} days left', days);
+        rows += `<dt>${i18n.th('TLS certificate')}</dt><dd${tone}>${status === 'unknown' ? i18n.th('Unknown')
+            : `${escapeHtml(formatDay(end))} <small>${escapeHtml(left)}</small>`}</dd>`;
+    }
+    if (reverseDns) {
+        const lines = reverseDns.map(r => {
+            const bad = r.status === 'missing' || r.status === 'mismatch';
+            const text = r.status === 'ok' ? r.name : r.status === 'missing' ? i18n.t('Missing')
+                : r.status === 'mismatch' ? i18n.t('Does not match') : i18n.t('Unknown');
+            const address = reverseDns.length > 1 ? ` <small>${escapeHtml(r.address)}</small>` : '';
+            return `<div${bad ? ' class="ui-text-warn"' : ''}>${escapeHtml(text)}${address}</div>`;
+        });
+        rows += `<dt>${i18n.th('Reverse DNS')}</dt><dd>${lines.join('') || i18n.th('Unknown')}</dd>`;
+    }
+    return rows;
+}
+
 async function loadStatusSystem() {
     const container = document.getElementById('status-system');
+    const serverRows = statusServerRows();
 
     try {
         console.log('Loading System Info...');
@@ -5634,6 +5683,7 @@ async function loadStatusSystem() {
             versionHtml = `v${escapeHtml(versionData.current_version)}${updateBadge}`;
         }
 
+        const facts = await serverRows;
         const row = (label, part) => `<dt>${label}</dt><dd>${Number(part.total || 0).toLocaleString()} <small>${i18n.th('{0} active', Number(part.active || 0).toLocaleString())}</small></dd>`;
         if (!statusHold(container)) container.innerHTML = `
             <div class="ui-srv-big">${versionHtml || 'mailcow'}</div>
@@ -5641,11 +5691,13 @@ async function loadStatusSystem() {
                 ${row(i18n.th('Domains'), data.domains || {})}
                 ${row(i18n.th('Mailboxes'), data.mailboxes || {})}
                 ${row(i18n.th('Aliases'), data.aliases || {})}
+                ${facts}
             </dl>
         `;
     } catch (error) {
         console.error('Failed to load system info:', error);
-        statusFailed(document.getElementById('status-system'), `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load system info: {0}', uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusSystem()')}</p>`);
+        const facts = await serverRows;
+        statusFailed(document.getElementById('status-system'), `<p class="ui-empty ui-text-fail">${i18n.th('Failed to load system info: {0}', uiSentence(uiErrorText(error)))}${uiRetryButton('loadStatusSystem()')}</p>${facts ? `<dl class="ui-srv-dl">${facts}</dl>` : ''}`);
     }
 }
 

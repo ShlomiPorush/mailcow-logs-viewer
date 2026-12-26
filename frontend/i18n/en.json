@@ -1157,6 +1157,7 @@
   "Do nothing.": "Do nothing.",
   "Documentation": "Documentation",
   "Documentation not found": "Documentation not found",
+  "Does not match": "Does not match",
   "Domain": "Domain",
   "Domain DNS analysis and transports": "Domain DNS analysis and transports",
   "Domain Name": "Domain Name",
@@ -1683,6 +1684,8 @@
   "Issue": "Issue",
   "Issuer URL": "Issuer URL",
   "It cannot sign in, because the built-in admin has the same name.": "It cannot sign in, because the built-in admin has the same name.",
+  "It ended on {0}.": "It ended on {0}.",
+  "It ends on {0}.": "It ends on {0}.",
   "It has not been checked yet.": "It has not been checked yet.",
   "Its app passwords were revoked, so mail apps that signed in with one stop working. App passwords revoked: {0}.": "Its app passwords were revoked, so mail apps that signed in with one stop working. App passwords revoked: {0}.",
   "Its app passwords were revoked, so mail apps that used one need a new one.": "Its app passwords were revoked, so mail apps that used one need a new one.",
@@ -2820,6 +2823,7 @@
   "Retry window in seconds": "Retry window in seconds",
   "Retry, hold, release, delete and flush requires a {0}. Add it in Settings > mailcow > Connection.": "Retry, hold, release, delete and flush requires a {0}. Add it in Settings > mailcow > Connection.",
   "Retry: {0}": "Retry: {0}",
+  "Reverse DNS": "Reverse DNS",
   "Reverse DNS check failed": "Reverse DNS check failed",
   "Review DMARC and TLS reports.": "Review DMARC and TLS reports.",
   "Review blocked mailboxes and recent sending. Blocked mailboxes still receive mail and allow IMAP access.": "Review blocked mailboxes and recent sending. Blocked mailboxes still receive mail and allow IMAP access.",
@@ -3226,6 +3230,7 @@
   "Some codes cover a whole group of failures. In 4.4.x, x means any number.": "Some codes cover a whole group of failures. In 4.4.x, x means any number.",
   "Some codes cover a whole group of failures. In 5.7.x, x means any number.": "Some codes cover a whole group of failures. In 5.7.x, x means any number.",
   "Some log details were shortened.": "Some log details were shortened.",
+  "Some providers may refuse its mail.": "Some providers may refuse its mail.",
   "Someone changed this agent's access while you were editing. Open Edit again to see the change.": "Someone changed this agent's access while you were editing. Open Edit again to see the change.",
   "Someone else changed the OAuth2 default access. Reload and try again.": "Someone else changed the OAuth2 default access. Reload and try again.",
   "Someone else changed this access since. It is shown as it is now.": "Someone else changed this access since. It is shown as it is now.",
@@ -3357,6 +3362,7 @@
   "System": "System",
   "System language": "System language",
   "TLD": "TLD",
+  "TLS certificate": "TLS certificate",
   "TLS certificate renewals": "TLS certificate renewals",
   "TLS enforced": "TLS enforced",
   "TLS reports": "TLS reports",
@@ -3421,6 +3427,11 @@
   "The Rspamd maps are read, and the suppression list syncs with Rspamd.": "The Rspamd maps are read, and the suppression list syncs with Rspamd.",
   "The Rspamd maps that allow or block mail, incoming and outgoing": "The Rspamd maps that allow or block mail, incoming and outgoing",
   "The Security feature is turned off.": "The Security feature is turned off.",
+  "The TLS certificate expires in {0} day|The TLS certificate expires in {0} days": {
+    "one": "The TLS certificate expires in {0} day",
+    "other": "The TLS certificate expires in {0} days"
+  },
+  "The TLS certificate has expired": "The TLS certificate has expired",
   "The Test SMTP button sent this email.": "The Test SMTP button sent this email.",
   "The ZIP file holds more than one report. Send each report in its own file.": "The ZIP file holds more than one report. Send each report in its own file.",
   "The account you tested can no longer sign in. Check it under Users, then test again.": "The account you tested can no longer sign in. Check it under Users, then test again.",
@@ -3575,6 +3586,7 @@
   "The reports could not be saved: {0}": "The reports could not be saved: {0}",
   "The reports have more than {0} records.": "The reports have more than {0} records.",
   "The reports hold more than {0} MB of data.": "The reports hold more than {0} MB of data.",
+  "The reverse DNS of {0} does not match": "The reverse DNS of {0} does not match",
   "The rule is watching, so nothing was banned.": "The rule is watching, so nothing was banned.",
   "The secure connection to the IMAP server failed. Check the port and the TLS settings.": "The secure connection to the IMAP server failed. Check the port and the TLS settings.",
   "The security events could not be read.": "The security events could not be read.",
@@ -4446,6 +4458,10 @@
   "{0} counts again.": "{0} counts again.",
   "{0} d": "{0} d",
   "{0} d ago": "{0} d ago",
+  "{0} day left|{0} days left": {
+    "one": "{0} day left",
+    "other": "{0} days left"
+  },
   "{0} days": "{0} days",
   "{0} days, rate limit log {1} days": "{0} days, rate limit log {1} days",
   "{0} day|{0} days": {
@@ -4457,6 +4473,7 @@
   "{0} delivered": "{0} delivered",
   "{0} deliveries": "{0} deliveries",
   "{0} dismissed": "{0} dismissed",
+  "{0} does not point back to this address.": "{0} does not point back to this address.",
   "{0} domain|{0} domains": {
     "one": "{0} domain",
     "other": "{0} domains"
@@ -4517,6 +4534,7 @@
   "{0} h ago": "{0} h ago",
   "{0} has a {1}% DMARC pass rate over {2} messages under p={3}. It looks safe to move to p={4}.": "{0} has a {1}% DMARC pass rate over {2} messages under p={3}. It looks safe to move to p={4}.",
   "{0} has no reports left": "{0} has no reports left",
+  "{0} has no reverse DNS": "{0} has no reverse DNS",
   "{0} host is on a blacklist|{0} hosts are on a blacklist": {
     "one": "{0} host is on a blacklist",
     "other": "{0} hosts are on a blacklist"
