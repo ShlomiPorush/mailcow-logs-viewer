@@ -21,7 +21,7 @@ def test_manual_dns_save_keeps_loop_responsive(monkeypatch, path, full, block_al
     threads = []
     db = Mock()
     query = Mock()
-    query.filter.return_value.first.return_value = None
+    query.filter.return_value.with_for_update.return_value.first.return_value = None
 
     def slow_query(*args):
         threads.append(threading.get_ident())
