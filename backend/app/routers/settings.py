@@ -25,6 +25,7 @@ from ..config import settings, EDITABLE_SETTING_KEYS, FEATURE_IDS, reload_settin
 from ..config import basic_admin_can_sign_in, normalize_disabled_features, sign_in_problem
 from ..config import _get_field_annotations, build_settings, get_env_locked_keys, settings_reload_lock
 from ..app_time import app_tz, configured_zone_name, is_valid_zone, DATE_FORMATS, TIME_FORMATS
+from ..theme_colors import THEME_COLOR_DEFAULTS, normalize_theme_color
 from ..scheduler import last_fetch_run_time, get_job_status, update_job_status, JOB_SKIPPED, JOB_STATUS_SET, reschedule_interval_jobs, clock_schedule, clock_parts, CLOCK_JOBS, dovecot_correlation_available, cleanup_disabled_feature_data, run_feature_data_sweep_soon, _mailbox_sync_needed
 from ..services.settings_store import get_config_overrides_from_db, save_config_overrides_to_db, has_config_overrides_in_db, get_maxmind_validation_status, save_maxmind_validation_status, clear_maxmind_validation_status
 from ..services.settings_store import credential_fingerprint, get_credential_check_status, save_credential_check_status
@@ -316,6 +317,16 @@ def _validate_display_formats(allowed: Dict[str, Any]) -> None:
             allowed.pop(key)
         else:
             raise HTTPException(status_code=400, detail=i18n.t("{0} accepts only: {1}.", key, ', '.join(known)))
+
+
+def _validate_theme_colors(allowed: Dict[str, Any]) -> None:
+    for key in THEME_COLOR_DEFAULTS:
+        if key not in allowed:
+            continue
+        color = normalize_theme_color(allowed[key])
+        if not color:
+            raise HTTPException(status_code=400, detail=i18n.t("Enter a valid value for {0}.", key))
+        allowed[key] = color
 
 
 def _validate_time_zone(allowed: Dict[str, Any], db: Session) -> None:
@@ -892,6 +903,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     _normalize_address_lists(allowed)
     _validate_time_zone(allowed, db)
     _validate_display_formats(allowed)
+    _validate_theme_colors(allowed)
     _validate_language(allowed)
     _validate_bounce_actions(allowed)
     _normalize_bounce_codes(allowed)

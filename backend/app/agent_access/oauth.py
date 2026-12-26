@@ -12,7 +12,9 @@ from starlette.concurrency import run_in_threadpool
 from .. import i18n
 from ..auth import _client_ip
 from ..database import SessionLocal
+from ..config import settings
 from ..frontend_assets import stamp_asset_versions
+from ..theme_colors import with_theme_colors
 from ..session import session_key_from_request
 from . import cimd, live, pending, store
 from .limits import Window, read_body
@@ -112,7 +114,7 @@ def _page_language(request: Request) -> str:
 
 def _people_page(page: str, status_code: int) -> HTMLResponse:
     language = i18n.current_language()
-    return HTMLResponse(i18n.render(stamp_asset_versions(page, "/app/frontend"), language, i18n.catalogs()),
+    return HTMLResponse(with_theme_colors(i18n.render(stamp_asset_versions(page, "/app/frontend"), language, i18n.catalogs()), settings),
                         status_code=status_code, headers=_NO_STORE)
 
 

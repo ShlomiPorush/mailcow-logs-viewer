@@ -508,7 +508,10 @@ function showQuarantineRulesAccess() {
 document.addEventListener('DOMContentLoaded', async () => {
     uiInitMenus();
     showThemeControls();
-    systemPrefersDark.addEventListener('change', showTheme);
+    systemPrefersDark.addEventListener('change', () => {
+        showTheme();
+        showThemeControls();
+    });
     console.log('=== mailcow Logs Viewer Initializing ===');
 
     const isAuthenticated = await checkAuthentication();
@@ -6472,13 +6475,14 @@ function loadLogs(type, page) {
     }
 }
 
-const THEME_ORDER = ['system', 'light', 'dark'];
-const THEME_NAMES = { system: i18n.mark('System'), light: i18n.mark('Light'), dark: i18n.mark('Dark') };
+const THEME_ORDER = ['light', 'dark'];
+const THEME_NAMES = { light: i18n.mark('Light'), dark: i18n.mark('Dark') };
 const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
 
 function themeChoice() {
     const theme = localStorage.getItem('theme');
-    return theme === 'light' || theme === 'dark' ? theme : 'system';
+    if (theme === 'light' || theme === 'dark') return theme;
+    return systemPrefersDark.matches ? 'dark' : 'light';
 }
 
 function nextTheme(choice) {
@@ -6488,7 +6492,7 @@ function nextTheme(choice) {
 function showTheme() {
     const choice = themeChoice();
     const root = document.documentElement;
-    root.classList.toggle('dark', choice === 'dark' || (choice === 'system' && systemPrefersDark.matches));
+    root.classList.toggle('dark', choice === 'dark');
     THEME_ORDER.forEach(name => root.classList.toggle(`ui-theme-is-${name}`, name === choice));
 }
 
@@ -6507,8 +6511,7 @@ function showThemeControls() {
 }
 
 function chooseTheme(choice) {
-    if (choice === 'system') localStorage.removeItem('theme');
-    else localStorage.setItem('theme', choice);
+    localStorage.setItem('theme', choice);
     showTheme();
     showThemeControls();
 }

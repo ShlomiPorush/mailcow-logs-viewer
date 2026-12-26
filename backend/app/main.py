@@ -10,6 +10,7 @@ import time
 from fastapi import Depends, FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from .frontend_assets import stamp_asset_versions
+from .theme_colors import with_theme_colors
 from . import i18n
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -486,7 +487,7 @@ def frontend_page(request: Request, name: str, cache_control: str) -> HTMLRespon
     available = i18n.catalogs()
     language, menu = i18n.page_choice(request, *user_access.page_account(request))
     return HTMLResponse(
-        content=i18n.render(stamp_asset_versions(html, "/app/frontend"), language, available, menu),
+        content=with_theme_colors(i18n.render(stamp_asset_versions(html, "/app/frontend"), language, available, menu), settings),
         headers={"Cache-Control": cache_control, "Vary": "Cookie, Accept-Language"},
     )
 
@@ -523,7 +524,7 @@ def agent_consent_page(request: Request):
 def api_docs_page():
     with open("/app/frontend/api-docs.html", "r") as f:
         html = f.read()
-    return HTMLResponse(content=stamp_asset_versions(html, "/app/frontend"), headers={"Cache-Control": "no-cache"})
+    return HTMLResponse(content=with_theme_colors(stamp_asset_versions(html, "/app/frontend"), settings), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/redoc", include_in_schema=False)
