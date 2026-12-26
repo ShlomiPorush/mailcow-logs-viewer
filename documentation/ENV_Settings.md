@@ -168,7 +168,7 @@ See [Sign-in configuration](OAuth2_Configuration.md) for provider recipes and [A
 | `BLACKLIST_ALERT_EMAIL` | Unset | Blocklist alerts. Empty uses `ADMIN_EMAIL`. |
 | `DMARC_ERROR_EMAIL` | Unset | DMARC and TLS report import errors. Empty uses `ADMIN_EMAIL`. |
 | `ENABLE_WEEKLY_SUMMARY` | `true` | Summary email every Monday at 09:00. Needs SMTP and `ADMIN_EMAIL`. |
-| `DNS_CHANGE_ALERTS_ENABLED` | `true` | Alert when a domain's SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record changes, DNSSEC stops validating or a TLSA record stops matching the certificate. A failed lookup is not a change. |
+| `DNS_CHANGE_ALERTS_ENABLED` | `true` | Alert when a domain's MX, SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record changes, DNSSEC stops validating or a TLSA record stops matching the certificate. A failed lookup is not a change. |
 
 Destinations such as Slack or Telegram are set on the Settings page only; see [Notifications](Notifications.md).
 

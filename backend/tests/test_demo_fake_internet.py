@@ -1,5 +1,6 @@
 import asyncio
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -74,6 +75,14 @@ def test_answers_are_stable_so_no_dns_change_alert_fires(internet):
     first = asyncio.run(dns_resolver.resolve("example.com", "TXT"))
     second = asyncio.run(dns_resolver.resolve("example.com", "TXT"))
     assert [r.to_text() for r in first] == [r.to_text() for r in second]
+
+
+@pytest.mark.parametrize("domain", ["example.com", "example.net", "example.org", "shop.test"])
+def test_mx_is_read_and_a_repeated_check_finds_no_change(internet, domain):
+    first, second = (asyncio.run(domains.check_domain_dns(domain)) for _ in range(2))
+    assert first["mx"] == {"record": f"10 {world.MAIL_HOST}"}
+    stored = SimpleNamespace(last_known_records=domains._definite_records(first))
+    assert domains.detect_dns_changes(stored, second) == []
 
 
 def test_unknown_names_do_not_exist(internet):

@@ -24,7 +24,7 @@ Each alert goes to its email recipients and to every enabled destination that ha
 | --- | --- | --- |
 | **Security** | Anomaly detection, protection rules and abuse protection blocks. | **Admin email** |
 | **Blocklists** | A host is listed, fewer hosts are listed, or all are clear again. | **Blocklist alert email**, else **Admin email** |
-| **DNS record changes** | A changed SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record, DNSSEC that stopped validating, or a TLSA record that no longer matches the certificate. | **Admin email** |
+| **DNS record changes** | A changed MX, SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record, DNSSEC that stopped validating, or a TLSA record that no longer matches the certificate. | **Admin email** |
 | **Report import errors** | DMARC or TLS report emails the IMAP import could not read. | **Report import error email**, else **Admin email** |
 
 Unticking all topics is the same as ticking all; to stop a destination, turn off **Enabled**.

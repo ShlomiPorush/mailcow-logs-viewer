@@ -833,7 +833,7 @@
   "Country": "Country",
   "Counts active sessions per process. New sign-ins wait until a session expires or a user signs out. Existing sessions stay signed in.": "Counts active sessions per process. New sign-ins wait until a session expires or a user signs out. Existing sessions stay signed in.",
   "Counts from sign-in, even while the user is active. Shortening it signs out users already past the new limit.": "Counts from sign-in, even while the user is active. Shortening it signs out users already past the new limit.",
-  "Covers SPF, DKIM, DMARC, TLSA, MTA-STS and TLS-RPT records, DNSSEC that stops validating, and a TLSA record that no longer matches the mail server certificate.": "Covers SPF, DKIM, DMARC, TLSA, MTA-STS and TLS-RPT records, DNSSEC that stops validating, and a TLSA record that no longer matches the mail server certificate.",
+  "Covers MX, SPF, DKIM, DMARC, TLSA, MTA-STS and TLS-RPT records, DNSSEC that stops validating, and a TLSA record that no longer matches the mail server certificate.": "Covers MX, SPF, DKIM, DMARC, TLSA, MTA-STS and TLS-RPT records, DNSSEC that stops validating, and a TLSA record that no longer matches the mail server certificate.",
   "Create Rule": "Create Rule",
   "Create a separate key with write access in mailcow > System > Configuration > Access > Administrators > API.": "Create a separate key with write access in mailcow > System > Configuration > Access > Administrators > API.",
   "Create an application in your Gotify server and copy its token.": "Create an application in your Gotify server and copy its token.",

@@ -629,7 +629,7 @@ class Settings(BaseSettings):
     dns_change_alerts_enabled: bool = Field(
         default=True,
         env='DNS_CHANGE_ALERTS_ENABLED',
-        description='Alert when a domain SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record changes, DNSSEC stops validating, or a TLSA record no longer matches the mail server certificate (sent to email and notification destinations)'
+        description='Alert when a domain MX, SPF, DKIM, DMARC, TLSA, MTA-STS or TLS-RPT record changes, DNSSEC stops validating, or a TLSA record no longer matches the mail server certificate (sent to email and notification destinations)'
     )
 
     blacklist_dns_servers: str = Field(
