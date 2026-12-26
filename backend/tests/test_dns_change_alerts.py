@@ -7,6 +7,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import dns.rcode
+import dns.rdata
+import dns.rdataclass
+import dns.rdatatype
 import dns.resolver
 import pytest
 from sqlalchemy import inspect, text
@@ -203,7 +206,7 @@ def test_tlsa_never_alerts_when_only_some_mail_servers_answered(monkeypatch):
     assert domains.detect_dns_changes(_stored(tlsa=partial), {'tlsa': complete}) == []
 
 
-RECORD_LABELS = {**LABELS, 'tlsa': 'TLSA (DANE)'}
+RECORD_LABELS = {**LABELS, 'tlsa': 'TLSA (DANE)', 'mx': 'MX'}
 FAILED = {'status': 'error', 'record': None}
 ABSENT = {'status': 'warning', 'record': None, 'absent': True}
 VALIDATED = {'status': 'success', 'record': None, 'validated': True}
@@ -335,3 +338,47 @@ def test_the_upgrade_adds_the_column_and_keeps_the_stored_checks(saved):
     assert saved({'spf': _found('b')}) == [{'type': 'SPF', 'old': 'a', 'new': 'b'}]
     _migrate(saved.db, 'downgrade')
     assert 'last_known_records' not in {c['name'] for c in inspect(saved.db.connection()).get_columns('domain_dns_checks')}
+
+
+def _mx(monkeypatch, *servers):
+    answer = [dns.rdata.from_text(dns.rdataclass.IN, dns.rdatatype.MX, server) for server in servers]
+    _answer(monkeypatch, answer or dns.resolver.NoAnswer())
+    return asyncio.run(domains.check_mx_record(DOMAIN))
+
+
+def test_mx_is_one_sorted_value(monkeypatch):
+    assert _mx(monkeypatch, '20 B.example.test.', '5 c.example.test.', '10 a.example.test.', '20 b.example.test.') == {
+        'record': '5 c.example.test, 10 a.example.test, 20 b.example.test'}
+    assert _mx(monkeypatch, '0 .') == {'record': '0 .'}
+
+
+@pytest.mark.parametrize('answer, absent', [
+    (dns.resolver.NXDOMAIN(), True), (dns.resolver.NoAnswer(), True), (Exception('All DNS resolvers failed'), False),
+    ([SimpleNamespace(exchange='no-preference.')], False),
+], ids=['nxdomain', 'no-answer', 'failed', 'unreadable'])
+def test_only_an_answer_without_mx_counts_as_no_mx(monkeypatch, answer, absent):
+    _answer(monkeypatch, answer)
+    check = asyncio.run(domains.check_mx_record(DOMAIN))
+    assert check['record'] is None and domains._definitely_absent(check) is absent
+
+
+def test_the_order_of_the_mx_answer_is_no_change_and_a_new_preference_is(saved, monkeypatch):
+    servers = ['10 a.example.test.', '20 b.example.test.']
+    first = {'mx': _mx(monkeypatch, *servers)}
+    assert saved(first, {'mx': _mx(monkeypatch, *reversed(servers))}) == []
+    assert saved({'mx': _mx(monkeypatch, '30 a.example.test.', servers[1])}) == [
+        {'type': 'MX', 'old': '10 a.example.test, 20 b.example.test', 'new': '20 b.example.test, 30 a.example.test'}]
+
+
+def test_the_first_mx_check_after_the_upgrade_gives_no_alert(saved):
+    _stored_before_the_upgrade(saved.db, spf=_found('a'))
+    assert saved({'spf': _found('a'), 'mx': _found('10 a.example.test')}) == []
+
+
+def test_every_dns_check_reads_mx(monkeypatch):
+    async def dnssec(name, record_type='A', timeout=5, checking_disabled=False):
+        return SimpleNamespace(rcode=dns.rcode.NOERROR, authenticated=False, records=[])
+
+    _answer(monkeypatch, dns.resolver.NoAnswer())
+    monkeypatch.setattr(domains, 'resolve_dnssec_with_fallback', dnssec)
+    assert asyncio.run(domains.check_domain_dns(DOMAIN))['mx'] == {'record': None, 'absent': True}

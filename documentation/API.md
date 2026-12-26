@@ -375,7 +375,7 @@ Times of day are in the app's time zone (`TZ`), never the container's clock.
 | **Cleanup DMARC Reports** | Daily at 2:15 AM | Removes DMARC and TLS reports older than `DMARC_RETENTION_DAYS`. DMARC feature only. |
 | **Check App Version** | Every 6 hours, first run at startup | Checks GitHub for application updates |
 | **Credential Checks** | Every 6 hours, and 30 seconds after startup | Checks that mailcow accepts the Read-Write API key and Rspamd the password, as **Validate** does; changes nothing. Off when neither is set. A rejected or unreachable one fails the job. |
-| **DNS Check** | Every 6 hours, and 60 seconds after startup | Checks SPF, DKIM, DMARC, DNSSEC, TLSA, MTA-STS and TLS-RPT for all active domains. Domains feature only. |
+| **DNS Check** | Every 6 hours, and 60 seconds after startup | Checks MX, SPF, DKIM, DMARC, DNSSEC, TLSA, MTA-STS and TLS-RPT for all active domains. Domains feature only. |
 | **Sync Local Domains** | Every 6 hours, first run at startup | Refreshes the active domain list from mailcow |
 | **Update GeoIP** | Weekly (Sunday 3 AM), and 60 seconds after startup | Downloads the MaxMind GeoLite2 City and ASN databases when a file is missing or 7 or more days old. Runs only when the MaxMind Account ID and License Key are set. |
 | **DMARC IMAP Sync** | Every `DMARC_IMAP_INTERVAL` seconds (default 3600), and 30 seconds after startup when `DMARC_IMAP_RUN_ON_STARTUP` is on | Imports DMARC and TLS reports from IMAP. Needs the DMARC feature and IMAP import on. |
@@ -464,7 +464,7 @@ SPF also returns `record`, `has_strict_all`, `includes_mx` and `includes`; DKIM 
 
 ### POST /api/domains/check-all-dns
 
-Checks SPF, DKIM, DMARC, DNSSEC, TLSA, MTA-STS and TLS-RPT for every active domain and its alias domains now, stores the results, sets `last_dns_check` and waits for the checks to finish.
+Checks MX, SPF, DKIM, DMARC, DNSSEC, TLSA, MTA-STS and TLS-RPT for every active domain and its alias domains now, stores the results, sets `last_dns_check` and waits for the checks to finish.
 
 ```json
 { "status": "partial", "message": "Checked 7 domains", "domains_checked": 7, "errors": ["example.com: DNS check failed. Check the application logs."] }

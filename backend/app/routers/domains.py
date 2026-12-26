@@ -1642,17 +1642,30 @@ async def check_tls_rpt_record(domain: str) -> Dict[str, Any]:
         }
 
 
+async def check_mx_record(domain: str) -> Dict[str, Any]:
+    try:
+        answers = await resolve_dns_with_fallback(domain, 'MX', timeout=5)
+        servers = sorted({(r.preference, str(r.exchange).rstrip('.').lower()) for r in answers})
+        return {'record': ', '.join(f"{preference} {host or '.'}" for preference, host in servers)}
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+        return {'record': None, 'absent': True}
+    except Exception as e:
+        logger.error(f"Error checking MX for {domain}: {e}")
+        return {'record': None}
+
+
 async def check_domain_dns(domain: str, spf_source_ips: Optional[List[Dict[str, str]]] = None) -> Dict[str, Any]:
     try:
         (spf_result, dkim_result, dmarc_result, dnssec_result, tlsa_result, mta_sts_result,
-         tls_rpt_result) = await asyncio.gather(
+         tls_rpt_result, mx_result) = await asyncio.gather(
             check_spf_record(domain, spf_source_ips),
             check_dkim_record(domain),
             check_dmarc_record(domain),
             check_dnssec_record(domain),
             check_tlsa_record(domain),
             check_mta_sts_record(domain),
-            check_tls_rpt_record(domain)
+            check_tls_rpt_record(domain),
+            check_mx_record(domain)
         )
 
         return {
@@ -1664,6 +1677,7 @@ async def check_domain_dns(domain: str, spf_source_ips: Optional[List[Dict[str, 
             'tlsa': tlsa_result,
             'mta_sts': mta_sts_result,
             'tls_rpt': tls_rpt_result,
+            'mx': mx_result,
             'checked_at': format_datetime_for_api(datetime.now(timezone.utc))
         }
         
@@ -1825,6 +1839,7 @@ def _stored_change(change: Dict[str, str]) -> Dict[str, Any]:
 
 
 _COMPARED_RECORDS = {
+    'mx': 'MX',
     'spf': 'SPF',
     'dkim': 'DKIM',
     'dmarc': 'DMARC',
@@ -2110,6 +2125,7 @@ async def check_single_domain_dns_manual(domain: str):
     try:
         dns_data = await check_domain_dns(domain)
         await asyncio.to_thread(store_dns_check_worker, domain, dns_data, False)
+        dns_data.pop('mx', None)
         
         return {
             'status': 'success',
