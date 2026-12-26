@@ -42,10 +42,11 @@ def theme_color_css(source) -> str:
         keys = {part: f"color_{mode}_{part}" for part in THEME_COLOR_PARTS}
         values = {part: normalize_theme_color(getattr(source, key, None)) or THEME_COLOR_DEFAULTS[key]
                   for part, key in keys.items()}
-        if all(values[part] == THEME_COLOR_DEFAULTS[key] for part, key in keys.items()):
+        changed = [part for part, key in keys.items() if values[part] != THEME_COLOR_DEFAULTS[key]]
+        if not changed:
             continue
-        declarations = "".join(f"{token}:{values[part]};"
-                               for part, tokens in THEME_COLOR_PARTS.items() for token in tokens)
+        parts = ["page"] + [part for part in changed if part != "page"]
+        declarations = "".join(f"{token}:{values[part]};" for part in parts for token in THEME_COLOR_PARTS[part])
         rules.append(f"{_MODE_SELECTORS[mode]}{{{declarations}}}")
     return "".join(rules)
 

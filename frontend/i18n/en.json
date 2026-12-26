@@ -2522,7 +2522,6 @@
   "Permanently delete {0} message(s) from the queue? This cannot be undone.": "Permanently delete {0} message(s) from the queue? This cannot be undone.",
   "Permanently delete {0} quarantined message(s)? This cannot be undone.": "Permanently delete {0} quarantined message(s)? This cannot be undone.",
   "Permanently deletes imported emails from the mailbox.": "Permanently deletes imported emails from the mailbox.",
-  "Pick a color": "Pick a color",
   "Please change your password and revoke any app passwords you no longer use, then contact {0} to restore sending.": "Please change your password and revoke any app passwords you no longer use, then contact {0} to restore sending.",
   "Please enter your credentials to continue": "Please enter your credentials to continue",
   "Please select both start and end dates": "Please select both start and end dates",

@@ -2026,7 +2026,7 @@ button.ui-st-card { cursor: pointer; }
 .ui-set-color { display: flex; gap: 8px; min-width: 0; }
 .ui-set-color input[type="color"] { flex: none; width: var(--ui-ctl-h); height: var(--ui-ctl-h); padding: 3px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius-sm); background: var(--ui-bg); cursor: pointer; }
 .ui-set-color input[type="color"]:disabled { cursor: not-allowed; opacity: .6; }
-.ui-set-color .ui-input { flex: 1; min-width: 0; font-family: var(--ui-mono); text-transform: uppercase; }
+.ui-set-color .ui-input { flex: 1; min-width: 0; font-family: var(--ui-mono); }
 .ui-set-folder-rows { display: grid; gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .ui-set-folder { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 10px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius-sm); background: var(--ui-bg); }
 .ui-set-folder svg { flex: none; color: var(--ui-muted); }

@@ -45,10 +45,20 @@ def test_a_changed_dark_color_sets_only_the_dark_theme():
     assert css.startswith("html.dark{")
     assert "html:not(.dark)" not in css
     assert "--ui-page:#111827;" in css
-    assert "--ui-bg:#0E1110;" in css
+    assert "--ui-bg" not in css
 
 
-def test_a_changed_light_color_sets_every_light_token():
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_a_changed_color_leaves_the_other_tokens_to_the_stylesheet(mode):
+    css = theme_color_css(colors(**{f"color_{mode}_lines": "#445566"}))
+
+    assert "--ui-line:#445566;" in css
+    assert f"--ui-page:{THEME_COLOR_DEFAULTS[f'color_{mode}_page']};" in css
+    for token in ("--ui-side-ink", "--ui-side-muted", "--ui-ink", "--ui-bg", "--ui-panel"):
+        assert token not in css
+
+
+def test_a_changed_text_color_sets_every_text_token():
     css = theme_color_css(colors(color_light_text="#202020"))
 
     assert css.startswith("html:not(.dark){")

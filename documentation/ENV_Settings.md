@@ -76,14 +76,14 @@ Use your own `POSTGRES_USER` and `POSTGRES_DB` if you changed them.
 | `APP_PORT` | `8080` | Environment only, and used only when the app is started directly with Python. The container always listens on 8080; change the host port in `docker-compose.yml`. |
 | `APP_TITLE` | `mailcow Logs Viewer` | Name in the sidebar and the browser tab. |
 | `APP_LOGO_URL` | Empty | Logo image address. Empty shows the project icon. |
-| `COLOR_LIGHT_PAGE` | `#F4F6F5` | Light theme: the background around the page. |
-| `COLOR_LIGHT_CONTENT` | `#FFFFFF` | Light theme: the background of the page content and the sidebar. |
+| `COLOR_LIGHT_PAGE` | `#F4F6F5` | Light theme: the background around the page content and behind the side menu. |
+| `COLOR_LIGHT_CONTENT` | `#FFFFFF` | Light theme: the background of the page content, and of the menus on a phone. |
 | `COLOR_LIGHT_PANELS` | `#F4F6F5` | Light theme: panels, cards and tables. |
 | `COLOR_LIGHT_LINES` | `#E3E7E5` | Light theme: borders and dividers. |
 | `COLOR_LIGHT_TEXT` | `#111814` | Light theme: text and primary buttons. |
 | `COLOR_LIGHT_SECONDARY_TEXT` | `#5E6863` | Light theme: labels, hints and other secondary text. |
-| `COLOR_DARK_PAGE` | `#080A0A` | Dark theme: the background around the page. |
-| `COLOR_DARK_CONTENT` | `#0E1110` | Dark theme: the background of the page content and the sidebar. |
+| `COLOR_DARK_PAGE` | `#080A0A` | Dark theme: the background around the page content and behind the side menu. |
+| `COLOR_DARK_CONTENT` | `#0E1110` | Dark theme: the background of the page content, and of the menus on a phone. |
 | `COLOR_DARK_PANELS` | `#171B19` | Dark theme: panels, cards and tables. |
 | `COLOR_DARK_LINES` | `#262C29` | Dark theme: borders and dividers. |
 | `COLOR_DARK_TEXT` | `#F2F5F3` | Dark theme: text and primary buttons. |

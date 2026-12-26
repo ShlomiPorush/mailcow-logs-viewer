@@ -1535,8 +1535,8 @@ var SETTINGS_EDIT_TABS = [
     {
         id: 'application', label: i18n.t('Application'), description: i18n.t('Set the app appearance, time display, and search limits.'), groups: [
             { label: i18n.t('Appearance'), keys: ['app_port', 'app_title', 'app_logo_url'] },
-            { label: i18n.t('Light colors'), keys: SETTINGS_COLOR_KEYS.filter(key => key.startsWith('color_light_')) },
-            { label: i18n.t('Dark colors'), keys: SETTINGS_COLOR_KEYS.filter(key => key.startsWith('color_dark_')) },
+            { label: i18n.t('Light colors'), keys: ['color_light_page', 'color_light_content', 'color_light_panels', 'color_light_lines', 'color_light_text', 'color_light_secondary_text'] },
+            { label: i18n.t('Dark colors'), keys: ['color_dark_page', 'color_dark_content', 'color_dark_panels', 'color_dark_lines', 'color_dark_text', 'color_dark_secondary_text'] },
             { label: i18n.t('Time'), keys: ['tz', 'date_format', 'time_format'] },
             { label: i18n.t('Language'), keys: ['app_language'] },
             { label: i18n.t('Logging'), keys: ['log_level', 'debug'] },
@@ -1738,11 +1738,11 @@ function settingsShowColor(field) {
 
 function settingsFollowColor(event) {
     const target = event.target;
-    if (target && target.dataset && target.dataset.colorFor) {
+    if (target.type === 'color') {
         const field = target.parentElement.querySelector('input[name]');
         field.value = target.value.toUpperCase();
         field.dispatchEvent(new Event('input', { bubbles: true }));
-    } else if (target && SETTINGS_COLOR_KEYS.includes(target.name)) {
+    } else if (SETTINGS_COLOR_KEYS.includes(target.name)) {
         settingsShowColor(target);
     }
 }
@@ -2005,7 +2005,7 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
     if (SETTINGS_COLOR_KEYS.includes(key)) {
         return '<div class="ui-set-field' + (envLocked ? ' is-locked' : '') + '">' + fieldName('<label for="edit-' + keyAttr + '" class="ui-label">' + escapeHtml(label) + labelLockIcon + changedPill + '</label>') +
             descHtml +
-            '<div class="ui-set-color"><input type="color" value="' + escapeHtml(displayVal.toLowerCase()) + '" data-color-for="' + keyAttr + '" aria-label="' + i18n.th('Pick a color') + '" ' + disabledAttr + '>' +
+            '<div class="ui-set-color"><input type="color" value="' + escapeHtml(displayVal.toLowerCase()) + '" aria-label="' + escapeHtml((key.startsWith('color_dark_') ? i18n.t('Dark colors') : i18n.t('Light colors')) + ', ' + label) + '" ' + disabledAttr + '>' +
             '<input type="text" id="edit-' + keyAttr + '" name="' + keyAttr + '" value="' + escapeHtml(displayVal) + '" required pattern="#[0-9A-Fa-f]{6}" maxlength="7" spellcheck="false" autocomplete="off" ' + disabledAttr + ' class="ui-input' + changed + '"></div>' +
             clearBtnHtml +
             envLockedHtml + '</div>';
