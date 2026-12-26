@@ -1,8 +1,29 @@
 let settingsTab = null;
 let settingsFirstTab = null;
 
-const SETTINGS_COLOR_KEYS = ['light', 'dark'].flatMap(mode =>
-    ['page', 'content', 'panels', 'lines', 'text', 'secondary_text'].map(part => `color_${mode}_${part}`));
+const SETTINGS_THEME_TOKENS = {
+    page: ['--ui-page'],
+    content: ['--ui-bg', '--ui-raise', '--ui-side', '--ui-on-accent', '--ui-side-on-ink'],
+    panels: ['--ui-panel', '--ui-side-card'],
+    lines: ['--ui-line'],
+    text: ['--ui-ink', '--ui-accent', '--ui-side-ink', '--ui-side-on'],
+    secondary_text: ['--ui-muted', '--ui-side-muted'],
+};
+const SETTINGS_THEME_MODES = ['light', 'dark'];
+const settingsModeColorKeys = mode => Object.keys(SETTINGS_THEME_TOKENS).map(part => `color_${mode}_${part}`);
+const SETTINGS_COLOR_KEYS = SETTINGS_THEME_MODES.flatMap(settingsModeColorKeys);
+const SETTINGS_PALETTES = {
+    light: [
+        { id: 'white', name: i18n.t('White') },
+        { id: 'soft', name: i18n.t('Soft gray'), colors: ['#E1E5EA', '#F1F3F5', '#E7EAEE', '#CDD3DA', '#1F2937', '#4B5563'] },
+        { id: 'warm', name: i18n.t('Warm'), colors: ['#ECE7DD', '#F8F5EE', '#F1EDE4', '#DDD6C8', '#2A2620', '#6B6357'] },
+    ],
+    dark: [
+        { id: 'black', name: i18n.t('Black') },
+        { id: 'navy', name: i18n.t('Navy'), colors: ['#0B1120', '#111827', '#1F2937', '#374151', '#F3F4F6', '#9CA3AF'] },
+        { id: 'graphite', name: i18n.t('Graphite'), colors: ['#18181B', '#202024', '#2A2A2F', '#3A3A40', '#EDEDEF', '#A1A1AA'] },
+    ],
+};
 
 const SETTINGS_LABEL_OVERRIDES = {
     mailcow_url: i18n.t('mailcow URL'),
@@ -1535,8 +1556,8 @@ var SETTINGS_EDIT_TABS = [
     {
         id: 'application', label: i18n.t('Application'), description: i18n.t('Set the app appearance, time display, and search limits.'), groups: [
             { label: i18n.t('Appearance'), keys: ['app_port', 'app_title', 'app_logo_url'] },
-            { label: i18n.t('Light colors'), keys: ['color_light_page', 'color_light_content', 'color_light_panels', 'color_light_lines', 'color_light_text', 'color_light_secondary_text'] },
-            { label: i18n.t('Dark colors'), keys: ['color_dark_page', 'color_dark_content', 'color_dark_panels', 'color_dark_lines', 'color_dark_text', 'color_dark_secondary_text'] },
+            { label: i18n.t('Light colors'), palette: 'light', keys: ['color_light_page', 'color_light_content', 'color_light_panels', 'color_light_lines', 'color_light_text', 'color_light_secondary_text'] },
+            { label: i18n.t('Dark colors'), palette: 'dark', keys: ['color_dark_page', 'color_dark_content', 'color_dark_panels', 'color_dark_lines', 'color_dark_text', 'color_dark_secondary_text'] },
             { label: i18n.t('Time'), keys: ['tz', 'date_format', 'time_format'] },
             { label: i18n.t('Language'), keys: ['app_language'] },
             { label: i18n.t('Logging'), keys: ['log_level', 'debug'] },
@@ -1747,6 +1768,79 @@ function settingsFollowColor(event) {
     }
 }
 
+function settingsPaletteValues(mode, palette, defaults) {
+    return Object.fromEntries(settingsModeColorKeys(mode).map((key, i) =>
+        [key, String((palette.colors ? palette.colors[i] : defaults[key]) || '').toUpperCase()]));
+}
+
+function settingsPalettePicker(mode, label, config, lockedKeys, defaults) {
+    const keys = settingsModeColorKeys(mode);
+    const locked = keys.some(key => lockedKeys.has(key));
+    const current = keys.map(key => String(config[key] || '').toUpperCase()).join();
+    const palettes = SETTINGS_PALETTES[mode].map(palette => ({ ...palette, values: settingsPaletteValues(mode, palette, defaults) }));
+    const match = palettes.find(palette => keys.map(key => palette.values[key]).join() === current);
+    const picked = match ? match.id : 'custom';
+    const group = 'palette-' + mode;
+    const paint = value => 'background:' + escapeHtml(value);
+    const mini = values => '<span class="ui-set-palette-mini" aria-hidden="true" style="' + paint(values[keys[1]]) + ';border-color:' + escapeHtml(values[keys[3]]) + '">' +
+        '<i style="' + paint(values[keys[0]]) + '"></i><b style="' + paint(values[keys[4]]) + '"></b><b style="' + paint(values[keys[5]]) + '"></b></span>';
+    const card = (id, name, values) => '<div class="ui-set-choice-opt' + (id === picked ? ' is-picked' : '') + '" onclick="settingsPickCard(event, this)">' +
+        '<input type="radio" id="' + group + '-' + id + '" name="' + group + '" value="' + id + '" data-choice' + (id === picked ? ' checked' : '') + (locked ? ' disabled' : '') +
+        (values ? ' data-colors="' + escapeHtml(JSON.stringify(values)) + '"' : '') + ' onchange="settingsPickPalette(this)">' +
+        '<div class="ui-set-choice-text"><label for="' + group + '-' + id + '">' + escapeHtml(name) + '</label>' +
+        (values ? mini(values) : '<span class="ui-set-palette-mini is-custom" aria-hidden="true"></span>') + '</div></div>';
+    return '<div class="ui-set-field ui-set-wide ui-set-palette" id="setting-' + group + '" data-palette="' + mode + '"' + (locked ? ' data-locked="1"' : '') + '>' +
+        '<div class="ui-set-choice-list ui-set-palettes" role="radiogroup" aria-label="' + escapeHtml(label) + '">' +
+        palettes.map(palette => card(palette.id, palette.name, palette.values)).join('') + card('custom', i18n.t('Custom')) + '</div></div>';
+}
+
+function settingsShowPaletteFields(box) {
+    const open = box.dataset.locked === '1' || box.querySelector('input[value="custom"]').checked;
+    settingsModeColorKeys(box.dataset.palette).forEach(key => {
+        const row = document.getElementById('edit-' + key)?.closest('.ui-set-field');
+        if (row) row.hidden = !open;
+    });
+}
+
+function settingsPickPalette(radio) {
+    const box = radio.closest('.ui-set-palette');
+    box.querySelectorAll('.ui-set-choice-opt').forEach(opt => opt.classList.toggle('is-picked', opt.contains(radio)));
+    Object.entries(JSON.parse(radio.dataset.colors || '{}')).forEach(([key, value]) => {
+        const field = document.getElementById('edit-' + key);
+        if (!field || field.disabled) return;
+        field.value = value;
+        settingsShowColor(field);
+    });
+    settingsShowPaletteFields(box);
+    radio.form.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function settingsThemeCss(valueOf, defaults) {
+    const parts = Object.keys(SETTINGS_THEME_TOKENS);
+    const rules = SETTINGS_THEME_MODES.map(mode => {
+        const values = Object.fromEntries(parts.map(part => [part, String(valueOf(`color_${mode}_${part}`) || '').toUpperCase()]));
+        if (parts.some(part => !/^#[0-9A-F]{6}$/.test(values[part]))) return null;
+        const changed = parts.filter(part => values[part] !== String(defaults[`color_${mode}_${part}`] || '').toUpperCase());
+        if (!changed.length) return '';
+        const shown = ['page', ...changed.filter(part => part !== 'page')];
+        return (mode === 'dark' ? 'html.dark' : 'html:not(.dark)') + '{' +
+            shown.flatMap(part => SETTINGS_THEME_TOKENS[part].map(token => token + ':' + values[part] + ';')).join('') + '}';
+    });
+    return rules.includes(null) ? null : rules.join('');
+}
+
+function settingsPreviewColors(valueOf, defaults) {
+    const css = settingsThemeCss(valueOf, defaults);
+    if (css === null) return;
+    let style = document.getElementById('theme-colors');
+    if (!style) {
+        style = document.createElement('style');
+        style.id = 'theme-colors';
+        document.head.appendChild(style);
+    }
+    style.textContent = css;
+}
+
 function settingsFieldLabel(key) {
     if (SETTINGS_LABEL_OVERRIDES[key]) return SETTINGS_LABEL_OVERRIDES[key];
     const labelKey = /^dmarc_(imap_|retention_days$|manual_upload_enabled$|allow_report_delete$)/.test(key) ? key.slice('dmarc_'.length) : key;
@@ -1780,7 +1874,7 @@ function settingsSearchIndex() {
         if (settingsTabOff(tab.id)) return;
         (tab.groups || []).forEach(function (group) {
             group.keys.forEach(function (key) {
-                items.push({ key: key, label: settingsFieldLabel(key), tab: tab.id, tabLabel: tab.label, group: group.label });
+                items.push({ key: group.palette ? 'palette-' + group.palette : key, label: settingsFieldLabel(key), tab: tab.id, tabLabel: tab.label, group: group.label });
             });
         });
     });
@@ -2395,6 +2489,7 @@ function renderSettings(content, data) {
                     renderedGroups++;
                     tabsHtml += '<section class="ui-panel ui-set-group"' + (group.needs ? ' data-needs="' + escapeHtml(group.needs) + '"' : '') + '><h3 class="ui-set-group-title">' + escapeHtml(group.label) + '</h3>' +
                         (group.intro ? '<p class="ui-set-desc ui-set-group-intro">' + escapeHtml(group.intro) + '</p>' : '') + '<div class="ui-set-grid">';
+                    if (group.palette) tabsHtml += settingsPalettePicker(group.palette, group.label, data.editable_config, envLockedKeys, defaults);
                     if (group.choice) tabsHtml += settingsBounceChoice(group.choice, data.editable_config, envLockedKeys, defaults)
                         + settingsBounceCodes(group.choice, data.editable_config, envLockedKeys, defaults);
                     else groupKeys.forEach(function (key) {
@@ -2595,9 +2690,15 @@ function renderSettings(content, data) {
                 return n;
             },
             keeps: target => target.route === 'settings' && !target.reload,
+            drop: () => settingsPreviewColors(key => initialValues.get(key), data.default_config || {}),
         });
         if (form) {
+            const previewColors = () => settingsPreviewColors(key => form.elements[key] && form.elements[key].value, data.default_config || {});
+            content.querySelectorAll('.ui-set-palette').forEach(settingsShowPaletteFields);
+            previewColors();
             form.addEventListener('input', settingsFollowColor);
+            form.addEventListener('input', previewColors);
+            content.querySelectorAll('.settings-clear-btn').forEach(btn => btn.addEventListener('click', () => setTimeout(previewColors)));
             form.addEventListener('input', updateDirty);
             form.addEventListener('change', updateDirty);
             const showChoices = () => content.querySelectorAll('.ui-set-choice').forEach(settingsShowChoice);

@@ -7,11 +7,13 @@ from fastapi import HTTPException
 
 import app.config as cfg
 from app.config import EDITABLE_SETTING_KEYS, Settings, get_env_locked_keys
-from app.theme_colors import THEME_COLOR_DEFAULTS, theme_color_css, with_theme_colors
+from app.theme_colors import THEME_COLOR_DEFAULTS, THEME_COLOR_PARTS, theme_color_css, with_theme_colors
 from test_app_time_zone_settings import _put, store  # noqa: F401
 
 PAGE = "<html><head><title>T</title></head><body></body></html>"
-UI_CSS = Path(__file__).resolve().parents[2] / "frontend" / "assets" / "css" / "ui.css"
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+UI_CSS = FRONTEND / "assets" / "css" / "ui.css"
+SETTINGS_JS = FRONTEND / "settings.js"
 
 
 def colors(**changed):
@@ -32,6 +34,14 @@ def test_the_defaults_are_the_colors_of_the_stylesheet(mode, selector):
     for part, token in (("content", "--ui-bg"), ("panels", "--ui-panel"), ("lines", "--ui-line"),
                         ("text", "--ui-ink"), ("secondary_text", "--ui-muted")):
         assert THEME_COLOR_DEFAULTS[f"color_{mode}_{part}"] == tokens[token]
+
+
+def test_the_settings_preview_paints_the_same_tokens_as_the_server():
+    js = SETTINGS_JS.read_text(encoding="utf-8")
+    block = re.search(r"const SETTINGS_THEME_TOKENS = \{(.*?)\n\};", js, re.S).group(1)
+    tokens = {part: tuple(re.findall(r"'(--ui-[a-z-]+)'", names)) for part, names in re.findall(r"(\w+): \[([^\]]*)\]", block)}
+
+    assert tokens == THEME_COLOR_PARTS
 
 
 def test_default_colors_leave_the_page_alone():

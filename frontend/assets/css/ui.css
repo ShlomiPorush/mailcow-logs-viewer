@@ -2027,6 +2027,14 @@ button.ui-st-card { cursor: pointer; }
 .ui-set-color input[type="color"] { flex: none; width: var(--ui-ctl-h); height: var(--ui-ctl-h); padding: 3px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius-sm); background: var(--ui-bg); cursor: pointer; }
 .ui-set-color input[type="color"]:disabled { cursor: not-allowed; opacity: .6; }
 .ui-set-color .ui-input { flex: 1; min-width: 0; font-family: var(--ui-mono); }
+.ui-set-palettes { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.ui-set-palettes .ui-set-choice-text { flex: 1; }
+.ui-set-palette-mini { position: relative; display: block; height: 34px; border: 1px solid; border-radius: var(--ui-radius-sm); overflow: hidden; }
+.ui-set-palette-mini > i { position: absolute; inset-block: 0; inset-inline-start: 0; width: 16px; }
+.ui-set-palette-mini > b { position: absolute; inset-inline-start: 24px; height: 5px; border-radius: 3px; }
+.ui-set-palette-mini > b:first-of-type { top: 9px; width: 55%; }
+.ui-set-palette-mini > b:last-of-type { top: 19px; width: 35%; }
+.ui-set-palette-mini.is-custom { border: 1px dashed var(--ui-line); }
 .ui-set-folder-rows { display: grid; gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .ui-set-folder { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 10px; border: 1px solid var(--ui-line); border-radius: var(--ui-radius-sm); background: var(--ui-bg); }
 .ui-set-folder svg { flex: none; color: var(--ui-muted); }
