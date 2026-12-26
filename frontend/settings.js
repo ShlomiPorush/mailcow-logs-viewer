@@ -551,7 +551,7 @@ var SETTINGS_FIELD_HELP = {
     ],
 
     dns_change_alerts_enabled: [
-        i18n.t('Covers SPF, DKIM, DMARC, TLSA, MTA-STS and TLS-RPT records, DNSSEC that stops validating, and a TLSA record that no longer matches the mail server certificate.'),
+        i18n.t('Covers MX, SPF, DKIM, DMARC, TLSA, MTA-STS and TLS-RPT records, DNSSEC that stops validating, and a TLSA record that no longer matches the mail server certificate.'),
         i18n.t('The alert names the domain and shows the old and new value. A failed DNS lookup never counts as a change.'),
     ],
 
