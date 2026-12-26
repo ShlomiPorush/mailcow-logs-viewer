@@ -696,12 +696,13 @@ function gsPageOpen(route) {
 async function gsOpenSetting(setting) {
     if (!(await navigateTo('settings', { sub: setting.tab }))) return;
     const row = el => el.closest('.ui-set-field, .ui-set-bool, .ui-set-wide');
-    const find = () => {
-        const el = gsEl('edit-' + setting.key) || gsEl('setting-' + setting.key);
+    const findKey = key => {
+        const el = gsEl('edit-' + key) || gsEl('setting-' + key);
         for (let fold = el && el.closest('details:not([open])'); fold; fold = fold.parentElement.closest('details:not([open])')) fold.open = true;
         const box = el && (el.type === 'hidden' || el.hidden) ? row(el) : el;
         return box && box.offsetParent ? el : null;
     };
+    const find = () => findKey(setting.key) || (setting.target ? findKey(setting.target) : null);
     const show = el => {
         gsReveal(row(el) || el);
         const target = el.type !== 'hidden' && !el.hidden ? el : row(el)
