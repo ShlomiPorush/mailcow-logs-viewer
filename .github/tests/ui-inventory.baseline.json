@@ -1001,6 +1001,7 @@
     "app_logo_url",
     "app_port",
     "app_title",
+    "app_url",
     "auth_max_failure_clients",
     "auth_password",
     "auth_username",

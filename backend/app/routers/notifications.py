@@ -11,6 +11,7 @@ from .. import i18n, stored_texts
 from ..database import get_db
 from ..models import NotificationChannel
 from ..services import notification_channels as nc
+from ..services.app_address import page_link, with_link
 from ..utils import internal_error, format_datetime_for_api
 from ..api_models import Invalid, documented
 from ..api_models import notifications as m
@@ -55,10 +56,11 @@ def _shown_field(field: Dict) -> Dict:
 
 
 def _test_message():
+    link = page_link("dashboard")
     with i18n.speaking(i18n.system_language()):
         return (i18n.t("Test notification"),
-                i18n.t("This is a test notification from mailcow Logs Viewer. "
-                       "If you can read this, the channel is working."))
+                with_link(i18n.t("This is a test notification from mailcow Logs Viewer. "
+                                 "If you can read this, the channel is working."), link))
 
 
 def _serialize(c: NotificationChannel) -> Dict:
@@ -194,7 +196,7 @@ async def test_saved_channel(channel_id: int):
     if not channel:
         raise HTTPException(status_code=404, detail=i18n.t("This destination no longer exists. Reload the destination list."))
 
-    ok, error = await asyncio.to_thread(nc.send_to_config, channel["type"], channel["config"], *_test_message())
+    ok, error = await asyncio.to_thread(nc.send_to_config, channel["type"], channel["config"], *await asyncio.to_thread(_test_message))
     await asyncio.to_thread(nc._record_result, channel["id"], ok, error)
     return {
         "success": ok,
@@ -211,7 +213,7 @@ async def test_unsaved_channel(request: ChannelTestRequest):
     """Test a channel configuration before saving it."""
     if request.channel_type not in nc.CHANNEL_TYPES:
         raise HTTPException(status_code=422, detail=i18n.t("Unknown destination service: {0}. Select a service from the list.", request.channel_type))
-    ok, error = await asyncio.to_thread(nc.send_to_config, request.channel_type, request.config, *_test_message())
+    ok, error = await asyncio.to_thread(nc.send_to_config, request.channel_type, request.config, *await asyncio.to_thread(_test_message))
     return {
         "success": ok,
         "logs": [

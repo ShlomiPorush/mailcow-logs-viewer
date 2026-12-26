@@ -302,7 +302,7 @@ def _chart_panel(chart: AlertChart, alert_type: str):
         chart.counts, chart.highlight, start=start_label, end=e.format_time(chart.end), caption=caption))
 
 
-def _alert_email_html(title, text, severity, alert_type, subject, chart: Optional[AlertChart] = None) -> str:
+def _alert_email_html(title, text, severity, alert_type, subject, chart: Optional[AlertChart] = None, link=None) -> str:
     from . import email_layout as e
     heading, label = _ALERT_HEADINGS.get(alert_type, _OTHER_ALERT_HEADING)
     what, _, advice = text.rpartition("\n\n")
@@ -318,7 +318,7 @@ def _alert_email_html(title, text, severity, alert_type, subject, chart: Optiona
     return e.render(
         title=i18n.t(heading, subject) if heading else title,
         topic=i18n.t('Security'), tone='fail' if severity == 'critical' else 'warn',
-        intro=what, blocks=blocks,
+        intro=what, blocks=blocks, link=link,
         footer=i18n.t('Anomaly detection is on in Settings, Anomaly Detection.'))
 
 
@@ -336,11 +336,13 @@ def run_anomaly_detection() -> dict:
     finally:
         for title, text, severity, alert_type, subject, chart in pending:
             try:
+                from .app_address import page_link, with_link
                 from .notification_service import notify
+                link = page_link('dashboard')
                 with i18n.speaking(i18n.system_language()):
                     email_subject = i18n.t("[Security] {0}", title)
-                    html = _alert_email_html(title, text, severity, alert_type, subject, chart)
-                notify(subject=email_subject, text_content=text, html_content=html,
+                    html = _alert_email_html(title, text, severity, alert_type, subject, chart, link)
+                notify(subject=email_subject, text_content=with_link(text, link), html_content=html,
                        alert_type="security")
             except Exception as e:
                 logger.error(f"Failed to dispatch security alert notification: {e}")

@@ -40,6 +40,8 @@ All features are on by default. A feature that is off disappears from the menu, 
 
 ## Application
 
+**App URL** is the address in the links of emails and alerts. The app learns it from the first admin sign-in and shows it in the empty field; enter another address to use that instead. Clear the field to go back to the learned address. With sign-in off, or when you signed in through `localhost`, enter it yourself: until then messages have no link.
+
 **Time zone** is the time zone the whole app works in; see [Using the app](../Using_the_App.md#time-zone). Saving a new one reloads the page and moves the scheduled jobs at once. **Date format** and **Time format** set how dates and times are written on every page and in emails. **Language** is the system language; see [Using the app](../Using_the_App.md#language). The port is set in `docker-compose.yml`, not here.
 
 ## mailcow

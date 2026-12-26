@@ -370,6 +370,13 @@ def bar_chart(counts: Sequence[int], highlight: Iterable[int] = (), start=None, 
     return Safe(f'<table {_TABLE}>' + ''.join(rows) + '</table>')
 
 
+def _button(label, url) -> str:
+    return (f'<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
+            f'<td class="m-ink" style="border:1px solid #8A8A8A;border-radius:7px;color:{INK};font-family:{FONT};mso-padding-alt:5px 12px;">'
+            f'<a href="{_attr(url)}" class="m-ink m-b" style="display:block;padding:5px 12px;color:{INK};font-family:{FONT};'
+            f'font-size:13px;font-weight:650;line-height:18px;text-decoration:none !important;">{_attr(label)}</a></td></tr></table>')
+
+
 APP_ICON_CID = 'app-icon'
 _APP_ICON = 'assets/icons/android-chrome-192x192.png'
 
@@ -398,7 +405,7 @@ def _mark() -> str:
 
 
 def render(*, title, topic, tone: str = 'muted', intro=None, blocks: Sequence = (),
-           footer=None, preheader=None, app_title: Optional[str] = None,
+           link=None, footer=None, preheader=None, app_title: Optional[str] = None,
            when: Optional[datetime] = None) -> str:
     if app_title is None:
         try:
@@ -414,6 +421,8 @@ def render(*, title, topic, tone: str = 'muted', intro=None, blocks: Sequence = 
                   f'{_lines(intro, "m-muted")}</td></tr>' if intro else '')
     footer_text = _e(i18n.t('Sent by {0}.', app_title), "m-muted") + (f' {_lines(footer, "m-muted")}' if footer else '')
     blocks_html = ''.join(f'<tr><td style="padding:0 0 14px;">{_e(b)}</td></tr>' for b in blocks)
+    if link:
+        blocks_html += f'<tr><td style="padding:4px 0 24px;">{_button(i18n.t(link.label), link.url)}</td></tr>'
 
     return f"""<!DOCTYPE html>
 <html lang="{_attr(i18n.current_language())}" dir="ltr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">

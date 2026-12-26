@@ -1130,6 +1130,7 @@ def _store_protection_alerts(breaches, failed):
 
 
 def _notify_protection(banned, failed, alerts):
+    from .services.app_address import page_link, with_link
     from .services.notification_service import notify
     from .services import email_layout as e
 
@@ -1182,10 +1183,11 @@ def _notify_protection(banned, failed, alerts):
                 [i18n.t('Address'), i18n.t('Reason')], [[e.mono(ip), reason] for ip, rule, reason, _ in failed]),
                 count=len(failed), note=i18n.t('The next run tries again.')))
         blocks.append(e.paragraph(review, muted=True))
+        link = page_link('security')
         html = e.render(title=subject, topic=i18n.t('Security'), tone='fail' if alerts or failed else 'warn',
-                        intro=intro or None, blocks=blocks,
+                        intro=intro or None, blocks=blocks, link=link,
                         footer=i18n.t('The protection rules are set on the Security page, Settings tab.'))
-    notify(subject, '\n'.join(lines), html_content=html, alert_type='security')
+    notify(subject, with_link('\n'.join(lines), link), html_content=html, alert_type='security')
 
 
 _protection_lock = asyncio.Lock()
@@ -1817,6 +1819,8 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
 
                 if notification_email or any_channel_configured():
                     from .services import email_layout as e
+                    from .services.app_address import page_link, with_link
+                    link = await asyncio.to_thread(page_link, 'blocklists')
                     with i18n.speaking(i18n.system_language()):
                         title = i18n.tn(actionable_count, "{0} host is on a blacklist", "{0} hosts are on a blacklist",
                                         actionable_count)
@@ -1867,13 +1871,13 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
                         html_content = e.render(
                             title=title, topic=i18n.t('Blacklist'), tone='fail', intro=intro,
                             blocks=[e.Safe(html_rows), e.banner('warn', i18n.t('What to do'), todo)],
-                            footer=footer)
+                            link=link, footer=footer)
 
                     logger.info("Sending blacklist alert (email + webhook)...")
                     from .services.notification_service import notify
                     results = await asyncio.get_running_loop().run_in_executor(
                         _thread_pool_executor,
-                        notify, subject, text_content, html_content, notification_email, "blacklist"
+                        notify, subject, with_link(text_content, link), html_content, notification_email, "blacklist"
                     )
                     sent = results['email'] or results['channels_sent'] > 0
                     if sent:
@@ -1895,6 +1899,8 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
                 from .services.notification_service import any_channel_configured
                 if notification_email or any_channel_configured():
                     from .services import email_layout as e
+                    from .services.app_address import page_link, with_link
+                    link = await asyncio.to_thread(page_link, 'blocklists')
                     with i18n.speaking(i18n.system_language()):
                         footer = i18n.t(_BLACKLIST_FOOTER)
                         if actionable_count == 0:
@@ -1909,7 +1915,7 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
                                     [i18n.t('Host'), i18n.t('Status')],
                                     [[h["hostname"], e.tag(i18n.t('Clean'), 'ok')] for h in monitored_hosts]),
                                     count=len(monitored_hosts))],
-                                footer=footer)
+                                link=link, footer=footer)
                         else:
                             subject = i18n.tn(actionable_count, "Blacklist: {0} host still listed (was {1})",
                                               "Blacklist: {0} hosts still listed (was {1})", actionable_count, prev_listed)
@@ -1928,11 +1934,11 @@ async def _run_check_monitored_hosts(force: bool, send_notification: bool):
                                         [[h["hostname"], e.tag(i18n.t('Listed'), 'fail')] for h in actionable_listed_hosts]),
                                         count=actionable_count),
                                 ],
-                                footer=footer)
+                                link=link, footer=footer)
                     from .services.notification_service import notify
                     results = await asyncio.get_running_loop().run_in_executor(
                         _thread_pool_executor,
-                        notify, subject, text_content, html_content, notification_email, "blacklist"
+                        notify, subject, with_link(text_content, link), html_content, notification_email, "blacklist"
                     )
                     sent = results['email'] or results['channels_sent'] > 0
                     if sent:

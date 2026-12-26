@@ -1911,10 +1911,12 @@ def notify_dns_changes(domain_name: str, changes: List[Dict[str, str]]) -> None:
     stored = [_stored_change(change) for change in changes]
     stored_alerts.record_dns_change(domain_name, stored)
     try:
+        from ..services.app_address import page_link, with_link
         from ..services.notification_service import notify
         from ..services import email_layout as layout
 
         types = ', '.join(c['type'] for c in changes)
+        link = page_link('domains')
         with i18n.speaking(i18n.system_language()):
             subject = i18n.t("DNS records changed for {0}: {1}", domain_name, types)
             advice = i18n.t(
@@ -1947,8 +1949,8 @@ def notify_dns_changes(domain_name: str, changes: List[Dict[str, str]]) -> None:
                     [[i18n.t('Before'), layout.mono(old, wrap=56)],
                      [i18n.t('Now'), layout.mono(new, wrap=56)]], head=False))
                     for kind, old, new in shown] + [layout.banner('warn', i18n.t('What to do'), advice)],
-                footer=footer)
-        notify(subject, "\n".join(lines), html_content=html, alert_type="dns_changes")
+                link=link, footer=footer)
+        notify(subject, with_link("\n".join(lines), link), html_content=html, alert_type="dns_changes")
         logger.info(f"DNS change alert sent for {domain_name}: {types}")
     except Exception as e:
         logger.error(f"Could not send DNS change alert for {domain_name}: {e}")

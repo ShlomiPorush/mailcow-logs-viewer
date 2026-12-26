@@ -74,6 +74,7 @@ Use your own `POSTGRES_USER` and `POSTGRES_DB` if you changed them.
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `APP_PORT` | `8080` | Environment only, and used only when the app is started directly with Python. The container always listens on 8080; change the host port in `docker-compose.yml`. |
+| `APP_URL` | Empty | The app's address without a path, such as `https://logs.example.com`, for the links in emails and alerts. Empty uses the address of the first admin sign-in. |
 | `APP_TITLE` | `mailcow Logs Viewer` | Name in the sidebar and the browser tab. |
 | `APP_LOGO_URL` | Empty | Logo image address. Empty shows the project icon. |
 | `COLOR_LIGHT_PAGE` | `#F4F6F5` | Light theme: the background around the page content and behind the side menu. |

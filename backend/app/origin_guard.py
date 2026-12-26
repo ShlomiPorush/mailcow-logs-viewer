@@ -34,6 +34,16 @@ def _source_host(source: str) -> Optional[Tuple[str, Optional[int]]]:
     return _host_port(parts.netloc)
 
 
+def names_this_app(source: str, headers: Headers) -> bool:
+    source_host = _source_host(source)
+    if source_host is None:
+        return False
+    for candidate in (headers.get("host"), headers.get("x-forwarded-host")):
+        if candidate and _host_port(candidate.split(",")[0]) == source_host:
+            return True
+    return False
+
+
 def is_same_origin(headers: Headers) -> bool:
     source = headers.get("origin")
     if source is None:
@@ -44,14 +54,7 @@ def is_same_origin(headers: Headers) -> bool:
     origin = normalize_origin(source)
     if origin and origin in settings.cors_allowed_origins_list:
         return True
-
-    source_host = _source_host(source)
-    if source_host is None:
-        return False
-    for candidate in (headers.get("host"), headers.get("x-forwarded-host")):
-        if candidate and _host_port(candidate.split(",")[0]) == source_host:
-            return True
-    return False
+    return names_this_app(source, headers)
 
 
 def _describe(headers: Headers) -> str:
