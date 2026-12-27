@@ -1,7 +1,9 @@
+import contextlib
 import logging
 import os
+import shutil
 import tarfile
-import tempfile
+import threading
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, quote_plus
@@ -85,10 +87,20 @@ def _redact(text: str, secret: str) -> str:
     return text
 
 
+_download_lock = threading.Lock()
+
+
 def download_single_database(db_name: str) -> bool:
+    with _download_lock:
+        return _download_into_data_dir(db_name)
+
+
+def _download_into_data_dir(db_name: str) -> bool:
     db_info = DATABASES[db_name]
+    archive_path = f"{db_info['path']}.download.tar.gz"
+    staged_path = f"{db_info['path']}.new"
     license_key = ''
-    
+
     try:
         logger.info(f"Downloading GeoLite2-{db_name} database from MaxMind...")
         logger.info(f"  ({db_info['description']})")
@@ -130,50 +142,38 @@ def download_single_database(db_name: str) -> bool:
             logger.error(f"Failed to download {db_name} database: HTTP {response.status_code}")
             return False
         
-        with tempfile.NamedTemporaryFile(delete=False, suffix='.tar.gz') as tmp_file:
-            tmp_path = tmp_file.name
-            
+        os.makedirs(os.path.dirname(db_info['path']), exist_ok=True)
+
+        with open(archive_path, 'wb') as archive:
             total_size = int(response.headers.get('content-length', 0))
             downloaded = 0
-            
+
             for chunk in response.iter_content(chunk_size=8192):
-                tmp_file.write(chunk)
+                archive.write(chunk)
                 downloaded += len(chunk)
-                
+
                 if total_size > 0 and downloaded % (5 * 1024 * 1024) == 0:
                     progress = (downloaded / total_size) * 100
                     logger.info(f"  Download progress: {progress:.1f}%")
-        
+
         size_mb = downloaded / (1024 * 1024)
         logger.info(f"  Downloaded {size_mb:.1f}MB")
-        
+
         logger.info(f"  Extracting GeoLite2-{db_name} database...")
-        
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            with tarfile.open(tmp_path, 'r:gz') as tar:
-                tar.extractall(tmp_dir, filter='data')
-            
-            mmdb_files = list(Path(tmp_dir).rglob('*.mmdb'))
-            
-            if not mmdb_files:
+
+        with tarfile.open(archive_path, 'r:gz') as tar:
+            member = next((m for m in tar.getmembers() if m.isfile() and m.name.endswith('.mmdb')), None)
+            if member is None:
                 logger.error(f"No .mmdb file found in downloaded {db_name} archive")
-                os.unlink(tmp_path)
                 return False
-            
-            mmdb_file = mmdb_files[0]
-            
-            os.makedirs(GEOIP_DB_DIR, exist_ok=True)
-            
-            import shutil
-            with tempfile.NamedTemporaryFile(dir=os.path.dirname(db_info['path']), suffix='.new', delete=False) as staged:
-                staged_path = staged.name
-            shutil.copy2(mmdb_file, staged_path)
-            os.replace(staged_path, db_info['path'])
-            
-            logger.info(f"✓ GeoLite2-{db_name} database installed at {db_info['path']}")
-        
-        os.unlink(tmp_path)
-        
+            with tar.extractfile(member) as source, open(staged_path, 'wb') as staged:
+                shutil.copyfileobj(source, staged)
+
+        os.utime(staged_path, (member.mtime, member.mtime))
+        os.replace(staged_path, db_info['path'])
+
+        logger.info(f"✓ GeoLite2-{db_name} database installed at {db_info['path']}")
+
         db_size = Path(db_info['path']).stat().st_size / (1024 * 1024)
         logger.info(f"  Database size: {db_size:.1f}MB")
         
@@ -185,6 +185,10 @@ def download_single_database(db_name: str) -> bool:
     except Exception as e:
         logger.error(f"Error downloading {db_name} database: {_redact(str(e), license_key)}")
         return False
+    finally:
+        for leftover in (archive_path, staged_path):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(leftover)
 
 
 def download_geoip_databases() -> dict:
