@@ -30,9 +30,6 @@ class _Download:
     def iter_content(self, chunk_size):
         yield self.body
 
-    def close(self):
-        pass
-
 
 @pytest.fixture
 def dirs(monkeypatch, tmp_path):
