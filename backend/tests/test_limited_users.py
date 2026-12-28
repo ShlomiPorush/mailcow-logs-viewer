@@ -694,6 +694,30 @@ def test_a_dropped_copy_of_mail_stored_in_the_users_mailbox_shows_as_delivered(m
     assert (details["final_status"], details["dovecot"]["status"]) == ("discarded", "discarded")
 
 
+def test_each_copy_of_mail_delivered_twice_to_the_user_shows_its_own_outcome(mail):
+    from app.database import get_db_context
+    from app.models import PostfixLog, RawServiceLog
+    msgid = f"{uuid.uuid4().hex}@limited.test"
+    stored = mail.message([ANN], "first copy", lines=[(ANN, "sent", None)], real=True, msgid=msgid)
+    dropped = mail.message([ANN], "second copy", lines=[(ANN, "sent", None)], real=True, msgid=msgid)
+    with get_db_context() as db:
+        for copy, session in ((stored, "SessFirst"), (dropped, "SessSecond")):
+            db.query(PostfixLog).filter(PostfixLog.queue_id == copy["queue"], PostfixLog.status == "sent").update(
+                {"message": f"{copy['queue']}: to=<{ANN}>, relay=dovecot, delay=0.1, dsn=2.0.0, "
+                            f"status=sent (250 2.0.0 <{ANN}> {session} Saved)"}, synchronize_session=False)
+    for copy, session, action in ((stored, "SessFirst", "stored mail into mailbox 'INBOX'"),
+                                  (dropped, "SessSecond", "discarded message")):
+        mail.add(RawServiceLog(service="dovecot", time=copy["time"] + timedelta(seconds=2), message_hash=uuid.uuid4().hex,
+                               raw_data={"message": f"lmtp({ANN})<1234><{session}>: sieve: msgid=<{msgid}>: {action}",
+                                         "priority": "info"}))
+    client = _viewer()
+    first = client.get(f"/api/message/{stored['key']}/details").json()
+    assert (first["final_status"], first["dovecot"]["status"], first["dovecot"]["mailbox"]) == ("delivered", "stored", "INBOX")
+    second = client.get(f"/api/message/{dropped['key']}/details").json()
+    assert (second["final_status"], second["dovecot"]["status"], second["dovecot"]["mailbox"]) == (
+        "delivered", "discarded_copy", "INBOX")
+
+
 def test_sent_mail_shows_every_recipient_line_and_symbol_option(mail):
     mail.message([ZED, BOSS], "outgoing", sender=ANN, user=ANN, lines=[(ZED, "sent", None), (BOSS, "deferred", None)],
                  real=True, symbols=SYMBOLS, direction="outbound")

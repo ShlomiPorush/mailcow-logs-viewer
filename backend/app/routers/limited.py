@@ -16,8 +16,9 @@ from ..database import SessionLocal
 from ..models import AliasStatistics, MailboxStatistics, MessageCorrelation, RawServiceLog, RspamdLog
 from ..services import entity_values, excluded_addresses, mail_scope
 from ..services.protection_rules import postfix_login
-from ..services.dovecot_parser import (DISCARDED_COPY, dovecot_line_user, parse_dovecot_message,
-                                       pick_worst_verdict, resolve_session_verdicts, stored_copy_mailbox)
+from ..services.dovecot_parser import (DISCARDED_COPY, dovecot_line_user, lmtp_reply_session,
+                                       parse_dovecot_message, pick_worst_verdict, resolve_session_verdicts,
+                                       stored_copy_folder)
 from ..user_access import NOT_PERMITTED, limited_viewer
 from ..utils import format_datetime_for_api as format_datetime_utc
 
@@ -149,7 +150,7 @@ def _log_verdict(event) -> Optional[str]:
     return "discarded" if event["verdict"] == "discard_pending" else event["verdict"]
 
 
-def dovecot_outcome(db, opened: OpenedMessage) -> Optional[dict]:
+def dovecot_outcome(db, opened: OpenedMessage, lines: list) -> Optional[dict]:
     message_id, around = opened.row.message_id, opened.row.time
     if not message_id or around is None:
         return None
@@ -172,12 +173,14 @@ def dovecot_outcome(db, opened: OpenedMessage) -> Optional[dict]:
         return None
     resolved = resolve_session_verdicts(
         [dict(event, time=row.time) for row, _, _, event in kept if event and event["verdict"]])
-    status = pick_worst_verdict([event["verdict"] for event in resolved])
-    winner = next((event for event in reversed(resolved) if event["verdict"] == status), {})
+    sessions = {lmtp_reply_session(line.message) for line in lines if line.status == "sent"} - {None}
+    this_copy = [event for event in resolved if event.get("session") in sessions] if sessions else resolved
+    status = pick_worst_verdict([event["verdict"] for event in this_copy])
+    winner = next((event for event in reversed(this_copy) if event["verdict"] == status), {})
     mailbox = winner.get("mailbox")
-    stored = stored_copy_mailbox(resolved, winner.get("recipient")) if status == "discarded" else None
-    if stored:
-        status, mailbox = DISCARDED_COPY, stored
+    folder = stored_copy_folder(this_copy, resolved) if status == "discarded" else None
+    if folder:
+        status, mailbox = DISCARDED_COPY, folder
     return {
         "status": status, "mailbox": mailbox, "detail": winner.get("detail"),
         "logs": [{

@@ -205,6 +205,12 @@ def stored_copy_mailbox(resolved: List[Dict[str, Any]], recipient: Optional[str]
                  and (e.get('recipient') or '').strip().lower() == wanted), None)
 
 
+def stored_copy_folder(own: List[Dict[str, Any]], seen: List[Dict[str, Any]]) -> Optional[str]:
+    discards = [e for e in own if e['verdict'] == 'discarded']
+    folders = [stored_copy_mailbox(seen, e.get('recipient')) for e in discards]
+    return folders[0] if discards and all(folders) else None
+
+
 def lmtp_reply_session(postfix_message: Optional[str]) -> Optional[str]:
     match = _LMTP_REPLY_SESSION_RE.search(postfix_message or '')
     return match.group(1) if match else None

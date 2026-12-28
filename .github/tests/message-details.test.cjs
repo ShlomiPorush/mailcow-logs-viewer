@@ -372,6 +372,8 @@ test('a store in another LMTP session means the mailbox has the message, despite
     }
 });
 
+const lmtpTo = to => ({ ...smtp(1, to, 'sent'), program: 'postfix/lmtp', relay: 'dovecot[172.22.1.250]:24' });
+
 test('a dropped copy of a message stored in the same mailbox shows the message as delivered', async () => {
     const line = (session, verdict, action) => ({ time: '2026-01-01T00:00:02Z', recipient: 'recipient@example.com', verdict,
         message: `lmtp(recipient@example.com)<1234><${session}>: sieve: msgid=<m@x>: ${action}` });
@@ -392,6 +394,21 @@ test('a dropped copy of a message stored in the same mailbox shows the message a
     assert.match(overview, /A Sieve rule dropped this copy\. Another copy of this message was stored in (&quot;|")INBOX(&quot;|")\./);
     assert.doesNotMatch(overview, /never reached the mailbox/);
     assert.match(overview, /passed through the server 2 times: 1 delivered, 1 discarded/);
+});
+
+test('a dropped copy whose stored copy is outside the log window still shows its mailbox as delivered', async () => {
+    const data = { ...message(), final_status: 'delivered', recipients: ['recipient@example.com', 'b@example.com'],
+        postfix: [lmtpTo('recipient@example.com'), lmtpTo('b@example.com')],
+        dovecot: { status: 'discarded_copy', mailbox: 'INBOX', detail: null, logs: [{ time: '2026-01-01T00:00:02Z',
+            recipient: 'recipient@example.com', verdict: 'discarded',
+            message: 'lmtp(recipient@example.com)<1234><S2>: sieve: msgid=<m@x>: marked message to be discarded if not explicitly delivered (discard action)' }] } };
+    const h = harness(data);
+    await h.context.viewMessageDetails('example-key');
+    h.context.switchModalTab('postfix');
+    const logs = h.element('message-modal-content').innerHTML;
+    const row = logs.split('ui-md-rrow"').slice(1).find(r => r.includes('<bdi>recipient@example.com</bdi>'));
+    assert.match(row, /Delivered/);
+    assert.doesNotMatch(row, /Mailbox delivery/);
 });
 
 test('aliases and their mailboxes keep each delivery\'s own Dovecot verdict', async () => {

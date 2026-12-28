@@ -545,7 +545,7 @@ function mdDeliveryVerdict(lines) {
     return lines.some(marker) ? 'discarded' : null;
 }
 
-function mdMailboxVerdict(lines) {
+function mdMailboxVerdict(lines, copyDropped = false) {
     const deliveries = new Map();
     lines.forEach(log => {
         const key = `${mdDovecotSession(log)}|${mdAddressKey(log.recipient)}`;
@@ -555,7 +555,7 @@ function mdMailboxVerdict(lines) {
     const delivered = [...deliveries.values()].map(group => ({ mailbox: mdAddressKey(group[0].recipient), verdict: mdDeliveryVerdict(group) }))
         .filter(d => d.verdict);
     const storedIn = new Set(delivered.filter(d => d.verdict === 'stored').map(d => d.mailbox));
-    return delivered.filter(d => !(d.verdict === 'discarded' && storedIn.has(d.mailbox))).map(d => d.verdict)
+    return delivered.filter(d => !(d.verdict === 'discarded' && (copyDropped || storedIn.has(d.mailbox)))).map(d => d.verdict)
         .reduce((a, v) => (!a || MD_DOVECOT_SEVERITY[v] > MD_DOVECOT_SEVERITY[a] ? v : a), null);
 }
 
@@ -601,7 +601,7 @@ function messageRecipients(data) {
         const last = worst ? worst.last : null;
         let status = last ? statusOf(last) : 'none';
         if (expiry && (status === 'deferred' || status === 'none')) status = 'expired';
-        const mailbox = mdMailboxVerdict(r.dovecot);
+        const mailbox = mdMailboxVerdict(r.dovecot, !!(data.dovecot && data.dovecot.status === 'discarded_copy'));
         const reason = last && status !== 'sent' ? mdFailureReason(last)
             : status === 'sent' && mailbox && mailbox !== 'stored' ? i18n.t('Mailbox delivery: {0}', DOVECOT_VERDICTS[mailbox].label) : '';
         const delivered = [...reached.keys()].filter(to => to !== r.key).map(to => reached.get(to).address);
