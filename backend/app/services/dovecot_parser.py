@@ -23,7 +23,7 @@ _REJECT_REASON_RE = re.compile(r'rejected message.*?\((.+)\)\s*$', re.IGNORECASE
 _FORWARD_TARGET_RE = re.compile(r'forwarded to <?([^>\s]+)>?', re.IGNORECASE)
 _SAVE_FAILED_RE = re.compile(r'save failed to (\S+?):\s*(.+)$', re.IGNORECASE)
 _STORE_FAILED_RE = re.compile(r"failed to store into mailbox '([^']*)':\s*(.+)$", re.IGNORECASE)
-_LMTP_REPLY_SESSION_RE = re.compile(r'\b250 2\.0\.0 <[^>]*> (\S+) Saved\b')
+_LMTP_REPLY_SESSION_RE = re.compile(r'\b250 2\.0\.0 <([^>]*)> (\S+) Saved\b')
 
 VERDICT_SEVERITY = {
     'stored': 0,
@@ -211,6 +211,15 @@ def stored_copy_folder(own: List[Dict[str, Any]], seen: List[Dict[str, Any]]) ->
     return folders[0] if discards and all(folders) else None
 
 
-def lmtp_reply_session(postfix_message: Optional[str]) -> Optional[str]:
-    match = _LMTP_REPLY_SESSION_RE.search(postfix_message or '')
-    return match.group(1) if match else None
+def lmtp_reply_sessions(postfix_messages) -> Dict[str, set]:
+    named: Dict[str, set] = {}
+    for message in postfix_messages:
+        match = _LMTP_REPLY_SESSION_RE.search(message or '')
+        if match:
+            named.setdefault(match.group(1).strip().lower(), set()).add(match.group(2))
+    return named
+
+
+def belongs_to_another_delivery(event: Dict[str, Any], named: Dict[str, set]) -> bool:
+    known = named.get((event.get('recipient') or '').strip().lower())
+    return bool(known and event.get('session') and event['session'] not in known)

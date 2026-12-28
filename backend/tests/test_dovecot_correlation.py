@@ -10,7 +10,8 @@ sf.StaticFiles.__init__ = lambda s, *a, **k: _orig_init(s, *a, **{**k, 'check_di
 
 from app.config import settings
 from app.services.dovecot_parser import (
-    lmtp_reply_session,
+    belongs_to_another_delivery,
+    lmtp_reply_sessions,
     parse_dovecot_message,
     pick_worst_verdict,
     resolve_session_verdicts,
@@ -175,12 +176,19 @@ def test_pick_worst_verdict_across_sessions():
     assert pick_worst_verdict([]) is None
 
 
-def test_lmtp_reply_session_reads_the_dovecot_session_postfix_logged():
+def test_lmtp_reply_sessions_reads_the_dovecot_session_postfix_logged_per_mailbox():
     line = ('14AB6182000B: to=<rcpt@example.test>, relay=dovecot[172.22.1.250]:24, delay=0.71, '
-            'delays=0.7/0/0/0, dsn=2.0.0, status=sent (250 2.0.0 <rcpt@example.test> SHO2LnruKGuprgYARAbp2Q Saved)')
-    assert lmtp_reply_session(line) == 'SHO2LnruKGuprgYARAbp2Q'
-    assert lmtp_reply_session('ABC: to=<a@b.test>, relay=mx.example.net[192.0.2.9]:25, status=sent (250 2.0.0 Ok: queued)') is None
-    assert lmtp_reply_session(None) is None
+            'delays=0.7/0/0/0, dsn=2.0.0, status=sent (250 2.0.0 <Rcpt@example.test> SHO2LnruKGuprgYARAbp2Q Saved)')
+    remote = 'ABC: to=<a@b.test>, relay=mx.example.net[192.0.2.9]:25, status=sent (250 2.0.0 Ok: queued)'
+    assert lmtp_reply_sessions([line, remote, None]) == {'rcpt@example.test': {'SHO2LnruKGuprgYARAbp2Q'}}
+
+
+def test_only_another_session_for_the_same_mailbox_marks_another_delivery():
+    named = {USER: {'S1'}}
+    assert belongs_to_another_delivery({'recipient': USER, 'session': 'S2'}, named)
+    assert not belongs_to_another_delivery({'recipient': USER, 'session': 'S1'}, named)
+    assert not belongs_to_another_delivery({'recipient': 'other@example.test', 'session': 'S2'}, named)
+    assert not belongs_to_another_delivery({'recipient': USER, 'session': None}, named)
 
 
 def test_stored_copy_mailbox_needs_a_store_to_the_same_mailbox():
@@ -577,3 +585,16 @@ def test_a_dropped_copy_logged_before_its_delivery_is_linked_waits_for_it(env):
     assert _get_correlation(first).dovecot_status == 'stored'
     dropped = _get_correlation(second)
     assert (dropped.dovecot_status, dropped.dovecot_mailbox, dropped.final_status) == ('discarded_copy', 'INBOX', 'delivered')
+
+
+def test_a_failed_mailbox_beside_a_stored_one_in_the_same_delivery_keeps_its_failure(env):
+    msgid = _msgid()
+    now = datetime.utcnow().replace(microsecond=0)
+    key = _add_copy(msgid, 'QBOTH1', now - timedelta(seconds=1), 'SessA')
+    _add_raw_line(_lmtp(f"sieve: msgid=<{msgid}>: stored mail into mailbox 'INBOX'", session='SessA'), when=now)
+    _add_raw_line(_lmtp(f"msgid=<{msgid}>: failed to store into mailbox 'INBOX': Quota exceeded",
+                        user=f'other@{MARKER}', session='SessB'), when=now)
+
+    _run_dovecot_job()
+
+    assert _get_correlation(key).dovecot_status == 'failed'

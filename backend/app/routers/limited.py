@@ -16,9 +16,9 @@ from ..database import SessionLocal
 from ..models import AliasStatistics, MailboxStatistics, MessageCorrelation, RawServiceLog, RspamdLog
 from ..services import entity_values, excluded_addresses, mail_scope
 from ..services.protection_rules import postfix_login
-from ..services.dovecot_parser import (DISCARDED_COPY, dovecot_line_user, lmtp_reply_session,
-                                       parse_dovecot_message, pick_worst_verdict, resolve_session_verdicts,
-                                       stored_copy_folder)
+from ..services.dovecot_parser import (DISCARDED_COPY, belongs_to_another_delivery, dovecot_line_user,
+                                       lmtp_reply_sessions, parse_dovecot_message, pick_worst_verdict,
+                                       resolve_session_verdicts, stored_copy_folder)
 from ..user_access import NOT_PERMITTED, limited_viewer
 from ..utils import format_datetime_for_api as format_datetime_utc
 
@@ -173,8 +173,8 @@ def dovecot_outcome(db, opened: OpenedMessage, lines: list) -> Optional[dict]:
         return None
     resolved = resolve_session_verdicts(
         [dict(event, time=row.time) for row, _, _, event in kept if event and event["verdict"]])
-    sessions = {lmtp_reply_session(line.message) for line in lines if line.status == "sent"} - {None}
-    this_copy = [event for event in resolved if event.get("session") in sessions] if sessions else resolved
+    named = lmtp_reply_sessions(line.message for line in lines if line.status == "sent")
+    this_copy = [event for event in resolved if not belongs_to_another_delivery(event, named)]
     status = pick_worst_verdict([event["verdict"] for event in this_copy])
     winner = next((event for event in reversed(this_copy) if event["verdict"] == status), {})
     mailbox = winner.get("mailbox")

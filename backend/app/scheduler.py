@@ -39,7 +39,8 @@ from .correlation import (
 from .services.dovecot_parser import (
     DISCARDED_COPY,
     NON_DELIVERY_VERDICTS,
-    lmtp_reply_session,
+    belongs_to_another_delivery,
+    lmtp_reply_sessions,
     parse_dovecot_message,
     pick_worst_verdict,
     resolve_session_verdicts,
@@ -1371,19 +1372,20 @@ def _apply_dovecot_verdict(correlation: MessageCorrelation) -> None:
 def _leg_for_dovecot_event(
     legs: List[MessageCorrelation],
     event: Dict[str, Any],
-    lmtp_sessions: Optional[Dict[str, set]] = None
+    lmtp_sessions: Optional[Dict[str, Dict[str, set]]] = None
 ) -> Optional[MessageCorrelation]:
     sessions = lmtp_sessions or {}
+    session = event.get('session')
+    if session:
+        named = [leg for leg in legs
+                 if any(session in found for found in sessions.get(leg.correlation_key, {}).values())]
+        if len(named) == 1:
+            return named[0]
     recipient = (event.get('recipient') or '').strip().lower()
     if recipient:
         matches = [leg for leg in legs if (leg.recipient or '').strip().lower() == recipient]
         if len(matches) > 1:
-            session = event.get('session')
-            named = [leg for leg in matches if session and session in sessions.get(leg.correlation_key, ())]
-            if len(named) == 1:
-                return named[0]
-            unnamed = [leg for leg in matches if not sessions.get(leg.correlation_key)]
-            return _latest_leg_before(unnamed or matches, event.get('time'))
+            return _latest_leg_before(matches, event.get('time'))
         if matches:
             return matches[0]
     if len(legs) == 1:
@@ -1391,25 +1393,14 @@ def _leg_for_dovecot_event(
     return None
 
 
-def _belongs_to_another_delivery(
-    leg: MessageCorrelation,
-    event: Dict[str, Any],
-    lmtp_sessions: Dict[str, set]
-) -> bool:
-    known = lmtp_sessions.get(leg.correlation_key)
-    return bool(known and event.get('session') and event['session'] not in known)
-
-
-def _lmtp_sessions(db: Session, keys: List[str]) -> Dict[str, set]:
-    sessions: Dict[str, set] = {}
+def _lmtp_sessions(db: Session, keys: List[str]) -> Dict[str, Dict[str, set]]:
+    messages: Dict[str, List[str]] = {}
     for i in range(0, len(keys), 500):
         for key, message in db.query(PostfixLog.correlation_key, PostfixLog.message).filter(
             PostfixLog.correlation_key.in_(keys[i:i + 500]), PostfixLog.status == 'sent'
         ):
-            session = lmtp_reply_session(message)
-            if session:
-                sessions.setdefault(key, set()).add(session)
-    return sessions
+            messages.setdefault(key, []).append(message)
+    return {key: lmtp_reply_sessions(found) for key, found in messages.items()}
 
 
 def _stored_copy_folder(
@@ -1523,7 +1514,7 @@ def _correlate_dovecot_logs_sync():
                                 f"none matches recipient {event.get('recipient')} - event skipped"
                             )
                             continue
-                        if _belongs_to_another_delivery(leg, event, lmtp_sessions):
+                        if belongs_to_another_delivery(event, lmtp_sessions.get(leg.correlation_key, {})):
                             unlinked.append(event)
                             continue
                         events_per_leg.setdefault(leg.correlation_key, (leg, []))[1].append(event)

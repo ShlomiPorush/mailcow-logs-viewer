@@ -47,7 +47,7 @@ def test_no_recipient_and_several_legs_is_still_not_guessed():
 def test_two_copies_in_one_second_each_get_the_line_their_lmtp_reply_names():
     first = _leg('first', 'delivered', T0)
     second = _leg('second', 'delivered', T0 + timedelta(seconds=1))
-    sessions = {'first': {'SessFirst'}, 'second': {'SessSecond'}}
+    sessions = {'first': {RCPT: {'SessFirst'}}, 'second': {RCPT: {'SessSecond'}}}
     at = T0 + timedelta(seconds=2)
     for legs in ([first, second], [second, first]):
         assert _leg_for_dovecot_event(legs, {'recipient': RCPT, 'time': at, 'session': 'SessFirst'}, sessions) is first
@@ -58,4 +58,19 @@ def test_a_session_no_lmtp_reply_names_falls_back_to_the_time():
     first = _leg('first', 'delivered', T0)
     second = _leg('second', 'delivered', T0 + timedelta(minutes=10))
     event = {'recipient': RCPT, 'time': T0 + timedelta(seconds=2), 'session': 'SessUnknown'}
-    assert _leg_for_dovecot_event([first, second], event, {'second': {'SessSecond'}}) is first
+    assert _leg_for_dovecot_event([first, second], event, {'second': {RCPT: {'SessSecond'}}}) is first
+
+
+def test_a_copy_sent_through_an_alias_gets_the_line_its_lmtp_reply_names():
+    direct = _leg('direct', 'delivered', T0)
+    through_alias = _leg('alias', 'delivered', T0 + timedelta(seconds=1), recipient='team@example.test')
+    sessions = {'direct': {RCPT: {'SessDirect'}}, 'alias': {RCPT: {'SessAlias'}}}
+    event = {'recipient': RCPT, 'time': T0 + timedelta(seconds=2), 'session': 'SessAlias'}
+    assert _leg_for_dovecot_event([direct, through_alias], event, sessions) is through_alias
+
+
+def test_a_line_without_a_session_keeps_the_time_rule_after_a_quarantine_release():
+    rejected = _leg('rejected', 'rejected', T0)
+    released = _leg('released', 'delivered', T0 + timedelta(seconds=28))
+    event = {'recipient': RCPT, 'time': T0 + timedelta(seconds=29)}
+    assert _leg_for_dovecot_event([rejected, released], event, {'released': {RCPT: {'SessReleased'}}}) is released
