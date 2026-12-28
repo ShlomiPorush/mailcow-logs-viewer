@@ -42,3 +42,20 @@ def test_a_single_matching_leg_is_used_as_before():
 def test_no_recipient_and_several_legs_is_still_not_guessed():
     legs = [_leg('a', 'delivered', T0), _leg('b', 'delivered', T0, recipient='other@example.test')]
     assert _leg_for_dovecot_event(legs, {'recipient': '', 'time': T0}) is None
+
+
+def test_two_copies_in_one_second_each_get_the_line_their_lmtp_reply_names():
+    first = _leg('first', 'delivered', T0)
+    second = _leg('second', 'delivered', T0 + timedelta(seconds=1))
+    sessions = {'first': {'SessFirst'}, 'second': {'SessSecond'}}
+    at = T0 + timedelta(seconds=2)
+    for legs in ([first, second], [second, first]):
+        assert _leg_for_dovecot_event(legs, {'recipient': RCPT, 'time': at, 'session': 'SessFirst'}, sessions) is first
+        assert _leg_for_dovecot_event(legs, {'recipient': RCPT, 'time': at, 'session': 'SessSecond'}, sessions) is second
+
+
+def test_a_session_no_lmtp_reply_names_falls_back_to_the_time():
+    first = _leg('first', 'delivered', T0)
+    second = _leg('second', 'delivered', T0 + timedelta(minutes=10))
+    event = {'recipient': RCPT, 'time': T0 + timedelta(seconds=2), 'session': 'SessUnknown'}
+    assert _leg_for_dovecot_event([first, second], event, {'second': {'SessSecond'}}) is first

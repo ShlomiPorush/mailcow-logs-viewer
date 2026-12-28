@@ -16,8 +16,8 @@ from ..database import SessionLocal
 from ..models import AliasStatistics, MailboxStatistics, MessageCorrelation, RawServiceLog, RspamdLog
 from ..services import entity_values, excluded_addresses, mail_scope
 from ..services.protection_rules import postfix_login
-from ..services.dovecot_parser import (dovecot_line_user, parse_dovecot_message, pick_worst_verdict,
-                                       resolve_session_verdicts)
+from ..services.dovecot_parser import (DISCARDED_COPY, dovecot_line_user, parse_dovecot_message,
+                                       pick_worst_verdict, resolve_session_verdicts, stored_copy_mailbox)
 from ..user_access import NOT_PERMITTED, limited_viewer
 from ..utils import format_datetime_for_api as format_datetime_utc
 
@@ -174,8 +174,12 @@ def dovecot_outcome(db, opened: OpenedMessage) -> Optional[dict]:
         [dict(event, time=row.time) for row, _, _, event in kept if event and event["verdict"]])
     status = pick_worst_verdict([event["verdict"] for event in resolved])
     winner = next((event for event in reversed(resolved) if event["verdict"] == status), {})
+    mailbox = winner.get("mailbox")
+    stored = stored_copy_mailbox(resolved, winner.get("recipient")) if status == "discarded" else None
+    if stored:
+        status, mailbox = DISCARDED_COPY, stored
     return {
-        "status": status, "mailbox": winner.get("mailbox"), "detail": winner.get("detail"),
+        "status": status, "mailbox": mailbox, "detail": winner.get("detail"),
         "logs": [{
             "time": format_datetime_utc(row.time), "priority": (row.raw_data or {}).get("priority"),
             "message": message,

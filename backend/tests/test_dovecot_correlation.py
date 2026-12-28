@@ -10,9 +10,11 @@ sf.StaticFiles.__init__ = lambda s, *a, **k: _orig_init(s, *a, **{**k, 'check_di
 
 from app.config import settings
 from app.services.dovecot_parser import (
+    lmtp_reply_session,
     parse_dovecot_message,
     pick_worst_verdict,
     resolve_session_verdicts,
+    stored_copy_mailbox,
 )
 
 MARKER = 'dovecot-corr.invalid'
@@ -170,6 +172,27 @@ def test_pick_worst_verdict_across_sessions():
     assert pick_worst_verdict(['rejected', 'discarded']) == 'rejected'
     assert pick_worst_verdict(['unknown']) is None
     assert pick_worst_verdict([]) is None
+
+
+def test_lmtp_reply_session_reads_the_dovecot_session_postfix_logged():
+    line = ('14AB6182000B: to=<rcpt@example.test>, relay=dovecot[172.22.1.250]:24, delay=0.71, '
+            'delays=0.7/0/0/0, dsn=2.0.0, status=sent (250 2.0.0 <rcpt@example.test> SHO2LnruKGuprgYARAbp2Q Saved)')
+    assert lmtp_reply_session(line) == 'SHO2LnruKGuprgYARAbp2Q'
+    assert lmtp_reply_session('ABC: to=<a@b.test>, relay=mx.example.net[192.0.2.9]:25, status=sent (250 2.0.0 Ok: queued)') is None
+    assert lmtp_reply_session(None) is None
+
+
+def test_stored_copy_mailbox_needs_a_store_to_the_same_mailbox():
+    resolved = resolve_session_verdicts([
+        _ev('stored', 0, 'S1', mailbox='INBOX'),
+        _ev('discard_pending', 1, 'S2'),
+        _ev('stored', 1, 'S3', recipient='other@example.test', mailbox='Other'),
+    ])
+    assert stored_copy_mailbox(resolved, USER.upper()) == 'INBOX'
+    assert stored_copy_mailbox(resolved, 'third@example.test') is None
+    assert stored_copy_mailbox(resolved, None) is None
+    only_discard = resolve_session_verdicts([_ev('discard_pending', 1, 'S2')])
+    assert stored_copy_mailbox(only_discard, USER) is None
 
 
 def _postgres_available() -> bool:
@@ -459,3 +482,53 @@ def test_expire_job_leaves_discarded_alone(env, monkeypatch):
     corr = _get_correlation(key)
     assert corr.final_status == 'discarded'
     assert corr.is_complete is True
+
+
+def _add_copy(msgid, queue_id, started, session):
+    from app.database import get_db_context
+    from app.models import MessageCorrelation, PostfixLog
+    key = uuid.uuid4().hex
+    with get_db_context() as db:
+        db.add(MessageCorrelation(
+            correlation_key=key, message_id=msgid, queue_id=queue_id, sender=f'sender@{MARKER}',
+            recipient=USER, direction='inbound', final_status='delivered', is_complete=True,
+            first_seen=started, last_seen=started, created_at=started))
+        db.add(PostfixLog(
+            time=started, program='postfix/lmtp', priority='info', queue_id=queue_id, message_id=msgid,
+            recipient=USER, status='sent', correlation_key=key,
+            message=(f'{queue_id}: to=<{USER}>, relay=dovecot[172.22.1.250]:24, delay=0.7, dsn=2.0.0, '
+                     f'status=sent (250 2.0.0 <{USER}> {session} Saved)')))
+        db.commit()
+    return key
+
+
+def test_a_dropped_copy_leaves_the_message_delivered_and_each_copy_its_own_line(env):
+    msgid = _msgid()
+    now = datetime.utcnow().replace(microsecond=0)
+    first = _add_copy(msgid, 'QFIRST1', now - timedelta(seconds=2), 'SessFirst')
+    second = _add_copy(msgid, 'QSECOND2', now - timedelta(seconds=1), 'SessSecond')
+    _add_raw_line(_lmtp(f"sieve: msgid=<{msgid}>: stored mail into mailbox 'INBOX'", session='SessFirst'), when=now)
+    _add_raw_line(_lmtp(f'sieve: msgid=<{msgid}>: discard action: Marked message to be discarded '
+                        f'if not explicitly delivered (discard action)', session='SessSecond'), when=now)
+
+    _run_dovecot_job()
+
+    stored, dropped = _get_correlation(first), _get_correlation(second)
+    assert (stored.dovecot_status, stored.dovecot_mailbox, stored.final_status) == ('stored', 'INBOX', 'delivered')
+    assert (dropped.dovecot_status, dropped.dovecot_mailbox, dropped.final_status) == ('discarded_copy', 'INBOX', 'delivered')
+
+
+def test_a_copy_dropped_after_the_stored_one_was_read_is_still_a_dropped_copy(env):
+    msgid = _msgid()
+    now = datetime.utcnow().replace(microsecond=0)
+    first = _add_copy(msgid, 'QFIRST1', now - timedelta(seconds=2), 'SessFirst')
+    second = _add_copy(msgid, 'QSECOND2', now - timedelta(seconds=1), 'SessSecond')
+    _add_raw_line(_lmtp(f"sieve: msgid=<{msgid}>: stored mail into mailbox 'INBOX'", session='SessFirst'), when=now)
+    _run_dovecot_job()
+    _add_raw_line(_lmtp(f'sieve: msgid=<{msgid}>: discarded message', session='SessSecond'), when=now)
+
+    _run_dovecot_job()
+
+    assert _get_correlation(first).dovecot_status == 'stored'
+    dropped = _get_correlation(second)
+    assert (dropped.dovecot_status, dropped.dovecot_mailbox, dropped.final_status) == ('discarded_copy', 'INBOX', 'delivered')

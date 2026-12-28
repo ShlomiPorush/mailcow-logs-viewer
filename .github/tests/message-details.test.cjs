@@ -353,7 +353,7 @@ test('a store cancels a pending Sieve discard; an explicit discard still shows',
     assert.match(row('b@example.com'), /Mailbox delivery: Discarded by Sieve/);
 });
 
-test('a store in one LMTP session does not cancel a discard in another', async () => {
+test('a store in another LMTP session means the mailbox has the message, despite a discard', async () => {
     const lmtp = to => ({ ...smtp(1, to, 'sent'), program: 'postfix/lmtp', relay: 'dovecot[172.22.1.250]:24' });
     const line = (prefix, session, verdict, action) => ({ time: '2026-01-01T00:00:02Z', recipient: 'a@example.com', verdict,
         message: `${prefix}lmtp(a@example.com)<1234><${session}>: sieve: msgid=<m@x>: ${action}` });
@@ -368,8 +368,30 @@ test('a store in one LMTP session does not cancel a discard in another', async (
         h.context.switchModalTab('postfix');
         const rows = h.element('message-modal-content').innerHTML;
         const row = rows.split('ui-md-rrow"').find(r => r.includes('<bdi>a@example.com</bdi>'));
-        assert.match(row, /Mailbox delivery: Discarded by Sieve/, `prefix "${prefix}"`);
+        assert.doesNotMatch(row, /Mailbox delivery/, `prefix "${prefix}"`);
     }
+});
+
+test('a dropped copy of a message stored in the same mailbox shows the message as delivered', async () => {
+    const line = (session, verdict, action) => ({ time: '2026-01-01T00:00:02Z', recipient: 'recipient@example.com', verdict,
+        message: `lmtp(recipient@example.com)<1234><${session}>: sieve: msgid=<m@x>: ${action}` });
+    const data = { ...message(), final_status: 'delivered',
+        dovecot: { status: 'discarded_copy', mailbox: 'INBOX', detail: null, logs: [
+            line('S1', 'stored', "stored mail into mailbox 'INBOX'"),
+            line('S2', 'discarded', 'marked message to be discarded if not explicitly delivered (discard action)'),
+        ] },
+        related_deliveries: [{ correlation_key: 'first-key', sender: 'sender@example.com', recipient: 'recipient@example.com',
+            direction: 'inbound', final_status: 'delivered', first_seen: '2025-12-31T23:59:59Z', queue_id: 'TEST000',
+            dovecot_status: 'stored', dovecot_mailbox: 'INBOX', recipients: ['recipient@example.com'] }] };
+    const h = harness(data);
+    await h.context.viewMessageDetails('example-key');
+    assert.match(h.element('message-modal-header').innerHTML, /Delivered to the folder &quot;INBOX&quot;|Delivered to the folder "INBOX"/);
+    assert.doesNotMatch(h.element('message-modal-header').innerHTML, /Discarded by a Sieve rule/);
+    const overview = h.element('message-modal-content').innerHTML;
+    assert.match(overview, /Discarded by Sieve/);
+    assert.match(overview, /A Sieve rule dropped this copy\. Another copy of this message was stored in (&quot;|")INBOX(&quot;|")\./);
+    assert.doesNotMatch(overview, /never reached the mailbox/);
+    assert.match(overview, /passed through the server 2 times: 1 delivered, 1 discarded/);
 });
 
 test('aliases and their mailboxes keep each delivery\'s own Dovecot verdict', async () => {

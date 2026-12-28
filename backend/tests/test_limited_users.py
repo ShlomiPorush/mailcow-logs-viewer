@@ -680,6 +680,20 @@ def test_received_mail_shows_the_users_own_deliveries_and_hides_the_other_recipi
     assert details["related_deliveries"] == [] and details["netfilter"] == []
 
 
+def test_a_dropped_copy_of_mail_stored_in_the_users_mailbox_shows_as_delivered(mail):
+    sent = mail.message([ANN], "twice", lines=[(ANN, "sent", None)], real=True)
+    mail.dovecot(sent, ANN, "stored mail into mailbox 'INBOX'")
+    mail.dovecot(sent, ANN, "discard action: Marked message to be discarded if not explicitly delivered (discard action)")
+    dropped = mail.message([ANN], "dropped", lines=[(ANN, "sent", None)], real=True)
+    mail.dovecot(dropped, ANN, "discard action: Marked message to be discarded if not explicitly delivered (discard action)")
+    client = _viewer()
+    details = _details(client, "twice").json()
+    assert details["final_status"] == "delivered"
+    assert (details["dovecot"]["status"], details["dovecot"]["mailbox"]) == ("discarded_copy", "INBOX")
+    details = _details(client, "dropped").json()
+    assert (details["final_status"], details["dovecot"]["status"]) == ("discarded", "discarded")
+
+
 def test_sent_mail_shows_every_recipient_line_and_symbol_option(mail):
     mail.message([ZED, BOSS], "outgoing", sender=ANN, user=ANN, lines=[(ZED, "sent", None), (BOSS, "deferred", None)],
                  real=True, symbols=SYMBOLS, direction="outbound")
