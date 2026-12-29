@@ -20,7 +20,7 @@ afterEach(() => { while (opened.length) opened.pop().close(); });
 
 function page(result, databases = { City: { available: false }, ASN: { available: false } }) {
     const dom = new JSDOM(HTML.replace('</head>', '<style>.hidden { display: none; }</style></head>'), {
-        runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/settings/maxmind',
+        runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/settings/geoip',
         beforeParse: win => {
             win.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
             win.fetch = () => new Promise(() => {});
@@ -78,16 +78,16 @@ for (const [name, result, color] of [
 test('GeoIP setup: switching to IP2Location skips the MaxMind license and replaces the MaxMind files', async () => {
     const maxmindFile = { available: true, source: 'maxmind' };
     const w = page({ started: true, ok: true }, { source: 'ip2location', City: maxmindFile, ASN: maxmindFile });
-    w.showGeoIPSetupModal();
+    w.showGeoIPSetupModal(false, true);
     assert.ok(await until(() => w.downloads === 1), 'the download ran');
-    assert.equal(w.document.getElementById('geoip-step-1-detail').textContent, 'IP2Location LITE needs no account');
+    assert.equal(w.document.getElementById('geoip-step-1'), null, 'no credentials step');
     assert.ok(!w.fetched.includes('/api/settings/maxmind/validate'), 'no MaxMind license check');
 });
 
 test('GeoIP setup: files from the chosen source are not downloaded again', async () => {
     const file = { available: true, source: 'ip2location' };
     const w = page({ started: true, ok: true }, { source: 'ip2location', City: file, ASN: file });
-    w.showGeoIPSetupModal();
+    w.showGeoIPSetupModal(false, true);
     const detail = () => w.document.getElementById('geoip-step-2-detail');
     assert.ok(await until(() => detail() && detail().textContent === 'Databases installed'), 'the files are kept');
     assert.equal(w.downloads, 0);

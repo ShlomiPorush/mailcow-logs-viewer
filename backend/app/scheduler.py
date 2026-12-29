@@ -54,7 +54,7 @@ from .services import geoip_service, correlation_jobs, excluded_addresses, serve
 from .services.job_status import job_status, update_job_status
 from .services.mailcow_watch import watch_mailcow
 
-from .services.geoip_downloader import get_geoip_source, is_geoip_configured
+from .services.geoip_downloader import is_geoip_configured
 from .services.dmarc_cache import clear_dmarc_cache
 
 logger = logging.getLogger(__name__)
@@ -1660,7 +1660,7 @@ _GEOIP_DOWNLOAD_ERRORS = {
 
 def geoip_download_error(names) -> dict:
     failed = 'both' if 'City' in names and 'ASN' in names else 'City' if 'City' in names else 'ASN'
-    return stored_texts.text(_GEOIP_DOWNLOAD_ERRORS[get_geoip_source()][failed])
+    return stored_texts.text(_GEOIP_DOWNLOAD_ERRORS[settings.geoip_source][failed])
 
 
 async def update_geoip_database():
@@ -1690,7 +1690,7 @@ async def update_geoip_database():
         else:
             update_job_status('update_geoip', 'success')
         
-        if not missing and get_geoip_source() == 'maxmind' and (status['City']['available'] or status['ASN']['available']):
+        if not missing and settings.geoip_source == 'maxmind' and (status['City']['available'] or status['ASN']['available']):
             try:
                 await asyncio.get_running_loop().run_in_executor(
                     get_thread_pool_executor(), _persist_geoip_license_status

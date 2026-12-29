@@ -1622,7 +1622,6 @@
   "IP {0} is already in the {1}": "IP {0} is already in the {1}",
   "IP {0} is not in the {1}": "IP {0} is not in the {1}",
   "IP {0} removed from {1}": "IP {0} removed from {1}",
-  "IP2Location LITE needs no account": "IP2Location LITE needs no account",
   "IPs from DMARC reports": "IPs from DMARC reports",
   "IPs with no known country are not caught.": "IPs with no known country are not caught.",
   "IPv4 ban prefix length": "IPv4 ban prefix length",

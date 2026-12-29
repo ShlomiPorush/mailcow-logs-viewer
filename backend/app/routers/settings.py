@@ -32,7 +32,7 @@ from ..services.settings_store import credential_fingerprint, get_credential_che
 from ..services.settings_store import parse_bool
 from ..services.connection_test import test_smtp_connection, test_imap_connection, list_imap_folders
 from ..services.imap_folders import describe_setting
-from ..services.geoip_downloader import get_geoip_source, is_geoip_configured, get_geoip_status
+from ..services.geoip_downloader import is_geoip_configured, get_geoip_status
 from .domains import get_cached_server_ip
 from ..mailcow_api import mailcow_api, MailcowAPIError
 from ..services.oauth2_client import OAuth2Client, OAuth2ClientError, oauth2_client
@@ -1389,7 +1389,7 @@ def get_geoip_detailed_status():
     from ..services.geoip_service import get_geoip_db_valid
     
     geoip_status = get_geoip_status() if is_geoip_configured() else {
-        'configured': False, 'db_valid': None, 'source': get_geoip_source(),
+        'configured': False, 'db_valid': None, 'source': settings.geoip_source,
         'City': {'available': False, 'source': None, 'age_days': -1, 'size_mb': 0, 'last_modified': None},
         'ASN': {'available': False, 'source': None, 'age_days': -1, 'size_mb': 0, 'last_modified': None}
     }

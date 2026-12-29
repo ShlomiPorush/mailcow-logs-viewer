@@ -1555,9 +1555,9 @@ GeoIP state, polled by the GeoIP setup window during a download.
   "configured": true,
   "db_valid": true,
   "databases": {
-    "configured": true, "db_valid": true,
-    "City": {"available": true, "age_days": 1, "size_mb": 62.3, "last_modified": "2026-04-22T10:00:00"},
-    "ASN": {"available": true, "age_days": 0, "size_mb": 11.3, "last_modified": "2026-04-22T18:00:00"}
+    "configured": true, "db_valid": true, "source": "maxmind",
+    "City": {"available": true, "source": "maxmind", "age_days": 1, "size_mb": 62.3, "last_modified": "2026-04-22T10:00:00"},
+    "ASN": {"available": true, "source": "maxmind", "age_days": 0, "size_mb": 11.3, "last_modified": "2026-04-22T18:00:00"}
   },
   "job_status": "success", "job_error": null, "job_last_run": "2026-04-22T18:00:05Z"
 }

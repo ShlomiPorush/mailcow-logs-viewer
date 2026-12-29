@@ -2869,7 +2869,8 @@ function renderSettings(content, data) {
                     
                     const _maxmindChanged = ('maxmind_account_id' in payload || 'maxmind_license_key' in payload);
                     const _maxmindHasValues = (payload.maxmind_license_key && payload.maxmind_license_key !== '' && payload.maxmind_license_key !== '********');
-                    const _geoipSourceChanged = 'geoip_source' in payload && payload.geoip_source !== data.editable_config.geoip_source;
+                    const _geoipSource = payload.geoip_source ?? data.editable_config.geoip_source;
+                    const _geoipSourceChanged = _geoipSource !== data.editable_config.geoip_source;
                     const shellChanged = SETTINGS_READ_AT_PAGE_LOAD.some(key =>
                         key in payload && String(payload[key] ?? '') !== String(data.editable_config[key] ?? ''));
                     const needsReload = featuresChanged || shellChanged;
@@ -2899,7 +2900,7 @@ function renderSettings(content, data) {
                     }
 
                     if ((_maxmindChanged && _maxmindHasValues) || _geoipSourceChanged) {
-                        showGeoIPSetupModal(needsReload);
+                        showGeoIPSetupModal(needsReload, _geoipSource === 'ip2location');
                         await loadSettings();
                         return;
                     }
@@ -2940,7 +2941,7 @@ function renderSettings(content, data) {
     }
 }
 
-async function showGeoIPSetupModal(reloadPage = false) {
+async function showGeoIPSetupModal(reloadPage = false, keyless = false) {
     const closeWhenDone = () => {
         const button = document.getElementById('geoip-setup-close-btn');
         if (button && !button.disabled) button.click();
@@ -2949,14 +2950,14 @@ async function showGeoIPSetupModal(reloadPage = false) {
         id: 'geoip-setup-overlay', title: i18n.t('GeoIP database setup'), size: 'sm',
         close: closeWhenDone, backdropClose: closeWhenDone,
         bodyId: 'geoip-setup-steps', bodyClass: 'ui-run-steps',
-        body: `
+        body: `${keyless ? '' : `
                 <div id="geoip-step-1" class="ui-run-step">
                     <div id="geoip-step-1-icon" class="ui-run-icon">${UI_RUN_ICONS.running}</div>
                     <div>
                         <p class="ui-run-title">${i18n.th('Checking credentials')}</p>
                         <p id="geoip-step-1-detail" class="ui-set-desc">${i18n.th('Checking MaxMind credentials')}</p>
                     </div>
-                </div>
+                </div>`}
                 <div id="geoip-step-2" class="ui-run-step opacity-40">
                     <div id="geoip-step-2-icon" class="ui-run-icon">${UI_RUN_ICONS.waiting}</div>
                     <div>
@@ -2992,7 +2993,7 @@ async function showGeoIPSetupModal(reloadPage = false) {
         await loadSettings();
     });
     
-    let stepNow = 1;
+    let stepNow = keyless ? 2 : 1;
     const setStepStatus = (step, status, detail) => {
         stepNow = step;
         const iconEl = document.getElementById(`geoip-step-${step}-icon`);
@@ -3006,30 +3007,29 @@ async function showGeoIPSetupModal(reloadPage = false) {
     };
     
     try {
-        const credRes = await authenticatedFetch('/api/settings/geoip/status');
-        if (!credRes.ok) throw await responseError(credRes);
-        const credStatus = await credRes.json();
-        const keyless = credStatus.databases?.source === 'ip2location';
+        if (!keyless) {
+            const credRes = await authenticatedFetch('/api/settings/geoip/status');
+            if (!credRes.ok) throw await responseError(credRes);
+            const credStatus = await credRes.json();
 
-        if (keyless) {
-            setStepStatus(1, 'success', i18n.t('IP2Location LITE needs no account'));
-        } else if (credStatus.configured) {
-            const valLicRes = await authenticatedFetch('/api/settings/maxmind/validate', { method: 'POST' });
-            const valLicData = valLicRes.ok ? await valLicRes.json() : null;
+            if (credStatus.configured) {
+                const valLicRes = await authenticatedFetch('/api/settings/maxmind/validate', { method: 'POST' });
+                const valLicData = valLicRes.ok ? await valLicRes.json() : null;
             
-            if (valLicData && valLicData.valid) {
-                setStepStatus(1, 'success', i18n.t('Credentials configured'));
-            } else if (valLicData && valLicData.error) {
-                setStepStatus(1, 'error', i18n.t('Could not validate the license. Check your MaxMind credentials. Details: {0}', valLicData.error));
+                if (valLicData && valLicData.valid) {
+                    setStepStatus(1, 'success', i18n.t('Credentials configured'));
+                } else if (valLicData && valLicData.error) {
+                    setStepStatus(1, 'error', i18n.t('Could not validate the license. Check your MaxMind credentials. Details: {0}', valLicData.error));
+                    setupOver();
+                    return;
+                } else {
+                    setStepStatus(1, 'success', i18n.t('Credentials configured'));
+                }
+            } else {
+                setStepStatus(1, 'error', i18n.t('Add a MaxMind account ID and license key in Settings > GeoIP.'));
                 setupOver();
                 return;
-            } else {
-                setStepStatus(1, 'success', i18n.t('Credentials configured'));
             }
-        } else {
-            setStepStatus(1, 'error', i18n.t('Add a MaxMind account ID and license key in Settings > GeoIP.'));
-            setupOver();
-            return;
         }
 
         setStepStatus(2, 'running', i18n.t('Checking existing databases...'));

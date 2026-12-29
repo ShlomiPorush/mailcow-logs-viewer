@@ -22,9 +22,6 @@ def get_maxmind_license_key() -> str:
 def get_maxmind_account_id() -> str:
     return settings.maxmind_account_id or ''
 
-def get_geoip_source() -> str:
-    return settings.geoip_source
-
 GEOIP_DB_DIR = os.getenv('GEOIP_DB_DIR', '/app/data')
 
 GEOIP_CITY_DB_PATH = os.path.join(GEOIP_DB_DIR, 'GeoLite2-City.mmdb')
@@ -64,7 +61,7 @@ def is_license_configured() -> bool:
 
 
 def is_geoip_configured() -> bool:
-    return get_geoip_source() == 'ip2location' or is_license_configured()
+    return settings.geoip_source == 'ip2location' or is_license_configured()
 
 
 def _source_marker_path(db_path: str) -> str:
@@ -102,7 +99,7 @@ def should_update_database(db_name: str) -> bool:
         logger.info(f"{db_name} database not found, download required")
         return True
 
-    if installed_source(db_name) != get_geoip_source():
+    if installed_source(db_name) != settings.geoip_source:
         logger.info(f"{db_name} database comes from another GeoIP source, download required")
         return True
 
@@ -180,7 +177,7 @@ def _extract_mmdb(archive_path: str, staged_path: str, source: str) -> Optional[
 
 def _download_into_data_dir(db_name: str) -> bool:
     db_info = DATABASES[db_name]
-    source = get_geoip_source()
+    source = settings.geoip_source
     archive_path = f"{db_info['path']}.download.{ARCHIVE_SUFFIXES[source]}"
     staged_path = f"{db_info['path']}.new"
     license_key = ''
@@ -309,7 +306,7 @@ def get_geoip_status() -> dict:
     status = {
         'configured': is_geoip_configured(),
         'db_valid': get_geoip_db_valid(),
-        'source': get_geoip_source(),
+        'source': settings.geoip_source,
         'City': {
             'available': False,
             'source': None,

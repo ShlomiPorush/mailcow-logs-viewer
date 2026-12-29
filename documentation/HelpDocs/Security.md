@@ -17,7 +17,7 @@ Attempts are netfilter rule matches. Failed logins include SMTP authentication, 
 
 ### Period, Country and Network
 
-The list and both charts count the selected period. "Since" beside the period means the stored logs start later; log retention is set in [Settings](Settings.md). Chart bars count attempts, so one address can contribute many. Country and network data come from MaxMind GeoIP; a network groups addresses by the organization that owns the address block.
+The list and both charts count the selected period. "Since" beside the period means the stored logs start later; log retention is set in [Settings](Settings.md). Chart bars count attempts, so one address can contribute many. Country and network data come from GeoIP; a network groups addresses by the organization that owns the address block.
 
 **History** has no period or network filter; the country filter applies to it.
 
