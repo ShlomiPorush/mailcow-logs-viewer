@@ -182,6 +182,11 @@ const DOVECOT_VERDICTS = {
         fallback: i18n.t('A Sieve rule dropped this message - it never reached the mailbox.'),
         tone: ''
     },
+    discarded_copy: {
+        icon: '⊘',
+        label: i18n.t('Discarded by Sieve'),
+        tone: ''
+    },
     rejected: {
         icon: '✗',
         label: i18n.t('Rejected by Sieve'),
@@ -215,6 +220,8 @@ function getDovecotVerdictText(dovecot) {
             return dovecot.mailbox
                 ? i18n.t('Stored in the folder "{0}".', dovecot.mailbox)
                 : verdict.fallback;
+        case 'discarded_copy':
+            return i18n.t('A Sieve rule dropped this copy. Another copy of this message was stored in "{0}".', dovecot.mailbox);
         case 'forwarded':
             return dovecot.detail
                 ? i18n.t('Redirected to {0}.', dovecot.detail)
@@ -350,7 +357,7 @@ function renderRelatedDeliveries(data) {
 
     const statusCounts = {};
     legs.forEach(leg => {
-        const s = leg.final_status || 'never completed';
+        const s = mdLegStatus(leg) || 'never completed';
         statusCounts[s] = (statusCounts[s] || 0) + 1;
     });
     const statusSummary = Object.entries(statusCounts).map(([s, n]) => `${n} ${escapeHtml(s === 'never completed' ? i18n.t('never completed') : s)}`).join(', ');
@@ -375,8 +382,8 @@ function renderRelatedDeliveries(data) {
                         ${leg.current ? `<span class="ui-tag ui-tag-info">${i18n.th('viewing')}</span>` : ''}
                         <span class="ui-md-leg-meta">
                             <span class="ui-mono ui-muted ui-md-leg-time">${formatTime(leg.first_seen)}</span>
-                            ${leg.final_status
-                                ? uiStatusTag(leg.final_status)
+                            ${mdLegStatus(leg)
+                                ? uiStatusTag(mdLegStatus(leg))
                                 : `<span class="ui-tag" title="${i18n.th('This delivery attempt never reached a final outcome')}">${i18n.th('no final status')}</span>`}
                             ${leg.dovecot_status === 'stored' && leg.dovecot_mailbox ? `<span class="ui-tag ui-tag-warn ui-md-folder">${folderIconSvg('ui-md-folder-icon')}${escapeHtml(leg.dovecot_mailbox)}</span>` : ''}
                         </span>
@@ -385,6 +392,10 @@ function renderRelatedDeliveries(data) {
             </div>
         </section>
     `;
+}
+
+function mdLegStatus(leg) {
+    return leg.dovecot_status === 'discarded_copy' ? 'discarded' : leg.final_status;
 }
 
 function timelineSource(entry) {
@@ -534,14 +545,17 @@ function mdDeliveryVerdict(lines) {
     return lines.some(marker) ? 'discarded' : null;
 }
 
-function mdMailboxVerdict(lines) {
+function mdMailboxVerdict(lines, copyDropped = false) {
     const deliveries = new Map();
     lines.forEach(log => {
         const key = `${mdDovecotSession(log)}|${mdAddressKey(log.recipient)}`;
         if (!deliveries.has(key)) deliveries.set(key, []);
         deliveries.get(key).push(log);
     });
-    return [...deliveries.values()].map(mdDeliveryVerdict).filter(Boolean)
+    const delivered = [...deliveries.values()].map(group => ({ mailbox: mdAddressKey(group[0].recipient), verdict: mdDeliveryVerdict(group) }))
+        .filter(d => d.verdict);
+    const storedIn = new Set(delivered.filter(d => d.verdict === 'stored').map(d => d.mailbox));
+    return delivered.filter(d => !(d.verdict === 'discarded' && (copyDropped || storedIn.has(d.mailbox)))).map(d => d.verdict)
         .reduce((a, v) => (!a || MD_DOVECOT_SEVERITY[v] > MD_DOVECOT_SEVERITY[a] ? v : a), null);
 }
 
@@ -587,7 +601,7 @@ function messageRecipients(data) {
         const last = worst ? worst.last : null;
         let status = last ? statusOf(last) : 'none';
         if (expiry && (status === 'deferred' || status === 'none')) status = 'expired';
-        const mailbox = mdMailboxVerdict(r.dovecot);
+        const mailbox = mdMailboxVerdict(r.dovecot, !!(data.dovecot && data.dovecot.status === 'discarded_copy'));
         const reason = last && status !== 'sent' ? mdFailureReason(last)
             : status === 'sent' && mailbox && mailbox !== 'stored' ? i18n.t('Mailbox delivery: {0}', DOVECOT_VERDICTS[mailbox].label) : '';
         const delivered = [...reached.keys()].filter(to => to !== r.key).map(to => reached.get(to).address);
@@ -791,7 +805,7 @@ function messageVerdict(data) {
     switch (status) {
         case 'delivered':
         case 'sent':
-            if (dovecot.status === 'stored' && dovecot.mailbox) return { tone: 'ok', text: i18n.t('Delivered to the folder "{0}"', dovecot.mailbox) };
+            if ((dovecot.status === 'stored' || dovecot.status === 'discarded_copy') && dovecot.mailbox) return { tone: 'ok', text: i18n.t('Delivered to the folder "{0}"', dovecot.mailbox) };
             return { tone: 'ok', text: relayHost(lastSent && lastSent.relay) ? i18n.t('Delivered to {0}', relayHost(lastSent.relay)) : i18n.t('Delivered') };
         case 'deferred': return { tone: 'warn', text: i18n.t('Deferred, Postfix will try again') };
         case 'bounced': return { tone: 'fail', text: i18n.t('Bounced back to the sender') };

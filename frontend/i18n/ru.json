@@ -68,6 +68,7 @@
   "98% or more": "98 % и более",
   "A Fail2ban entry blocks the whole {0} network": "Правило Fail2ban блокирует всю сеть {0}",
   "A Fail2ban entry exempts the whole {0} network": "Правило Fail2ban исключает из блокировки всю сеть {0}",
+  "A Sieve rule dropped this copy. Another copy of this message was stored in \"{0}\".": "Правило Sieve отбросило эту копию. Другая копия письма сохранена в «{0}».",
   "A Sieve rule dropped this message - it never reached the mailbox.": "Правило Sieve отбросило письмо: оно не поступило в почтовый ящик.",
   "A Sieve rule redirected this message.": "Правило Sieve перенаправило письмо.",
   "A Sieve rule refused this message and reported it back to the sender.": "Правило Sieve отклонило письмо и уведомило отправителя.",

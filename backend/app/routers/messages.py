@@ -699,7 +699,7 @@ def _limited_message_details(db: Session, viewer, key: str) -> dict:
     row, scan, leg = opened.row, opened.scan, opened.leg
     lines = limited.shown_lines(db, opened)
     recipients = limited.shown_recipients(db, opened, lines)
-    dovecot = limited.dovecot_outcome(db, opened)
+    dovecot = limited.dovecot_outcome(db, opened, lines)
     shown = [limited.without_queue_id(line) for line in lines]
     times = [line.time for line in lines if line.time] + ([row.time] if row.time else [])
     return {

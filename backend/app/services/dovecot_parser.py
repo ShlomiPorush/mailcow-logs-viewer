@@ -23,6 +23,7 @@ _REJECT_REASON_RE = re.compile(r'rejected message.*?\((.+)\)\s*$', re.IGNORECASE
 _FORWARD_TARGET_RE = re.compile(r'forwarded to <?([^>\s]+)>?', re.IGNORECASE)
 _SAVE_FAILED_RE = re.compile(r'save failed to (\S+?):\s*(.+)$', re.IGNORECASE)
 _STORE_FAILED_RE = re.compile(r"failed to store into mailbox '([^']*)':\s*(.+)$", re.IGNORECASE)
+_LMTP_REPLY_SESSION_RE = re.compile(r'\b250 2\.0\.0 <([^>]*)> (\S+) Saved\b')
 
 VERDICT_SEVERITY = {
     'stored': 0,
@@ -33,6 +34,8 @@ VERDICT_SEVERITY = {
 }
 
 NON_DELIVERY_VERDICTS = frozenset({'discarded', 'rejected', 'failed'})
+
+DISCARDED_COPY = 'discarded_copy'
 
 
 def _extract_user(raw_user: str) -> Optional[str]:
@@ -191,3 +194,32 @@ def pick_worst_verdict(verdicts: List[str]) -> Optional[str]:
     if not ranked:
         return None
     return max(ranked, key=lambda v: VERDICT_SEVERITY[v])
+
+
+def stored_copy_mailbox(resolved: List[Dict[str, Any]], recipient: Optional[str]) -> Optional[str]:
+    wanted = (recipient or '').strip().lower()
+    if not wanted:
+        return None
+    return next((e['mailbox'] for e in resolved
+                 if e['verdict'] == 'stored' and e.get('mailbox')
+                 and (e.get('recipient') or '').strip().lower() == wanted), None)
+
+
+def stored_copy_folder(own: List[Dict[str, Any]], seen: List[Dict[str, Any]]) -> Optional[str]:
+    discards = [e for e in own if e['verdict'] == 'discarded']
+    folders = [stored_copy_mailbox(seen, e.get('recipient')) for e in discards]
+    return folders[0] if discards and all(folders) else None
+
+
+def lmtp_reply_sessions(postfix_messages) -> Dict[str, set]:
+    named: Dict[str, set] = {}
+    for message in postfix_messages:
+        match = _LMTP_REPLY_SESSION_RE.search(message or '')
+        if match:
+            named.setdefault(match.group(1).strip().lower(), set()).add(match.group(2))
+    return named
+
+
+def belongs_to_another_delivery(event: Dict[str, Any], named: Dict[str, set]) -> bool:
+    known = named.get((event.get('recipient') or '').strip().lower())
+    return bool(known and event.get('session') and event['session'] not in known)

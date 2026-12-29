@@ -779,7 +779,7 @@ Messages with their Postfix and Rspamd data combined.
 
 **`watermark`:** the id of the newest delivery leg stored when the list was read; the list holds nothing stored after it. Pass it as `upto_id` to read the next pages of the same list, and as `after_id` to `GET /api/messages/new` to count what came after.
 
-**Dovecot fields:** `dovecot_status` is the outcome of the final LMTP hop: `stored`, `discarded`, `rejected`, `forwarded`, `failed`, or null without matching Dovecot information (such as mail delivered outside this server). `dovecot_mailbox` is the folder it was filed into. A message dropped by a Sieve `discard` rule gets `final_status` `discarded`, not `delivered`.
+**Dovecot fields:** `dovecot_status` is the outcome of the final LMTP hop: `stored`, `discarded`, `discarded_copy`, `rejected`, `forwarded`, `failed`, or null without matching Dovecot information (such as mail delivered outside this server). `dovecot_mailbox` is the folder it was filed into. A message dropped by a Sieve `discard` rule gets `final_status` `discarded`, not `delivered`. When another delivery of the same Message-ID was stored in the same mailbox, the dropped delivery gets `discarded_copy` instead, `dovecot_mailbox` names the folder of the stored delivery, and `final_status` stays `delivered`.
 
 ---
 
@@ -811,7 +811,7 @@ The top level also has the list fields (`queue_id`, `sender`, `recipient`, `subj
 
 **A `noid-` key** (from `GET /api/messages/without-message-id`) opens a message without a Message-ID from its Postfix lines: `rspamd` and `dovecot` are null, `related_deliveries` is empty, `client` holds the `ip`, `host` and `user` of its Postfix `client=` line and, with MaxMind GeoIP, `country_code`, `country_name`, `city`, `asn` and `asn_org` looked up when read, `netfilter` covers that IP, and `queue_id_reused` is as in the list. For other keys `client` and `queue_id_reused` are null. A `noid-` key that no longer stands for such a message returns 404.
 
-**`dovecot`:** the outcome of the final LMTP hop. `status` is `stored`, `discarded`, `rejected`, `forwarded` or `failed`; `mailbox` is the folder; `detail` holds the reject reason, forward target or storage error; `logs` lists the matching raw Dovecot lines while raw log retention keeps them. Null without Dovecot information.
+**`dovecot`:** the outcome of the final LMTP hop. `status` is `stored`, `discarded`, `discarded_copy`, `rejected`, `forwarded` or `failed`; `mailbox` is the folder, and for `discarded_copy` the folder of the stored delivery; `detail` holds the reject reason, forward target or storage error; `logs` lists the matching raw Dovecot lines while raw log retention keeps them. Null without Dovecot information.
 
 ---
 

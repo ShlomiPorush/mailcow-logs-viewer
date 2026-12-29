@@ -58,9 +58,13 @@ class MessageRow(Fixed):
     is_complete: Optional[bool]
     first_seen: Optional[str] = Field(description=TIME)
     last_seen: Optional[str] = Field(description=TIME)
-    dovecot_status: Optional[str] = Field(description="Outcome of the final LMTP hop: stored, discarded, rejected, "
-                                                      "forwarded or failed; null without Dovecot information")
-    dovecot_mailbox: Optional[str] = Field(description="The folder it was filed into")
+    dovecot_status: Optional[str] = Field(description="Outcome of the final LMTP hop: stored, discarded, "
+                                                      "discarded_copy, rejected, forwarded or failed; null without "
+                                                      "Dovecot information. discarded_copy: Sieve discarded this "
+                                                      "delivery and another delivery of the same Message-ID was "
+                                                      "stored in the same mailbox")
+    dovecot_mailbox: Optional[str] = Field(description="The folder it was filed into; for discarded_copy, the folder "
+                                                       "of the stored delivery")
     deliveries: int = Field(description="Delivery legs this message has in the database, including legs the "
                                         "filters did not match; a leg to or from an excluded address is not counted")
     spam_score: Optional[float]
@@ -148,8 +152,11 @@ class DovecotLine(Fixed):
 
 class DovecotOutcome(Fixed):
     """The outcome of the final LMTP hop."""
-    status: Optional[str] = Field(description="stored, discarded, rejected, forwarded or failed")
-    mailbox: Optional[str]
+    status: Optional[str] = Field(description="stored, discarded, discarded_copy, rejected, forwarded or failed. "
+                                              "discarded_copy: Sieve discarded this delivery and another delivery "
+                                              "of the same Message-ID was stored in the same mailbox")
+    mailbox: Optional[str] = Field(description="The folder it was filed into; for discarded_copy, the folder of the "
+                                               "stored delivery")
     detail: Optional[str] = Field(description="The reject reason, forward target or storage error")
     logs: List[DovecotLine]
 

@@ -69,6 +69,7 @@
   "98% or more": "98% or more",
   "A Fail2ban entry blocks the whole {0} network": "A Fail2ban entry blocks the whole {0} network",
   "A Fail2ban entry exempts the whole {0} network": "A Fail2ban entry exempts the whole {0} network",
+  "A Sieve rule dropped this copy. Another copy of this message was stored in \"{0}\".": "A Sieve rule dropped this copy. Another copy of this message was stored in \"{0}\".",
   "A Sieve rule dropped this message - it never reached the mailbox.": "A Sieve rule dropped this message - it never reached the mailbox.",
   "A Sieve rule redirected this message.": "A Sieve rule redirected this message.",
   "A Sieve rule refused this message and reported it back to the sender.": "A Sieve rule refused this message and reported it back to the sender.",

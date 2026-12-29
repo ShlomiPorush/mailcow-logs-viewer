@@ -37,10 +37,14 @@ from .correlation import (
     POSTFIX_DELIVERY_AGENTS,
 )
 from .services.dovecot_parser import (
+    DISCARDED_COPY,
     NON_DELIVERY_VERDICTS,
+    belongs_to_another_delivery,
+    lmtp_reply_sessions,
     parse_dovecot_message,
     pick_worst_verdict,
     resolve_session_verdicts,
+    stored_copy_folder,
 )
 from .routers.domains import check_domain_dns, store_dns_check_worker, init_server_ip
 from .routers.suppressions import auto_suppression_address, AUTOMATIC_SOURCES, RSPAMD_SOURCE
@@ -1367,8 +1371,16 @@ def _apply_dovecot_verdict(correlation: MessageCorrelation) -> None:
 
 def _leg_for_dovecot_event(
     legs: List[MessageCorrelation],
-    event: Dict[str, Any]
+    event: Dict[str, Any],
+    lmtp_sessions: Optional[Dict[str, Dict[str, set]]] = None
 ) -> Optional[MessageCorrelation]:
+    sessions = lmtp_sessions or {}
+    session = event.get('session')
+    if session:
+        named = [leg for leg in legs
+                 if any(session in found for found in sessions.get(leg.correlation_key, {}).values())]
+        if len(named) == 1:
+            return named[0]
     recipient = (event.get('recipient') or '').strip().lower()
     if recipient:
         matches = [leg for leg in legs if (leg.recipient or '').strip().lower() == recipient]
@@ -1379,6 +1391,28 @@ def _leg_for_dovecot_event(
     if len(legs) == 1:
         return legs[0]
     return None
+
+
+def _lmtp_sessions(db: Session, keys: List[str]) -> Dict[str, Dict[str, set]]:
+    messages: Dict[str, List[str]] = {}
+    for i in range(0, len(keys), 500):
+        for key, message in db.query(PostfixLog.correlation_key, PostfixLog.message).filter(
+            PostfixLog.correlation_key.in_(keys[i:i + 500]), PostfixLog.status == 'sent'
+        ):
+            messages.setdefault(key, []).append(message)
+    return {key: lmtp_reply_sessions(found) for key, found in messages.items()}
+
+
+def _stored_copy_folder(
+    correlation: MessageCorrelation,
+    legs: List[MessageCorrelation],
+    events: List[Dict[str, Any]],
+    resolved: List[Dict[str, Any]]
+) -> Optional[str]:
+    stored_legs = [{'verdict': 'stored', 'recipient': leg.recipient, 'mailbox': leg.dovecot_mailbox}
+                   for leg in legs
+                   if leg is not correlation and leg.dovecot_status == 'stored' and leg.dovecot_mailbox]
+    return stored_copy_folder(resolved, resolve_session_verdicts(events) + stored_legs)
 
 
 def _latest_leg_before(legs: List[MessageCorrelation], when: Optional[datetime]) -> MessageCorrelation:
@@ -1456,6 +1490,8 @@ def _correlate_dovecot_logs_sync():
                         MessageCorrelation.message_id.in_(chunk)
                     ).order_by(MessageCorrelation.id).all():
                         correlations.setdefault(corr.message_id, []).append(corr)
+                lmtp_sessions = _lmtp_sessions(
+                    db, [leg.correlation_key for legs in correlations.values() for leg in legs])
 
                 for message_id, events in events_by_msgid.items():
                     legs = correlations.get(message_id)
@@ -1466,18 +1502,27 @@ def _correlate_dovecot_logs_sync():
                         parked['events'] = events
                         continue
 
-                    _dovecot_pending.pop(message_id, None)
+                    waiting = _dovecot_pending.pop(message_id, None)
 
                     events_per_leg: Dict[str, Any] = {}
+                    unlinked: List[Dict[str, Any]] = []
                     for event in events:
-                        leg = _leg_for_dovecot_event(legs, event)
+                        leg = _leg_for_dovecot_event(legs, event, lmtp_sessions)
                         if leg is None:
                             logger.debug(
                                 f"[DOVECOT] {message_id[:40]} has {len(legs)} delivery legs and "
                                 f"none matches recipient {event.get('recipient')} - event skipped"
                             )
                             continue
+                        if belongs_to_another_delivery(event, lmtp_sessions.get(leg.correlation_key, {})):
+                            unlinked.append(event)
+                            continue
                         events_per_leg.setdefault(leg.correlation_key, (leg, []))[1].append(event)
+
+                    if unlinked:
+                        _dovecot_pending[message_id] = {
+                            'first_seen': waiting['first_seen'] if waiting else now, 'events': unlinked
+                        }
 
                     for correlation, leg_events in events_per_leg.values():
                         resolved = resolve_session_verdicts(leg_events)
@@ -1494,6 +1539,10 @@ def _correlate_dovecot_logs_sync():
                         previous_final = correlation.final_status
 
                         mailbox = winner.get('mailbox')
+                        if verdict == 'discarded':
+                            folder = _stored_copy_folder(correlation, legs, events, resolved)
+                            if folder:
+                                verdict, mailbox = DISCARDED_COPY, folder
                         correlation.dovecot_status = verdict
                         correlation.dovecot_mailbox = mailbox[:255] if mailbox else None
                         correlation.dovecot_detail = winner.get('detail')
