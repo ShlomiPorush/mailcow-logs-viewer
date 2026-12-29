@@ -59,7 +59,7 @@ def test_a_download_does_not_use_the_temporary_directory(monkeypatch, dirs):
     assert gd.download_single_database("City") is True
     assert database.read_bytes()[:3] == b"new"
     assert int(database.stat().st_mtime) == BUILD_TIME
-    assert os.listdir(data) == ["GeoLite2-City.mmdb"]
+    assert sorted(os.listdir(data)) == ["GeoLite2-City.mmdb", "GeoLite2-City.mmdb.source"]
 
 
 def test_a_failed_download_leaves_no_files_and_keeps_the_old_database(monkeypatch, dirs):
@@ -94,4 +94,4 @@ def test_files_of_an_interrupted_download_are_replaced_by_the_next_one(monkeypat
 
     assert gd.download_single_database("City") is True
     assert database.read_bytes()[:3] == b"new"
-    assert os.listdir(data) == ["GeoLite2-City.mmdb"]
+    assert sorted(os.listdir(data)) == ["GeoLite2-City.mmdb", "GeoLite2-City.mmdb.source"]

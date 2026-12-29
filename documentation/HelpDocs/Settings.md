@@ -96,11 +96,11 @@ Which sending addresses must pass each domain's SPF check on [Domains](Domains.m
 
 **Choose folders** under **Report folders** lists the folders of the saved account; save the connection settings first. **Test IMAP connection** logs in with the saved settings and counts the emails in each folder the import reads, without importing anything. Use a mailbox that only receives reports: the import reads its unread emails and, by default, deletes each one it imports.
 
-## MaxMind
+## GeoIP
 
-A free MaxMind account lets the app download the GeoLite2 City and ASN databases, which turn IP addresses into countries and networks. Every Sunday at 03:00 the app downloads a database that is missing or 7 or more days old. **Repair**, shown with **Database check failed**, runs the database update and checks the databases again. It downloads only databases that are missing or out of date.
+The GeoIP City and ASN databases turn IP addresses into countries and networks. **Source** picks where they come from: MaxMind GeoLite2, which needs a free MaxMind account, or IP2Location LITE, which needs no account. Every Sunday at 03:00 the app downloads a database that is missing or 7 or more days old. **Repair**, shown with **Database check failed**, runs the database update and checks the databases again. It downloads only databases that are missing or out of date.
 
-Saving a new license key opens **GeoIP database setup**, which checks the key, downloads missing databases and tests them. If a step fails, fix the account ID or key and save again. After three minutes the window stops waiting for the download; check **Database status** later.
+Saving a new license key or another source opens **GeoIP database setup**, which checks the MaxMind key, downloads missing databases and tests them. If a step fails, fix the account ID or key and save again. After three minutes the window stops waiting for the download; check **Database status** later.
 
 ![GeoIP Database Setup](../../images/docs/settings-geoip-setup-light.webp#gh-light-mode-only)
 ![GeoIP Database Setup](../../images/docs/settings-geoip-setup-dark.webp#gh-dark-mode-only)

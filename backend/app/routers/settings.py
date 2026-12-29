@@ -21,7 +21,7 @@ from ..agent_access.scopes import READ
 from ..agent_access.store import SIGN_IN_KEYS as _SESSION_BOUND_SETTING_KEYS
 from ..user_access import DEFAULT_ACCESS_KEY, DEFAULT_VERSION_KEY, caller_may, job_error
 from ..services import users_store
-from ..config import settings, EDITABLE_SETTING_KEYS, FEATURE_IDS, reload_settings, Settings
+from ..config import settings, EDITABLE_SETTING_KEYS, FEATURE_IDS, GEOIP_SOURCES, reload_settings, Settings
 from ..config import basic_admin_can_sign_in, normalize_disabled_features, sign_in_problem
 from ..config import _get_field_annotations, build_settings, get_env_locked_keys, normalize_origin, settings_reload_lock
 from ..app_time import app_tz, configured_zone_name, is_valid_zone, DATE_FORMATS, TIME_FORMATS
@@ -32,7 +32,7 @@ from ..services.settings_store import credential_fingerprint, get_credential_che
 from ..services.settings_store import parse_bool
 from ..services.connection_test import test_smtp_connection, test_imap_connection, list_imap_folders
 from ..services.imap_folders import describe_setting
-from ..services.geoip_downloader import is_license_configured, get_geoip_status
+from ..services.geoip_downloader import get_geoip_source, is_geoip_configured, get_geoip_status
 from .domains import get_cached_server_ip
 from ..mailcow_api import mailcow_api, MailcowAPIError
 from ..services.oauth2_client import OAuth2Client, OAuth2ClientError, oauth2_client
@@ -52,7 +52,7 @@ def _job_off_reason(key: str):
     rw = mailcow_api.has_rw_key
     checks = {
         'dmarc_imap_sync': [(not settings.dmarc_imap_enabled, i18n.mark('IMAP import of DMARC and TLS reports is not set up'), 'dmarc_imap')],
-        'update_geoip': [(not is_license_configured(), i18n.mark('Needs a MaxMind Account ID and License Key'), 'maxmind')],
+        'update_geoip': [(not is_geoip_configured(), i18n.mark('Needs a MaxMind Account ID and License Key'), 'geoip')],
         'check_credentials': [(not rw and not settings.is_rspamd_configured,
                                i18n.mark('Needs the Read-Write API key or the Rspamd password'), 'mailcow')],
         'send_weekly_summary': [(not settings.enable_weekly_summary, i18n.mark('The weekly summary is turned off'), 'notifications')],
@@ -316,8 +316,8 @@ def _validate_language(allowed: Dict[str, Any]) -> None:
                                                            ", ".join(i18n.offered(i18n.catalogs()))))
 
 
-def _validate_display_formats(allowed: Dict[str, Any]) -> None:
-    for key, known in (('date_format', DATE_FORMATS), ('time_format', TIME_FORMATS)):
+def _validate_choices(allowed: Dict[str, Any]) -> None:
+    for key, known in (('date_format', DATE_FORMATS), ('time_format', TIME_FORMATS), ('geoip_source', GEOIP_SOURCES)):
         if key not in allowed:
             continue
         value = str(allowed[key] or '').strip()
@@ -645,12 +645,12 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                     "error": jobs_status.get('dmarc_imap_sync', {}).get('error') if (settings.is_feature_enabled('dmarc') and settings.dmarc_imap_enabled) else None
                 },
                 "update_geoip": {
-                    "schedule": clock_schedule('update_geoip') if is_license_configured() else i18n.t("Disabled"),
-                    "description": i18n.t("Updates MaxMind GeoIP databases (City & ASN)"),
-                    "enabled": is_license_configured(),
-                    "status": jobs_status.get('update_geoip', {}).get('status', 'idle') if is_license_configured() else 'disabled',
-                    "last_run": format_datetime_utc(jobs_status.get('update_geoip', {}).get('last_run')) if is_license_configured() else None,
-                    "error": jobs_status.get('update_geoip', {}).get('error') if is_license_configured() else None
+                    "schedule": clock_schedule('update_geoip') if is_geoip_configured() else i18n.t("Disabled"),
+                    "description": i18n.t("Updates the GeoIP databases (City & ASN)"),
+                    "enabled": is_geoip_configured(),
+                    "status": jobs_status.get('update_geoip', {}).get('status', 'idle') if is_geoip_configured() else 'disabled',
+                    "last_run": format_datetime_utc(jobs_status.get('update_geoip', {}).get('last_run')) if is_geoip_configured() else None,
+                    "error": jobs_status.get('update_geoip', {}).get('error') if is_geoip_configured() else None
                 },
                 "mailbox_stats": {
                     "interval": i18n.t("5 minutes") if settings.is_feature_enabled('mailbox-stats') else i18n.t("Disabled (feature off)"),
@@ -821,9 +821,9 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                 "smtp_configured": settings.notification_smtp_configured
             },
             "geoip_configuration": {
-                "enabled": is_license_configured(),
-                "db_valid": get_geoip_status().get('db_valid') if is_license_configured() else None,
-                "databases": get_geoip_status() if is_license_configured() else {
+                "enabled": is_geoip_configured(),
+                "db_valid": get_geoip_status().get('db_valid') if is_geoip_configured() else None,
+                "databases": get_geoip_status() if is_geoip_configured() else {
                     "City": {"installed": False, "version": None, "last_updated": None},
                     "ASN": {"installed": False, "version": None, "last_updated": None}
                 }
@@ -915,7 +915,7 @@ def update_settings(body: Dict[str, Any], request: Request = None, response: Res
     _reject_moved_secrets(allowed)
     _normalize_address_lists(allowed)
     _validate_time_zone(allowed, db)
-    _validate_display_formats(allowed)
+    _validate_choices(allowed)
     _validate_theme_colors(allowed)
     _validate_language(allowed)
     _validate_bounce_actions(allowed)
@@ -1388,17 +1388,17 @@ def get_geoip_detailed_status():
     """
     from ..services.geoip_service import get_geoip_db_valid
     
-    geoip_status = get_geoip_status() if is_license_configured() else {
-        'configured': False, 'db_valid': None,
-        'City': {'available': False, 'age_days': -1, 'size_mb': 0, 'last_modified': None},
-        'ASN': {'available': False, 'age_days': -1, 'size_mb': 0, 'last_modified': None}
+    geoip_status = get_geoip_status() if is_geoip_configured() else {
+        'configured': False, 'db_valid': None, 'source': get_geoip_source(),
+        'City': {'available': False, 'source': None, 'age_days': -1, 'size_mb': 0, 'last_modified': None},
+        'ASN': {'available': False, 'source': None, 'age_days': -1, 'size_mb': 0, 'last_modified': None}
     }
     
     jobs_status = get_job_status()
     geoip_job = jobs_status.get('update_geoip', {})
     
     return {
-        "configured": is_license_configured(),
+        "configured": is_geoip_configured(),
         "db_valid": get_geoip_db_valid(),
         "databases": geoip_status,
         "job_status": geoip_job.get('status', 'idle'),
@@ -1414,8 +1414,8 @@ def trigger_geoip_download(background_tasks: BackgroundTasks):
     Called by the setup modal when credentials are valid but DB files are missing.
     Returns immediately; use GET /settings/geoip/status to poll progress.
     """
-    if not is_license_configured():
-        raise HTTPException(status_code=400, detail=i18n.t("Add a MaxMind account ID and license key in Settings > MaxMind before downloading."))
+    if not is_geoip_configured():
+        raise HTTPException(status_code=400, detail=i18n.t("Add a MaxMind account ID and license key in Settings > GeoIP before downloading."))
     
     logger.info("Manual GeoIP download triggered from setup modal")
     from ..scheduler import update_geoip_database

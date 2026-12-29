@@ -47,7 +47,8 @@ function aboutHealthCards(info, mailcow, rw, health) {
     const smtp = info.smtp_configuration || {};
     const imap = info.dmarc_configuration || {};
     const geoip = info.geoip_configuration || {};
-    const maxmind = config.maxmind_status;
+    const keyless = (geoip.databases || {}).source === 'ip2location';
+    const maxmind = keyless ? null : config.maxmind_status;
     const cards = [];
 
     const dbOk = health && health.database === 'connected';
@@ -88,7 +89,7 @@ function aboutHealthCards(info, mailcow, rw, health) {
             : i18n.th('Reports arrive only when you upload them. Connect a mailbox to collect them automatically.'),
         (imap.imap_sync_enabled ? `<button type="button" class="ui-btn ui-btn-sm" onclick="testImapConnection()" data-acts="admin">${i18n.th('Test IMAP')}</button>` : '') + settingsBtn('dmarc_imap')));
 
-    let geoTone = '', geoValue = i18n.t('Not set up'), geoDetail = i18n.th('Add a free MaxMind license key to see where IP addresses come from.');
+    let geoTone = '', geoValue = i18n.t('Not set up'), geoDetail = i18n.th('Set up GeoIP in Settings to see where IP addresses come from.');
     if (geoip.enabled) {
         const licenseBad = maxmind && maxmind.configured && maxmind.valid === false;
         const dbBad = geoip.db_valid === false;
@@ -96,10 +97,10 @@ function aboutHealthCards(info, mailcow, rw, health) {
         geoValue = licenseBad ? i18n.t('License invalid') : dbBad ? i18n.t('Database damaged') : i18n.t('Working');
         geoDetail = licenseBad ? (maxmind.error ? i18n.th('MaxMind refused the license key: {0}', i18n.markup(escapeHtml(maxmind.error))) : i18n.th('MaxMind refused the license key.'))
             : dbBad ? i18n.th('The location databases are damaged. Download them again in Settings.')
-                : maxmind ? i18n.th('Shows the country and network of every IP address.')
+                : maxmind || keyless ? i18n.th('Shows the country and network of every IP address.')
                     : i18n.th('Shows the country and network of every IP address. The license has not been checked yet.');
     }
-    cards.push(card('MaxMind GeoIP', geoTone, geoValue, geoDetail, settingsBtn('maxmind')));
+    cards.push(card('GeoIP', geoTone, geoValue, geoDetail, settingsBtn('geoip')));
 
     const rspamdCheck = config.rspamd_configured && checked('rspamd_password', config.rspamd_password_status,
         i18n.th('The Rspamd maps are read, and the suppression list syncs with Rspamd.'));

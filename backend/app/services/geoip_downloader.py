@@ -4,8 +4,10 @@ import os
 import shutil
 import tarfile
 import threading
+import zipfile
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 from urllib.parse import quote, quote_plus
 import requests
 
@@ -20,6 +22,9 @@ def get_maxmind_license_key() -> str:
 def get_maxmind_account_id() -> str:
     return settings.maxmind_account_id or ''
 
+def get_geoip_source() -> str:
+    return settings.geoip_source
+
 GEOIP_DB_DIR = os.getenv('GEOIP_DB_DIR', '/app/data')
 
 GEOIP_CITY_DB_PATH = os.path.join(GEOIP_DB_DIR, 'GeoLite2-City.mmdb')
@@ -27,6 +32,14 @@ GEOIP_ASN_DB_PATH = os.path.join(GEOIP_DB_DIR, 'GeoLite2-ASN.mmdb')
 
 MAXMIND_DOWNLOAD_URL = "https://download.maxmind.com/geoip/databases/{edition_id}/download"
 MAXMIND_LEGACY_DOWNLOAD_URL = "https://download.maxmind.com/app/geoip_download"
+
+IP2LOCATION_DOWNLOAD_URLS = {
+    'City': "https://download.ip2location.com/lite/ip2location/db11/IP2LOCATION-LITE-DB11.MMDB.ZIP",
+    'ASN': "https://download.ip2location.com/lite/ip2location/asn/IP2LOCATION-LITE-ASN.MMDB.ZIP",
+}
+
+SOURCE_NAMES = {'maxmind': 'MaxMind', 'ip2location': 'IP2Location'}
+ARCHIVE_SUFFIXES = {'maxmind': 'tar.gz', 'ip2location': 'zip'}
 
 UPDATE_CHECK_DAYS = 7
 
@@ -50,6 +63,24 @@ def is_license_configured() -> bool:
     return bool(license_key and account_id)
 
 
+def is_geoip_configured() -> bool:
+    return get_geoip_source() == 'ip2location' or is_license_configured()
+
+
+def _source_marker_path(db_path: str) -> str:
+    return f"{db_path}.source"
+
+
+def installed_source(db_name: str) -> Optional[str]:
+    db_path = DATABASES[db_name]['path']
+    if not Path(db_path).exists():
+        return None
+    try:
+        return Path(_source_marker_path(db_path)).read_text(encoding='utf-8').strip() or 'maxmind'
+    except FileNotFoundError:
+        return 'maxmind'
+
+
 def get_db_age_days(db_path: str) -> int:
     path = Path(db_path)
     
@@ -70,7 +101,11 @@ def should_update_database(db_name: str) -> bool:
     if age_days == -1:
         logger.info(f"{db_name} database not found, download required")
         return True
-    
+
+    if installed_source(db_name) != get_geoip_source():
+        logger.info(f"{db_name} database comes from another GeoIP source, download required")
+        return True
+
     if age_days >= UPDATE_CHECK_DAYS:
         logger.info(f"{db_name} database is {age_days} days old, update required")
         return True
@@ -95,49 +130,79 @@ def download_single_database(db_name: str) -> bool:
         return _download_into_data_dir(db_name)
 
 
+def _request_maxmind(db_info: dict, account_id: str, license_key: str):
+    response = requests.get(
+        MAXMIND_DOWNLOAD_URL.format(edition_id=db_info['edition_id']),
+        params={'suffix': 'tar.gz'},
+        auth=(account_id, license_key),
+        stream=True,
+        timeout=300,
+    )
+
+    if response.status_code == 401:
+        response.close()
+        response = requests.get(
+            MAXMIND_LEGACY_DOWNLOAD_URL,
+            params={'edition_id': db_info['edition_id'],
+                    'license_key': license_key,
+                    'suffix': 'tar.gz'},
+            stream=True,
+            timeout=300,
+        )
+        if response.status_code == 200:
+            logger.warning("MaxMind rejected the account ID and license key pair; downloaded "
+                           "with the license key alone. Check the MaxMind account ID.")
+
+    if response.status_code == 401:
+        logger.error("MaxMind license key is invalid or expired")
+    return response
+
+
+def _extract_mmdb(archive_path: str, staged_path: str, source: str) -> Optional[float]:
+    if source == 'ip2location':
+        with zipfile.ZipFile(archive_path) as archive:
+            member = next((m for m in archive.infolist()
+                           if not m.is_dir() and m.filename.lower().endswith('.mmdb')), None)
+            if member is None:
+                return None
+            with archive.open(member) as packed, open(staged_path, 'wb') as staged:
+                shutil.copyfileobj(packed, staged)
+            return datetime(*member.date_time, tzinfo=timezone.utc).timestamp()
+
+    with tarfile.open(archive_path, 'r:gz') as tar:
+        member = next((m for m in tar.getmembers() if m.isfile() and m.name.endswith('.mmdb')), None)
+        if member is None:
+            return None
+        with tar.extractfile(member) as packed, open(staged_path, 'wb') as staged:
+            shutil.copyfileobj(packed, staged)
+        return member.mtime
+
+
 def _download_into_data_dir(db_name: str) -> bool:
     db_info = DATABASES[db_name]
-    archive_path = f"{db_info['path']}.download.tar.gz"
+    source = get_geoip_source()
+    archive_path = f"{db_info['path']}.download.{ARCHIVE_SUFFIXES[source]}"
     staged_path = f"{db_info['path']}.new"
     license_key = ''
 
     try:
-        logger.info(f"Downloading GeoLite2-{db_name} database from MaxMind...")
+        logger.info(f"Downloading the {db_name} database from {SOURCE_NAMES[source]}...")
         logger.info(f"  ({db_info['description']})")
-        
-        license_key = get_maxmind_license_key()
-        account_id = get_maxmind_account_id()
-        
-        if not license_key or not account_id:
-            logger.error("MaxMind license key or account ID not configured")
-            return False
-        
-        response = requests.get(
-            MAXMIND_DOWNLOAD_URL.format(edition_id=db_info['edition_id']),
-            params={'suffix': 'tar.gz'},
-            auth=(account_id, license_key),
-            stream=True,
-            timeout=300,
-        )
-        
-        if response.status_code == 401:
-            response.close()
-            response = requests.get(
-                MAXMIND_LEGACY_DOWNLOAD_URL,
-                params={'edition_id': db_info['edition_id'],
-                        'license_key': license_key,
-                        'suffix': 'tar.gz'},
-                stream=True,
-                timeout=300,
-            )
-            if response.status_code == 200:
-                logger.warning("MaxMind rejected the account ID and license key pair; downloaded "
-                               "with the license key alone. Check the MaxMind account ID.")
-        
-        if response.status_code == 401:
-            logger.error("MaxMind license key is invalid or expired")
-            return False
-        
+
+        if source == 'ip2location':
+            response = requests.get(IP2LOCATION_DOWNLOAD_URLS[db_name], stream=True, timeout=300)
+        else:
+            license_key = get_maxmind_license_key()
+            account_id = get_maxmind_account_id()
+
+            if not license_key or not account_id:
+                logger.error("MaxMind license key or account ID not configured")
+                return False
+
+            response = _request_maxmind(db_info, account_id, license_key)
+            if response.status_code == 401:
+                return False
+
         if response.status_code != 200:
             logger.error(f"Failed to download {db_name} database: HTTP {response.status_code}")
             return False
@@ -159,20 +224,18 @@ def _download_into_data_dir(db_name: str) -> bool:
         size_mb = downloaded / (1024 * 1024)
         logger.info(f"  Downloaded {size_mb:.1f}MB")
 
-        logger.info(f"  Extracting GeoLite2-{db_name} database...")
+        logger.info(f"  Extracting the {db_name} database...")
 
-        with tarfile.open(archive_path, 'r:gz') as tar:
-            member = next((m for m in tar.getmembers() if m.isfile() and m.name.endswith('.mmdb')), None)
-            if member is None:
-                logger.error(f"No .mmdb file found in downloaded {db_name} archive")
-                return False
-            with tar.extractfile(member) as source, open(staged_path, 'wb') as staged:
-                shutil.copyfileobj(source, staged)
+        built_at = _extract_mmdb(archive_path, staged_path, source)
+        if built_at is None:
+            logger.error(f"No .mmdb file found in downloaded {db_name} archive")
+            return False
 
-        os.utime(staged_path, (member.mtime, member.mtime))
+        os.utime(staged_path, (built_at, built_at))
         os.replace(staged_path, db_info['path'])
+        Path(_source_marker_path(db_info['path'])).write_text(source, encoding='utf-8')
 
-        logger.info(f"✓ GeoLite2-{db_name} database installed at {db_info['path']}")
+        logger.info(f"✓ {db_name} database from {SOURCE_NAMES[source]} installed at {db_info['path']}")
 
         db_size = Path(db_info['path']).stat().st_size / (1024 * 1024)
         logger.info(f"  Database size: {db_size:.1f}MB")
@@ -191,25 +254,8 @@ def _download_into_data_dir(db_name: str) -> bool:
                 os.unlink(leftover)
 
 
-def download_geoip_databases() -> dict:
-    if not is_license_configured():
-        logger.warning("MaxMind license key not configured, skipping download")
-        return {'City': False, 'ASN': False}
-    
-    results = {}
-    
-    for db_name in ['City', 'ASN']:
-        if should_update_database(db_name):
-            results[db_name] = download_single_database(db_name)
-        else:
-            logger.info(f"{db_name} database is up to date, skipping download")
-            results[db_name] = True
-    
-    return results
-
-
 def update_geoip_database_if_needed() -> dict:
-    if not is_license_configured():
+    if not is_geoip_configured():
         logger.info("MaxMind license key not configured, GeoIP features will be disabled")
         return {
             'City': {'available': False, 'updated': False, 'failed': False},
@@ -261,27 +307,31 @@ def get_geoip_status() -> dict:
     from .geoip_service import get_geoip_db_valid
     
     status = {
-        'configured': is_license_configured(),
+        'configured': is_geoip_configured(),
         'db_valid': get_geoip_db_valid(),
+        'source': get_geoip_source(),
         'City': {
             'available': False,
+            'source': None,
             'age_days': -1,
             'size_mb': 0,
             'last_modified': None
         },
         'ASN': {
             'available': False,
+            'source': None,
             'age_days': -1,
             'size_mb': 0,
             'last_modified': None
         }
     }
-    
+
     for db_name in ['City', 'ASN']:
         db_path = Path(DATABASES[db_name]['path'])
-        
+
         if db_path.exists():
             status[db_name]['available'] = True
+            status[db_name]['source'] = installed_source(db_name)
             status[db_name]['age_days'] = get_db_age_days(str(db_path))
             status[db_name]['size_mb'] = round(db_path.stat().st_size / (1024 * 1024), 1)
             

@@ -11,7 +11,7 @@ from app.services import geoip_downloader
 
 @pytest.fixture
 def state(monkeypatch):
-    monkeypatch.setattr(geoip_downloader, "is_license_configured", lambda: True)
+    monkeypatch.setattr(geoip_downloader, "is_geoip_configured", lambda: True)
     monkeypatch.setattr(geoip_downloader, "update_geoip_database_if_needed",
                         lambda: {"City": {"updated": True, "available": True},
                                  "ASN": {"updated": False, "available": False}})

@@ -132,7 +132,7 @@ def test_geoip_reload_is_off_loop(monkeypatch, updated):
         started.set()
         release.wait(2)
         finished.set()
-    monkeypatch.setattr(geoip_downloader, "is_license_configured", lambda: True)
+    monkeypatch.setattr(geoip_downloader, "is_geoip_configured", lambda: True)
     monkeypatch.setattr(geoip_downloader, "update_geoip_database_if_needed", lambda: {
         "City": {"updated": updated, "available": False}, "ASN": {"updated": False, "available": False}})
     monkeypatch.setattr(scheduler.geoip_service, "get_geoip_db_valid", lambda: None)

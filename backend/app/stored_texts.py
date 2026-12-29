@@ -210,15 +210,24 @@ TEXTS: dict[str, Any] = {
     "credentials.not_accepted": i18n.mark("the {0} was not accepted"),
     "geoip.download_failed_location": i18n.mark(
         "Could not download the location database from MaxMind. Check your account ID and license key in "
-        "Settings > MaxMind, then try again. If it still fails, check the application logs for details."),
+        "Settings > GeoIP, then try again. If it still fails, check the application logs for details."),
     "geoip.download_failed_network": i18n.mark(
         "Could not download the network information database from MaxMind. Check your account ID and license key "
-        "in Settings > MaxMind, then try again. If it still fails, check the application logs for details."),
+        "in Settings > GeoIP, then try again. If it still fails, check the application logs for details."),
     "geoip.download_failed_both": i18n.mark(
         "Could not download the location and network information databases from MaxMind. Check your account ID "
-        "and license key in Settings > MaxMind, then try again. If it still fails, check the application logs for "
+        "and license key in Settings > GeoIP, then try again. If it still fails, check the application logs for "
         "details."),
-    "jobs.geoip_not_configured": i18n.mark("Add a MaxMind account ID and license key in Settings > MaxMind."),
+    "geoip.ip2location_failed_location": i18n.mark(
+        "Could not download the location database from IP2Location. Try again later. If it still fails, check the "
+        "application logs for details."),
+    "geoip.ip2location_failed_network": i18n.mark(
+        "Could not download the network information database from IP2Location. Try again later. If it still fails, "
+        "check the application logs for details."),
+    "geoip.ip2location_failed_both": i18n.mark(
+        "Could not download the location and network information databases from IP2Location. Try again later. If "
+        "it still fails, check the application logs for details."),
+    "jobs.geoip_not_configured": i18n.mark("Add a MaxMind account ID and license key in Settings > GeoIP."),
     "jobs.no_monitored_hosts": i18n.mark("No monitored hosts available"),
     "jobs.alias_domains_unread": i18n.mark("Alias domains could not be read: {0}"),
     "jobs.no_domains": i18n.mark("No domains"),

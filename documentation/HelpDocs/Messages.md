@@ -36,7 +36,7 @@ Repeated steps, such as deferred retries, appear once with the attempt count. A 
 
 **Delivery journey** groups repeated deliveries under the same Message-ID. Each has its own addresses, outcome and folder. **viewing** marks the open delivery; **no final status** marks an unfinished one.
 
-**Authenticated user** is the account that logged in to send the message. **Verified (MAILCOW_AUTH)** means Rspamd confirmed the login. Client IP location and network information need MaxMind GeoIP under **Settings** > **MaxMind**.
+**Authenticated user** is the account that logged in to send the message. **Verified (MAILCOW_AUTH)** means Rspamd confirmed the login. Client IP location and network information need GeoIP under **Settings** > **GeoIP**.
 
 ### Logs
 
@@ -77,7 +77,7 @@ Text cells starting with `=`, `+`, `-` or `@` get a leading apostrophe so a spre
 - **Pending.** The Rspamd scan arrived before the Postfix logs. The app keeps trying for **Stop linking after (minutes)**. If many messages stay pending while mail flows, check **Message linking** on [Status](Status.md).
 - **No folder and no mailbox delivery step.** The message was not delivered to a local mailbox, or the app could not link its Dovecot lines to it. The folder and result stay after the Dovecot lines pass **Keep service logs (days)**.
 - **No Spam Analysis.** Quarantine releases, for example, are delivered again without a new scan.
-- **No country for the client IP.** MaxMind GeoIP is not configured, or the address has no known location.
+- **No country for the client IP.** GeoIP is not set up, or the address has no known location.
 - **Failed to load messages.** The app's database did not answer. Check **Container log** in the account menu.
 - **An expected message is absent.** It may be older than **Keep mail logs (days)**, involve an address in **Exclude email addresses**, or have no usable Message-ID (**+ N unlinked messages**).
 

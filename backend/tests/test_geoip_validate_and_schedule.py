@@ -58,7 +58,7 @@ class _FakeScheduler:
 def test_saving_a_license_schedules_the_weekly_update(monkeypatch):
     fake = _FakeScheduler()
     monkeypatch.setattr(scheduler, 'scheduler', fake)
-    monkeypatch.setattr(scheduler, 'is_license_configured', lambda: True)
+    monkeypatch.setattr(scheduler, 'is_geoip_configured', lambda: True)
 
     scheduler.reschedule_interval_jobs()
 
@@ -72,12 +72,12 @@ def test_removing_the_license_leaves_the_weekly_update_doing_nothing(monkeypatch
     fake = _FakeScheduler()
     fake.jobs['update_geoip'] = (scheduler.update_geoip_database, None)
     monkeypatch.setattr(scheduler, 'scheduler', fake)
-    monkeypatch.setattr(scheduler, 'is_license_configured', lambda: False)
+    monkeypatch.setattr(scheduler, 'is_geoip_configured', lambda: False)
 
     scheduler.reschedule_interval_jobs()
 
     assert 'update_geoip' in fake.jobs
-    monkeypatch.setattr(geoip_downloader, 'is_license_configured', lambda: False)
+    monkeypatch.setattr(geoip_downloader, 'is_geoip_configured', lambda: False)
     monkeypatch.setattr(geoip_downloader, 'update_geoip_database_if_needed',
                         lambda: pytest.fail("downloaded without a license"))
     saved = dict(scheduler.job_status['update_geoip'])

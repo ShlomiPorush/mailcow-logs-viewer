@@ -163,7 +163,7 @@ def jobs(monkeypatch):
         monkeypatch.setattr(cfg.settings._inner, key, False)
     monkeypatch.setattr(cfg.settings._inner, "disabled_features", "")
     monkeypatch.setattr(cfg.settings._inner, "enable_weekly_summary", True)
-    monkeypatch.setattr(rs, "is_license_configured", lambda: True)
+    monkeypatch.setattr(rs, "is_geoip_configured", lambda: True)
 
     def read(zone):
         monkeypatch.setattr(cfg.settings._inner, "tz", zone)

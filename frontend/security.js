@@ -216,7 +216,7 @@ function securityProtectionItems() {
     const rule = key => {
         if (!rules || !rules[key]) return '';
         const r = rules[key];
-        const needs = key === 'country' && !caps.geoip ? i18n.t('needs MaxMind GeoIP') : '';
+        const needs = key === 'country' && !caps.geoip ? i18n.t('needs GeoIP') : '';
         if (needs) return item('off', SECURITY_RULE_NAMES[key], needs, key);
         if (!r.enabled) return item('off', SECURITY_RULE_NAMES[key], '', key);
         if (key === 'breach') return item('watch', SECURITY_RULE_NAMES[key], i18n.t('alerts'), key);
@@ -748,7 +748,7 @@ function securityCountryPanel() {
     const rows = securityCountries ? securityCountries.data : null;
     return `<span class="ui-sec-cpanel-head"><b>${i18n.th('Attempts by country')}</b><span class="ui-muted">${escapeHtml(securityPeriodLabel())}</span></span>
         ${rows === null ? `<span class="ui-muted">${i18n.th('Loading...')}</span>`
-            : !rows.length ? `<span class="ui-muted">${i18n.th('No country data for these IPs; check Settings > MaxMind.')}</span>`
+            : !rows.length ? `<span class="ui-muted">${i18n.th('No country data for these IPs; check Settings > GeoIP.')}</span>`
             : `<span class="ui-sec-bars">${securityCountryBars()}</span>`}
         ${securityCountry ? `<button type="button" class="ui-btn ui-btn-sm ui-sec-call" onclick="pickSecurityCountry(null)">${i18n.th('All countries')}</button>` : ''}`;
 }
@@ -764,7 +764,7 @@ function renderSecurityCountries() {
         <section class="ui-panel">
             <div class="ui-panel-head">${i18n.th('Attempts by country')} <span class="ui-count">${period}</span></div>
             ${rows === null ? `<div class="ui-loading" role="status"><div class="loading"></div><p>${i18n.th('Loading...')}</p></div>`
-                : !rows.length ? `<p id="country-chart-empty" class="ui-empty">${i18n.th('No country data for these IPs; check Settings > MaxMind.')}</p>`
+                : !rows.length ? `<p id="country-chart-empty" class="ui-empty">${i18n.th('No country data for these IPs; check Settings > GeoIP.')}</p>`
                 : `<div class="ui-sec-bars">${securityCountryBars()}</div>
                    <p class="ui-sec-legend"><span><i class="is-warn"></i>${i18n.th('To review')}</span><span><i class="is-ban"></i>${i18n.th('Banned')}</span>${rows.some(r => watched(r.country_code)) ? `<span><i class="ui-sec-watch"></i>${i18n.th('Watched by the Countries rule')}</span>` : ''}</p>
                    <p class="ui-sec-note">${i18n.th('Select a country to filter the IP list.')}</p>`}
@@ -1313,10 +1313,10 @@ function securityCardHtml(key) {
         const needsGeo = key === 'country' && !protectionCaps.geoip;
         on = r.enabled && !needsGeo;
         toggle = securityToggle(name, on, needsGeo || !mayAct, `setProtectionRule('${key}', 'enabled', this.checked)`,
-            needsGeo ? i18n.t('Needs MaxMind GeoIP') : !mayAct ? i18n.t('You do not have permission to change this') : '');
-        status = needsGeo ? uiTag(i18n.t('Needs MaxMind GeoIP'), '') : !r.enabled ? '' : key === 'breach' ? uiTag(i18n.t('Alerts'), 'warn')
+            needsGeo ? i18n.t('Needs GeoIP') : !mayAct ? i18n.t('You do not have permission to change this') : '');
+        status = needsGeo ? uiTag(i18n.t('Needs GeoIP'), '') : !r.enabled ? '' : key === 'breach' ? uiTag(i18n.t('Alerts'), 'warn')
             : r.mode === 'enforce' && protectionCaps.can_ban ? uiTag(i18n.t('Bans'), 'fail') : uiTag(i18n.t('Watching'), 'warn');
-        if (needsGeo) locked = uiLocked(i18n.t('Needs GeoIP'), i18n.th('Set up MaxMind GeoIP in Settings > MaxMind to use this rule.'));
+        if (needsGeo) locked = uiLocked(i18n.t('Needs GeoIP'), i18n.th('Set up GeoIP in Settings > GeoIP to use this rule.'));
         sentence = securityRuleSentence(key, open);
     }
     return securityCardShell(key, name, open, `${status}${caught}`, toggle, locked, `<p class="ui-sec-sent">${sentence}</p>`, open ? securityCardBody(key) : '', on, canOpen);

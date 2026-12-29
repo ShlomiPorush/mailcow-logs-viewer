@@ -8,6 +8,7 @@ from .suppressions import RspamdMapError
 TIME = "UTC, ISO 8601 with Z"
 SETTINGS = ("One key per editable setting, named like its environment variable in lower case. "
             "A secret is ******** when set and empty when not")
+GEOIP_READY = "The GeoIP source is ip2location, or it is maxmind and the MaxMind Account ID and License Key are set"
 
 
 class CheckResult(Fixed):
@@ -24,6 +25,7 @@ class CheckResult(Fixed):
 
 class GeoipFile(Fixed):
     available: bool
+    source: Optional[str] = Field(description="Where the file came from: maxmind or ip2location; null when the file is missing")
     age_days: int = Field(description="-1 when the file is missing")
     size_mb: float
     last_modified: Optional[str] = Field(description=TIME)
@@ -31,8 +33,9 @@ class GeoipFile(Fixed):
 
 class GeoipFiles(Fixed):
     """The GeoIP database files."""
-    configured: bool = Field(description="The MaxMind Account ID and License Key are set")
+    configured: bool = Field(description=GEOIP_READY)
     db_valid: Optional[bool] = Field(description="The files passed the test lookups; null when not checked yet")
+    source: str = Field(description="The source in Settings: maxmind or ip2location")
     City: GeoipFile
     ASN: GeoipFile
 
@@ -44,7 +47,7 @@ class GeoipFileNotSet(Fixed):
 
 
 class GeoipNotSet(Fixed):
-    """Without MaxMind credentials."""
+    """MaxMind is the source and its credentials are not set."""
     City: GeoipFileNotSet
     ASN: GeoipFileNotSet
 
@@ -201,7 +204,7 @@ class DmarcConfiguration(Fixed):
 
 
 class GeoipConfiguration(Fixed):
-    enabled: bool = Field(description="The MaxMind Account ID and License Key are set")
+    enabled: bool = Field(description=GEOIP_READY)
     db_valid: Optional[bool] = Field(description="null while not enabled or not checked yet")
     databases: Union[GeoipFiles, GeoipNotSet]
 
@@ -393,7 +396,7 @@ class CredentialCheck(Fixed):
 
 
 class GeoipStatus(Fixed):
-    configured: bool = Field(description="The MaxMind Account ID and License Key are set")
+    configured: bool = Field(description=GEOIP_READY)
     db_valid: Optional[bool] = Field(description="The files passed the test lookups; null when not checked yet")
     databases: GeoipFiles
     job_status: str = Field(description="The last Update GeoIP run: idle, running, success or failed")

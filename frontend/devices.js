@@ -103,7 +103,7 @@ function renderDevicesList(container, data) {
     }
 
     const geoNote = data.geoip ? '' : `<div class="ui-list-note ui-flush">${uiLocked(i18n.t('Location needs GeoIP'),
-        i18n.th('The country, city and network of each address come from the MaxMind GeoIP databases. Add the MaxMind keys in Settings → MaxMind.'))}</div>`;
+        i18n.th('The country, city and network of each address come from the GeoIP databases. Set them up in Settings → GeoIP.'))}</div>`;
     const newAfter = Date.now() - data.thresholds.new_days * 86400000;
     const staleBefore = Date.now() - data.thresholds.stale_days * 86400000;
     container.innerHTML = `${geoNote}

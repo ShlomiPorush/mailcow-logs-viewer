@@ -142,6 +142,7 @@ const SETTINGS_LABEL_OVERRIDES = {
     dmarc_imap_run_on_startup: i18n.t('Import when the app starts'),
     dmarc_imap_batch_size: i18n.t('Emails per batch'),
     dmarc_imap_scan_all_unseen: i18n.t('Check all unread emails'),
+    geoip_source: i18n.t('Source'),
     maxmind_account_id: i18n.t('MaxMind account ID'),
     maxmind_license_key: i18n.t('MaxMind license key'),
     raw_logs_enabled: i18n.t('Collect service logs for the Logs page'),
@@ -729,8 +730,11 @@ function settingsShowNeeds(root) {
         if (row) row.dataset.needs = parent;
     });
     root.querySelectorAll('[data-needs]:not(.ui-set-choice-opt)').forEach(el => {
-        const parents = el.dataset.needs.split(' ').map(id => root.querySelector('#edit-' + id)).filter(Boolean);
-        const off = parents.some(parent => !parent.checked);
+        const parents = el.dataset.needs.split(' ').map(need => {
+            const [id, value] = need.split('=');
+            return { field: root.querySelector('#edit-' + id), value };
+        }).filter(parent => parent.field);
+        const off = parents.some(({ field, value }) => value === undefined ? !field.checked : field.value !== value);
         el.inert = off;
         el.classList.toggle('is-off', off);
     });
@@ -1402,6 +1406,10 @@ const SETTINGS_FIELD_OPTIONS = {
     ],
     log_level: ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'].map(level => ({ value: level, label: level })),
     app_language: i18n.languages().map(({ code, name }) => ({ value: code, label: name })),
+    geoip_source: [
+        { value: 'maxmind', label: 'MaxMind GeoLite2' },
+        { value: 'ip2location', label: 'IP2Location LITE' }
+    ],
     date_format: [
         { value: 'browser', label: i18n.t('Browser') },
         { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY' },
@@ -1659,8 +1667,9 @@ var SETTINGS_EDIT_TABS = [
         ]
     },
     {
-        id: 'maxmind', label: 'MaxMind', description: i18n.t('Set up GeoIP to show where IP addresses are located.'), groups: [
-            { label: i18n.t('Credentials'), keys: ['maxmind_account_id', 'maxmind_license_key'] },
+        id: 'geoip', label: 'GeoIP', description: i18n.t('Set up GeoIP to show where IP addresses are located.'), groups: [
+            { label: i18n.t('Source'), keys: ['geoip_source'] },
+            { label: i18n.t('Credentials'), needs: 'geoip_source=maxmind', keys: ['maxmind_account_id', 'maxmind_license_key'] },
             { label: i18n.t('Status'), keys: [] }
         ]
     },
@@ -1704,7 +1713,7 @@ var SETTINGS_TAB_GROUPS = [
     { label: 'mailcow', tabs: ['mailcow', 'fetch', 'logs'] },
     { label: i18n.t('Alerts'), tabs: ['notifications', 'smtp'] },
     { label: i18n.t('Security'), tabs: ['auth', 'users', 'agents', 'anomaly', 'smtp_abuse'] },
-    { label: i18n.t('Data'), tabs: ['domains', 'dmarc', 'dmarc_imap', 'maxmind', 'blacklist', 'outbound', 'quarantine', 'devices', 'other'] }
+    { label: i18n.t('Data'), tabs: ['domains', 'dmarc', 'dmarc_imap', 'geoip', 'blacklist', 'outbound', 'quarantine', 'devices', 'other'] }
 ];
 
 function settingsReplaceSecret(btn) {
@@ -2362,13 +2371,15 @@ function renderSettings(content, data) {
             <div class="ui-md-ids ui-set-facts">
                 ${readOnlyFacts.map(([label, value]) => `<div class="ui-md-fact"><span>${label}</span><div>${value}</div></div>`).join('')}
                 ${Object.keys(CREDENTIAL_CHECKS).map(name => `<div class="ui-md-fact"><span>${escapeHtml(CREDENTIAL_CHECKS[name].label)}</span>${credentialCheckFact(name, config[name + '_status'], '')}</div>`).join('')}
-                <div class="ui-md-fact"><span>${i18n.th('MaxMind status')}</span>
+                ${data.geoip_configuration?.databases?.source === 'ip2location' ? `<div class="ui-md-fact"><span>${i18n.th('GeoIP status')}</span>
+                    <div class="ui-chip-row">${renderGeoIPDbStatus(data.geoip_configuration)}</div>
+                </div>` : `<div class="ui-md-fact"><span>${i18n.th('MaxMind status')}</span>
                     <div class="ui-chip-row">
                         <span id="maxmind-license-status">${renderMaxMindStatus(data.configuration.maxmind_status)}</span>
                         ${data.geoip_configuration ? renderGeoIPDbStatus(data.geoip_configuration) : ''}
                         ${maxmindValidateButton(data.geoip_configuration)}
                     </div>
-                </div>
+                </div>`}
             </div>
         </section>
         ` : ''}
@@ -2388,7 +2399,7 @@ function renderSettings(content, data) {
             filteredTabs.forEach(function (t) { tabById[t.id] = t; });
             const isTabVisible = function (tab) {
                 if (!tab) return false;
-                if (tab.id === 'maxmind' || tab.id === 'users') return true;
+                if (tab.id === 'geoip' || tab.id === 'users') return true;
                 return (tab.groups || [])
                     .flatMap(function (g) { return g.keys; })
                     .some(function (k) { return data.editable_config[k] !== undefined; });
@@ -2439,7 +2450,7 @@ function renderSettings(content, data) {
             filteredTabs.forEach(function (tab, idx) {
                 const allKeysInTab = (tab.groups || []).flatMap(function (g) { return g.keys; });
                 const keysInTab = allKeysInTab.filter(function (k) { return data.editable_config[k] !== undefined; });
-                if (keysInTab.length === 0 && tab.id !== 'maxmind' && tab.id !== 'users') return;
+                if (keysInTab.length === 0 && tab.id !== 'geoip' && tab.id !== 'users') return;
                 const hidden = ' hidden';
                 const desc = '<h2 class="ui-set-title">' + escapeHtml(tab.label) + '</h2>' + (tab.description ? '<p class="ui-set-tabdesc">' + escapeHtml(tab.description) + '</p>' : '');
                 tabsHtml += '<div id="settings-tab-panel-' + tab.id + '" class="settings-edit-panel' + hidden + '">' + desc;
@@ -2483,7 +2494,7 @@ function renderSettings(content, data) {
                     tabsHtml += statusBlock(facts);
                 }
 
-                if (tab.id === 'maxmind') {
+                if (tab.id === 'geoip') {
                     const geoipCfg = data.geoip_configuration || {};
                     const dbs = geoipCfg.databases || {};
                     const cityDb = dbs.City || {};
@@ -2493,9 +2504,11 @@ function renderSettings(content, data) {
                             ? '<span>' + i18n.th('{0}: {1}MB', name, i18n.markup(escapeHtml(String(db.size_mb)))) + ' <small class="ui-muted">' + i18n.th('({0}d old)', i18n.markup(escapeHtml(String(db.age_days)))) + '</small></span>'
                             : '<span class="ui-muted">' + i18n.th('{0}: Not installed', name) + '</span>';
                     };
-                    tabsHtml += statusBlock([
+                    const licenseRow = data.editable_config.geoip_source === 'ip2location' ? [] : [
                         [i18n.t('License'), '<span id="maxmind-license-status-tab">' + renderMaxMindStatus(data.configuration.maxmind_status) + '</span>'
-                            + maxmindValidateButton(data.geoip_configuration)],
+                            + maxmindValidateButton(data.geoip_configuration)]];
+                    tabsHtml += statusBlock([
+                        ...licenseRow,
                         [i18n.t('Database status'), '<span id="geoip-db-status" class="ui-chip-row">' + (renderGeoIPDbStatus(geoipCfg) || '<span class="ui-muted">' + i18n.th('Not configured') + '</span>') + '</span>'],
                         [i18n.t('Databases'), (cityDb.available || asnDb.available) ? dbLine('City', cityDb) + dbLine('ASN', asnDb) : '<span class="ui-muted">' + i18n.th('Not installed') + '</span>']
                     ]);
@@ -2856,6 +2869,7 @@ function renderSettings(content, data) {
                     
                     const _maxmindChanged = ('maxmind_account_id' in payload || 'maxmind_license_key' in payload);
                     const _maxmindHasValues = (payload.maxmind_license_key && payload.maxmind_license_key !== '' && payload.maxmind_license_key !== '********');
+                    const _geoipSourceChanged = 'geoip_source' in payload && payload.geoip_source !== data.editable_config.geoip_source;
                     const shellChanged = SETTINGS_READ_AT_PAGE_LOAD.some(key =>
                         key in payload && String(payload[key] ?? '') !== String(data.editable_config[key] ?? ''));
                     const needsReload = featuresChanged || shellChanged;
@@ -2884,7 +2898,7 @@ function renderSettings(content, data) {
                         }
                     }
 
-                    if (_maxmindChanged && _maxmindHasValues) {
+                    if ((_maxmindChanged && _maxmindHasValues) || _geoipSourceChanged) {
                         showGeoIPSetupModal(needsReload);
                         await loadSettings();
                         return;
@@ -2995,8 +3009,11 @@ async function showGeoIPSetupModal(reloadPage = false) {
         const credRes = await authenticatedFetch('/api/settings/geoip/status');
         if (!credRes.ok) throw await responseError(credRes);
         const credStatus = await credRes.json();
-        
-        if (credStatus.configured) {
+        const keyless = credStatus.databases?.source === 'ip2location';
+
+        if (keyless) {
+            setStepStatus(1, 'success', i18n.t('IP2Location LITE needs no account'));
+        } else if (credStatus.configured) {
             const valLicRes = await authenticatedFetch('/api/settings/maxmind/validate', { method: 'POST' });
             const valLicData = valLicRes.ok ? await valLicRes.json() : null;
             
@@ -3010,7 +3027,7 @@ async function showGeoIPSetupModal(reloadPage = false) {
                 setStepStatus(1, 'success', i18n.t('Credentials configured'));
             }
         } else {
-            setStepStatus(1, 'error', i18n.t('Add a MaxMind account ID and license key in Settings > MaxMind.'));
+            setStepStatus(1, 'error', i18n.t('Add a MaxMind account ID and license key in Settings > GeoIP.'));
             setupOver();
             return;
         }
@@ -3020,10 +3037,10 @@ async function showGeoIPSetupModal(reloadPage = false) {
         const statusRes = await authenticatedFetch('/api/settings/geoip/status');
         if (!statusRes.ok) throw await responseError(statusRes);
         const geoipStatus = await statusRes.json();
-        const cityAvail = geoipStatus.databases?.City?.available;
-        const asnAvail = geoipStatus.databases?.ASN?.available;
-        
-        if (cityAvail && asnAvail) {
+        const dbs = geoipStatus.databases || {};
+        const current = db => db?.available && db.source === dbs.source;
+
+        if (current(dbs.City) && current(dbs.ASN)) {
             setStepStatus(2, 'success', i18n.t('Databases installed'));
         } else {
             setStepStatus(2, 'running', i18n.t('Downloading GeoIP databases...'));
@@ -3052,7 +3069,7 @@ async function showGeoIPSetupModal(reloadPage = false) {
                 const failure = typeof downloadComplete === 'string' ? downloadComplete : '';
                 const errMsg = typeof downloadComplete === 'string' ? downloadComplete : i18n.t('The download did not finish in time. Check Status for progress.');
                 const isCredError = failure.toLowerCase().includes('401') || failure.toLowerCase().includes('unauthorized') || failure.toLowerCase().includes('invalid');
-                if (isCredError) {
+                if (isCredError && !keyless) {
                     setStepStatus(1, 'error', i18n.t('MaxMind rejected the download. Check your account ID and license key.'));
                 }
                 setStepStatus(2, 'error', errMsg);

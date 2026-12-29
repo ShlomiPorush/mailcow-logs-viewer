@@ -377,7 +377,7 @@ Times of day are in the app's time zone (`TZ`), never the container's clock.
 | **Credential Checks** | Every 6 hours, and 30 seconds after startup | Checks that mailcow accepts the Read-Write API key and Rspamd the password, as **Validate** does; changes nothing. Off when neither is set. A rejected or unreachable one fails the job. |
 | **DNS Check** | Every 6 hours, and 60 seconds after startup | Checks MX, SPF, DKIM, DMARC, DNSSEC, TLSA, MTA-STS and TLS-RPT for all active domains, and the mail server's TLS certificate and reverse DNS. Domains feature only. |
 | **Sync Local Domains** | Every 6 hours, first run at startup | Refreshes the active domain list from mailcow |
-| **Update GeoIP** | Weekly (Sunday 3 AM), and 60 seconds after startup | Downloads the MaxMind GeoLite2 City and ASN databases when a file is missing or 7 or more days old. Runs only when the MaxMind Account ID and License Key are set. |
+| **Update GeoIP** | Weekly (Sunday 3 AM), and 60 seconds after startup | Downloads the GeoIP City and ASN databases from the source in Settings when a file is missing, 7 or more days old, or from the other source. With MaxMind as the source, runs only when the MaxMind Account ID and License Key are set. |
 | **DMARC IMAP Sync** | Every `DMARC_IMAP_INTERVAL` seconds (default 3600), and 30 seconds after startup when `DMARC_IMAP_RUN_ON_STARTUP` is on | Imports DMARC and TLS reports from IMAP. Needs the DMARC feature and IMAP import on. |
 | **Mailbox Stats** | Every 5 minutes, and 45 seconds after startup | Fetches mailbox statistics. Runs while Mailbox Stats or Rate Limits is on. |
 | **Alias Stats** | Every 5 minutes, and 50 seconds after startup | Syncs alias data. Mailbox Stats feature only. |
@@ -1411,7 +1411,7 @@ Configuration, import state, correlation state and background job state, for the
 - `recent_incomplete_correlations` leaves out excluded addresses (`BLACKLIST_EMAILS`), and is empty for an AI agent without View for Messages.
 - `auth_username` is null unless Basic is on; `oauth2_provider_name` is null unless OAuth2 is on.
 - `mailcow_rw_key_status` and `rspamd_password_status` are `{"configured": false, "valid": false, "error": null}` without that credential, and null when it has not been checked since it or its address last changed.
-- The response also has `smtp_configuration`, `dmarc_configuration`, `geoip_configuration` and `raw_logs_required`. Without MaxMind credentials, `geoip_configuration.databases` is `{"City": {"installed": false, "version": null, "last_updated": null}, "ASN": {...}}`.
+- The response also has `smtp_configuration`, `dmarc_configuration`, `geoip_configuration` and `raw_logs_required`. With MaxMind as the source and its credentials not set, `geoip_configuration.databases` is `{"City": {"installed": false, "version": null, "last_updated": null}, "ASN": {...}}`.
 - If the data cannot be read, the response is still 200, with `error` set and empty `configuration`, `import_status`, `correlation_status` and `background_jobs`.
 
 `background_jobs` has one entry per job (29). What each job does is in the [Background Jobs List](#background-jobs-list).
@@ -1563,7 +1563,7 @@ GeoIP state, polled by the GeoIP setup window during a download.
 }
 ```
 
-`configured` means the MaxMind Account ID and License Key are set. `db_valid` is true when the databases passed validation, false when they are corrupt, null when not checked yet. `job_*` describe the last Update GeoIP run.
+`configured` means the source is `ip2location`, or it is `maxmind` and the MaxMind Account ID and License Key are set. `databases.source` is the source in Settings, `maxmind` or `ip2location`; each file's `source` says where that file came from, null when it is missing. `db_valid` is true when the databases passed validation, false when they are corrupt, null when not checked yet. `job_*` describe the last Update GeoIP run.
 
 ---
 
@@ -1571,7 +1571,7 @@ GeoIP state, polled by the GeoIP setup window during a download.
 
 Starts downloading the GeoLite2 City and ASN databases that are missing or 7 or more days old, and returns at once: `{ "status": "started", "message": "GeoIP download started in background" }`. Fresh files are kept. After the download the readers are reloaded and validated.
 
-Poll `GET /api/settings/geoip/status`. `job_status` turns `running` only when the task starts, so the first poll can still show the previous result. Without the MaxMind Account ID or License Key, 400 (`MaxMind license key not configured`).
+Poll `GET /api/settings/geoip/status`. `job_status` turns `running` only when the task starts, so the first poll can still show the previous result. With MaxMind as the source and its Account ID or License Key not set, 400.
 
 ---
 

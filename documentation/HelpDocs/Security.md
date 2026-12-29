@@ -121,7 +121,7 @@ Default: 5 addresses within 24 hours, banned for 1 day. Allowed: 2 to 256 addres
 
 #### Countries
 
-Catches failed logins by country and requires MaxMind GeoIP. Successful logins are not caught. Default ban length: 7 days.
+Catches failed logins by country and requires GeoIP. Successful logins are not caught. Default ban length: 7 days.
 
 - **Denylist** catches failed logins from the countries on the list.
 - **Allowlist** catches failed logins from every other country. Addresses with no known country are not caught.
@@ -139,7 +139,7 @@ A mailbox that already logged in from that address before the failures does not 
 
 Each mailbox gets its own alert, also when several log in from one address. **Dismiss** silences the rule for a week for that mailbox at that address only.
 
-The country check, on by default, also alerts on a login from a country absent from that account's SMTP logins in the last 30 days. It requires MaxMind GeoIP and skips accounts with no other SMTP login in that period.
+The country check, on by default, also alerts on a login from a country absent from that account's SMTP logins in the last 30 days. It requires GeoIP and skips accounts with no other SMTP login in that period.
 
 This rule never bans. Alerts remain in **To review** until dismissed. Change the account's password and check its app passwords in mailcow.
 
@@ -160,13 +160,13 @@ Events are netfilter log lines. When a line names no account, the account column
 
 - Turning **Settings** > **Features** > **Security** off stops netfilter fetching and protection rules and deletes stored netfilter logs.
 - **Settings** > **mailcow** > **Connection**: the read-write API key (`MAILCOW_API_KEY_RW`), needed for every change written to mailcow: bans, unbans, list entries, the Fail2ban policy, a rule in **Ban** mode and lifting a written rule ban.
-- **Settings** > **MaxMind** supplies country, city and network data.
+- **Settings** > **GeoIP** supplies country, city and network data.
 
 ## When something is missing
 
 - **No read-write API key**: mailcow changes are locked. Rules still watch and can be edited in **Watch first** mode. **Dismiss**, and **Undo** on a pending ban, still work. Lifting a ban already written to mailcow requires the key. See [Getting started](../GETTING_STARTED.md).
 - **mailcow does not answer about Fail2ban**: its bans are missing, **Banned** shows only rule bans, and new bans cannot be made here.
-- **No MaxMind GeoIP**: the Countries rule cannot be enabled, and the stolen-password country check is disabled. An empty country chart can also mean the listed addresses have no country data.
+- **No GeoIP**: the Countries rule cannot be enabled, and the stolen-password country check is disabled. An empty country chart can also mean the listed addresses have no country data.
 
 ## How Fail2ban works in mailcow
 

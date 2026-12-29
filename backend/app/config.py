@@ -133,6 +133,16 @@ ALL_RAW_LOG_SERVICES = [
     'postfix', 'ratelimited', 'rspamd-history', 'sogo', 'watchdog'
 ]
 
+GEOIP_SOURCES = ('maxmind', 'ip2location')
+
+
+def normalize_geoip_source(value) -> str:
+    source = str(value or '').strip().lower()
+    if source not in GEOIP_SOURCES:
+        logger.warning(f"Invalid GeoIP source '{value}', using maxmind")
+        return 'maxmind'
+    return source
+
 _HOSTNAME_RE = re.compile(
     r'^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
     r'(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$'
@@ -531,6 +541,12 @@ class Settings(BaseSettings):
         default=None,
         env='DMARC_ERROR_EMAIL',
         description='Email address(es) for DMARC error notifications, separated by commas (defaults to ADMIN_EMAIL if not set)'
+    )
+
+    geoip_source: str = Field(
+        default='maxmind',
+        env='GEOIP_SOURCE',
+        description='Where the GeoIP databases come from: maxmind (needs the account ID and license key) or ip2location (IP2Location LITE, no account)'
     )
 
     maxmind_account_id: Optional[str] = Field(
@@ -986,6 +1002,10 @@ class Settings(BaseSettings):
             return 'WARNING'
         return v
 
+    @validator('geoip_source')
+    def validate_geoip_source(cls, v):
+        return normalize_geoip_source(v)
+
     @validator('date_format')
     def validate_date_format(cls, v):
         from .app_time import normalize_date_format
@@ -1286,6 +1306,8 @@ def build_settings(db: Optional[Any] = None) -> Settings:
             object.__setattr__(merged, 'agent_access_max_days', max(1, min(365, int(merged.agent_access_max_days))))
         if 'agent_access_url' in allowed:
             object.__setattr__(merged, 'agent_access_url', str(merged.agent_access_url or '').strip())
+        if 'geoip_source' in allowed:
+            object.__setattr__(merged, 'geoip_source', normalize_geoip_source(merged.geoip_source))
         if 'date_format' in allowed or 'time_format' in allowed:
             from .app_time import normalize_date_format, normalize_time_format
             object.__setattr__(merged, 'date_format', normalize_date_format(merged.date_format))
