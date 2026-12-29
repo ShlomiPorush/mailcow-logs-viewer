@@ -2867,7 +2867,6 @@ function renderSettings(content, data) {
                         showToast(i18n.t('Basic Auth enabled.'), 'success');
                     }
                     
-                    const _maxmindChanged = ('maxmind_account_id' in payload || 'maxmind_license_key' in payload);
                     const _maxmindHasValues = (payload.maxmind_license_key && payload.maxmind_license_key !== '' && payload.maxmind_license_key !== '********');
                     const _geoipSource = payload.geoip_source ?? data.editable_config.geoip_source;
                     const _geoipSourceChanged = _geoipSource !== data.editable_config.geoip_source;
@@ -2899,7 +2898,7 @@ function renderSettings(content, data) {
                         }
                     }
 
-                    if ((_maxmindChanged && _maxmindHasValues) || _geoipSourceChanged) {
+                    if (_maxmindHasValues || _geoipSourceChanged) {
                         showGeoIPSetupModal(needsReload, _geoipSource === 'ip2location');
                         await loadSettings();
                         return;

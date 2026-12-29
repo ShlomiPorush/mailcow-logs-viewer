@@ -1569,7 +1569,7 @@ GeoIP state, polled by the GeoIP setup window during a download.
 
 ### POST /api/settings/geoip/download
 
-Starts downloading the GeoLite2 City and ASN databases that are missing or 7 or more days old, and returns at once: `{ "status": "started", "message": "GeoIP download started in background" }`. Fresh files are kept. After the download the readers are reloaded and validated.
+Starts downloading the City and ASN databases that are missing, 7 or more days old, or from the other source, and returns at once: `{ "status": "started", "message": "GeoIP download started in background" }`. After the download the readers are reloaded and validated.
 
 Poll `GET /api/settings/geoip/status`. `job_status` turns `running` only when the task starts, so the first poll can still show the previous result. With MaxMind as the source and its Account ID or License Key not set, 400.
 
@@ -1581,7 +1581,7 @@ Checks the MaxMind license key against MaxMind's `secret-scanning.maxmind.com` (
 
 Returns `{ "configured": true, "valid": false, "error": "Invalid" }`. `error` is `Invalid`, `Connection error` or `Status {code}`; without a key, `{ "configured": false, "valid": false, "error": null }`.
 
-A `PUT /api/settings` that includes `maxmind_account_id`, or a `maxmind_license_key` other than `********`, clears the stored result. Any Update GeoIP run that ends with a City or ASN file on disk stores the license as valid.
+A `PUT /api/settings` that includes `maxmind_account_id`, or a `maxmind_license_key` other than `********`, clears the stored result. With MaxMind as the source, any Update GeoIP run that ends with a City or ASN file on disk stores the license as valid.
 
 ---
 
