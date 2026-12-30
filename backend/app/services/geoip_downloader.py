@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import logging
 import os
 import shutil
@@ -69,14 +70,55 @@ def _source_marker_path(db_path: str) -> str:
     return f"{db_path}.source"
 
 
-def installed_source(db_name: str) -> Optional[str]:
-    db_path = DATABASES[db_name]['path']
-    if not Path(db_path).exists():
-        return None
+def _installed_release(db_name: str) -> tuple[str, str]:
     try:
-        return Path(_source_marker_path(db_path)).read_text(encoding='utf-8').strip() or 'maxmind'
+        marker = Path(_source_marker_path(DATABASES[db_name]['path'])).read_text(encoding='utf-8')
     except FileNotFoundError:
-        return 'maxmind'
+        marker = ''
+    source, _, version = marker.partition('\n')
+    return source.strip() or 'maxmind', version.strip()
+
+
+def installed_source(db_name: str) -> Optional[str]:
+    if not Path(DATABASES[db_name]['path']).exists():
+        return None
+    return _installed_release(db_name)[0]
+
+
+def _published_version(db_name: str, source: str) -> str:
+    try:
+        if source == 'ip2location':
+            response = requests.get(f"{IP2LOCATION_DOWNLOAD_URLS[db_name]}.md5", timeout=30)
+            version = response.text.partition(' ')[0]
+        else:
+            response = requests.head(
+                MAXMIND_DOWNLOAD_URL.format(edition_id=DATABASES[db_name]['edition_id']),
+                params={'suffix': 'tar.gz'},
+                auth=(get_maxmind_account_id(), get_maxmind_license_key()),
+                allow_redirects=True,
+                timeout=30,
+            )
+            version = response.headers.get('last-modified', '')
+    except requests.exceptions.RequestException as e:
+        logger.warning(f"Could not check for a new {db_name} database: {_redact(str(e), get_maxmind_license_key())}")
+        return ''
+    return version.strip() if response.status_code == 200 else ''
+
+
+def _downloaded_version(archive_path: str, headers, source: str) -> str:
+    if source == 'maxmind':
+        return headers.get('last-modified', '')
+    with open(archive_path, 'rb') as archive:
+        return hashlib.file_digest(archive, 'md5').hexdigest()
+
+
+def _has_latest_release(db_name: str, source: str) -> bool:
+    from .geoip_service import get_geoip_db_valid
+
+    version = _installed_release(db_name)[1]
+    if not version or get_geoip_db_valid() is False:
+        return False
+    return version == _published_version(db_name, source)
 
 
 def get_db_age_days(db_path: str) -> int:
@@ -105,6 +147,9 @@ def should_update_database(db_name: str, source: str) -> bool:
         return True
 
     if age_days >= UPDATE_CHECK_DAYS:
+        if _has_latest_release(db_name, source):
+            logger.info(f"{db_name} database is {age_days} days old and still the latest release, no update needed")
+            return False
         logger.info(f"{db_name} database is {age_days} days old, update required")
         return True
     
@@ -228,9 +273,10 @@ def _download_into_data_dir(db_name: str, source: str) -> bool:
             logger.error(f"No .mmdb file found in downloaded {db_name} archive")
             return False
 
+        version = _downloaded_version(archive_path, response.headers, source)
         os.utime(staged_path, (built_at, built_at))
         os.replace(staged_path, db_info['path'])
-        Path(_source_marker_path(db_info['path'])).write_text(source, encoding='utf-8')
+        Path(_source_marker_path(db_info['path'])).write_text(f"{source}\n{version}\n", encoding='utf-8')
 
         logger.info(f"✓ {db_name} database from {SOURCE_NAMES[source]} installed at {db_info['path']}")
 
