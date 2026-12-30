@@ -735,6 +735,10 @@ function settingsShowNeeds(root) {
             return { field: root.querySelector('#edit-' + id), value };
         }).filter(parent => parent.field);
         const off = parents.some(({ field, value }) => value === undefined ? !field.checked : field.value !== value);
+        if (parents.some(({ value }) => value !== undefined)) {
+            el.hidden = off;
+            return;
+        }
         el.inert = off;
         el.classList.toggle('is-off', off);
     });

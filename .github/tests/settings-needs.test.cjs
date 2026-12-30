@@ -57,7 +57,7 @@ test('the MaxMind credentials need MaxMind as the GeoIP source', () => {
     assert.equal(needsOf('geoip', 'Credentials'), 'geoip_source=maxmind');
 });
 
-test('a need with a value follows the drop-down, a need without one follows the switch', () => {
+test('a group that needs a drop-down choice is hidden without it, a group that needs a switch is greyed out', () => {
     const fields = { 'edit-geoip_source': { value: 'ip2location' }, 'edit-smtp_enabled': { checked: true } };
     const group = { dataset: { needs: 'geoip_source=maxmind' }, classList: { toggle() {} } };
     const server = { dataset: { needs: 'smtp_enabled' }, classList: { toggle() {} } };
@@ -68,12 +68,17 @@ test('a need with a value follows the drop-down, a need without one follows the 
     const show = vm.runInContext('settingsShowNeeds', context);
 
     show(root);
-    assert.equal(group.inert, true);
+    assert.equal(group.hidden, true);
     assert.equal(server.inert, false);
+
+    fields['edit-geoip_source'].value = 'off';
+    show(root);
+    assert.equal(group.hidden, true);
 
     fields['edit-geoip_source'].value = 'maxmind';
     fields['edit-smtp_enabled'].checked = false;
     show(root);
-    assert.equal(group.inert, false);
+    assert.equal(group.hidden, false);
     assert.equal(server.inert, true);
+    assert.equal(server.hidden, undefined);
 });
