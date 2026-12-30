@@ -31,7 +31,7 @@ The list shows up to 8 items, most urgent first, and the remaining count:
 
 In **Mail flow**, each box's color follows its pass rate and each line is as wide as the volume it carries. It shows up to 8 senders and 8 receivers. On a phone it is left out, because the Senders table shows the same.
 
-**Senders** group by network organization, failing groups first, then by volume. MaxMind supplies network and country. Unknown networks stay as individual IPs; without MaxMind every IP stands alone. See [Settings](Settings.md).
+**Senders** group by network organization, failing groups first, then by volume. GeoIP supplies network and country. Unknown networks stay as individual IPs; without GeoIP every IP stands alone. See [Settings](Settings.md).
 
 ### To do
 
@@ -163,7 +163,7 @@ Both use **Settings** > **DMARC & TLS** > **Policy suggestions**, not the 30 day
 - **Fetch reports** is greyed out with **Not set up** under it: IMAP is not set up. **Import reports automatically** is off by default; the connection defaults are port 993, SSL on and **Verify TLS certificates** off.
 - **Last fetch failed**: the import could not connect or log in. **View History** shows the import; the error is in the app's log. A certificate problem names the setting to change (**Verify TLS certificates**).
 - There is no **Manage Reports** button: there are no reports.
-- **No location or network known** on a sender: the MaxMind databases are not set up, or the address is not in them.
+- **No location or network known** on a sender: GeoIP is not set up, or the address is not in its databases.
 
 ## How DMARC works
 

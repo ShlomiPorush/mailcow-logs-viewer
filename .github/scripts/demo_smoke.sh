@@ -105,6 +105,7 @@ check /api/mailbox-stats/forwarding '{f["type"] for f in d["forwards"]} == {"ali
 check /api/devices 'd["summary"]["devices"] == 6 and any(x["last_status"] == 401 for x in d["items"])' "ActiveSync devices, one failing to sign in"
 check /api/blacklist/summary 'd["listed_count"] == 1' "blocklist results"
 check /api/security-alerts 'len(d["alerts"]) >= 1' "a security alert was raised"
+check /api/settings/info 'd["background_jobs"]["update_geoip"]["status"] == "disabled"' "the GeoIP download is off, because the demo makes up its locations"
 
 step "The rest of the internet answers from fakes"
 code=$(curl -s -o /dev/null -w '%{http_code}' "${BASE}/api/docs/Domains")

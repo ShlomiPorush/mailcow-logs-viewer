@@ -54,7 +54,7 @@ from .services import geoip_service, correlation_jobs, excluded_addresses, serve
 from .services.job_status import job_status, update_job_status
 from .services.mailcow_watch import watch_mailcow
 
-from .services.geoip_downloader import is_license_configured
+from .services.geoip_downloader import is_geoip_configured
 from .services.dmarc_cache import clear_dmarc_cache
 
 logger = logging.getLogger(__name__)
@@ -1650,29 +1650,35 @@ async def check_credentials_job():
     return JOB_STATUS_SET
 
 
-def geoip_download_error(names) -> dict:
-    if 'City' in names and 'ASN' in names:
-        return stored_texts.text("geoip.download_failed_both")
-    if 'City' in names:
-        return stored_texts.text("geoip.download_failed_location")
-    return stored_texts.text("geoip.download_failed_network")
+_GEOIP_DOWNLOAD_ERRORS = {
+    'maxmind': {'both': "geoip.download_failed_both", 'City': "geoip.download_failed_location",
+                'ASN': "geoip.download_failed_network"},
+    'ip2location': {'both': "geoip.ip2location_failed_both", 'City': "geoip.ip2location_failed_location",
+                    'ASN': "geoip.ip2location_failed_network"},
+}
+
+
+def geoip_download_error(names, source: str) -> dict:
+    failed = 'both' if 'City' in names and 'ASN' in names else 'City' if 'City' in names else 'ASN'
+    return stored_texts.text(_GEOIP_DOWNLOAD_ERRORS[source][failed])
 
 
 async def update_geoip_database():
     from .services.geoip_downloader import (
         update_geoip_database_if_needed,
-        is_license_configured
+        is_geoip_configured
     )
     
     try:
         update_job_status('update_geoip', 'running')
+        source = settings.active_geoip_source
         
-        if not is_license_configured():
+        if not is_geoip_configured():
             update_job_status('update_geoip', 'idle', stored_texts.text("jobs.geoip_not_configured"))
             return JOB_STATUS_SET
         
         loop = asyncio.get_event_loop()
-        status = await loop.run_in_executor(None, update_geoip_database_if_needed)
+        status = await loop.run_in_executor(None, update_geoip_database_if_needed, source)
         
         if status['City']['updated'] or status['ASN']['updated']:
             await asyncio.to_thread(geoip_service.reload_geoip_readers)
@@ -1681,11 +1687,11 @@ async def update_geoip_database():
             await asyncio.to_thread(geoip_service.reload_geoip_readers)
         missing = [name for name in ('City', 'ASN') if status[name].get('failed')]
         if missing:
-            update_job_status('update_geoip', 'failed', geoip_download_error(missing))
+            update_job_status('update_geoip', 'failed', geoip_download_error(missing, source))
         else:
             update_job_status('update_geoip', 'success')
         
-        if not missing and (status['City']['available'] or status['ASN']['available']):
+        if not missing and source == 'maxmind' and (status['City']['available'] or status['ASN']['available']):
             try:
                 await asyncio.get_running_loop().run_in_executor(
                     get_thread_pool_executor(), _persist_geoip_license_status
@@ -3479,7 +3485,7 @@ def _scheduled_jobs():
                      lambda: every(minutes=RETRY_FAILED_MINUTES)),
         ScheduledJob('watch_mailcow', 'Watch mailcow', watch_mailcow, lambda: every(minutes=1)),
         ScheduledJob('update_geoip', 'Update GeoIP', update_geoip_database,
-                     lambda: clock_trigger('update_geoip'), is_license_configured),
+                     lambda: clock_trigger('update_geoip'), is_geoip_configured),
         ScheduledJob('dmarc_imap_sync', 'DMARC IMAP Sync', dmarc_imap_sync_job,
                      lambda: every(seconds=settings.dmarc_imap_interval),
                      lambda: settings.is_feature_enabled('dmarc') and settings.dmarc_imap_enabled),
@@ -3531,7 +3537,7 @@ def _startup_runs():
         ScheduledJob('dns_check_startup', 'DNS Check (Startup)', check_all_domains_dns_background,
                      gate=lambda: settings.is_feature_enabled('domains'), first_run=timedelta(seconds=60)),
         ScheduledJob('geoip_startup', 'GeoIP Check (Startup)', update_geoip_database,
-                     gate=is_license_configured, first_run=timedelta(seconds=60)),
+                     gate=is_geoip_configured, first_run=timedelta(seconds=60)),
     )
 
 

@@ -133,6 +133,18 @@ ALL_RAW_LOG_SERVICES = [
     'postfix', 'ratelimited', 'rspamd-history', 'sogo', 'watchdog'
 ]
 
+GEOIP_SOURCES = ('maxmind', 'ip2location', 'off')
+
+
+def normalize_geoip_source(value) -> Optional[str]:
+    source = str(value or '').strip().lower()
+    if not source:
+        return None
+    if source not in GEOIP_SOURCES:
+        logger.warning(f"Invalid GeoIP source '{value}', choosing the source automatically")
+        return None
+    return source
+
 _HOSTNAME_RE = re.compile(
     r'^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
     r'(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$'
@@ -531,6 +543,12 @@ class Settings(BaseSettings):
         default=None,
         env='DMARC_ERROR_EMAIL',
         description='Email address(es) for DMARC error notifications, separated by commas (defaults to ADMIN_EMAIL if not set)'
+    )
+
+    geoip_source: Optional[str] = Field(
+        default=None,
+        env='GEOIP_SOURCE',
+        description='Where the GeoIP databases come from: maxmind (needs the account ID and license key), ip2location (IP2Location LITE, no account) or off. Empty: maxmind when its account ID and license key are set, otherwise ip2location'
     )
 
     maxmind_account_id: Optional[str] = Field(
@@ -986,6 +1004,10 @@ class Settings(BaseSettings):
             return 'WARNING'
         return v
 
+    @validator('geoip_source')
+    def validate_geoip_source(cls, v):
+        return normalize_geoip_source(v)
+
     @validator('date_format')
     def validate_date_format(cls, v):
         from .app_time import normalize_date_format
@@ -1094,7 +1116,13 @@ class Settings(BaseSettings):
             self.mailcow_api_key_rw is not None and
             bool(self.mailcow_api_key_rw)
         )
-    
+
+    @property
+    def active_geoip_source(self) -> str:
+        if self.geoip_source:
+            return self.geoip_source
+        return 'maxmind' if self.maxmind_account_id and self.maxmind_license_key else 'ip2location'
+
     @property
     def is_rspamd_configured(self) -> bool:
         return self.rspamd_password is not None and bool(self.rspamd_password)
@@ -1286,6 +1314,8 @@ def build_settings(db: Optional[Any] = None) -> Settings:
             object.__setattr__(merged, 'agent_access_max_days', max(1, min(365, int(merged.agent_access_max_days))))
         if 'agent_access_url' in allowed:
             object.__setattr__(merged, 'agent_access_url', str(merged.agent_access_url or '').strip())
+        if 'geoip_source' in allowed:
+            object.__setattr__(merged, 'geoip_source', normalize_geoip_source(merged.geoip_source))
         if 'date_format' in allowed or 'time_format' in allowed:
             from .app_time import normalize_date_format, normalize_time_format
             object.__setattr__(merged, 'date_format', normalize_date_format(merged.date_format))

@@ -71,7 +71,7 @@ def test_startup_aborts_when_stored_settings_cannot_be_read(monkeypatch):
     monkeypatch.setattr(main, "check_db_connection", lambda: True)
     monkeypatch.setattr(main, "run_migrations", lambda: None)
     monkeypatch.setattr(migrations, "run_alembic_upgrade", lambda: None)
-    monkeypatch.setattr(main, "is_license_configured", lambda: False)
+    monkeypatch.setattr(main, "is_geoip_configured", lambda: False)
 
     @contextmanager
     def fake_db():

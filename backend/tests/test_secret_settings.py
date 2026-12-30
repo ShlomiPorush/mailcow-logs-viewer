@@ -142,7 +142,7 @@ def _start(monkeypatch):
     def fake_db():
         yield object()
     monkeypatch.setattr(database, "get_db_context", fake_db)
-    monkeypatch.setattr(main, "is_license_configured", lambda: False)
+    monkeypatch.setattr(main, "is_geoip_configured", lambda: False)
 
     previous = config._settings_wrapper._inner
     try:

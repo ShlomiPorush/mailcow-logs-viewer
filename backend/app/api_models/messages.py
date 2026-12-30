@@ -193,7 +193,7 @@ class PostfixClient(Fixed):
     ip: Optional[str]
     host: Optional[str] = Field(description="The client's name as Postfix resolved it, `unknown` without one")
     user: Optional[str] = Field(description="The signed-in user, when the client logged in")
-    country_code: Optional[str] = Field(None, description="Where the address is (MaxMind GeoIP), null without GeoIP")
+    country_code: Optional[str] = Field(None, description="Where the address is, null without GeoIP")
     country_name: Optional[str] = None
     city: Optional[str] = None
     asn: Optional[str] = None

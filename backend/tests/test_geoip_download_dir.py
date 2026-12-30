@@ -56,17 +56,17 @@ def test_a_download_does_not_use_the_temporary_directory(monkeypatch, dirs):
     temporary.rmdir()
     _serve(monkeypatch, _archive(b"new" * 4096))
 
-    assert gd.download_single_database("City") is True
+    assert gd.download_single_database("City", "maxmind") is True
     assert database.read_bytes()[:3] == b"new"
     assert int(database.stat().st_mtime) == BUILD_TIME
-    assert os.listdir(data) == ["GeoLite2-City.mmdb"]
+    assert sorted(os.listdir(data)) == ["GeoLite2-City.mmdb", "GeoLite2-City.mmdb.source"]
 
 
 def test_a_failed_download_leaves_no_files_and_keeps_the_old_database(monkeypatch, dirs):
     data, temporary, database = dirs
     _serve(monkeypatch, b"not an archive")
 
-    assert gd.download_single_database("City") is False
+    assert gd.download_single_database("City", "maxmind") is False
     assert database.read_bytes()[:3] == b"old"
     assert os.listdir(data) == ["GeoLite2-City.mmdb"]
     assert os.listdir(temporary) == []
@@ -81,7 +81,7 @@ def test_an_archive_without_a_database_leaves_no_files(monkeypatch, dirs):
         archive.addfile(info, io.BytesIO(b"hi"))
     _serve(monkeypatch, buffer.getvalue())
 
-    assert gd.download_single_database("City") is False
+    assert gd.download_single_database("City", "maxmind") is False
     assert database.read_bytes()[:3] == b"old"
     assert os.listdir(data) == ["GeoLite2-City.mmdb"]
 
@@ -92,6 +92,6 @@ def test_files_of_an_interrupted_download_are_replaced_by_the_next_one(monkeypat
     (data / "GeoLite2-City.mmdb.new").write_bytes(b"partial")
     _serve(monkeypatch, _archive(b"new" * 4096))
 
-    assert gd.download_single_database("City") is True
+    assert gd.download_single_database("City", "maxmind") is True
     assert database.read_bytes()[:3] == b"new"
-    assert os.listdir(data) == ["GeoLite2-City.mmdb"]
+    assert sorted(os.listdir(data)) == ["GeoLite2-City.mmdb", "GeoLite2-City.mmdb.source"]

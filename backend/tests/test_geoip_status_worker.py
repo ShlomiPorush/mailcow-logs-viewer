@@ -11,9 +11,10 @@ from app.services import geoip_downloader
 
 @pytest.fixture
 def state(monkeypatch):
-    monkeypatch.setattr(geoip_downloader, "is_license_configured", lambda: True)
+    monkeypatch.setattr(geoip_downloader.settings._inner, "geoip_source", "maxmind")
+    monkeypatch.setattr(geoip_downloader, "is_geoip_configured", lambda: True)
     monkeypatch.setattr(geoip_downloader, "update_geoip_database_if_needed",
-                        lambda: {"City": {"updated": True, "available": True},
+                        lambda source: {"City": {"updated": True, "available": True},
                                  "ASN": {"updated": False, "available": False}})
     monkeypatch.setattr(scheduler.geoip_service, "reload_geoip_readers", Mock())
     monkeypatch.setattr(scheduler, "update_job_status", Mock())
@@ -65,7 +66,7 @@ def test_persistence_failure_remains_best_effort(monkeypatch, state):
 
 def test_no_available_database_does_not_persist_license(monkeypatch, state):
     monkeypatch.setattr(geoip_downloader, "update_geoip_database_if_needed",
-                        lambda: {"City": {"updated": False, "available": False},
+                        lambda source: {"City": {"updated": False, "available": False},
                                  "ASN": {"updated": False, "available": False}})
     monkeypatch.setattr(scheduler.geoip_service, "get_geoip_db_valid", lambda: True)
     session = Mock()

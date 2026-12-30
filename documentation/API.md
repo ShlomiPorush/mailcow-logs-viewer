@@ -377,7 +377,7 @@ Times of day are in the app's time zone (`TZ`), never the container's clock.
 | **Credential Checks** | Every 6 hours, and 30 seconds after startup | Checks that mailcow accepts the Read-Write API key and Rspamd the password, as **Validate** does; changes nothing. Off when neither is set. A rejected or unreachable one fails the job. |
 | **DNS Check** | Every 6 hours, and 60 seconds after startup | Checks MX, SPF, DKIM, DMARC, DNSSEC, TLSA, MTA-STS and TLS-RPT for all active domains, and the mail server's TLS certificate and reverse DNS. Domains feature only. |
 | **Sync Local Domains** | Every 6 hours, first run at startup | Refreshes the active domain list from mailcow |
-| **Update GeoIP** | Weekly (Sunday 3 AM), and 60 seconds after startup | Downloads the MaxMind GeoLite2 City and ASN databases when a file is missing or 7 or more days old. Runs only when the MaxMind Account ID and License Key are set. |
+| **Update GeoIP** | Weekly (Sunday 3 AM), and 60 seconds after startup | Downloads the GeoIP City and ASN databases from the source in force when that source's file is missing, or when it is 7 or more days old and a newer release is out. The files of the other source are kept for switching back. Does not run when GeoIP is off, or when MaxMind is the source and its Account ID and License Key are not set. |
 | **DMARC IMAP Sync** | Every `DMARC_IMAP_INTERVAL` seconds (default 3600), and 30 seconds after startup when `DMARC_IMAP_RUN_ON_STARTUP` is on | Imports DMARC and TLS reports from IMAP. Needs the DMARC feature and IMAP import on. |
 | **Mailbox Stats** | Every 5 minutes, and 45 seconds after startup | Fetches mailbox statistics. Runs while Mailbox Stats or Rate Limits is on. |
 | **Alias Stats** | Every 5 minutes, and 50 seconds after startup | Syncs alias data. Mailbox Stats feature only. |
@@ -638,7 +638,7 @@ ActiveSync devices recorded from SOGo's access log. The `eas_devices` job reads 
 
 - `summary` counts every device, not only the filtered page.
 - `last_ip` is null when SOGo logged something other than an IP address.
-- The location fields are looked up in the MaxMind databases when the list is read; they are null when `geoip` is false or the address is not in the database.
+- The location fields are looked up in the GeoIP databases when the list is read; they are null when `geoip` is false or the address is not in the database.
 - `client` is the mail app recognized from the device ID and type (`Apple Mail`, `Samsung Email`, `Outlook`, `Windows Mail`, `Gmail`), else null; `model` is a Samsung model code such as `SM-S918B`, else null.
 - `last_status` is the HTTP status SOGo answered; `401` means the device's password was refused.
 - A connected phone's `last_seen` can be up to an hour old: SOGo logs a `Ping` when it ends, and mailcow allows a Ping of up to 59 minutes.
@@ -809,7 +809,7 @@ The top level also has the list fields (`queue_id`, `sender`, `recipient`, `subj
 
 **`related_deliveries`:** the other legs of the same Message-ID, ordered by `first_seen`; empty for most messages. A forward, a Sieve redirect or another re-submission delivers the message again through its own Postfix queue chain, with its own sender, recipient, direction, status and `correlation_key`. The first leg keeps the key SHA256 of `msgid:<message-id>`, so older links still resolve; another leg is keyed by SHA256 of `msgid:<message-id>:queue:<queue-id>`.
 
-**A `noid-` key** (from `GET /api/messages/without-message-id`) opens a message without a Message-ID from its Postfix lines: `rspamd` and `dovecot` are null, `related_deliveries` is empty, `client` holds the `ip`, `host` and `user` of its Postfix `client=` line and, with MaxMind GeoIP, `country_code`, `country_name`, `city`, `asn` and `asn_org` looked up when read, `netfilter` covers that IP, and `queue_id_reused` is as in the list. For other keys `client` and `queue_id_reused` are null. A `noid-` key that no longer stands for such a message returns 404.
+**A `noid-` key** (from `GET /api/messages/without-message-id`) opens a message without a Message-ID from its Postfix lines: `rspamd` and `dovecot` are null, `related_deliveries` is empty, `client` holds the `ip`, `host` and `user` of its Postfix `client=` line and, with GeoIP, `country_code`, `country_name`, `city`, `asn` and `asn_org` looked up when read, `netfilter` covers that IP, and `queue_id_reused` is as in the list. For other keys `client` and `queue_id_reused` are null. A `noid-` key that no longer stands for such a message returns 404.
 
 **`dovecot`:** the outcome of the final LMTP hop. `status` is `stored`, `discarded`, `discarded_copy`, `rejected`, `forwarded` or `failed`; `mailbox` is the folder, and for `discarded_copy` the folder of the stored delivery; `detail` holds the reject reason, forward target or storage error; `logs` lists the matching raw Dovecot lines while raw log retention keeps them. Null without Dovecot information.
 
@@ -1090,7 +1090,7 @@ An invalid list, or an entry that is not such a /32 entry, returns 400; unreadab
 
 #### GET /api/geoip/{ip}
 
-The MaxMind location of an address: `{ "available": false }` without the City database, else `available: true`, `ip`, `country_code`, `country_name`, `city`, `asn` and `asn_org`. A field is null when the address is not found; `asn` and `asn_org` are also null without the ASN database.
+The GeoIP location of an address: `{ "available": false }` when GeoIP is off or the City database is missing, else `available: true`, `ip`, `country_code`, `country_name`, `city`, `asn` and `asn_org`. A field is null when the address is not found; `asn` and `asn_org` are also null without the ASN database.
 
 ---
 
@@ -1411,7 +1411,7 @@ Configuration, import state, correlation state and background job state, for the
 - `recent_incomplete_correlations` leaves out excluded addresses (`BLACKLIST_EMAILS`), and is empty for an AI agent without View for Messages.
 - `auth_username` is null unless Basic is on; `oauth2_provider_name` is null unless OAuth2 is on.
 - `mailcow_rw_key_status` and `rspamd_password_status` are `{"configured": false, "valid": false, "error": null}` without that credential, and null when it has not been checked since it or its address last changed.
-- The response also has `smtp_configuration`, `dmarc_configuration`, `geoip_configuration` and `raw_logs_required`. Without MaxMind credentials, `geoip_configuration.databases` is `{"City": {"installed": false, "version": null, "last_updated": null}, "ASN": {...}}`.
+- The response also has `smtp_configuration`, `dmarc_configuration`, `geoip_configuration` and `raw_logs_required`. When GeoIP is off, or MaxMind is the source and its credentials are not set, `geoip_configuration.databases` is `{"source": "off", "City": {"installed": false, "version": null, "last_updated": null}, "ASN": {...}}`.
 - If the data cannot be read, the response is still 200, with `error` set and empty `configuration`, `import_status`, `correlation_status` and `background_jobs`.
 
 `background_jobs` has one entry per job (29). What each job does is in the [Background Jobs List](#background-jobs-list).
@@ -1555,23 +1555,23 @@ GeoIP state, polled by the GeoIP setup window during a download.
   "configured": true,
   "db_valid": true,
   "databases": {
-    "configured": true, "db_valid": true,
-    "City": {"available": true, "age_days": 1, "size_mb": 62.3, "last_modified": "2026-04-22T10:00:00"},
-    "ASN": {"available": true, "age_days": 0, "size_mb": 11.3, "last_modified": "2026-04-22T18:00:00"}
+    "configured": true, "db_valid": true, "source": "maxmind",
+    "City": {"available": true, "source": "maxmind", "age_days": 1, "size_mb": 62.3, "last_modified": "2026-04-22T10:00:00"},
+    "ASN": {"available": true, "source": "maxmind", "age_days": 0, "size_mb": 11.3, "last_modified": "2026-04-22T18:00:00"}
   },
   "job_status": "success", "job_error": null, "job_last_run": "2026-04-22T18:00:05Z"
 }
 ```
 
-`configured` means the MaxMind Account ID and License Key are set. `db_valid` is true when the databases passed validation, false when they are corrupt, null when not checked yet. `job_*` describe the last Update GeoIP run.
+`configured` means the source in force is `ip2location`, or it is `maxmind` and the MaxMind Account ID and License Key are set. `databases.source` is the source in force, `maxmind`, `ip2location` or `off`. With no source set in Settings, it is `maxmind` when the MaxMind Account ID and License Key are set, otherwise `ip2location`; each file's `source` says where that file came from, null when it is missing. `db_valid` is true when the databases passed validation, false when they are corrupt, null when not checked yet. `job_*` describe the last Update GeoIP run.
 
 ---
 
 ### POST /api/settings/geoip/download
 
-Starts downloading the GeoLite2 City and ASN databases that are missing or 7 or more days old, and returns at once: `{ "status": "started", "message": "GeoIP download started in background" }`. Fresh files are kept. After the download the readers are reloaded and validated.
+Starts downloading the City and ASN databases of the source in force that are missing, or 7 or more days old with a newer release out, and returns at once: `{ "status": "started", "message": "GeoIP download started in background" }`. After the download the readers are reloaded and validated.
 
-Poll `GET /api/settings/geoip/status`. `job_status` turns `running` only when the task starts, so the first poll can still show the previous result. Without the MaxMind Account ID or License Key, 400 (`MaxMind license key not configured`).
+Poll `GET /api/settings/geoip/status`. `job_status` turns `running` only when the task starts, so the first poll can still show the previous result. When GeoIP is off, or MaxMind is the source and its Account ID or License Key is not set, 400.
 
 ---
 
@@ -1581,7 +1581,7 @@ Checks the MaxMind license key against MaxMind's `secret-scanning.maxmind.com` (
 
 Returns `{ "configured": true, "valid": false, "error": "Invalid" }`. `error` is `Invalid`, `Connection error` or `Status {code}`; without a key, `{ "configured": false, "valid": false, "error": null }`.
 
-A `PUT /api/settings` that includes `maxmind_account_id`, or a `maxmind_license_key` other than `********`, clears the stored result. Any Update GeoIP run that ends with a City or ASN file on disk stores the license as valid.
+A `PUT /api/settings` that includes `maxmind_account_id`, or a `maxmind_license_key` other than `********`, clears the stored result. With MaxMind as the source, any Update GeoIP run that ends with a City or ASN file on disk stores the license as valid.
 
 ---
 

@@ -14,10 +14,11 @@ def _db(available, updated, failed):
     return {'available': available, 'updated': updated, 'failed': failed}
 
 
-def _run(monkeypatch, result):
+def _run(monkeypatch, result, source='maxmind'):
     marked = []
-    monkeypatch.setattr(geoip_downloader, 'is_license_configured', lambda: True)
-    monkeypatch.setattr(geoip_downloader, 'update_geoip_database_if_needed', lambda: result)
+    monkeypatch.setattr(geoip_downloader.settings._inner, 'geoip_source', source)
+    monkeypatch.setattr(geoip_downloader, 'is_geoip_configured', lambda: True)
+    monkeypatch.setattr(geoip_downloader, 'update_geoip_database_if_needed', lambda source: result)
     monkeypatch.setattr(geoip_service, 'reload_geoip_readers', lambda: True)
     monkeypatch.setattr(geoip_service, 'get_geoip_db_valid', lambda: True)
     monkeypatch.setattr(scheduler, '_persist_geoip_license_status', lambda: marked.append(True))
@@ -31,7 +32,7 @@ def test_a_failed_download_with_an_older_file_fails_the_run(monkeypatch):
     assert entry['status'] == 'failed'
     error = stored_texts.english(entry['error'])
     assert 'location database' in error and 'network' not in error
-    assert 'Settings > MaxMind' in error
+    assert 'Settings > GeoIP' in error
     assert marked is False
 
 
@@ -56,12 +57,12 @@ def test_a_run_without_a_failed_download_succeeds(monkeypatch, result):
 def test_the_downloader_says_which_needed_download_failed(monkeypatch, tmp_path):
     old = tmp_path / 'old.mmdb'
     old.write_bytes(b'x')
-    monkeypatch.setattr(geoip_downloader, 'is_license_configured', lambda: True)
+    monkeypatch.setattr(geoip_downloader, 'is_geoip_configured', lambda: True)
     monkeypatch.setitem(geoip_downloader.DATABASES, 'City', {**geoip_downloader.DATABASES['City'], 'path': str(old)})
     monkeypatch.setitem(geoip_downloader.DATABASES, 'ASN', {**geoip_downloader.DATABASES['ASN'], 'path': str(tmp_path / 'none.mmdb')})
-    monkeypatch.setattr(geoip_downloader, 'should_update_database', lambda name: True)
-    monkeypatch.setattr(geoip_downloader, 'download_single_database', lambda name: False)
-    status = geoip_downloader.update_geoip_database_if_needed()
+    monkeypatch.setattr(geoip_downloader, 'should_update_database', lambda name, source: True)
+    monkeypatch.setattr(geoip_downloader, 'download_single_database', lambda name, source: False)
+    status = geoip_downloader.update_geoip_database_if_needed('maxmind')
     assert status['City'] == {'available': True, 'updated': False, 'failed': True}
     assert status['ASN'] == {'available': False, 'updated': False, 'failed': True}
 
@@ -71,10 +72,10 @@ def test_run_on_the_status_page_keeps_a_failed_download_failed(monkeypatch):
     from app.main import app
     from app.routers import settings as settings_router
 
-    monkeypatch.setattr(settings_router, 'is_license_configured', lambda: True, raising=False)
-    monkeypatch.setattr(geoip_downloader, 'is_license_configured', lambda: True)
+    monkeypatch.setattr(settings_router, 'is_geoip_configured', lambda: True, raising=False)
+    monkeypatch.setattr(geoip_downloader, 'is_geoip_configured', lambda: True)
     monkeypatch.setattr(geoip_downloader, 'update_geoip_database_if_needed',
-                        lambda: {'City': _db(True, False, True), 'ASN': _db(True, False, False)})
+                        lambda source: {'City': _db(True, False, True), 'ASN': _db(True, False, False)})
     monkeypatch.setattr(geoip_service, 'reload_geoip_readers', lambda: True)
     monkeypatch.setattr(geoip_service, 'get_geoip_db_valid', lambda: True)
     monkeypatch.setattr(scheduler, '_persist_geoip_license_status', lambda: None)
@@ -99,11 +100,26 @@ def test_the_status_tells_two_runs_in_one_second_apart(monkeypatch):
 
 
 def test_a_cancelled_run_is_not_reported_as_finished(monkeypatch):
-    def cancelled():
+    def cancelled(source):
         raise asyncio.CancelledError()
-    monkeypatch.setattr(geoip_downloader, 'is_license_configured', lambda: True)
+    monkeypatch.setattr(geoip_downloader, 'is_geoip_configured', lambda: True)
     monkeypatch.setattr(geoip_downloader, 'update_geoip_database_if_needed', cancelled)
     monkeypatch.setitem(scheduler.job_status, 'update_geoip', {})
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(scheduler.update_geoip_database())
     assert scheduler.job_status['update_geoip']['status'] == 'running'
+
+
+def test_an_ip2location_failure_names_ip2location_without_maxmind_keys(monkeypatch):
+    entry, marked = _run(monkeypatch, {'City': _db(False, False, True), 'ASN': _db(True, False, False)}, 'ip2location')
+    error = stored_texts.english(entry['error'])
+    assert entry['status'] == 'failed'
+    assert 'location database from IP2Location' in error
+    assert 'license key' not in error
+    assert marked is False
+
+
+def test_an_ip2location_run_does_not_mark_the_maxmind_license_valid(monkeypatch):
+    entry, marked = _run(monkeypatch, {'City': _db(True, True, False), 'ASN': _db(True, True, False)}, 'ip2location')
+    assert entry['status'] == 'success'
+    assert marked is False

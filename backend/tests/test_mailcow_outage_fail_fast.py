@@ -530,7 +530,7 @@ def test_startup_does_not_ask_mailcow(mailcow, monkeypatch):
     monkeypatch.setattr(main, "check_db_connection", lambda: True)
     monkeypatch.setattr(main, "run_migrations", lambda: None)
     monkeypatch.setattr(migrations, "run_alembic_upgrade", lambda: None)
-    monkeypatch.setattr(main, "is_license_configured", lambda: False)
+    monkeypatch.setattr(main, "is_geoip_configured", lambda: False)
     monkeypatch.setattr(main, "start_scheduler", lambda: None)
     monkeypatch.setattr(main, "stop_scheduler", lambda: None)
     monkeypatch.setattr(main, "start_raw_logs_scheduler", lambda: None)

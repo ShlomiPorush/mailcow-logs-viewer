@@ -1120,7 +1120,7 @@ async def repair_fail2ban_entry(request: Request):
 def lookup_geoip(ip: str):
     """
     Lookup GeoIP information for an IP address.
-    Returns country, city, ASN info when MaxMind databases are available.
+    Returns country, city, ASN info when the GeoIP databases are available.
     """
     if not geoip_service.is_geoip_available():
         return {"available": False}

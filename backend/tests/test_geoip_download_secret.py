@@ -32,13 +32,13 @@ def configured(monkeypatch, tmp_path):
 
 def test_network_error_does_not_log_the_license_key(configured, caplog):
     with caplog.at_level(logging.DEBUG):
-        assert gd.download_single_database("ASN") is False
+        assert gd.download_single_database("ASN", "maxmind") is False
     assert "Network error downloading ASN database" in caplog.text
     assert KEY not in caplog.text
 
 
 def test_license_key_is_not_sent_in_the_url(configured, caplog):
-    gd.download_single_database("City")
+    gd.download_single_database("City", "maxmind")
     (url, kwargs), = configured
     prepared = requests.Request("GET", url, params=kwargs.get("params")).prepare()
     assert KEY not in prepared.url
@@ -55,7 +55,7 @@ def test_error_text_that_quotes_the_key_is_redacted(monkeypatch, caplog, tmp_pat
 
     monkeypatch.setattr(gd.requests, "get", boom)
     with caplog.at_level(logging.DEBUG):
-        assert gd.download_single_database("City") is False
+        assert gd.download_single_database("City", "maxmind") is False
     assert "Error downloading City database" in caplog.text
     assert KEY not in caplog.text
 
@@ -77,7 +77,7 @@ def test_rejected_account_id_falls_back_without_logging_the_key(configured, monk
 
     monkeypatch.setattr(gd.requests, "get", first_rejected)
     with caplog.at_level(logging.DEBUG):
-        assert gd.download_single_database("ASN") is False
+        assert gd.download_single_database("ASN", "maxmind") is False
     assert len(configured) == 2
     assert "license_key" in configured[1][1]["params"]
     assert "Network error downloading ASN database" in caplog.text

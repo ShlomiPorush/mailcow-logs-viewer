@@ -4,7 +4,7 @@ mailcow Logs Viewer runs next to your mailcow server in Docker: an app container
 
 ## Before you start
 
-You need Docker with the Compose plugin, admin access to mailcow, and network access from the app to mailcow's HTTPS address. The app also uses outbound DNS for the domain and blocklist checks, and outbound HTTPS for version checks, the in-app help and MaxMind downloads.
+You need Docker with the Compose plugin, admin access to mailcow, and network access from the app to mailcow's HTTPS address. The app also uses outbound DNS for the domain and blocklist checks, and outbound HTTPS for version checks, the in-app help and GeoIP downloads.
 
 Keep the app on a private network while you set it up. Before you open it to the internet, turn on [sign-in](OAuth2_Configuration.md) and put it behind an [HTTPS reverse proxy](Reverse_Proxy.md).
 
@@ -115,7 +115,7 @@ Open **Settings** and click **Migrate Settings from ENV**, then **Migrate**. Unt
 
 A variable set in `.env`, even an empty value such as `SMTP_HOST=`, always wins over the saved value, and its field shows **Set by ENV**. To manage a value in the app, delete its line from `.env` and run `docker compose up -d`. Keep `MAILCOW_URL`, `MAILCOW_API_KEY`, the `POSTGRES_` values and `SETTINGS_EDIT_VIA_UI_ENABLED=true` in `.env`: the app needs them before it can read the saved settings.
 
-From here, add what you need in [Settings](HelpDocs/Settings.md): the Rspamd password for the Rspamd maps and the suppression list, SMTP and [notifications](Notifications.md) for alerts, a mailbox for DMARC and TLS reports, and MaxMind for IP locations.
+From here, add what you need in [Settings](HelpDocs/Settings.md): the Rspamd password for the Rspamd maps and the suppression list, SMTP and [notifications](Notifications.md) for alerts, and a mailbox for DMARC and TLS reports.
 
 ## Data and backups
 

@@ -240,10 +240,11 @@ Use a mailbox that only receives reports: the import reads its unread emails and
 | `DMARC_IMAP_BATCH_SIZE` | `10` | Emails per batch. |
 | `DMARC_IMAP_SCAN_ALL_UNSEEN` | `false` | Also read unread emails whose subject does not look like a report, for providers with non-English subjects. |
 
-## MaxMind GeoIP configuration
+## GeoIP configuration
 
 | Variable | Default | Effect |
 | --- | --- | --- |
+| `GEOIP_SOURCE` | Unset | Where the GeoIP databases come from: `maxmind`, `ip2location` (IP2Location LITE, no account) or `off`. Unset: `maxmind` when its account ID and license key are set, otherwise `ip2location`. |
 | `MAXMIND_ACCOUNT_ID` | Unset | Needed, with the license key, to download the GeoLite2 databases. |
 | `MAXMIND_LICENSE_KEY` | Unset | |
 

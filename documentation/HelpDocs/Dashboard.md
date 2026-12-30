@@ -73,7 +73,7 @@ To zoom in time, drag across bars, use Ctrl and the mouse wheel or a trackpad pi
 
 **To review** counts addresses that tried to log in during the last 24 hours and are not banned. **Banned now** counts those of them banned by Fail2ban or the protection rules. Both say **Unknown** when Fail2ban does not answer.
 
-**Protection N of M on** counts enabled protections. A tick means at least one bans; an eye means the enabled protections only watch. Expand the count for individual states and unmet requirements, such as MaxMind GeoIP or a read-write key for outgoing spam protection.
+**Protection N of M on** counts enabled protections. A tick means at least one bans; an eye means the enabled protections only watch. Expand the count for individual states and unmet requirements, such as GeoIP or a read-write key for outgoing spam protection.
 
 ## Server health
 

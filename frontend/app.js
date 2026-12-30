@@ -6185,7 +6185,7 @@ function statusJobCategories(jobs) {
             jobs: [
                 [i18n.t('Check App Version'), 'check_app_version', jobs.check_app_version],
                 [i18n.t('Credential Checks'), 'check_credentials', jobs.check_credentials],
-                [i18n.t('Update MaxMind Databases'), 'update_geoip', jobs.update_geoip]
+                [i18n.t('Update GeoIP databases'), 'update_geoip', jobs.update_geoip]
             ]
         },
         {
