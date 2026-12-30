@@ -44,6 +44,7 @@ start_app() {
         --read-only --tmpfs /tmp:size=64m --tmpfs /app/data \
         -e MAILCOW_URL=https://mail.example.com \
         -e MAILCOW_API_KEY \
+        -e GEOIP_SOURCE=off \
         -e POSTGRES_HOST="${DB}" -e POSTGRES_PORT=5432 \
         -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB \
         "$@" "${IMAGE}" >/dev/null

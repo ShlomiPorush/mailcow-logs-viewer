@@ -21,6 +21,7 @@ DEMO_SETTINGS = {
     "anomaly_detection_enabled": True,
     "admin_email": "admin@example.com",
     "blacklist_alert_email": "admin@example.com",
+    "geoip_source": "off",
 }
 
 

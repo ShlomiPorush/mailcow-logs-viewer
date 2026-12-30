@@ -638,7 +638,7 @@ ActiveSync devices recorded from SOGo's access log. The `eas_devices` job reads 
 
 - `summary` counts every device, not only the filtered page.
 - `last_ip` is null when SOGo logged something other than an IP address.
-- The location fields are looked up in the MaxMind databases when the list is read; they are null when `geoip` is false or the address is not in the database.
+- The location fields are looked up in the GeoIP databases when the list is read; they are null when `geoip` is false or the address is not in the database.
 - `client` is the mail app recognized from the device ID and type (`Apple Mail`, `Samsung Email`, `Outlook`, `Windows Mail`, `Gmail`), else null; `model` is a Samsung model code such as `SM-S918B`, else null.
 - `last_status` is the HTTP status SOGo answered; `401` means the device's password was refused.
 - A connected phone's `last_seen` can be up to an hour old: SOGo logs a `Ping` when it ends, and mailcow allows a Ping of up to 59 minutes.
@@ -809,7 +809,7 @@ The top level also has the list fields (`queue_id`, `sender`, `recipient`, `subj
 
 **`related_deliveries`:** the other legs of the same Message-ID, ordered by `first_seen`; empty for most messages. A forward, a Sieve redirect or another re-submission delivers the message again through its own Postfix queue chain, with its own sender, recipient, direction, status and `correlation_key`. The first leg keeps the key SHA256 of `msgid:<message-id>`, so older links still resolve; another leg is keyed by SHA256 of `msgid:<message-id>:queue:<queue-id>`.
 
-**A `noid-` key** (from `GET /api/messages/without-message-id`) opens a message without a Message-ID from its Postfix lines: `rspamd` and `dovecot` are null, `related_deliveries` is empty, `client` holds the `ip`, `host` and `user` of its Postfix `client=` line and, with MaxMind GeoIP, `country_code`, `country_name`, `city`, `asn` and `asn_org` looked up when read, `netfilter` covers that IP, and `queue_id_reused` is as in the list. For other keys `client` and `queue_id_reused` are null. A `noid-` key that no longer stands for such a message returns 404.
+**A `noid-` key** (from `GET /api/messages/without-message-id`) opens a message without a Message-ID from its Postfix lines: `rspamd` and `dovecot` are null, `related_deliveries` is empty, `client` holds the `ip`, `host` and `user` of its Postfix `client=` line and, with GeoIP, `country_code`, `country_name`, `city`, `asn` and `asn_org` looked up when read, `netfilter` covers that IP, and `queue_id_reused` is as in the list. For other keys `client` and `queue_id_reused` are null. A `noid-` key that no longer stands for such a message returns 404.
 
 **`dovecot`:** the outcome of the final LMTP hop. `status` is `stored`, `discarded`, `discarded_copy`, `rejected`, `forwarded` or `failed`; `mailbox` is the folder, and for `discarded_copy` the folder of the stored delivery; `detail` holds the reject reason, forward target or storage error; `logs` lists the matching raw Dovecot lines while raw log retention keeps them. Null without Dovecot information.
 
@@ -1090,7 +1090,7 @@ An invalid list, or an entry that is not such a /32 entry, returns 400; unreadab
 
 #### GET /api/geoip/{ip}
 
-The MaxMind location of an address: `{ "available": false }` without the City database, else `available: true`, `ip`, `country_code`, `country_name`, `city`, `asn` and `asn_org`. A field is null when the address is not found; `asn` and `asn_org` are also null without the ASN database.
+The GeoIP location of an address: `{ "available": false }` when GeoIP is off or the City database is missing, else `available: true`, `ip`, `country_code`, `country_name`, `city`, `asn` and `asn_org`. A field is null when the address is not found; `asn` and `asn_org` are also null without the ASN database.
 
 ---
 
