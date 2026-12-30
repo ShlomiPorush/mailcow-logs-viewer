@@ -1390,8 +1390,6 @@ def get_geoip_detailed_status():
     Get detailed GeoIP status for frontend polling.
     Returns license validity, DB file info, and DB health validation status.
     """
-    from ..services.geoip_service import get_geoip_db_valid
-    
     geoip_status = get_geoip_status() if is_geoip_configured() else {
         'configured': False, 'db_valid': None, 'source': settings.active_geoip_source,
         'City': {'available': False, 'source': None, 'age_days': -1, 'size_mb': 0, 'last_modified': None},
@@ -1403,7 +1401,7 @@ def get_geoip_detailed_status():
     
     return {
         "configured": is_geoip_configured(),
-        "db_valid": get_geoip_db_valid(),
+        "db_valid": geoip_status['db_valid'],
         "databases": geoip_status,
         "job_status": geoip_job.get('status', 'idle'),
         "job_error": stored_texts.render(geoip_job.get('error')),

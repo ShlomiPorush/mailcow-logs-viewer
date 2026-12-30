@@ -296,12 +296,11 @@ def test_a_geoip_update_leaves_a_reader_of_the_old_file_intact(monkeypatch, tmp_
     monkeypatch.setitem(geoip_downloader.DATABASES["City"], "path", str(path))
     monkeypatch.setattr(geoip_downloader, "get_maxmind_license_key", lambda: "key")
     monkeypatch.setattr(geoip_downloader, "get_maxmind_account_id", lambda: "account")
-    monkeypatch.setattr(geoip_downloader.settings._inner, "geoip_source", "maxmind")
     monkeypatch.setattr(geoip_downloader.requests, "get",
                         lambda *args, **kwargs: _Download(_tar_with("GeoLite2-City.mmdb", b"new" * 4096)))
 
     with open(path, "rb") as reader, mmap.mmap(reader.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
-        assert geoip_downloader.download_single_database("City")
+        assert geoip_downloader.download_single_database("City", "maxmind")
         assert mapped[:3] == b"old"
     assert path.read_bytes()[:3] == b"new"
 

@@ -1658,9 +1658,9 @@ _GEOIP_DOWNLOAD_ERRORS = {
 }
 
 
-def geoip_download_error(names) -> dict:
+def geoip_download_error(names, source: str) -> dict:
     failed = 'both' if 'City' in names and 'ASN' in names else 'City' if 'City' in names else 'ASN'
-    return stored_texts.text(_GEOIP_DOWNLOAD_ERRORS[settings.active_geoip_source][failed])
+    return stored_texts.text(_GEOIP_DOWNLOAD_ERRORS[source][failed])
 
 
 async def update_geoip_database():
@@ -1671,6 +1671,7 @@ async def update_geoip_database():
     
     try:
         update_job_status('update_geoip', 'running')
+        source = settings.active_geoip_source
         
         if not is_geoip_configured():
             update_job_status('update_geoip', 'idle', stored_texts.text("jobs.geoip_not_configured"))
@@ -1686,11 +1687,11 @@ async def update_geoip_database():
             await asyncio.to_thread(geoip_service.reload_geoip_readers)
         missing = [name for name in ('City', 'ASN') if status[name].get('failed')]
         if missing:
-            update_job_status('update_geoip', 'failed', geoip_download_error(missing))
+            update_job_status('update_geoip', 'failed', geoip_download_error(missing, source))
         else:
             update_job_status('update_geoip', 'success')
         
-        if not missing and settings.active_geoip_source == 'maxmind' and (status['City']['available'] or status['ASN']['available']):
+        if not missing and source == 'maxmind' and (status['City']['available'] or status['ASN']['available']):
             try:
                 await asyncio.get_running_loop().run_in_executor(
                     get_thread_pool_executor(), _persist_geoip_license_status

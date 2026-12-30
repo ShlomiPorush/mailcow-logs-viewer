@@ -48,7 +48,6 @@ def _source(monkeypatch, source):
 
 
 def test_ip2location_downloads_the_zip_without_an_account(monkeypatch, city):
-    _source(monkeypatch, "ip2location")
     calls = []
 
     def get(url, **kwargs):
@@ -57,7 +56,7 @@ def test_ip2location_downloads_the_zip_without_an_account(monkeypatch, city):
 
     monkeypatch.setattr(gd.requests, "get", get)
 
-    assert gd.download_single_database("City") is True
+    assert gd.download_single_database("City", "ip2location") is True
     assert city.read_bytes()[:4] == b"lite"
     assert int(city.stat().st_mtime) == int(datetime(*BUILT, tzinfo=timezone.utc).timestamp())
     assert gd.installed_source("City") == "ip2location"
@@ -68,32 +67,46 @@ def test_ip2location_downloads_the_zip_without_an_account(monkeypatch, city):
 
 
 def test_a_zip_without_a_database_keeps_the_old_one(monkeypatch, city):
-    _source(monkeypatch, "ip2location")
     city.write_bytes(b"old" * 4096)
     monkeypatch.setattr(gd.requests, "get", lambda *a, **k: _Download(_zip(b"x", name="README.TXT")))
 
-    assert gd.download_single_database("City") is False
+    assert gd.download_single_database("City", "ip2location") is False
     assert city.read_bytes()[:3] == b"old"
     assert os.listdir(city.parent) == ["GeoLite2-City.mmdb"]
 
 
 def test_a_database_from_before_this_change_counts_as_maxmind(monkeypatch, city):
-    _source(monkeypatch, "maxmind")
     city.write_bytes(b"old")
 
     assert gd.installed_source("City") == "maxmind"
-    assert gd.should_update_database("City") is False
+    assert gd.should_update_database("City", "maxmind") is False
 
 
 def test_switching_the_source_makes_a_fresh_database_due(monkeypatch, city):
     city.write_bytes(b"old")
     os.utime(city, (time.time(), time.time()))
-    _source(monkeypatch, "ip2location")
 
-    assert gd.should_update_database("City") is True
+    assert gd.should_update_database("City", "ip2location") is True
 
     gd.Path(f"{city}.source").write_text("ip2location", encoding="utf-8")
-    assert gd.should_update_database("City") is False
+    assert gd.should_update_database("City", "ip2location") is False
+
+
+def test_one_update_run_keeps_the_source_it_started_with(monkeypatch, city):
+    _source(monkeypatch, "ip2location")
+    used = []
+
+    def download(name, source):
+        used.append(source)
+        _source(monkeypatch, "off")
+        return True
+
+    monkeypatch.setattr(gd, "should_update_database", lambda name, source: True)
+    monkeypatch.setattr(gd, "download_single_database", download)
+
+    gd.update_geoip_database_if_needed()
+
+    assert used == ["ip2location", "ip2location"]
 
 
 def test_ip2location_needs_no_maxmind_keys(monkeypatch, city):

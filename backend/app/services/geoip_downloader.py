@@ -92,7 +92,7 @@ def get_db_age_days(db_path: str) -> int:
     return age_days
 
 
-def should_update_database(db_name: str) -> bool:
+def should_update_database(db_name: str, source: str) -> bool:
     db_path = DATABASES[db_name]['path']
     age_days = get_db_age_days(db_path)
     
@@ -100,7 +100,7 @@ def should_update_database(db_name: str) -> bool:
         logger.info(f"{db_name} database not found, download required")
         return True
 
-    if installed_source(db_name) != settings.active_geoip_source:
+    if installed_source(db_name) != source:
         logger.info(f"{db_name} database comes from another GeoIP source, download required")
         return True
 
@@ -123,9 +123,9 @@ def _redact(text: str, secret: str) -> str:
 _download_lock = threading.Lock()
 
 
-def download_single_database(db_name: str) -> bool:
+def download_single_database(db_name: str, source: str) -> bool:
     with _download_lock:
-        return _download_into_data_dir(db_name)
+        return _download_into_data_dir(db_name, source)
 
 
 def _request_maxmind(db_info: dict, account_id: str, license_key: str):
@@ -176,9 +176,8 @@ def _extract_mmdb(archive_path: str, staged_path: str, source: str) -> Optional[
         return member.mtime
 
 
-def _download_into_data_dir(db_name: str) -> bool:
+def _download_into_data_dir(db_name: str, source: str) -> bool:
     db_info = DATABASES[db_name]
-    source = settings.active_geoip_source
     archive_path = f"{db_info['path']}.download.{ARCHIVE_SUFFIXES[source]}"
     staged_path = f"{db_info['path']}.new"
     license_key = ''
@@ -260,11 +259,12 @@ def update_geoip_database_if_needed() -> dict:
             'ASN': {'available': False, 'updated': False, 'failed': False}
         }
     
+    source = settings.active_geoip_source
     status = {}
     
     for db_name in ['City', 'ASN']:
         db_path = DATABASES[db_name]['path']
-        needs_update = should_update_database(db_name)
+        needs_update = should_update_database(db_name, source)
         
         if not needs_update:
             status[db_name] = {
@@ -274,7 +274,7 @@ def update_geoip_database_if_needed() -> dict:
             }
             continue
         
-        success = download_single_database(db_name)
+        success = download_single_database(db_name, source)
         
         if success:
             status[db_name] = {

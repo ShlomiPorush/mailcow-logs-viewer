@@ -60,8 +60,8 @@ def test_the_downloader_says_which_needed_download_failed(monkeypatch, tmp_path)
     monkeypatch.setattr(geoip_downloader, 'is_geoip_configured', lambda: True)
     monkeypatch.setitem(geoip_downloader.DATABASES, 'City', {**geoip_downloader.DATABASES['City'], 'path': str(old)})
     monkeypatch.setitem(geoip_downloader.DATABASES, 'ASN', {**geoip_downloader.DATABASES['ASN'], 'path': str(tmp_path / 'none.mmdb')})
-    monkeypatch.setattr(geoip_downloader, 'should_update_database', lambda name: True)
-    monkeypatch.setattr(geoip_downloader, 'download_single_database', lambda name: False)
+    monkeypatch.setattr(geoip_downloader, 'should_update_database', lambda name, source: True)
+    monkeypatch.setattr(geoip_downloader, 'download_single_database', lambda name, source: False)
     status = geoip_downloader.update_geoip_database_if_needed()
     assert status['City'] == {'available': True, 'updated': False, 'failed': True}
     assert status['ASN'] == {'available': False, 'updated': False, 'failed': True}

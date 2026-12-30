@@ -2016,7 +2016,7 @@ function renderSettingsEditField(key, value, sensitiveKeys, description, envLock
     })();
 
     let clearBtnHtml = '';
-    if (!envLocked) {
+    if (!envLocked && key !== 'geoip_source') {
         if (hasDefault && !isUserSpecific && isChanged) {
             const defaultSegment = !isBool && (SETTINGS_SEGMENTED_OPTIONS[key] || []).find(([v]) => v === String(defaultValue));
             const defaultLabel = defaultSegment ? escapeHtml(defaultSegment[1])
@@ -2869,7 +2869,7 @@ function renderSettings(content, data) {
                     }
                     
                     const _maxmindHasValues = (payload.maxmind_license_key && payload.maxmind_license_key !== '' && payload.maxmind_license_key !== '********');
-                    const _geoipSource = payload.geoip_source ?? data.editable_config.geoip_source;
+                    const _geoipSource = saved.configuration?.geoip_source ?? data.editable_config.geoip_source;
                     const _geoipSourceChanged = _geoipSource !== data.editable_config.geoip_source;
                     const shellChanged = SETTINGS_READ_AT_PAGE_LOAD.some(key =>
                         key in payload && String(payload[key] ?? '') !== String(data.editable_config[key] ?? ''));
