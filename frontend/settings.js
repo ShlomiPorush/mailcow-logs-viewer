@@ -734,7 +734,7 @@ function settingsShowNeeds(root) {
             const [id, value] = need.split('=');
             return { field: root.querySelector('#edit-' + id), value };
         }).filter(parent => parent.field);
-        const off = parents.some(({ field, value }) => value === undefined ? !field.checked : field.value !== value);
+        const off = parents.some(({ field, value }) => value === undefined ? !field.checked : !value.split('|').includes(field.value));
         if (parents.some(({ value }) => value !== undefined)) {
             el.hidden = off;
             return;
@@ -2376,7 +2376,7 @@ function renderSettings(content, data) {
             <div class="ui-md-ids ui-set-facts">
                 ${readOnlyFacts.map(([label, value]) => `<div class="ui-md-fact"><span>${label}</span><div>${value}</div></div>`).join('')}
                 ${Object.keys(CREDENTIAL_CHECKS).map(name => `<div class="ui-md-fact"><span>${escapeHtml(CREDENTIAL_CHECKS[name].label)}</span>${credentialCheckFact(name, config[name + '_status'], '')}</div>`).join('')}
-                ${data.geoip_configuration?.databases?.source !== 'maxmind' ? `<div class="ui-md-fact"><span>${i18n.th('GeoIP status')}</span>
+                ${data.geoip_configuration?.databases?.source === 'off' ? '' : data.geoip_configuration?.databases?.source !== 'maxmind' ? `<div class="ui-md-fact"><span>${i18n.th('GeoIP status')}</span>
                     <div class="ui-chip-row">${renderGeoIPDbStatus(data.geoip_configuration)}</div>
                 </div>` : `<div class="ui-md-fact"><span>${i18n.th('MaxMind status')}</span>
                     <div class="ui-chip-row">
@@ -2460,8 +2460,8 @@ function renderSettings(content, data) {
                 const desc = '<h2 class="ui-set-title">' + escapeHtml(tab.label) + '</h2>' + (tab.description ? '<p class="ui-set-tabdesc">' + escapeHtml(tab.description) + '</p>' : '');
                 tabsHtml += '<div id="settings-tab-panel-' + tab.id + '" class="settings-edit-panel' + hidden + '">' + desc;
 
-                const statusBlock = function (facts) {
-                    return '<section class="ui-panel ui-set-group"><h3 class="ui-set-group-title">' + i18n.th('Status') + '</h3><div class="ui-md-ids ui-set-facts">'
+                const statusBlock = function (facts, needs) {
+                    return '<section class="ui-panel ui-set-group"' + (needs ? ' data-needs="' + escapeHtml(needs) + '"' : '') + '><h3 class="ui-set-group-title">' + i18n.th('Status') + '</h3><div class="ui-md-ids ui-set-facts">'
                         + facts.map(function (f) { return '<div class="ui-md-fact"><span>' + escapeHtml(f[0]) + '</span><div class="ui-chip-row">' + f[1] + '</div></div>'; }).join('')
                         + '</div></section>';
                 };
@@ -2499,6 +2499,7 @@ function renderSettings(content, data) {
                     tabsHtml += statusBlock(facts);
                 }
 
+                let statusAfterSource = '';
                 if (tab.id === 'geoip') {
                     const geoipCfg = data.geoip_configuration || {};
                     const dbs = geoipCfg.databases || {};
@@ -2512,11 +2513,11 @@ function renderSettings(content, data) {
                     const licenseRow = data.editable_config.geoip_source !== 'maxmind' ? [] : [
                         [i18n.t('License'), '<span id="maxmind-license-status-tab">' + renderMaxMindStatus(data.configuration.maxmind_status) + '</span>'
                             + maxmindValidateButton(data.geoip_configuration)]];
-                    tabsHtml += statusBlock([
+                    statusAfterSource = statusBlock([
                         ...licenseRow,
                         [i18n.t('Database status'), '<span id="geoip-db-status" class="ui-chip-row">' + (renderGeoIPDbStatus(geoipCfg) || '<span class="ui-muted">' + i18n.th('Not configured') + '</span>') + '</span>'],
                         [i18n.t('Databases'), (cityDb.available || asnDb.available) ? dbLine('City', cityDb) + dbLine('ASN', asnDb) : '<span class="ui-muted">' + i18n.th('Not installed') + '</span>']
-                    ]);
+                    ], 'geoip_source=maxmind|ip2location');
                 }
 
                 let renderedGroups = 0;
@@ -2533,6 +2534,7 @@ function renderSettings(content, data) {
                         tabsHtml += renderSettingsEditField(key, data.editable_config[key], sensitiveKeys, SETTINGS_FIELD_DESCRIPTIONS[key] || '', envLockedKeys.has(key), defaults[key]);
                     });
                     tabsHtml += '</div></section>';
+                    if (groupKeys.includes('geoip_source')) tabsHtml += statusAfterSource;
                 });
                 tabsHtml += '</div>';
             });
