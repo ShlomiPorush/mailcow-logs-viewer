@@ -1532,6 +1532,7 @@
   "GeoIP download check started...": "GeoIP download check started...",
   "GeoIP is not set up, so the place of an address is not known.": "GeoIP is not set up, so the place of an address is not known.",
   "GeoIP is not set up.": "GeoIP is not set up.",
+  "GeoIP is turned off": "GeoIP is turned off",
   "GeoIP status": "GeoIP status",
   "German bad words (only fired in combination with fishy TLDs)": "German bad words (only fired in combination with fishy TLDs)",
   "Get alerts about unusual sending and repeated failed logins.": "Get alerts about unusual sending and repeated failed logins.",

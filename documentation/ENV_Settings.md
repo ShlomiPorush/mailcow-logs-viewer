@@ -244,7 +244,7 @@ Use a mailbox that only receives reports: the import reads its unread emails and
 
 | Variable | Default | Effect |
 | --- | --- | --- |
-| `GEOIP_SOURCE` | `maxmind` | Where the GeoIP databases come from: `maxmind` or `ip2location` (IP2Location LITE, no account). |
+| `GEOIP_SOURCE` | Unset | Where the GeoIP databases come from: `maxmind`, `ip2location` (IP2Location LITE, no account) or `off`. Unset: `maxmind` when its account ID and license key are set, otherwise `ip2location`. |
 | `MAXMIND_ACCOUNT_ID` | Unset | Needed, with the license key, to download the GeoLite2 databases. |
 | `MAXMIND_LICENSE_KEY` | Unset | |
 

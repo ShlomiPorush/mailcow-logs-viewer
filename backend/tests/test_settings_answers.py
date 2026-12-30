@@ -363,6 +363,7 @@ def test_credential_checks(client, rows, monkeypatch):
 
 
 def test_geoip(client, monkeypatch):
+    _set(monkeypatch, 'geoip_source', 'maxmind')
     assert client.get('/api/settings/geoip/status').json()['configured'] is False
     assert client.post('/api/settings/geoip/download').status_code == 400
     _set(monkeypatch, 'maxmind_license_key', secrets.token_hex(16))
@@ -408,6 +409,7 @@ def test_geoip_files_that_cannot_be_read(client, monkeypatch):
 
 
 def test_job_runs(client, monkeypatch):
+    _set(monkeypatch, 'geoip_source', 'maxmind')
     assert client.post('/api/settings/jobs/nope/run').status_code == 404
     assert 'MaxMind' in client.post('/api/settings/jobs/update_geoip/run').json()['detail']
 

@@ -179,7 +179,7 @@ def load_geoip() -> None:
             else:
                 logger.info("GeoIP databases not yet downloaded - will download in background (60s after startup)")
         else:
-            logger.info("MaxMind license key not configured, GeoIP features disabled")
+            logger.info("GeoIP is off or MaxMind is not configured, GeoIP features disabled")
             logger.info("To enable: Set MAXMIND_ACCOUNT_ID and MAXMIND_LICENSE_KEY environment variables")
     except Exception as e:
         logger.error(f"Error initializing GeoIP: {e}")

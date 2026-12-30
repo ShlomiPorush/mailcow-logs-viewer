@@ -1408,7 +1408,8 @@ const SETTINGS_FIELD_OPTIONS = {
     app_language: i18n.languages().map(({ code, name }) => ({ value: code, label: name })),
     geoip_source: [
         { value: 'maxmind', label: 'MaxMind GeoLite2' },
-        { value: 'ip2location', label: 'IP2Location LITE' }
+        { value: 'ip2location', label: 'IP2Location LITE' },
+        { value: 'off', label: i18n.t('Off') }
     ],
     date_format: [
         { value: 'browser', label: i18n.t('Browser') },
@@ -2371,7 +2372,7 @@ function renderSettings(content, data) {
             <div class="ui-md-ids ui-set-facts">
                 ${readOnlyFacts.map(([label, value]) => `<div class="ui-md-fact"><span>${label}</span><div>${value}</div></div>`).join('')}
                 ${Object.keys(CREDENTIAL_CHECKS).map(name => `<div class="ui-md-fact"><span>${escapeHtml(CREDENTIAL_CHECKS[name].label)}</span>${credentialCheckFact(name, config[name + '_status'], '')}</div>`).join('')}
-                ${data.geoip_configuration?.databases?.source === 'ip2location' ? `<div class="ui-md-fact"><span>${i18n.th('GeoIP status')}</span>
+                ${data.geoip_configuration?.databases?.source !== 'maxmind' ? `<div class="ui-md-fact"><span>${i18n.th('GeoIP status')}</span>
                     <div class="ui-chip-row">${renderGeoIPDbStatus(data.geoip_configuration)}</div>
                 </div>` : `<div class="ui-md-fact"><span>${i18n.th('MaxMind status')}</span>
                     <div class="ui-chip-row">
@@ -2504,7 +2505,7 @@ function renderSettings(content, data) {
                             ? '<span>' + i18n.th('{0}: {1}MB', name, i18n.markup(escapeHtml(String(db.size_mb)))) + ' <small class="ui-muted">' + i18n.th('({0}d old)', i18n.markup(escapeHtml(String(db.age_days)))) + '</small></span>'
                             : '<span class="ui-muted">' + i18n.th('{0}: Not installed', name) + '</span>';
                     };
-                    const licenseRow = data.editable_config.geoip_source === 'ip2location' ? [] : [
+                    const licenseRow = data.editable_config.geoip_source !== 'maxmind' ? [] : [
                         [i18n.t('License'), '<span id="maxmind-license-status-tab">' + renderMaxMindStatus(data.configuration.maxmind_status) + '</span>'
                             + maxmindValidateButton(data.geoip_configuration)]];
                     tabsHtml += statusBlock([
@@ -2898,7 +2899,7 @@ function renderSettings(content, data) {
                         }
                     }
 
-                    if (_maxmindHasValues || _geoipSourceChanged) {
+                    if ((_maxmindHasValues || _geoipSourceChanged) && _geoipSource !== 'off') {
                         showGeoIPSetupModal(needsReload, _geoipSource === 'ip2location');
                         await loadSettings();
                         return;

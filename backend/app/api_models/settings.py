@@ -8,7 +8,7 @@ from .suppressions import RspamdMapError
 TIME = "UTC, ISO 8601 with Z"
 SETTINGS = ("One key per editable setting, named like its environment variable in lower case. "
             "A secret is ******** when set and empty when not")
-GEOIP_READY = "The GeoIP source is ip2location, or it is maxmind and the MaxMind Account ID and License Key are set"
+GEOIP_READY = "The GeoIP source in force is ip2location, or it is maxmind and the MaxMind Account ID and License Key are set"
 
 
 class CheckResult(Fixed):
@@ -35,7 +35,7 @@ class GeoipFiles(Fixed):
     """The GeoIP database files."""
     configured: bool = Field(description=GEOIP_READY)
     db_valid: Optional[bool] = Field(description="The files passed the test lookups; null when not checked yet")
-    source: str = Field(description="The source in Settings: maxmind or ip2location")
+    source: str = Field(description="The source in force: maxmind, ip2location or off. With no source set in Settings, maxmind when its credentials are set, otherwise ip2location")
     City: GeoipFile
     ASN: GeoipFile
 
@@ -47,7 +47,8 @@ class GeoipFileNotSet(Fixed):
 
 
 class GeoipNotSet(Fixed):
-    """MaxMind is the source and its credentials are not set."""
+    """GeoIP is off, or MaxMind is the source and its credentials are not set."""
+    source: str = Field(description="The source in force: maxmind or off")
     City: GeoipFileNotSet
     ASN: GeoipFileNotSet
 

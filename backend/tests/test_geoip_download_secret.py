@@ -14,6 +14,7 @@ ACCOUNT = "123456"
 def configured(monkeypatch, tmp_path):
     monkeypatch.setattr(gd, "get_maxmind_license_key", lambda: KEY)
     monkeypatch.setattr(gd, "get_maxmind_account_id", lambda: ACCOUNT)
+    monkeypatch.setattr(gd.settings._inner, "geoip_source", "maxmind")
     monkeypatch.setattr(gd, "GEOIP_DB_DIR", str(tmp_path))
     calls = []
 
@@ -49,6 +50,7 @@ def test_license_key_is_not_sent_in_the_url(configured, caplog):
 def test_error_text_that_quotes_the_key_is_redacted(monkeypatch, caplog, tmp_path):
     monkeypatch.setattr(gd, "get_maxmind_license_key", lambda: KEY)
     monkeypatch.setattr(gd, "get_maxmind_account_id", lambda: ACCOUNT)
+    monkeypatch.setattr(gd.settings._inner, "geoip_source", "maxmind")
 
     def boom(url, **kwargs):
         raise RuntimeError(f"unexpected failure for key {KEY}")

@@ -110,4 +110,4 @@ MIT License.
 
 - Flag icons from [Flagpedia.net](https://flagpedia.net/).
 - This product includes GeoLite2 data created by MaxMind, available from [https://www.maxmind.com](https://www.maxmind.com).
-- mailcow-logs-viewer uses the IP2Location LITE database for IP geolocation. [https://www.ip2location.com](https://www.ip2location.com)
+- mailcow-logs-viewer uses the IP2Location LITE database for [IP geolocation](https://www.ip2location.com) and the IP2Location ASN LITE database for [autonomous system lookup](https://www.ip2location.com).

@@ -44,6 +44,7 @@ def dirs(monkeypatch, tmp_path):
     monkeypatch.setitem(gd.DATABASES, "City", {**gd.DATABASES["City"], "path": str(database)})
     monkeypatch.setattr(gd, "get_maxmind_license_key", lambda: "key")
     monkeypatch.setattr(gd, "get_maxmind_account_id", lambda: "account")
+    monkeypatch.setattr(gd.settings._inner, "geoip_source", "maxmind")
     return data, temporary, database
 
 

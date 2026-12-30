@@ -2,6 +2,7 @@ import logging
 from typing import Optional, Dict
 from pathlib import Path
 
+from ..config import settings
 from .geoip_downloader import GEOIP_ASN_DB_PATH, GEOIP_CITY_DB_PATH
 
 logger = logging.getLogger(__name__)
@@ -16,7 +17,10 @@ _VALIDATION_IPS = ['8.8.8.8', '1.1.1.1']
 
 def is_geoip_available() -> bool:
     global _geoip_available
-    
+
+    if settings.active_geoip_source == 'off':
+        return False
+
     if _geoip_available is None:
         city_path = Path(GEOIP_CITY_DB_PATH)
         asn_path = Path(GEOIP_ASN_DB_PATH)
@@ -27,7 +31,7 @@ def is_geoip_available() -> bool:
         
         if not city_exists:
             logger.warning(f"GeoIP City database not found at {GEOIP_CITY_DB_PATH}")
-            logger.info("GeoIP features will be disabled. To enable, configure MAXMIND_LICENSE_KEY")
+            logger.info("GeoIP features will be disabled until the databases are downloaded")
         
         if not asn_exists:
             logger.warning(f"GeoIP ASN database not found at {GEOIP_ASN_DB_PATH}")
@@ -43,9 +47,9 @@ def get_city_reader():
     global _city_reader
     
     city_path = Path(GEOIP_CITY_DB_PATH)
-    if not city_path.exists() or city_path.stat().st_size == 0:
+    if settings.active_geoip_source == 'off' or not city_path.exists() or city_path.stat().st_size == 0:
         return None
-    
+
     if _city_reader is None:
         try:
             import geoip2.database
@@ -65,9 +69,9 @@ def get_asn_reader():
     global _asn_reader
     
     asn_path = Path(GEOIP_ASN_DB_PATH)
-    if not asn_path.exists() or asn_path.stat().st_size == 0:
+    if settings.active_geoip_source == 'off' or not asn_path.exists() or asn_path.stat().st_size == 0:
         return None
-    
+
     if _asn_reader is None:
         try:
             import geoip2.database

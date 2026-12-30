@@ -14,8 +14,9 @@ def _db(available, updated, failed):
     return {'available': available, 'updated': updated, 'failed': failed}
 
 
-def _run(monkeypatch, result):
+def _run(monkeypatch, result, source='maxmind'):
     marked = []
+    monkeypatch.setattr(geoip_downloader.settings._inner, 'geoip_source', source)
     monkeypatch.setattr(geoip_downloader, 'is_geoip_configured', lambda: True)
     monkeypatch.setattr(geoip_downloader, 'update_geoip_database_if_needed', lambda: result)
     monkeypatch.setattr(geoip_service, 'reload_geoip_readers', lambda: True)
@@ -109,14 +110,8 @@ def test_a_cancelled_run_is_not_reported_as_finished(monkeypatch):
     assert scheduler.job_status['update_geoip']['status'] == 'running'
 
 
-def _ip2location(monkeypatch):
-    from app.config import settings
-    monkeypatch.setattr(settings._inner, 'geoip_source', 'ip2location')
-
-
 def test_an_ip2location_failure_names_ip2location_without_maxmind_keys(monkeypatch):
-    _ip2location(monkeypatch)
-    entry, marked = _run(monkeypatch, {'City': _db(False, False, True), 'ASN': _db(True, False, False)})
+    entry, marked = _run(monkeypatch, {'City': _db(False, False, True), 'ASN': _db(True, False, False)}, 'ip2location')
     error = stored_texts.english(entry['error'])
     assert entry['status'] == 'failed'
     assert 'location database from IP2Location' in error
@@ -125,7 +120,6 @@ def test_an_ip2location_failure_names_ip2location_without_maxmind_keys(monkeypat
 
 
 def test_an_ip2location_run_does_not_mark_the_maxmind_license_valid(monkeypatch):
-    _ip2location(monkeypatch)
-    entry, marked = _run(monkeypatch, {'City': _db(True, True, False), 'ASN': _db(True, True, False)})
+    entry, marked = _run(monkeypatch, {'City': _db(True, True, False), 'ASN': _db(True, True, False)}, 'ip2location')
     assert entry['status'] == 'success'
     assert marked is False

@@ -133,14 +133,16 @@ ALL_RAW_LOG_SERVICES = [
     'postfix', 'ratelimited', 'rspamd-history', 'sogo', 'watchdog'
 ]
 
-GEOIP_SOURCES = ('maxmind', 'ip2location')
+GEOIP_SOURCES = ('maxmind', 'ip2location', 'off')
 
 
-def normalize_geoip_source(value) -> str:
+def normalize_geoip_source(value) -> Optional[str]:
     source = str(value or '').strip().lower()
+    if not source:
+        return None
     if source not in GEOIP_SOURCES:
-        logger.warning(f"Invalid GeoIP source '{value}', using maxmind")
-        return 'maxmind'
+        logger.warning(f"Invalid GeoIP source '{value}', choosing the source automatically")
+        return None
     return source
 
 _HOSTNAME_RE = re.compile(
@@ -543,10 +545,10 @@ class Settings(BaseSettings):
         description='Email address(es) for DMARC error notifications, separated by commas (defaults to ADMIN_EMAIL if not set)'
     )
 
-    geoip_source: str = Field(
-        default='maxmind',
+    geoip_source: Optional[str] = Field(
+        default=None,
         env='GEOIP_SOURCE',
-        description='Where the GeoIP databases come from: maxmind (needs the account ID and license key) or ip2location (IP2Location LITE, no account)'
+        description='Where the GeoIP databases come from: maxmind (needs the account ID and license key), ip2location (IP2Location LITE, no account) or off. Empty: maxmind when its account ID and license key are set, otherwise ip2location'
     )
 
     maxmind_account_id: Optional[str] = Field(
@@ -1114,7 +1116,13 @@ class Settings(BaseSettings):
             self.mailcow_api_key_rw is not None and
             bool(self.mailcow_api_key_rw)
         )
-    
+
+    @property
+    def active_geoip_source(self) -> str:
+        if self.geoip_source:
+            return self.geoip_source
+        return 'maxmind' if self.maxmind_account_id and self.maxmind_license_key else 'ip2location'
+
     @property
     def is_rspamd_configured(self) -> bool:
         return self.rspamd_password is not None and bool(self.rspamd_password)

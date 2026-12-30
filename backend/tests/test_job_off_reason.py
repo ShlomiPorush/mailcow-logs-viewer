@@ -17,6 +17,7 @@ def test_a_job_that_needs_the_rw_key_says_so(monkeypatch):
 
 def test_imap_and_maxmind_point_to_their_own_sections(monkeypatch):
     monkeypatch.setattr(settings_router.settings._inner, 'dmarc_imap_enabled', False)
+    monkeypatch.setattr(settings_router.settings._inner, 'geoip_source', 'maxmind')
     monkeypatch.setattr(settings_router, 'is_geoip_configured', lambda: False)
     assert settings_router._job_off_reason('dmarc_imap_sync')[1] == 'dmarc_imap'
     assert settings_router._job_off_reason('update_geoip') == ('Needs a MaxMind Account ID and License Key', 'geoip')

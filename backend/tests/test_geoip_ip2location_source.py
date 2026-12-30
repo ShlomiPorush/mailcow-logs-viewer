@@ -114,10 +114,48 @@ def test_the_status_says_where_each_database_came_from(monkeypatch, city):
 
 
 @pytest.mark.parametrize("value, expected", [
-    ("IP2Location ", "ip2location"), ("maxmind", "maxmind"), ("", "maxmind"), ("dbip", "maxmind"), (None, "maxmind"),
+    ("IP2Location ", "ip2location"), ("maxmind", "maxmind"), ("OFF", "off"), ("", None), ("dbip", None), (None, None),
 ])
-def test_an_unknown_source_falls_back_to_maxmind(value, expected):
+def test_an_unknown_or_empty_source_means_automatic(value, expected):
     assert normalize_geoip_source(value) == expected
+
+
+@pytest.mark.parametrize("account, key, expected", [
+    ("123", "secret", "maxmind"), ("123", None, "ip2location"), (None, None, "ip2location"),
+])
+def test_without_a_chosen_source_maxmind_keys_decide(monkeypatch, city, account, key, expected):
+    _source(monkeypatch, None)
+    monkeypatch.setattr(settings._inner, "maxmind_account_id", account)
+    monkeypatch.setattr(settings._inner, "maxmind_license_key", key)
+
+    assert settings.active_geoip_source == expected
+    assert gd.is_geoip_configured() is True
+
+
+def test_a_chosen_source_wins_over_maxmind_keys(monkeypatch, city):
+    monkeypatch.setattr(settings._inner, "maxmind_account_id", "123")
+    monkeypatch.setattr(settings._inner, "maxmind_license_key", "secret")
+    _source(monkeypatch, "ip2location")
+
+    assert settings.active_geoip_source == "ip2location"
+
+
+def test_off_downloads_nothing_and_looks_nothing_up(monkeypatch, city):
+    from app.services import geoip_service
+
+    city.write_bytes(b"old")
+    _source(monkeypatch, "off")
+
+    assert gd.is_geoip_configured() is False
+    assert geoip_service.is_geoip_available() is False
+    assert geoip_service.get_city_reader() is None
+    assert settings_router._job_off_reason("update_geoip") == ("GeoIP is turned off", "geoip")
+
+
+def test_settings_show_the_source_in_force(monkeypatch, city):
+    _source(monkeypatch, None)
+
+    assert settings_router._effective_config_for_editable(settings)["geoip_source"] == "ip2location"
 
 
 def test_saving_an_unknown_source_is_refused():

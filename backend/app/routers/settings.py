@@ -52,7 +52,8 @@ def _job_off_reason(key: str):
     rw = mailcow_api.has_rw_key
     checks = {
         'dmarc_imap_sync': [(not settings.dmarc_imap_enabled, i18n.mark('IMAP import of DMARC and TLS reports is not set up'), 'dmarc_imap')],
-        'update_geoip': [(not is_geoip_configured(), i18n.mark('Needs a MaxMind Account ID and License Key'), 'geoip')],
+        'update_geoip': [(settings.active_geoip_source == 'off', i18n.mark('GeoIP is turned off'), 'geoip'),
+                         (not is_geoip_configured(), i18n.mark('Needs a MaxMind Account ID and License Key'), 'geoip')],
         'check_credentials': [(not rw and not settings.is_rspamd_configured,
                                i18n.mark('Needs the Read-Write API key or the Rspamd password'), 'mailcow')],
         'send_weekly_summary': [(not settings.enable_weekly_summary, i18n.mark('The weekly summary is turned off'), 'notifications')],
@@ -387,6 +388,8 @@ def _effective_config_for_editable(settings_obj: Settings) -> Dict[str, Any]:
             out[key] = MASK_PLACEHOLDER if (val is not None and str(val).strip() != "") else ""
         elif key == "disabled_features":
             out[key] = ",".join(normalize_disabled_features(val))
+        elif key == "geoip_source":
+            out[key] = settings_obj.active_geoip_source
         else:
             out[key] = val
     return out
@@ -824,6 +827,7 @@ def get_settings_info(request: Request = None, db: Session = Depends(get_db)):
                 "enabled": is_geoip_configured(),
                 "db_valid": get_geoip_status().get('db_valid') if is_geoip_configured() else None,
                 "databases": get_geoip_status() if is_geoip_configured() else {
+                    "source": settings.active_geoip_source,
                     "City": {"installed": False, "version": None, "last_updated": None},
                     "ASN": {"installed": False, "version": None, "last_updated": None}
                 }
@@ -1389,7 +1393,7 @@ def get_geoip_detailed_status():
     from ..services.geoip_service import get_geoip_db_valid
     
     geoip_status = get_geoip_status() if is_geoip_configured() else {
-        'configured': False, 'db_valid': None, 'source': settings.geoip_source,
+        'configured': False, 'db_valid': None, 'source': settings.active_geoip_source,
         'City': {'available': False, 'source': None, 'age_days': -1, 'size_mb': 0, 'last_modified': None},
         'ASN': {'available': False, 'source': None, 'age_days': -1, 'size_mb': 0, 'last_modified': None}
     }
