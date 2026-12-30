@@ -251,7 +251,7 @@ def _download_into_data_dir(db_name: str, source: str) -> bool:
                 os.unlink(leftover)
 
 
-def update_geoip_database_if_needed() -> dict:
+def update_geoip_database_if_needed(source: str) -> dict:
     if not is_geoip_configured():
         logger.info("MaxMind license key not configured, GeoIP features will be disabled")
         return {
@@ -259,7 +259,6 @@ def update_geoip_database_if_needed() -> dict:
             'ASN': {'available': False, 'updated': False, 'failed': False}
         }
     
-    source = settings.active_geoip_source
     status = {}
     
     for db_name in ['City', 'ASN']:

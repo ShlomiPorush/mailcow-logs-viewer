@@ -79,7 +79,7 @@ def test_removing_the_license_leaves_the_weekly_update_doing_nothing(monkeypatch
     assert 'update_geoip' in fake.jobs
     monkeypatch.setattr(geoip_downloader, 'is_geoip_configured', lambda: False)
     monkeypatch.setattr(geoip_downloader, 'update_geoip_database_if_needed',
-                        lambda: pytest.fail("downloaded without a license"))
+                        lambda source: pytest.fail("downloaded without a license"))
     saved = dict(scheduler.job_status['update_geoip'])
     try:
         assert asyncio.run(scheduler.update_geoip_database()) == scheduler.JOB_STATUS_SET

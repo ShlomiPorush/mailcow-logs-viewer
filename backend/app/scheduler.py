@@ -1678,7 +1678,7 @@ async def update_geoip_database():
             return JOB_STATUS_SET
         
         loop = asyncio.get_event_loop()
-        status = await loop.run_in_executor(None, update_geoip_database_if_needed)
+        status = await loop.run_in_executor(None, update_geoip_database_if_needed, source)
         
         if status['City']['updated'] or status['ASN']['updated']:
             await asyncio.to_thread(geoip_service.reload_geoip_readers)

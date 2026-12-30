@@ -104,7 +104,7 @@ def test_one_update_run_keeps_the_source_it_started_with(monkeypatch, city):
     monkeypatch.setattr(gd, "should_update_database", lambda name, source: True)
     monkeypatch.setattr(gd, "download_single_database", download)
 
-    gd.update_geoip_database_if_needed()
+    gd.update_geoip_database_if_needed("ip2location")
 
     assert used == ["ip2location", "ip2location"]
 
