@@ -377,7 +377,7 @@ Times of day are in the app's time zone (`TZ`), never the container's clock.
 | **Credential Checks** | Every 6 hours, and 30 seconds after startup | Checks that mailcow accepts the Read-Write API key and Rspamd the password, as **Validate** does; changes nothing. Off when neither is set. A rejected or unreachable one fails the job. |
 | **DNS Check** | Every 6 hours, and 60 seconds after startup | Checks MX, SPF, DKIM, DMARC, DNSSEC, TLSA, MTA-STS and TLS-RPT for all active domains, and the mail server's TLS certificate and reverse DNS. Domains feature only. |
 | **Sync Local Domains** | Every 6 hours, first run at startup | Refreshes the active domain list from mailcow |
-| **Update GeoIP** | Weekly (Sunday 3 AM), and 60 seconds after startup | Downloads the GeoIP City and ASN databases from the source in force when a file is missing or from the other source, or when it is 7 or more days old and a newer release is out. Does not run when GeoIP is off, or when MaxMind is the source and its Account ID and License Key are not set. |
+| **Update GeoIP** | Weekly (Sunday 3 AM), and 60 seconds after startup | Downloads the GeoIP City and ASN databases from the source in force when that source's file is missing, or when it is 7 or more days old and a newer release is out. The files of the other source are kept for switching back. Does not run when GeoIP is off, or when MaxMind is the source and its Account ID and License Key are not set. |
 | **DMARC IMAP Sync** | Every `DMARC_IMAP_INTERVAL` seconds (default 3600), and 30 seconds after startup when `DMARC_IMAP_RUN_ON_STARTUP` is on | Imports DMARC and TLS reports from IMAP. Needs the DMARC feature and IMAP import on. |
 | **Mailbox Stats** | Every 5 minutes, and 45 seconds after startup | Fetches mailbox statistics. Runs while Mailbox Stats or Rate Limits is on. |
 | **Alias Stats** | Every 5 minutes, and 50 seconds after startup | Syncs alias data. Mailbox Stats feature only. |
@@ -1569,7 +1569,7 @@ GeoIP state, polled by the GeoIP setup window during a download.
 
 ### POST /api/settings/geoip/download
 
-Starts downloading the City and ASN databases that are missing or from the other source, or 7 or more days old with a newer release out, and returns at once: `{ "status": "started", "message": "GeoIP download started in background" }`. After the download the readers are reloaded and validated.
+Starts downloading the City and ASN databases of the source in force that are missing, or 7 or more days old with a newer release out, and returns at once: `{ "status": "started", "message": "GeoIP download started in background" }`. After the download the readers are reloaded and validated.
 
 Poll `GET /api/settings/geoip/status`. `job_status` turns `running` only when the task starts, so the first poll can still show the previous result. When GeoIP is off, or MaxMind is the source and its Account ID or License Key is not set, 400.
 

@@ -41,6 +41,8 @@ ARCHIVE_SUFFIXES = {'maxmind': 'tar.gz', 'ip2location': 'zip'}
 
 UPDATE_CHECK_DAYS = 7
 
+_download_lock = threading.Lock()
+
 DATABASES = {
     'City': {
         'edition_id': 'GeoLite2-City',
@@ -83,6 +85,33 @@ def installed_source(db_name: str) -> Optional[str]:
     if not Path(DATABASES[db_name]['path']).exists():
         return None
     return _installed_release(db_name)[0]
+
+
+def _move_database(from_path: str, to_path: str) -> None:
+    with contextlib.suppress(FileNotFoundError):
+        os.replace(_source_marker_path(from_path), _source_marker_path(to_path))
+    os.replace(from_path, to_path)
+
+
+def _kept_path(db_name: str, source: str) -> str:
+    return f"{DATABASES[db_name]['path']}.{source}"
+
+
+def _keep_database_of_another_source(db_name: str, source: str) -> None:
+    installed = installed_source(db_name)
+    if installed and installed != source:
+        _move_database(DATABASES[db_name]['path'], _kept_path(db_name, installed))
+
+
+def _bring_back_kept_database(db_name: str, source: str) -> bool:
+    kept = _kept_path(db_name, source)
+    with _download_lock:
+        if installed_source(db_name) == source or not Path(kept).exists():
+            return False
+        _keep_database_of_another_source(db_name, source)
+        _move_database(kept, DATABASES[db_name]['path'])
+    logger.info(f"Using the {db_name} database kept from {SOURCE_NAMES[source]}")
+    return True
 
 
 def _published_version(db_name: str, source: str) -> str:
@@ -163,9 +192,6 @@ def _redact(text: str, secret: str) -> str:
     for form in {secret, quote(secret, safe=''), quote_plus(secret)}:
         text = text.replace(form, '***')
     return text
-
-
-_download_lock = threading.Lock()
 
 
 def download_single_database(db_name: str, source: str) -> bool:
@@ -275,6 +301,7 @@ def _download_into_data_dir(db_name: str, source: str) -> bool:
 
         version = _downloaded_version(archive_path, response.headers, source)
         os.utime(staged_path, (built_at, built_at))
+        _keep_database_of_another_source(db_name, source)
         os.replace(staged_path, db_info['path'])
         Path(_source_marker_path(db_info['path'])).write_text(f"{source}\n{version}\n", encoding='utf-8')
 
@@ -309,12 +336,13 @@ def update_geoip_database_if_needed(source: str) -> dict:
     
     for db_name in ['City', 'ASN']:
         db_path = DATABASES[db_name]['path']
+        brought_back = _bring_back_kept_database(db_name, source)
         needs_update = should_update_database(db_name, source)
         
         if not needs_update:
             status[db_name] = {
                 'available': True,
-                'updated': False,
+                'updated': brought_back,
                 'failed': False
             }
             continue
@@ -332,7 +360,7 @@ def update_geoip_database_if_needed(source: str) -> dict:
                 logger.info(f"Using existing (outdated) {db_name} database")
                 status[db_name] = {
                     'available': True,
-                    'updated': False,
+                    'updated': brought_back,
                     'failed': True
                 }
             else:

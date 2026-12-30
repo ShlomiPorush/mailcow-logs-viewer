@@ -159,3 +159,72 @@ def test_another_source_is_downloaded_without_asking_for_its_release(city, publi
     publisher.unreachable = True
 
     assert gd.should_update_database("City", "maxmind") is True
+
+
+OTHER = {"ip2location": "maxmind", "maxmind": "ip2location"}
+
+
+@pytest.fixture
+def both_databases(monkeypatch, city, tmp_path):
+    monkeypatch.setitem(gd.DATABASES, "ASN", {**gd.DATABASES["ASN"], "path": str(tmp_path / "GeoLite2-ASN.mmdb")})
+    monkeypatch.setattr(gd, "is_geoip_configured", lambda: True)
+
+
+def _run(source):
+    status = gd.update_geoip_database_if_needed(source)
+    assert not status["City"]["failed"] and not status["ASN"]["failed"]
+    return status
+
+
+@both_sources
+def test_switching_back_uses_the_files_kept_from_that_source(city, both_databases, publisher, source):
+    _run(source)
+    publisher.release(b"other source", RELEASED)
+    _run(OTHER[source])
+    assert city.read_bytes() == b"other source"
+    assert publisher.downloads == 4
+    publisher.release(b"first", RELEASED)
+
+    status = _run(source)
+
+    assert publisher.downloads == 4
+    assert city.read_bytes() == b"first"
+    assert gd.installed_source("City") == gd.installed_source("ASN") == source
+    assert status["City"]["updated"] is True, "the readers must reload"
+
+    assert _run(source)["City"]["updated"] is False
+
+
+@both_sources
+def test_switching_back_downloads_when_a_newer_release_is_out(city, both_databases, publisher, source):
+    _run(source)
+    _run(OTHER[source])
+    publisher.release(b"second", NEXT_RELEASE)
+
+    _run(source)
+
+    assert publisher.downloads == 6
+    assert city.read_bytes() == b"second"
+
+
+def test_a_database_from_before_the_source_setting_is_kept_as_maxmind(city, both_databases, publisher):
+    city.write_bytes(b"from an older version")
+
+    _run("ip2location")
+    assert gd.installed_source("City") == "ip2location"
+    publisher.downloads = 0
+    gd.update_geoip_database_if_needed("maxmind")
+
+    assert city.read_bytes() == b"from an older version"
+    assert gd.installed_source("City") == "maxmind"
+
+
+def test_a_failed_switch_keeps_the_working_database(monkeypatch, city, both_databases, publisher):
+    _run("ip2location")
+    monkeypatch.setattr(gd.requests, "get", lambda *a, **k: _Answer(status=500))
+
+    status = gd.update_geoip_database_if_needed("maxmind")
+
+    assert status["City"] == {"available": True, "updated": False, "failed": True}
+    assert city.read_bytes() == b"first"
+    assert gd.installed_source("City") == "ip2location"

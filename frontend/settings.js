@@ -3049,7 +3049,7 @@ async function showGeoIPSetupModal(reloadPage = false, keyless = false) {
         if (current(dbs.City) && current(dbs.ASN)) {
             setStepStatus(2, 'success', i18n.t('Databases installed'));
         } else {
-            setStepStatus(2, 'running', i18n.t('Downloading GeoIP databases...'));
+            setStepStatus(2, 'running', i18n.t('Updating the GeoIP databases...'));
             const progressBar = document.getElementById('geoip-progress-bar');
             const progressFill = document.getElementById('geoip-progress-fill');
             progressBar.classList.remove('hidden');
@@ -3067,7 +3067,7 @@ async function showGeoIPSetupModal(reloadPage = false, keyless = false) {
             const downloadComplete = run.ok === true ? true : run.ok === false ? run.error : false;
 
             if (downloadComplete === true) {
-                setStepStatus(2, 'success', i18n.t('Download job finished'));
+                setStepStatus(2, 'success', i18n.t('Databases installed'));
             } else {
                 progressBar.classList.remove('ui-meter-info');
                 progressBar.classList.add(run.ok === null ? 'ui-warn' : 'ui-fail');
