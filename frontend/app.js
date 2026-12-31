@@ -1066,6 +1066,11 @@ function showMarkdownModal(title, markdownContent, emptyText = '') {
     }
 }
 
+function mailcowVersionText(version) {
+    if (!version.legacy) return version.current_version;
+    return i18n.t('{0} (legacy)', version.current_version.replace(/-\d+-g[0-9a-f]+$/, ''));
+}
+
 async function loadMailcowVersionStatus() {
     if (!userCan('status')) return;
     try {
@@ -1077,7 +1082,7 @@ async function loadMailcowVersionStatus() {
         const footerUpdateBadge = document.getElementById('mailcow-update-badge');
 
         if (footerVersion && data.current_version) {
-            footerVersion.textContent = `mailcow v${data.current_version}`;
+            footerVersion.textContent = `mailcow v${mailcowVersionText(data)}`;
         }
 
         if (data.update_available) {
@@ -2694,7 +2699,7 @@ function attentionCheckItems(key, data) {
         window.mailcowUpdateName = data.name || '';
         window.mailcowUpdateChangelog = data.changelog || '';
         return [{ tone: 'info', title: i18n.t('mailcow {0} is available', data.latest_version),
-            detail: i18n.t('You are running {0}.', data.current_version), action: i18n.t('Read changes'), onclick: 'showMailcowUpdateModal()', popup: true }];
+            detail: i18n.t('You are running {0}.', mailcowVersionText(data)), action: i18n.t('Read changes'), onclick: 'showMailcowUpdateModal()', popup: true }];
     }
     return [];
 }
@@ -5694,7 +5699,7 @@ async function loadStatusSystem() {
             const updateBadge = versionData.update_available
                 ? ` <button onclick="showMailcowUpdateModal()" class="ui-tag ui-tag-info ui-tag-btn">${i18n.th('Update Available')}</button>`
                 : '';
-            versionHtml = `v${escapeHtml(versionData.current_version)}${updateBadge}`;
+            versionHtml = `v${escapeHtml(mailcowVersionText(versionData))}${updateBadge}`;
         }
 
         const facts = await serverRows;

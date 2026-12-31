@@ -42,10 +42,11 @@ class ContainerRemoved(Fixed):
 class MailcowVersion(Fixed):
     """The running mailcow version against mailcow's latest release on GitHub, checked at most once an hour."""
     current_version: Optional[str] = Field(description="As mailcow reports it")
-    latest_version: str = Field(description="The latest release's tag; unknown when GitHub did not answer")
+    latest_version: str = Field(description="The latest release's tag; legacy on mailcow's legacy branch; unknown when GitHub did not answer")
     name: Optional[str] = Field(description="The latest release's name")
-    update_available: bool
-    changelog: Optional[str] = Field(description="The latest release's notes, Markdown")
+    update_available: bool = Field(description="On the legacy branch: the branch has commits newer than the running one")
+    legacy: bool = Field(description="mailcow runs its legacy branch")
+    changelog: Optional[str] = Field(description="The latest release's notes, Markdown; on the legacy branch the newer commits")
     last_checked: str = Field(description=TIME)
 
 
