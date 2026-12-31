@@ -259,6 +259,16 @@ def test_mailcow_legacy_version_checks_the_legacy_branch(client):
     github.status = 404
     body = c.get('/api/status/version?force=true').json()
     assert body['latest_version'] == 'unknown' and body['update_available'] is False
+    assert body['legacy'] is True and body['changelog'] is None and body['name'] == ''
+
+
+def test_mailcow_version_check_keeps_nothing_from_the_previous_branch(client):
+    c, answers, github = client
+    assert c.get('/api/status/version?force=true').json()['name'] == 'Release 9.9.9'
+    answers['/api/v1/get/status/version'] = [{'version': '2026-12c-6-gde02dc3'}]
+    github.status = 404
+    body = c.get('/api/status/version?force=true').json()
+    assert body['legacy'] is True and body['name'] == '' and body['changelog'] is None
 
 
 @pytest.mark.parametrize('version', ['2026-12c', '2024-08-1', 'de02dc3'])
