@@ -1317,7 +1317,9 @@ mailcow's mail storage: `{ "disk": "/dev/sda1", "used": "45G", "total": "100G", 
 | --- | --- | --- | --- |
 | `force` | boolean | `false` | Force a fresh version check |
 
-The running mailcow version against the latest mailcow release on GitHub, checked at most once an hour unless `force` is set. Returns `current_version`, `latest_version`, `update_available`, `changelog` and `last_checked`.
+The running mailcow version against the latest mailcow release on GitHub, checked at most once an hour unless `force` is set. Returns `current_version`, `latest_version`, `update_available`, `legacy`, `changelog` and `last_checked`.
+
+On mailcow's legacy branch, `legacy` is `true` and the check compares the running commit with the branch on GitHub, as mailcow does: `latest_version` is `legacy`, `update_available` is `true` when the branch has newer commits, and `changelog` lists them.
 
 ---
 
@@ -1327,7 +1329,7 @@ The running mailcow version against the latest mailcow release on GitHub, checke
 | --- | --- | --- | --- |
 | `force` | boolean | `false` | Force a fresh version check |
 
-This app's version against its latest GitHub release, with the same fields as `GET /status/version`; `changelog` is the release's Markdown. The scheduler checks every 6 hours; the endpoint checks itself when the stored result is missing or more than a day old, or with `force`. On failure it returns HTTP 200 with the running version, `latest_version: "unknown"` and `error`.
+This app's version against its latest GitHub release, with the same fields as `GET /status/version` except `legacy`; `changelog` is the release's Markdown. The scheduler checks every 6 hours; the endpoint checks itself when the stored result is missing or more than a day old, or with `force`. On failure it returns HTTP 200 with the running version, `latest_version: "unknown"` and `error`.
 
 ---
 

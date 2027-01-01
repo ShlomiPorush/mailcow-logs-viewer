@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 import httpx
 from urllib.parse import quote
 from fastapi import APIRouter, HTTPException, Query
@@ -24,13 +25,21 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 VERSION_CHECK_INTERVAL = timedelta(hours=1)
+LEGACY_VERSION = re.compile(r'^\d{4}-\d{2}\S*?-\d+-g(?P<commit>[0-9a-f]{7,40})$')
 version_cache = {
     "checked_at": None,
     "current_version": None,
     "latest_version": None,
+    "name": None,
     "update_available": False,
+    "legacy": False,
     "changelog": None
 }
+
+def _commit_title(entry) -> str:
+    message = (entry.get('commit') or {}).get('message') or ''
+    return (message.splitlines() or [''])[0]
+
 
 def _started_at(value):
     if not value or not isinstance(value, str):
@@ -227,49 +236,57 @@ async def get_version_status(force: bool = Query(False, description="Force a fre
             logger.info("Checking mailcow version and updates...")
             
             current_version = await mailcow_api.get_status_version()
-            version_cache["current_version"] = current_version
-            
+            legacy = LEGACY_VERSION.match(current_version)
+            result = {"current_version": current_version, "legacy": legacy is not None, "latest_version": "unknown",
+                      "name": "", "changelog": None, "update_available": False, "checked_at": now}
+
             try:
                 async with httpx.AsyncClient(timeout=10) as client:
-                    response = await client.get(
-                        "https://api.github.com/repos/mailcow/mailcow-dockerized/releases/latest"
-                    )
-                    
-                    if response.status_code == 200:
+                    if legacy:
+                        response = await client.get(
+                            f"https://api.github.com/repos/mailcow/mailcow-dockerized/compare/{legacy['commit']}...legacy"
+                        )
+                    else:
+                        response = await client.get(
+                            "https://api.github.com/repos/mailcow/mailcow-dockerized/releases/latest"
+                        )
+
+                    if response.status_code == 200 and legacy:
+                        compare = response.json()
+                        result["latest_version"] = "legacy"
+                        result["changelog"] = "\n".join(
+                            f"- {_commit_title(entry)}" for entry in compare.get('commits', [])
+                        )
+                        result["update_available"] = compare.get('ahead_by', 0) > 0
+                        logger.info(f"Version check: legacy '{current_version}', {compare.get('ahead_by')} newer commits")
+                    elif response.status_code == 200:
                         release_data = response.json()
                         latest_version = release_data.get('tag_name', 'unknown')
-                        name = release_data.get('name', '')
-                        changelog = release_data.get('body', '')
-                        
-                        version_cache["latest_version"] = latest_version
-                        version_cache["name"] = name
-                        version_cache["changelog"] = changelog
-                        
+                        result["latest_version"] = latest_version
+                        result["name"] = release_data.get('name', '')
+                        result["changelog"] = release_data.get('body', '')
+
                         curr_norm = current_version.lower().lstrip('v')
                         latest_norm = latest_version.lower().lstrip('v')
-                        
-                        version_cache["update_available"] = curr_norm != latest_norm
-                        
-                        logger.info(f"Version check: Current='{current_version}' (norm='{curr_norm}'), Latest='{latest_version}' (norm='{latest_norm}'), Update Available={version_cache['update_available']}")
+                        result["update_available"] = curr_norm != latest_norm
+
+                        logger.info(f"Version check: Current='{current_version}' (norm='{curr_norm}'), Latest='{latest_version}' (norm='{latest_norm}'), Update Available={result['update_available']}")
                     else:
                         logger.warning(f"GitHub API returned status {response.status_code}")
-                        version_cache["latest_version"] = "unknown"
-                        version_cache["update_available"] = False
-                        
+
             except Exception as e:
                 logger.error(f"Failed to check GitHub for updates: {e}")
-                version_cache["latest_version"] = "unknown"
-                version_cache["update_available"] = False
-            
-            version_cache["checked_at"] = now
+
+            version_cache.update(result)
         
         last_checked = format_datetime_for_api(version_cache["checked_at"])
         
         return {
             "current_version": version_cache["current_version"],
             "latest_version": version_cache["latest_version"],
-            "name": version_cache.get("name", ""),
+            "name": version_cache["name"],
             "update_available": version_cache["update_available"],
+            "legacy": version_cache["legacy"],
             "changelog": version_cache["changelog"],
             "last_checked": last_checked
         }

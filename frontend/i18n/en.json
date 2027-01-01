@@ -4429,6 +4429,7 @@
   "your administrator": "your administrator",
   "your provider": "your provider",
   "{0} (alias of {1})": "{0} (alias of {1})",
+  "{0} (legacy)": "{0} (legacy)",
   "{0} (not available, English is used)": "{0} (not available, English is used)",
   "{0} (target folder: {1})": "{0} (target folder: {1})",
   "{0} (unknown)": "{0} (unknown)",

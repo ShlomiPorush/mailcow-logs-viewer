@@ -69,6 +69,7 @@ class _GitHub:
         return False
 
     async def get(self, url, **kwargs):
+        self.urls.append(url)
         if self.status is None:
             raise httpx.ConnectError('no network in tests')
         return httpx.Response(self.status, json=self.release, request=httpx.Request('GET', url))
@@ -86,7 +87,7 @@ def client(monkeypatch):
             raise answer
         return answer
     monkeypatch.setattr(mailcow_api, '_make_request', mailcow)
-    github = type('GitHub', (_GitHub,), {})
+    github = type('GitHub', (_GitHub,), {'urls': []})
     fake_httpx = types.SimpleNamespace(AsyncClient=github)
     monkeypatch.setattr(status, 'httpx', fake_httpx)
     monkeypatch.setattr(scheduler, 'httpx', fake_httpx)
@@ -232,12 +233,50 @@ def test_mailcow_connection(client):
 def test_mailcow_version(client):
     c, answers, github = client
     body = c.get('/api/status/version?force=true').json()
-    assert body['latest_version'] == 'v9.9.9' and body['update_available'] is True
+    assert body['latest_version'] == 'v9.9.9' and body['update_available'] is True and body['legacy'] is False
+    assert github.urls[-1].endswith('/repos/mailcow/mailcow-dockerized/releases/latest')
     github.status = None
     assert c.get('/api/status/version?force=true').json()['latest_version'] == 'unknown'
     assert c.get('/api/status/version?force=maybe').status_code == 422
     answers['/api/v1/get/status/version'] = DOWN
     assert c.get('/api/status/version?force=true').status_code == 502
+
+
+def test_mailcow_legacy_version_checks_the_legacy_branch(client):
+    c, answers, github = client
+    answers['/api/v1/get/status/version'] = [{'version': '2026-12c-6-gde02dc3'}]
+    github.release = {'ahead_by': 0, 'commits': []}
+    body = c.get('/api/status/version?force=true').json()
+    assert github.urls[-1].endswith('/repos/mailcow/mailcow-dockerized/compare/de02dc3...legacy')
+    assert body['legacy'] is True and body['latest_version'] == 'legacy' and body['update_available'] is False
+    assert body['current_version'] == '2026-12c-6-gde02dc3'
+
+    github.release = {'ahead_by': 2, 'commits': [{'commit': {'message': 'Fix A\n\nDetails'}},
+                                                 {'commit': {'message': 'Fix B'}}]}
+    body = c.get('/api/status/version?force=true').json()
+    assert body['update_available'] is True and body['changelog'] == '- Fix A\n- Fix B'
+
+    github.status = 404
+    body = c.get('/api/status/version?force=true').json()
+    assert body['latest_version'] == 'unknown' and body['update_available'] is False
+    assert body['legacy'] is True and body['changelog'] is None and body['name'] == ''
+
+
+def test_mailcow_version_check_keeps_nothing_from_the_previous_branch(client):
+    c, answers, github = client
+    assert c.get('/api/status/version?force=true').json()['name'] == 'Release 9.9.9'
+    answers['/api/v1/get/status/version'] = [{'version': '2026-12c-6-gde02dc3'}]
+    github.status = 404
+    body = c.get('/api/status/version?force=true').json()
+    assert body['legacy'] is True and body['name'] == '' and body['changelog'] is None
+
+
+@pytest.mark.parametrize('version', ['2026-12c', '2024-08-1', 'de02dc3'])
+def test_mailcow_version_without_a_commit_suffix_is_not_legacy(client, version):
+    c, answers, github = client
+    answers['/api/v1/get/status/version'] = [{'version': version}]
+    assert c.get('/api/status/version?force=true').json()['legacy'] is False
+    assert github.urls[-1].endswith('/releases/latest')
 
 
 def test_mailcow_version_after_a_mailcow_update(client):
